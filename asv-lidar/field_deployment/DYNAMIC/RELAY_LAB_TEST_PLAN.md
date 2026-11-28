@@ -164,12 +164,11 @@ With A4's set-up running, one at a time:
 | --- | --- |
 | Space in the bag tab (pause 20 s), then Space again | relay reports 0/s and names the domain to check; logger "last ... ago" grows; the bridge waits; all resume without a restart when play resumes |
 | Ctrl+C on the logger, then start it again with a new `--out` | the relay drops to 1 listening, then back to 2; the bridge carries on |
-| Ctrl+C on the bridge's relay, then start it again | to be observed: the logger re-sends START every 2 s and should resume; the bridge sends START once, as in July, and may need a restart. Note which. |
+| Ctrl+C on each relay, then start it again | the restarted relay has no listeners: the logger re-sends START only until its first datagram and the bridge sends it once (as in July), so neither is expected to resume; both are restarted after the relay. Confirm, and note any that resumes. |
 | Ctrl+C on each program at the end | clean exit, no traceback; the logs end with the last line received |
 
 Pass: every row as expected, or the observed behaviour written down. The start order for the basin
-follows from row 3: relay first, then the tools, and a tool restarted after any relay restart if
-it does not resume.
+follows from row 3: relay first, then the tools, and every tool restarted after any relay restart.
 
 ### A6. Endurance: the whole recording (28 min)
 

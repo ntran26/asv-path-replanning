@@ -1,37 +1,47 @@
-"""Single-algorithm test of the Paper 3 formulation: observation, reward, COLREGs.
+"""Training program of the Paper 3 formulation: observation, reward, COLREGs, curriculum.
 
-    python src/train_formulation.py --timesteps 2000000 --seed 0
-    python src/train_formulation.py --timesteps 20000 --eval-freq 10000 --smoke
+    python src/train_asv.py --algo sac --seed 0                                    # the paper runs
+    python src/train_formulation.py --config configs/baseline_v3.json --algo sac --seed 0
+    python src/train_formulation.py --timesteps 20000 --eval-freq 10000 --smoke   # launch check
 
-**PPO, one seed, until the observation and reward are frozen** (user decision,
-revision 8).  PPO rather than RecurrentPPO: the observation already carries the
-tracker's velocity estimates, so the task is close to Markov; the design keeps
-the headline architecture feedforward so recurrence cannot confound N1
-(`constants.USE_RECURRENCE`); and on-policy PPO with vectorised workers is the
-fastest route to a learning curve on a CPU.  `sb3-contrib` is not installed.
+The paper runs are started through `src/train_asv.py`, which builds this program's
+command line with the frozen settings (`results/run_bl3_3m.sh`).
 
-What a run is for, and what it is not
--------------------------------------
-It exists to find formulation defects -- a term that dominates, a class the
-agent cannot learn, an observation that carries nothing -- before the full
-budget is spent.  It is **not** a result: one seed says nothing about variance.
+Learners
+--------
+Five are implemented: PPO, RecurrentPPO, SAC, TQC and TD3.  The baseline is PPO,
+RecurrentPPO, SAC and TQC at three seeds (TD3 dropped, 2026-09-24).  All share the
+discount, the feature extractor (`ASVFeaturesExtractor`) and the 256 x 256 ReLU
+layers, so they differ in the learning algorithm only.  The deployed policy is SAC
+seed 0 on baseline-v3 (`runs/sac_formulation_seed0_bl3`, 2.5 M steps extended to 3.0 M).
+
+The frozen formulation
+----------------------
+`--config configs/baseline_v3.json` installs the baseline-v3 overlay
+(`formulation_v3.py`) in the learner and in every worker, refuses to start when the
+code no longer matches the frozen file (`baseline_config.check`), and applies the
+file's run arguments; only the learner, seed and tag come from the command line.
 
 Training distribution
 ---------------------
-04a's scenario generator (`ScenarioGenerator`), curriculum stages 1 -> 5 on a
-fraction of the budget, propulsion stage 4 throughout (stop to 2x cruise:
-Rule 8(e) slowdowns need the authority), hull randomisation at
-`VESSEL_RANDOMISATION_SCALE`, nominal pose and ego noise, the free-space
-tracker, the emergency-stop safety layer.
+The scenario generator (`ScenarioGenerator`) on the curriculum stages 1 -> 7 at fixed
+fractions of the 2.5 M-step budget (stage 7 holds past it), propulsion stage 4
+throughout (stop to 2x cruise: Rule 8(e) slowdowns need the authority), hull
+randomisation at `VESSEL_RANDOMISATION_SCALE`, pose and ego noise, the free-space
+tracker.  Baseline-v3 trains with the safety layer off and 15 % of episodes starting
+slow or at rest.
 
 Evaluation
 ----------
-A fixed development-namespace set -- the same scenarios every time, never the
-frozen suite -- at stage 5, per class, deterministic policy, nominal hull.
-Reported per class: goal, collision by kind, timeout, COLREGs penalty and
-violation frames, domain intrusion, emergency stops.
+The validation set (named the development set in the code: `development_set`, seed
+namespace `development`), never the test set: the same scenarios and seeds at every
+evaluation, deterministic policy, nominal hull.  For baseline-v3 it is the decoupled
+120 (`development_set`) plus the coupled 150 (`formulation_v3.field_development_set`).
+The kept checkpoint (`best_model.zip`) maximises goal rate - 2 x collision rate on the
+pass with the safety layer off.  Reported per class: goal, collision by kind, timeout,
+COLREGs penalty and violation frames, domain intrusion, emergency stops.
 
-Everything goes under `runs/ppo_formulation_seed{N}[_{tag}]/`, or `--runs-dir`.
+Everything goes under `runs/<algo>_formulation_seed{N}[_{tag}]/`, or `--runs-dir`.
 """
 
 from __future__ import annotations
@@ -101,8 +111,9 @@ class RetryingVecMonitor(VecMonitor):
 PROPULSION_STAGE = 4
 
 # Scenario curriculum on the fraction of the budget.  Stages 1-2 teach the
-# channel with no target; 3 introduces head-on and null; 4-5 all classes.
-STAGE_SCHEDULE = cfg.CURRICULUM_STAGE_FRACTIONS    # TODO(04-3), resolved (F75)
+# channel with no target; 3 introduces head-on and null; 4-5 all classes;
+# baseline-v3 adds stages 6-7 (coupled layouts, `formulation_v3.py`).
+STAGE_SCHEDULE = cfg.CURRICULUM_STAGE_FRACTIONS    # replaced by the overlay's (baseline-v3)
 
 PPO_HYPERPARAMS = {
     "learning_rate": 3e-4,
@@ -121,9 +132,9 @@ PPO_HYPERPARAMS = {
     "target_kl": 0.03,
 }
 
-# The off-policy arms (04a section 8: SAC is the protected core's method; TQC is the
-# distributional comparator, 04a section 8.2 rank 1).  Same discount as PPO, so the three differ in
-# the learner and nothing else.  One gradient step per transition collected
+# The off-policy learners: SAC (the deployed policy's learner) and TQC, its
+# distributional variant; TD3 is kept but not in the baseline.  Same discount as PPO,
+# so the learners differ in the learning algorithm and nothing else.  One gradient step per transition collected
 # (`gradient_steps = num_envs` per vectorised step) is SAC's usual
 # update-to-data ratio; `--gradient-steps` lowers it if throughput demands.
 SAC_HYPERPARAMS = {
@@ -142,7 +153,7 @@ TQC_HYPERPARAMS = {"top_quantiles_to_drop_per_net": 2}
 TQC_POLICY = {"n_quantiles": 25, "n_critics": 2}
 # TD3 (Fujimoto et al., 2018) on the same replay settings as SAC, with the
 # paper's target smoothing and delayed actor, and Gaussian exploration noise of
-# 0.1 on the normalised action.
+# 0.1 on the normalised action.  Dropped from the baseline (2026-09-24).
 TD3_HYPERPARAMS = {
     "learning_rate": 3e-4,
     "buffer_size": 1_000_000,
@@ -168,8 +179,8 @@ OFF_POLICY = ("td3", "sac", "tqc")
 # Replay buffers stay out of the repository (decisions, 2026-09-22): at 1 M
 # transitions each is ~0.58 GB, past GitHub's file limit.  They go next to the
 # repository -- here `PhD/asv_replay_buffers` in OneDrive; on a cluster clone,
-# beside the clone.  Only the latest per run is kept and it is deleted when the
-# run finishes: it exists only so a resume continues on the same data.  (Never
+# beside the clone.  During a run only the latest is kept, so a resume continues
+# on the same data; a finished run keeps its final one (`KEEP_FINAL_BUFFER`).  (Never
 # under AppData: the Microsoft Store Python silently redirects writes there.)
 REPO_ROOT = Path(__file__).resolve().parents[3]
 REPLAY_BUFFER_DIR = Path(os.environ.get("ASV_REPLAY_BUFFER_DIR",
@@ -177,10 +188,10 @@ REPLAY_BUFFER_DIR = Path(os.environ.get("ASV_REPLAY_BUFFER_DIR",
 REPLAY_BUFFER_MIN_FREE_GB = 3.0
 # What survives a finished off-policy run, at ~0.58 GB per file.
 # `KEEP_FINAL_BUFFER`: the buffer at the last checkpoint, so **training can be
-# continued past the budget** (A26's 2 M may be short -- the best checkpoint
-# lands at 1.8-2.0 M in five of six on-policy runs).  Without it a continuation
+# continued past the budget** (as the deployed SAC run was, from 2.5 M to 3.0 M).
+# Without it a continuation
 # starts from an empty buffer, which is a different experiment.
-# `KEEP_BEST_BUFFER`: the buffer of the best development-set model, for
+# `KEEP_BEST_BUFFER`: the buffer of the best validation-set model, for
 # fine-tuning from that state.  Off by default: it doubles the cost and the
 # final buffer is what a continuation needs.
 KEEP_FINAL_BUFFER = True
@@ -271,7 +282,7 @@ def make_env(rank: int, seed: int, stage: int, randomisation, torch_threads: int
              supervisor: bool = True, low_speed_start_frac: float = 0.0,
              r2_slowdown_test: str = None, overlay=False):
     def _init():
-        if overlay:                  # baseline-v3/v4: every worker installs the overlay too
+        if overlay:                  # baseline-v3: every worker installs the overlay too
             import importlib
             importlib.import_module("formulation_v3" if overlay is True else str(overlay)).apply(cfg)
         if torch_threads:
@@ -600,20 +611,10 @@ def _no_efficiency_mode() -> None:
 
 
 def _eval_callback(args, run_dir, resume_steps, baseline):
-    """The development-set evaluation.  baseline-v3 adds its field development
-    set (`formulation_v3.field_development_set`) and reports it apart."""
+    """The validation-set evaluation.  baseline-v3 adds its coupled part
+    (`formulation_v3.field_development_set`) and reports it apart."""
     modes = ("off", "on") if args.eval_supervisor == "both" else (args.eval_supervisor,)
     import baseline_config
-    if baseline and baseline_config.overlay_module(baseline) == "formulation_v4":
-        # baseline-v4: formulation v4.2's development sets (frozen-like 120 and field 210,
-        # near-impossible episodes replaced in place), built once.
-        import dev_set_v4
-        from finetune_field import FieldEvalCallback
-        frozen_like, field = dev_set_v4.development_sets(args.eval_per_class)
-        cb = FieldEvalCallback(run_dir, args.eval_freq, args.eval_freq, modes, args.algo,
-                               args.eval_per_class, extra=lambda: field, resume_from=resume_steps)
-        cb.scenarios[:cb.n_dev] = frozen_like
-        return cb
     if baseline and "overlay" in baseline.get("formulation", {}):
         import formulation_v3
         from finetune_field import FieldEvalCallback
@@ -678,7 +679,7 @@ def main() -> None:
                     help="comma-separated evaluation timesteps besides every --eval-freq, e.g. "
                          "2500000 where an extended run's first phase ended")
     ap.add_argument("--algo", choices=tuple(ALGORITHMS), default="ppo",
-                    help="learner: PPO, RecurrentPPO, TD3, SAC, TQC (the five baselines)")
+                    help="learner: PPO, RecurrentPPO, SAC, TQC (the baseline), or TD3")
     ap.add_argument("--gradient-steps", type=int, default=0,
                     help="TD3/SAC/TQC gradient steps per vectorised step (0 = num_envs)")
     ap.add_argument("--fixed-stage", type=int, default=0,
@@ -710,17 +711,11 @@ def main() -> None:
                              "--init-model and --r2-slowdown-test")
         overlay = baseline_config.overlay_module(baseline)
         if overlay:
-            # baseline-v3/v4: install the overlay (its stages, schedule) before the check.
+            # baseline-v3: install the overlay (its stages, schedule) before the check.
             import importlib
             ov = importlib.import_module(overlay)
             ov.apply(cfg)
             sys.modules[__name__].STAGE_SCHEDULE = cfg.CURRICULUM_STAGE_FRACTIONS
-            pool = getattr(ov, "START_POOL", None)
-            if pool and args.start_pool is None and not args.resume:
-                # baseline-v4.3: hard-state starts are part of the formulation.
-                args.start_pool = Path(__file__).resolve().parents[1] / pool["pool"]
-                args.start_share, args.start_min_stage = float(pool["share"]), int(pool["min_stage"])
-                args.start_jitter = "on" if pool.get("jitter", True) else "off"
         problems = baseline_config.check(cfg, sys.modules[__name__], baseline)
         if problems:
             raise SystemExit(f"code does not match {baseline['id']}: " + "; ".join(problems))

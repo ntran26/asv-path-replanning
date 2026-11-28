@@ -59,7 +59,7 @@ arrangements more, keep some slanted legs).** v3 is v2 with:
 * for balance: `V3_NT_ADD` no-target and `V3_OT_DENSE` dense overtaking field-style
   episodes in place of overtaking episodes with no static obstacle (175 of v2's
   238 overtaking episodes had none).
-Everything else is v2's; the development sets are untouched.  Default
+Everything else is v2's; the development sets are untouched.  Run with
 `--version 3`; results in `results/test_set/v3/<tag>/`.
 
 **Version 4 (2026-10-04, decision: near-impossible episodes leave the test set).**
@@ -73,7 +73,8 @@ target can be seen (25) and unsolvable (7) -- are each replaced by a fresh episo
 of the same cell, target behaviour or speed profile and leg type, drawn from new
 seed blocks (`V4_*`) and accepted only if it passes the same oracle test.  The
 1,000 total and the cell balance stay as designed; everything else is v3's.
-Run with `--version 4`; results in `results/test_set/v4/<tag>/`.
+The default (`--version 4`, the Paper 3 test set); results in
+`results/test_set/v4/<tag>/`.
 
     python tools/tiers/test_set.py --build                      # write the definition
     python tools/tiers/test_set.py --model runs/.../best_model.zip --tag sacs0_bl3 --safety off
@@ -754,7 +755,7 @@ def _summary(d: pd.DataFrame, group) -> pd.DataFrame:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--build", action="store_true", help="write the set definition only")
-    ap.add_argument("--version", choices=("1", "2", "3", "4"), default="3")
+    ap.add_argument("--version", choices=("1", "2", "3", "4"), default="4")
     ap.add_argument("--model", type=Path)
     ap.add_argument("--policy", help="classical comparator(s) instead of a model, comma-separated: "
                                      "los_dwa, colregs_vo, encounter_vo, reference")

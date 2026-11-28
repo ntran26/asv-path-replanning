@@ -1,0 +1,995 @@
+# Field trials: the Paper 3 bridge
+
+Code reference for the program that runs the deployed policy on the vessel:
+
+- `p3_bridge.py`, the core: no sockets, no window;
+- `udp_live_p3.py`, the live program built on it;
+- the parts of the July 2026 bridge (`udp_live_rl.py`) that it reuses;
+- the operator's stop latch (`static_dynamic_obstacles/src/emergency_stop.py`).
+
+The bridge files are in `asv-lidar/field_deployment/DYNAMIC/`.
+
+The telemetry it reads is described in `field_trials_link.md`. The policy's observation,
+environment and training are described in the `rl_policy_*.md` documents, and the E1 safety
+layer in `safety_layer.md`.
+
+## Contents
+
+1. Purpose
+2. How one decision is made
+3. Conventions at the field boundary
+4. `p3_bridge.py`
+   - 4.1 Start-up: threads, paths and the simulator's modules
+   - 4.2 Sensor frames and the live environment (`SensorFrame`, `LiveEnv`)
+   - 4.3 Precomputed stopping profiles
+   - 4.4 Scenario geometry
+   - 4.5 From telemetry to a sensor frame
+   - 4.6 The policy (`Policy`, `check_formulation`)
+   - 4.7 Command resolution (`Command`, `resolve_command`)
+   - 4.8 The safety layer in shadow or active mode (`SafetyLayer`)
+   - 4.9 The bridge and the shadow runner
+   - 4.10 Logging helpers
+5. Borrowed from the July bridge: `PoseSync` and `apply_emergency_stop`
+6. The operator stop latch: `emergency_stop.py`
+7. `udp_live_p3.py`
+   - 7.1 Imports and the July bridge's parts
+   - 7.2 Geometry from the command line
+   - 7.3 Where the shadow layer runs
+   - 7.4 Ego motion over the decision interval: `EgoWindow`
+   - 7.5 One frame, from line to logged decision: `FrameHandler`
+   - 7.6 Video and the operator panel
+   - 7.7 Options, set-up and the main loop
+8. Output files
+9. Glossary
+
+---
+
+## 1. Purpose
+
+The policy was trained in a simulator (`static_dynamic_obstacles/src/env.py`). At sea it must see
+exactly what it saw in training: a 70-value observation built from the LiDAR, the vessel's pose
+and motion, and the tracked target. Its two actions (rudder, throttle) must become the same
+commands the simulator would have issued.
+
+The bridge does this **without copying any perception code**. It uses the simulator's own
+environment class, with only the sensor models replaced by the measured data (`LiveEnv`). The
+observation is therefore computed by the identical code that built the training observations.
+The bench tools check this decision by decision (`field_bench_tools.md`).
+
+```bash
+python udp_live_p3.py --server-ip 10.201.205.110 --layout L1 --run-id T1-A-L1-r1
+python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5052 --layout L1 --run-id lab-B4 --no-send
+```
+
+## 2. How one decision is made
+
+```text
+ UDP line ─▶ FrameHandler.take ─▶ log to telemetry.log ─▶ not_decodable? ─yes─▶ kept, not decoded
+                                          │no
+                                          ▼
+                          EgoWindow.feed (pose history)
+                          PoseSync.push ─▶ BluefinStreamDecoder.feed ─▶ BluefinFrame on a LiDAR line,
+                                          │                             held until its own pose arrives
+                                          ▼ released frame
+ FrameHandler._handle:  decimate to one per 0.4 s ─▶ EgoWindow.apply (u, v, r over 0.5 s)
+                        PoseTransform (first pose anchored at the path start)
+                        frame_to_sensor ─▶ SensorFrame (simulator frame and units)
+                        operator stop latch ─▶ override S2 or None
+                        Bridge.decide:
+                            LiveEnv.begin / observe ─▶ 70-value observation (simulator perception)
+                            Policy.act ─────────────▶ action (a0 rudder, a1 throttle) in [-1, 1]
+                            [SafetyLayer, active mode only]
+                            resolve_command ────────▶ Command ─▶ "$CMD,<rudder>,<S2>" sent
+                        shadow layer (worker process) ◀── the same inputs, after the command has gone
+                        decisions.jsonl, shadow.jsonl, telemetry.log
+```
+
+Decisions follow the LiDAR lines, one every 0.5 s (`UPDATE_RATE`), the simulator's step.
+
+## 3. Conventions at the field boundary
+
+| Quantity | Decoder (`BluefinFrame`) | Simulator (`SensorFrame`) | Conversion |
+| --- | --- | --- | --- |
+| LiDAR order | 720 beams, clockwise from `lidar_index0_deg` | 720 beams, bin 0 dead ahead, clockwise, 0.5° | circular shift by `lidar_index0_deg` / 0.5 |
+| Position | pose frame (m) | map frame of the scenario (m) | `PoseTransform` (rotation, then offset) |
+| Heading | degrees clockwise from +y | the same (compass degrees) | plus the rotation |
+| Surge u | forward positive | forward positive | none |
+| Sway v | **positive to port** | **positive to starboard** | sign flipped |
+| Yaw rate r | deg/s, clockwise positive | the same | none |
+| Rudder | — | +100 % turns to starboard | the vessel's sign is −1 |
+| Propulsion | — | rpm units (cruise 6) | S2 = rpm / 24 × 100 |
+
+---
+
+## 4. `p3_bridge.py`
+
+### 4.1 Start-up: threads, paths and the simulator's modules
+
+@code field_deployment/DYNAMIC/p3_bridge.py:37-44
+
+The safety layer was evaluated with one numerical thread, so the thread-count variables of the
+maths libraries are set to 1. They must be set before `numpy` is imported, because the libraries
+read them when they load. `setdefault` keeps any value already set.
+
+@code field_deployment/DYNAMIC/p3_bridge.py:46-72
+
+- `HERE` is this file's folder; `SIM_ROOT` the simulator project (`../../static_dynamic_obstacles`);
+  `SIM_SRC` its source folder.
+- **Module shadowing.** The field folder also holds Paper 2's own `asv_lidar.py` and
+  `lidar_pooling.py`. Python imports the first module of a name it finds on its search path
+  (`sys.path`), so the simulator's source is put **first**. If one of those modules was already
+  imported from the wrong folder, the import is refused rather than mixing two versions. For this
+  reason every bridge script imports `p3_bridge` before anything else.
+
+@code field_deployment/DYNAMIC/p3_bridge.py:74-104
+
+- The simulator modules used:
+  - `asv_lidar` (the LiDAR model), `constants` (`cfg`), `corridor` (basin geometry), `curriculum`;
+  - `emergency_stop` (the latch, section 6), `observation`;
+  - the safety layer (`safety_estop`, `safety_v21`), `scenario`;
+  - `train_formulation` (the training set-up and policy loading), and the environment class.
+- `curriculum.apply_stage(tf.PROPULSION_STAGE)` sets the propulsion constants of the deployed
+  policy's final training stage: throttle range 0 to 12 rpm units about the cruise value 6. Every
+  evaluation of the policy applies the same stage.
+- `DEFAULT_MODEL` is the deployed checkpoint (SAC, seed 0). `EXPECTED_MODEL_SHA256` is its
+  fingerprint: any other file is refused (section 4.6).
+- `E1_CLASS` and `E1_OPTIONS` select the safety layer configuration E1: the V21 filter with a
+  2.5 s prediction window, triggered by the boundary and targets, without the braking fallback.
+- `COMPACT_DROP` lists bulky diagnostic fields left out of the logs by default.
+- `RUDDER_SIGN = -1`: the vessel's rudder command has the opposite sign to the simulator's.
+  `S2_LIMITS` is the vessel's propulsion range, −100 (full astern) to +100.
+
+### 4.2 Sensor frames and the live environment
+
+@code field_deployment/DYNAMIC/p3_bridge.py::SensorFrame
+
+One decision's input, already in the simulator's frame and units:
+
+- `t`: the frame time;
+- `ranges`: 720 ranges (m);
+- `pose`: (x, y, heading);
+- `ego`: (surge, sway to starboard, yaw rate);
+- `pose_stale`: no new pose line arrived for this frame, so the previous pose was reused;
+- `missed_cycles`: how many whole decision intervals were skipped since the previous frame.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::_Draw
+
+The environment decides whether a pose is "stale" by drawing a random number and comparing it
+with `pose_stale_prob`. `_Draw` is a stand-in random generator that always returns the same value
+(0.0). Combined with `pose_stale_prob` set to 1 or 0 (below), the draw then says "stale" exactly
+when the bridge knows the pose is stale.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::LiveEnv.__init__
+
+`LiveEnv` **inherits** from the simulator's `ASVLidarEnv`: it is the same class with a few methods
+replaced. The constructor turns off everything that simulates the sensors' imperfections or
+randomises the vessel:
+
+- the emergency-stop layer of training;
+- vessel randomisation and slow starts;
+- LiDAR beam dropout, detection dropout, track velocity noise and random pose staleness.
+
+The real data already carry their own imperfections. It then:
+
+- disables the pose noise;
+- **replaces the LiDAR's `scan` method** with `_supplied_scan`;
+- installs the fixed draw.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::LiveEnv._supplied_scan
+
+In simulation, `lidar.scan` casts rays against the scene. Here it takes the measured ranges
+instead:
+
+1. It checks there are 720 finite values.
+2. It passes them through the simulator's own sensor model: `apply_min_range`, the 1 m dead zone
+   (closer returns read as nothing), and `_degrade`, the aft mask where the hull blocks the view
+   (dropout being off).
+3. It pools them into sectors (`_pool`), exactly as a simulated scan is processed.
+
+The environment's perception code then reads `lidar.ranges` without knowing where the scan came
+from.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::LiveEnv._sample_ego
+
+In simulation, the measured ego motion is the true motion plus noise. Here the stored values
+already *are* the measurement, so they are returned as they are.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::LiveEnv._load_generated
+
+Loading a scenario normally creates simulated target vessels. On the water the target is real and
+seen only through the LiDAR, so the list of simulated targets is emptied.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::LiveEnv._perceive
+
+Runs before the environment's own perception step:
+
+1. **Pose and ego.** When the frame's pose is fresh, it overwrites the environment's pose and ego
+   attributes; on a stale frame the previous ones stay. The environment never treats its first
+   frame as stale, so the first frame's pose is always used.
+2. **Staleness.** `pose_stale_prob` becomes 1 for a stale frame and 0 otherwise. With the fixed
+   draw of 0.0, the environment's own staleness rule (draw < probability) gives exactly the
+   bridge's flag.
+3. **Missed frames.** For each missed decision interval, the tracker's prediction time grows by
+   one step (`UPDATE_RATE`, 0.5 s), so the tracks are extrapolated over the whole gap.
+4. The environment's own `_perceive` then runs unchanged:
+   - the gate against the map polygon;
+   - the 27 pooled sectors;
+   - the boundary rays;
+   - clustering and the tracker;
+   - encounter classification.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::LiveEnv.begin
+
+The first decision: the scenario (map, path, panels) is loaded through the environment's normal
+`reset`, given a copy of the scenario. The reset perceives the first frame and returns the first
+observation. A seeded reset installs a new random stream, so the fixed draw is put back afterwards.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::LiveEnv.observe
+
+Every later decision. It is the environment's `step`, without the physics:
+
+1. It stores the frame and the action that was **executed** since the last decision; the
+   observation includes that action.
+2. It advances the clock and step count, counting any missed intervals.
+3. It perceives, builds the observation (`_get_obs`), and records the observation's health
+   statistics, as `step` does.
+
+### 4.3 Precomputed stopping profiles
+
+The encounter classification asks, at every decision, whether slowing down would clear the target
+(`colregs.context.slowdown_clears`). That test integrates a stop of the identified vessel model
+(`stopping._profile`) from the measured surge, rounded to 1 cm/s, and caches the result. A long
+simulation fills the cache early. A bridge starts with it empty, and the measured surge jumps
+between values, so every new value cost about 0.55 s once. In the July logs, 32 of 49 decisions
+took longer than 0.5 s for this reason.
+
+The fix is a table of the function's own results for every surge from 0 to 300 cm/s, computed in
+advance and loaded at start-up.
+
+@code field_deployment/DYNAMIC/p3_bridge.py:226-245
+
+- `_stopping_sources` lists the files the profiles depend on: the stopping, ship, emergency-stop
+  and constants modules, and the identified model's files in `bluefin/`.
+- `stopping_fingerprint` is a SHA-256 hash over those files' names and contents and over the
+  relevant constants. A table built from older sources has a different fingerprint and is refused.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::_TabledProfile
+
+A callable object that replaces `stopping._profile`. It answers from the table, and passes any key
+outside the table (a surge above 3 m/s, an unknown mode) to the real function. It counts hits and
+misses.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::_native_profile
+
+@code field_deployment/DYNAMIC/p3_bridge.py::build_stopping_table
+
+Computes every entry with the real function, for both stopping modes (`latch`, the emergency stop;
+`coast`, propulsion off), and saves it with its fingerprint (`python p3_bridge.py
+--build-stopping-table`, a few minutes).
+
+@code field_deployment/DYNAMIC/p3_bridge.py::use_stopping_table
+
+Installs the table if it exists and its fingerprint matches. Before installing, it **spot-checks**
+three entries spread over the table against the real function, and refuses the table if any
+differs. The returned dictionary goes into the run's log, so each run records whether the table
+was used.
+
+@code field_deployment/DYNAMIC/p3_bridge.py:304-322
+
+A *context manager* (used as `with native_stopping(): ...`) that puts the real function back for
+the duration of a block, for the bench's simulator reference runs, and restores whatever was
+installed afterwards.
+
+### 4.4 Scenario geometry
+
+@code field_deployment/DYNAMIC/p3_bridge.py::field_scenario
+
+Builds a basin scenario from a start and a goal, the way the simulator builds one:
+
+- `corridor.build_basin` makes the channel (boundary and reference path);
+- the own ship's heading points from start to goal, with $\psi = \operatorname{atan2}(\Delta x, \Delta y)$,
+  which gives degrees clockwise from +y;
+- there are no simulated targets (`no_target`).
+
+Known panels are stored for the log and the window only: perception sees them through the real
+scan.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::layout_scenario
+
+Paper 2's basin layouts L1 to L3, the field trials' obstacle layouts.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::load_test_case
+
+A scenario from the simulator's test set v4, by its ID, with its episode seed. The cached scenario
+is checked against the set's definition file (a digest of the scenario, and the seed), so a stale
+cache cannot be used by mistake.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::geometry_record
+
+The geometry written to the run's header: the case, start and goal, the boundary polygon, the path
+and the panels.
+
+### 4.5 From telemetry to a sensor frame
+
+@code field_deployment/DYNAMIC/p3_bridge.py::PoseTransform
+
+Maps the vessel's localisation frame (SLAM's map) onto the scenario's map frame: a clockwise
+rotation by θ about the origin, then a shift:
+
+$$x_m = x\cos\theta + y\sin\theta + d_x,\qquad y_m = -x\sin\theta + y\cos\theta + d_y,\qquad \psi_m = \psi + \theta$$
+
+`anchored` builds the transform that puts one telemetry position exactly at one map position. This
+is the July rule: the first pose received is placed at the path start.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::frame_to_sensor
+
+Turns a decoded frame into a `SensorFrame`, applying the conventions of section 3:
+
+1. The scan must have 720 beams. It is rotated so that bin 0 is dead ahead.
+2. The pose goes through the transform.
+3. The sway's sign is flipped (port positive → starboard positive).
+4. `pose_point="sensor"`: if the telemetry pose belongs to the LiDAR, mounted `LIDAR_OFFSET_M`
+   ahead of the reference point, the position is moved back along the heading. The sway also loses
+   the lever-arm term: a point ahead of the turning centre moves sideways at r·L, so
+   $v_{ref} = v_{sensor} - r L$ (r in rad/s). Whether the vessel's pose is the LiDAR's or the hull's
+   was a calibration question (O-9); `origin` (default) assumes the hull reference.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::missed_cycles
+
+The number of whole decision intervals skipped: the gap divided by 0.5 s, rounded, less one. A
+normal 0.5 s gap gives 0, and a 1.0 s gap gives 1.
+
+### 4.6 The policy
+
+@code field_deployment/DYNAMIC/p3_bridge.py::sha256_file
+
+Hashes a file in 1 MB blocks, so even a large file never has to fit in memory at once.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::Policy
+
+Loads the checkpoint with every safeguard:
+
+1. PyTorch uses one thread (stable timing).
+2. The file's hash must equal the expected one: the checkpoint Paper 3 reports, nothing else.
+3. The run's `config.json` beside it is read and compared with the code's constants
+   (`check_formulation`).
+4. The model is loaded with the training code's algorithm table (SAC) on the CPU.
+5. Its observation space must have the same keys and shapes as the code's.
+6. `EpisodeActor` wraps the model the way evaluation runs it: deterministic actions, and any
+   per-episode state handled.
+
+`act` returns the two actions as a float32 array.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::check_formulation
+
+Compares the run record with the constants the bridge runs with:
+
+- the rudder limiter must be off;
+- the observation schema and its size (70) must match;
+- the propulsion stage and its parameters (delta, floor, ceiling) must match;
+- every recorded constant that the code also defines must be equal.
+
+Any difference stops the program at start-up with the list of problems. A wrong constant never
+reaches the water.
+
+### 4.7 Command resolution
+
+@code field_deployment/DYNAMIC/p3_bridge.py::Command
+
+The issued command:
+
+- the rudder in the simulator's convention (±100 %);
+- the rpm (negative under a stop);
+- the S2 value;
+- the **executed action**: the action that the next observation reports as carried out;
+- the source of the command: the policy, the layer, the layer's brake, or the operator.
+
+`message()` writes `$CMD,<vessel rudder>,<S2>` with the vessel's rudder sign, and S2 clipped to
+[−100, 100].
+
+@code field_deployment/DYNAMIC/p3_bridge.py::resolve_command
+
+This is exactly how the simulator's `step` turns an action into a command, without the physics:
+
+1. Both actions are clipped to [−1, 1].
+2. **Rudder** = 100 × a0. The rudder rate limiter must be off, as in training.
+3. **Propulsion** = cruise + delta × a1, clipped to [floor, ceiling] (or fixed at cruise when the
+   throttle is disabled).
+4. **Overrides.** The operator's latch wins when it holds. Otherwise, in active mode, a layer brake
+   commands full astern while the measured surge is above the stop speed, and zero below it. An
+   override sets S2 directly, and the rpm is derived from it.
+5. **Executed action** = the rudder and rpm actually commanded, mapped back to [−1, 1]. Under a
+   stop, the observation therefore shows the policy what really happened, as in training.
+
+### 4.8 The safety layer in shadow or active mode
+
+@code field_deployment/DYNAMIC/p3_bridge.py::SafetyDecision
+
+One decision of the layer:
+
+- the command it issues (active) or would issue (shadow), and whether that differs from the
+  policy's;
+- whether it braked, why, and its mode;
+- the decision index of a stop commitment;
+- its run time, its diagnostics and its planned trajectory.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::SafetyLayer.__init__
+
+Checks that E1's options are still those of the boundary-and-targets trigger, then creates the
+filter.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::SafetyLayer.decide
+
+1. It saves a copy of the layer's own actuator model before deciding (needed in `issued`).
+2. It runs the filter on the environment's current perception and the policy's action, and times
+   it.
+3. The brake flag is read from the environment. In **shadow** mode it is cleared at once: nothing
+   the layer decides is acted on.
+4. It packs the result and keeps counts: decisions, changes, and the first decision at which it
+   would have intervened.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::SafetyLayer.issued
+
+Tells the layer what command actually went out, as the simulator's `step` does after every
+decision.
+
+In shadow mode the layer may have proposed a different rudder than the one sent (the policy's).
+The layer models its own rudder actuator, so that model must follow the command really issued.
+The actuator state is therefore restored to its copy from before the decision, and advanced with
+the issued rudder instead.
+
+The layer's plan memory and its stop commitment stay its own. Once it would have stopped, it keeps
+believing it stopped, as it would on the water.
+
+### 4.9 The bridge and the shadow runner
+
+@code field_deployment/DYNAMIC/p3_bridge.py::Decision
+
+@code field_deployment/DYNAMIC/p3_bridge.py::Bridge
+
+`Bridge.decide` is the whole decision for one sensor frame:
+
+1. **Observation.** On the first frame the environment is started (`begin`). On every later frame,
+   the next observation is built with the previous decision's executed action (`observe`).
+2. **Policy.** The action is computed from the observation.
+3. **Active layer** (only if given): the layer may change the action or brake.
+4. **Command**, resolved as in section 4.7, with the operator's override if the latch holds.
+5. In active mode the layer is told about the issued command.
+6. The executed action is kept for the next observation. The time of each part is recorded.
+
+Shadow mode does **not** go through here. The shadow layer reads the same inputs after the command
+has gone, so its run time (up to about 1 s on hard decisions) never delays a command.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::ShadowRunner
+
+The shadow layer with its own `LiveEnv`, fed the bridge's frames and actions. Perception is
+deterministic, so the same inputs give the same environment state. The runner's observation is
+compared with the bridge's, and any difference is reported (`obs_matches_bridge`).
+
+@code field_deployment/DYNAMIC/p3_bridge.py::shadow_inline
+
+The layer's decision, then the issued command it is told about: the order of the simulator's `step`.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::shadow_worker
+
+The function run in a separate process (section 7.3):
+
+1. It installs the stopping table and builds the runner, then says `ready`.
+2. It writes a header line, then one record per decision: the layer's decision, whether the
+   observations matched, and the timings. `queue_wait` is how long the item waited in the queue;
+   `behind_frame` is how far the layer is behind the bridge.
+3. It sends a short summary of each decision back for the window. A `None` in the queue ends the
+   worker, which then reports its totals.
+
+`time.time()` is used for the times that cross processes, because it is the same clock in every
+process.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::shadow_item
+
+What the worker needs from one decision: the sensor frame, the previous executed action, the
+policy's action, the issued rudder and rpm, the observation to compare with, and the time it was
+queued.
+
+### 4.10 Logging helpers
+
+@code field_deployment/DYNAMIC/p3_bridge.py::jsonable
+
+Makes any value writable as JSON:
+
+- dictionaries, lists and dataclasses are converted recursively;
+- arrays become lists;
+- infinite and not-a-number floats become strings (JSON has no such numbers);
+- anything else becomes its text representation.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::without_keys
+
+@code field_deployment/DYNAMIC/p3_bridge.py::obs_equal
+
+@code field_deployment/DYNAMIC/p3_bridge.py::obs_record
+
+@code field_deployment/DYNAMIC/p3_bridge.py::track_record
+
+@code field_deployment/DYNAMIC/p3_bridge.py::perception_record
+
+- `without_keys` drops the bulky diagnostic keys.
+- `obs_equal` compares two observations key by key, exactly.
+- `obs_record` writes an observation as lists of floats.
+- `track_record` writes one tracked object: identifier, position, velocity, speed, course, whether
+  it is confirmed and dynamic, and its hit, miss and age counts.
+- `perception_record` writes all tracks and every encounter context. The context fields ending in
+  `_true` (ground truth, which exists only in simulation) are left out.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::safety_record
+
+@code field_deployment/DYNAMIC/p3_bridge.py::decision_record
+
+One line of `decisions.jsonl`:
+
+- the sensor input (ranges, pose, ego, staleness, missed cycles);
+- the previous executed action;
+- the full observation and the action;
+- the command (simulator values, vessel rudder, S2, source, executed action, message text);
+- the timings.
+
+The perception and safety parts are filled in by the caller.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::source_hashes
+
+@code field_deployment/DYNAMIC/p3_bridge.py::git_head
+
+@code field_deployment/DYNAMIC/p3_bridge.py::constants_record
+
+@code field_deployment/DYNAMIC/p3_bridge.py::run_header
+
+The first line of every run log. It records:
+
+- the model (path and hashes) and the safety configuration;
+- the constants that define the formulation;
+- the geometry;
+- the repository version (`git_head`) and the SHA-256 of every Python source file in the
+  simulator and the field folder.
+
+A run can therefore be traced to the exact code and model that produced it.
+
+@code field_deployment/DYNAMIC/p3_bridge.py:870-879
+
+Run as a program, the module only builds (and then checks) the stopping table.
+
+---
+
+## 5. Borrowed from the July bridge
+
+`udp_live_p3.py` reuses two pieces of `udp_live_rl.py`, the July 2026 bridge, kept as it was flown.
+
+### 5.1 Pose pairing: `PoseSync`
+
+@code field_deployment/DYNAMIC/udp_live_rl.py:140-147
+
+**Problem.** The decoder makes a frame when the LiDAR line arrives and gives it the pose it last
+saw. The vessel sends each cycle's pose line a few milliseconds before or after the LiDAR line. On
+the cycles where the pose came second (443 of 1,085 in July), the policy acted on the previous
+cycle's pose, 0.5 s old.
+
+**Rule.** A frame waits for a pose stamped within `POSE_MATCH_S` (0.1 s) of it. If none comes
+within `POSE_WAIT_S` (0.3 s) of wall time, it goes ahead with the old pose and is counted stale. A
+lost pose line therefore costs one stale frame, never a stalled controller.
+
+@code field_deployment/DYNAMIC/udp_live_rl.py::PoseSync
+
+- `_matches`: the decoder's latest pose time is within 0.1 s of the frame's time.
+- `_with_latest_pose`: a copy of the frame with the decoder's latest pose and velocity.
+  `dataclasses.replace` copies a dataclass with some fields changed.
+- `_account`: counts the release (and whether it was stale), and records how long the frame waited
+  and how old its pose is.
+- `push(line, now)` feeds one line to the decoder, then:
+  - **sync off:** every frame is released at once, and its freshness is still recorded, so both
+    modes can be compared from the logs;
+  - **a new frame:** a frame still held is discarded (`superseded`). The new frame is released at
+    once if its pose already matches, otherwise it is held;
+  - **a new pose while a frame is held:** if the pose matches, the held frame is released with it
+    (fresh);
+  - **the wait expired:** the held frame is released with the old pose (stale).
+
+### 5.2 The stop latch, per frame: `apply_emergency_stop`
+
+@code field_deployment/DYNAMIC/udp_live_rl.py::apply_emergency_stop
+
+Runs the latch (section 6) once per frame:
+
+1. A pending request (the E key) starts a stop.
+2. `update` advances the latch and returns the S2 override, or `None` when idle.
+3. When idle, the policy's S2 passes through, clipped to the forward range. Under a stop, the
+   override is clipped to the allowed range.
+
+The speed given is the **signed** surge, not the speed over ground. Moving astern must read as
+"stopped or less", or a latch reading unsigned speed would keep commanding astern while the vessel
+gathers sternway.
+
+---
+
+## 6. The operator stop latch: `emergency_stop.py`
+
+In shadow mode this is the only stop the program itself can command: the operator presses E.
+COLREGs Rule 8(e) allows a vessel to "take all way off by stopping or reversing her means of
+propulsion".
+
+The module is designed as a *latch*, a small state machine, rather than an action available to the
+policy. The policy's action space is forward-only, and reversing is a rare, explicit event with a
+single entry. The module imports nothing from the simulator, so the identical code runs in training
+and in the bridge.
+
+```text
+ IDLE ──request──▶ BRAKING  (S2 = −100 until speed ≤ stop_speed, at most max_brake_s)
+                       │
+                       ▼
+                   HOLDING  (S2 = 0; after min_hold_s with release, or after max_hold_s)
+                       │
+                       ▼
+                   IDLE     (control returns to the policy)
+```
+
+@code static_dynamic_obstacles/src/emergency_stop.py:52-57
+
+The three state names and the two S2 values used: full astern, and zero.
+
+@code static_dynamic_obstacles/src/emergency_stop.py::StopEvent
+
+A record of one stop: why, when and at what speed it was requested, when the vessel stopped and
+was released, the distance covered while braking, and whether braking gave up. `time_to_stop_s`
+is derived.
+
+@code static_dynamic_obstacles/src/emergency_stop.py::EmergencyStop
+
+- **Parameters.**
+  - `stop_speed` (0.05 m/s): what counts as stopped;
+  - `min_hold_s` (2 s): the shortest hold before release is allowed;
+  - `max_hold_s` (10 s): an unconditional release, so a target stopped dead ahead cannot pin the
+    vessel for ever;
+  - `max_brake_s` (8 s): braking gives up after this, in case reverse thrust is weaker than
+    modelled or the speed reads wrong.
+- **`request`** starts a stop only from IDLE. A request during a stop is absorbed: restarting it
+  would reset the hold timer at every step and the `max_hold_s` exit would never be reached.
+- **`update`**, once per control step:
+  1. adds the time step to the time spent in the current state;
+  2. in BRAKING, moves to HOLDING when the speed is at or below `stop_speed`, or when braking has
+     lasted `max_brake_s` (marked "gave up");
+  3. in HOLDING, returns to IDLE after `min_hold_s` if release is allowed, or after `max_hold_s`
+     regardless;
+  4. returns −100 while braking, 0 while holding, and `None` when idle.
+- `stop_speed` is not zero, because a speed estimated from 0.1 m poses never reads exactly zero.
+
+@code static_dynamic_obstacles/src/emergency_stop.py::s2_to_rpm
+
+@code static_dynamic_obstacles/src/emergency_stop.py::rpm_to_s2
+
+The linear map between S2 and the simulator's rpm units, S2 = rpm / 24 × 100, extended through
+zero: full astern (−100) is −24 rpm units. How much reverse thrust that gives is a separate,
+unmeasured property (`ship.REVERSE_THRUST_EFFICIENCY`).
+
+@code static_dynamic_obstacles/src/emergency_stop.py::stop_required
+
+The trigger used by training's safety layer, not by the operator. It fires only when an encounter
+meets all of these:
+
+- it is **engaged**;
+- the own ship **gives way**;
+- it is **in extremis** (closest approach inside the required distance, under 5 s away);
+- the **compliant turn is not admissible**;
+- **stopping actually clears** the target. A head-on target runs onto a stopped ship, so stopping
+  there would not help.
+
+It deliberately does not stop a vessel that could still turn, does not stop when being overtaken,
+and reads perceived data only, never ground truth.
+
+@code static_dynamic_obstacles/src/emergency_stop.py::danger_passed
+
+True when no engaged encounter is still in extremis and closing. A negative TCPA means the closest
+approach is already behind.
+
+---
+
+## 7. `udp_live_p3.py`
+
+### 7.1 Imports and the July bridge's parts
+
+@code field_deployment/DYNAMIC/udp_live_p3.py:40-65
+
+`p3_bridge` is imported **first**, so the simulator's modules take precedence (section 4.1). The
+rest is the standard library, numpy, simulator modules and the decoder.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::_paper2_bridge
+
+Imports the July bridge for `PoseSync` and the stop latch helper. That file imports the field
+folder's own `asv_lidar` and `lidar_pooling`, which have the same names as simulator modules. The
+function therefore:
+
+1. puts the field folder first on the path;
+2. sets aside any simulator modules of those names;
+3. imports the July bridge, which keeps its own copies bound inside it;
+4. removes the two names from the module cache and restores the simulator's.
+
+Finally it checks that both names again resolve to the simulator's source.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py:92-99
+
+- `p2` is the July bridge module.
+- `LINE_KINDS` names the decoder's line patterns, for counting.
+- `OTHER_LINES_MAX` caps how many unrecognised lines are kept per decision record. All of them are
+  in `telemetry.log` anyway.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::not_decodable
+
+Protects the decoder. It reads every bracketed line as a LiDAR scan, so an IMU record in brackets
+would raise inside it, or pass as a scan of the wrong size. This function returns a reason to
+refuse such a line:
+
+- an empty list;
+- values that are not integers;
+- a count other than 720.
+
+Every real LiDAR line logged so far (53,058 lines) has exactly 720 integers, so no real scan is
+refused.
+
+### 7.2 Geometry from the command line
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::scenario_from_args
+
+Exactly one geometry source:
+
+- `--scenario`: a named set-up (`setups.py`). A field test case prints its sheet: the encounter
+  type, the layout, where the own ship passes at cruise, and the target's start, heading and speed.
+- `--case`: a test set v4 scenario and its seed.
+- `--layout`: L1 to L3.
+- `--test-case`: the July cases, for replaying July logs.
+- `--start` and `--goal`: a basin leg.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::test_case_scenario
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::path_start
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::make_latch
+
+- `path_start` is where the environment starts the own ship on the path, which is where the first
+  pose is anchored.
+- `make_latch` builds the operator's stop latch from the options. An auto-release of 0 means
+  never.
+
+### 7.3 Where the shadow layer runs
+
+Three interchangeable *sinks* receive each decision for the shadow layer. All three have the same
+methods (`__call__`, `poll`, `close`):
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::InlineShadow
+
+In this process, on the bridge's own environment, after the command has gone (`--shadow-inline`).
+Simple, but its run time delays the next frame.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::RunnerShadow
+
+In this process, but with its own environment (`ShadowRunner`), the worker's code path. The bench
+replay uses it to check that the worker's environment reproduces the bridge's observation.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::WorkerShadow
+
+**The default.** The layer runs in a separate process (`spawn`: a fresh Python interpreter), fed
+through a queue:
+
+- the constructor starts the process and waits for `ready` (up to 180 s, while it loads);
+- each decision is just put on the queue, which takes microseconds;
+- `poll` collects the worker's summaries for the window without waiting;
+- `close` sends the end marker, waits for the worker to process every queued decision (up to
+  15 min), and returns its totals.
+
+The command path never waits for the layer.
+
+### 7.4 Ego motion over the decision interval: `EgoWindow`
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::EgoWindow
+
+**Problem.** The decoder differences each pose against the previous one. At the July stream rate
+(2 Hz) that spans the 0.5 s decision interval. A 10 Hz stream spans only 0.1 s, and with positions
+rounded to 0.1 m the position is unchanged on a quarter to over half of consecutive samples. The
+speed then jumps between zero and about 1.4 times the true speed.
+
+**Method.** Keep the last few seconds of pose lines and difference the newest against the line
+whose age is nearest `window_s` (0.5 s by default), with the decoder's own formulas (section 4.8 of
+`field_trials_link.md`). At 2 Hz that is the previous line, so the result equals the decoder's.
+
+- `feed` takes every line in arrival order. Pose lines are read in the **July layout**
+  (x = B, y = −A, heading = −C), the layout the bridge's decoder still uses. LiDAR lines only set
+  the time origin, as in the decoder.
+- `_update` walks back through the stored poses, newest first, and keeps the one whose age is
+  nearest the window. It stops once older lines can only be further away. Without any earlier
+  pose, the last velocity is kept, as the decoder does.
+- `apply` replaces a frame's velocities with the window's, but only if the frame's pose is the
+  newest pose line. Otherwise the frame is left unchanged and the mismatch is counted.
+
+The yaw rate comes from the pose heading. The separate HDG readings are not used, because their
+offset from the pose heading drifts within a run.
+
+### 7.5 One frame, from line to logged decision: `FrameHandler`
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler.__init__
+
+Shared by the live loop and the bench replay. It holds the bridge, the transform (`None` until the
+first pose under `--origin start`), the latch, the shadow sink, the ego window, the counters and
+the two log files. Its first line in `telemetry.log` is the run's configuration (`#P3CONFIG`).
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler.note_line
+
+Every received line is written to `telemetry.log` **first**, as received. A line that must not be
+decoded is kept with its reason and announced once per reason; the function returns why. Every
+other line goes to the ego window and is counted by kind. Unrecognised lines (IMU, anything new)
+are kept for the decision record.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler.take
+
+1. Logs the line, then feeds it to the pose sync. A refused line is replaced by an empty one, so
+   that a frame waiting for its pose still times out on schedule.
+2. A decoder exception is caught, counted and kept, never raised: an unexpected line type cannot
+   stop a session.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler.handle
+
+Any error while handling a frame is logged, and **zero propulsion is sent**
+(`$CMD,0.00,0.00`); the program carries on with the next frame.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler._handle:1-23
+
+1. **Decimation.** A frame less than 0.4 s after the last decision is skipped (counted). A faster
+   telemetry stream is thus reduced to the decision rate.
+2. **Ego.** The window's velocities replace the decoder's.
+3. **Anchor.** On the first frame, the transform is built that puts this pose at the path start.
+4. **Sensor frame** in the simulator's conventions, with the staleness flag and the missed
+   intervals.
+5. **Operator latch.** It is run with the time step since the last decision and the measured surge.
+   A pending E request starts a stop. A pending release is consumed once the latch leaves HOLDING.
+   State changes are printed. While the latch is active, its S2 becomes the override.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler._handle:24-35
+
+6. **Decision and command.** `Bridge.decide`, then the message is sent at once and the send time
+   taken.
+7. On the first decision, the run header is written.
+8. The decision is handed to the shadow sink, after the command has gone.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler._handle:36-64
+
+9. **The decision record**, on the frame's clock:
+   - the bridge's record plus the perception (tracks, contexts) and the active layer's decision;
+   - the raw telemetry values, including the decoder's sway with its port-positive sign;
+   - how fresh the pose was, how long the frame waited, and the span of the ego estimate;
+   - the unrecognised lines since the last decision;
+   - the latch state, whether the command was sent, and the timings. `lidar_line_to_sent` is the
+     time from the LiDAR line's arrival to the command, including the wait for the pose.
+10. A one-line `#P3` summary goes into `telemetry.log` (decision index, stamp, actions, command,
+    source, latch state), so the raw log alone shows what was sent.
+11. The estimated position is added to the window's track.
+
+### 7.6 Video and the operator panel
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::VideoRecorder
+
+Records the panel to MP4 (`--record-video`) without slowing the commands:
+
+- at most one frame per 1/fps is copied from the window (`surfarray.array3d`);
+- the colour conversion (pygame's RGB to OpenCV's BGR, with width and height swapped back) and the
+  encoding run in a writer thread;
+- the queue holds at most two seconds of frames. When it is full, the newest frame is dropped and
+  counted, instead of memory growing without bound.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::Display
+
+The operator's window (1280 × 720):
+
+- keys: Esc quits, E requests the stop, R releases it;
+- left side: the status lines;
+- right side, the map, with the scenario's fixed size scaled to fit:
+  - the boundary, the panels, the reference path and the track;
+  - the LiDAR returns, drawn from the sensor's mounting position (`tracking.sensor_origin`);
+  - each track as a circle, orange if dynamic, with a 2 s velocity vector;
+  - the own ship with its heading.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::status_lines
+
+The panel's text:
+
+- the run, its geometry, the safety mode and whether commands are sent;
+- the line, decision, backlog, stale and error counts;
+- the latest pose, ego motion, action and command (with the vessel's rudder value and its source);
+- the tracks and the encounter contexts;
+- the timings and the operator stop's state;
+- the layer's latest decision: its reason, whether it would change the command, its stop
+  commitment, and how many decisions the shadow worker is behind.
+
+### 7.7 Options, set-up and the main loop
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::build_parser
+
+The network options keep the July bridge's names and defaults. Abbreviations are off, so a July
+option that this bridge lacks fails instead of silently matching another.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::setup
+
+Everything except the socket and the window, shared with the bench replay:
+
+1. The rudder sign is applied, and the stopping table installed (or a warning printed).
+2. The run folder is created. `exist_ok=False` refuses to reuse a run ID, so no run overwrites
+   another.
+3. The scenario, the policy (with its checks) and the bridge are built, with an active layer only
+   for `--safety active`.
+4. The shadow sink is chosen.
+5. The transform is set up for `--origin map`.
+6. The configuration record (options, geometry, seed, start point, clocks, code version and
+   hashes) is written.
+7. The frame handler is built.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::finish
+
+Closes the shadow sink (waiting for its backlog) and writes `summary.json`:
+
+- the counts of lines, decisions, skips, errors and lines not decoded;
+- the pose sync's released, stale and superseded counts;
+- the shadow and active layer totals;
+- every operator stop.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::main:1-18
+
+1. Option checks: a video needs the window.
+2. Set-up, then the socket: bound to the local port, and `START` sent once (the July handshake).
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::main:19-38
+
+3. `send` sends a message, or does nothing in no-send mode.
+4. The decoder (July layout, 720 beams) and the pose sync are created, then the window and the
+   optional recorder.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::main:39-78
+
+5. **The loop.**
+   1. Window events: quit, stop request, release.
+   2. **Drain the socket:** every datagram waiting is read (the first wait is 20 ms, then none) and
+      passed through `take`. Frames released by the pose sync are collected.
+   3. **Act on every released frame, in order.** After the first decision (which loads the map) a
+      backlog can build up. It is caught up, never dropped, because the tracker and the
+      observation assume one scan per decision interval. The backlog size is counted.
+   4. The shadow summaries are collected.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::main:79-106
+
+   5. The window is redrawn, with a banner for an engaged operator stop or for 1.5 s without
+      telemetry.
+   6. Bench limits (`--max-frames`, `--idle-exit-s`) can end the loop.
+6. **Ending** (Ctrl+C, Esc or a limit): the socket is closed, the video finished, the summary
+   written and the window closed.
+
+---
+
+## 8. Output files
+
+All under `p3_runs/<run-id>/`:
+
+| File | Content |
+| --- | --- |
+| `decisions.jsonl` | a header line (model, safety configuration, constants, geometry, code hashes), then one line per decision: sensor input, observation, action, command, perception, timings, latch state |
+| `shadow.jsonl` | a header, then one line per shadow decision of the safety layer |
+| `telemetry.log` | `#P3CONFIG`, then every received line as received, with a `#P3` summary line after each decision |
+| `summary.json` | totals for the run |
+| `display.mp4` | the operator panel, with `--record-video` |
+
+`.jsonl` ("JSON lines") files hold one JSON object per line, so they can be read line by line and
+survive an interrupted run.
+
+## 9. Glossary
+
+| Term | Meaning |
+| --- | --- |
+| Decision interval | 0.5 s (`UPDATE_RATE`), the simulator's step and the policy's control period |
+| Executed action | the action that was actually carried out (after overrides), mapped back to [−1, 1]; part of the next observation |
+| Shadow mode | the safety layer decides and is logged but never acts (decision D-4) |
+| Active mode | the safety layer sits between the policy and the command |
+| E1 | the safety layer configuration evaluated for Paper 3 (`safety_v21.SafetyFilterV21EC`, 2.5 s window) |
+| Pose sync | pairing each LiDAR frame with the pose line of the same cycle |
+| Stale pose | a frame whose own pose line never arrived; the previous pose is used |
+| Stopping profile | the time and distance of a simulated stop from a given surge |
+| Latch | a state machine that, once triggered, stays in its state until its own exit conditions hold |

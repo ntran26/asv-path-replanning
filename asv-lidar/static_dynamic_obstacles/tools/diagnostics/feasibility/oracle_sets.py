@@ -66,30 +66,16 @@ def _code(built) -> str:
 
 
 def dev_items():
-    """[(key, built, seed, meta)], cached: building DV3 and the extension takes minutes."""
+    """[(key, built, seed, meta)], from the cache (results/feasibility/dev_sets.pkl).
+
+    The baseline-v4 modules that built the G1 conflicts and the 4.1 extension
+    (`gates.py`, `dev_set_v4.py`) have been removed, so the development side runs
+    from the recorded cache only."""
     if DEV_CACHE.exists():
         with open(DEV_CACHE, "rb") as fh:
             return pickle.load(fh)
-    import formulation_v3 as fv
-    import gates
-    import dev_set_v4
-    items = []
-    for i, b in enumerate(fv.field_development_set()):
-        items.append((f"field_dev:{b.case_id}", b, 960_000 + i, {"set": "field_dev"}))
-    for j, s in enumerate(gates.conflict_scenarios()):
-        items.append((f"g1_conflict:{s['case']}", s["built"], 961_000 + j, {"set": "g1_conflict"}))
-    for k, b in enumerate(tf.development_set(20)):
-        items.append((f"dev_v2:{k:03d}", b, 962_000 + k, {"set": "dev_v2"}))
-    for m, b in enumerate(dev_set_v4.extension()):
-        items.append((f"dv4x:{b.case_id}", b, 963_000 + m, {"set": "dv4x"}))
-    for key, b, seed, meta in items:
-        meta.update({"code": _code(b), "class": str(b.encounter_class),
-                     "varying": bool((b.flags or {}).get("speed_profile")),
-                     "panels": len((b.flags or {}).get("fixed_obstacles") or [])})
-    OUT.mkdir(parents=True, exist_ok=True)
-    with open(DEV_CACHE, "wb") as fh:
-        pickle.dump(items, fh)
-    return items
+    raise SystemExit(f"{DEV_CACHE} is missing: the development sets can no longer be rebuilt "
+                     "(the baseline-v4 modules were removed); the test side still runs")
 
 
 def deveval_items():

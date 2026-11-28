@@ -159,7 +159,10 @@ def load_run(folder: Path) -> FieldRun:
                 shadow_by_k[int(r["k"])] = r.get("safety")
     geo = header["geometry"]
     t_frame = np.array([float(r["t_frame"]) for r in dec])
-    wall0, mono0 = header.get("wall_utc_at_start"), header.get("monotonic_at_start")
+    # The bridge (udp_live_p3) stamps each release with time.perf_counter() and records the
+    # counter at start as "perf_counter_at_start"; the synthetic logs use "monotonic_at_start".
+    wall0 = header.get("wall_utc_at_start")
+    mono0 = header.get("perf_counter_at_start", header.get("monotonic_at_start"))
     t_unix = np.array([(float(wall0) + float(r["clock"]["t_wall_released"]) - float(mono0))
                        if (wall0 is not None and mono0 is not None and r.get("clock")) else np.nan
                        for r in dec])

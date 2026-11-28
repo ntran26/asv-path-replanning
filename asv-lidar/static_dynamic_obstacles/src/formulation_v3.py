@@ -1,7 +1,9 @@
-"""baseline-v3: baseline-v2 plus field-layout curriculum stages (prepared 2026-09-28).
+"""baseline-v3: baseline-v2 plus coupled-layout curriculum stages (prepared 2026-09-28).
 
-Prepared as a fallback (baseline-v3 kept ready in case the baseline changes), **not
-trained**.  It is an *overlay* on baseline-v2: the reward, observation, vessel
+**The deployed formulation**: the deployed policy (SAC seed 0,
+`runs/sac_formulation_seed0_bl3`, 2.5 M steps extended to 3.0 M) and the baseline
+seeds of every learner trained on it (`configs/baseline_v3.json`).  It is an
+*overlay* on baseline-v2: the reward, observation, vessel
 model, learners and stages 1-4 are v2's unchanged; what changes is what training
 sees after stage 4, and the development set that selects the checkpoint.
 `constants.py` is not touched, so baseline-v2's digest -- and every v2 run and
@@ -41,8 +43,8 @@ solvable.)
 **Budget.** 2.5 M steps (v2: 2 M), so stages 1-5 keep v2's absolute step
 counts and the two new stages get 0.5 M each.
 
-**Development set** (checkpoint selection): v2's 120 episodes, plus a v3 field
-development set -- 20 no-target field layouts and 26 per encounter (HO, CRP,
+**Validation set** (checkpoint selection; `development` in the code): v2's 120
+episodes, plus a v3 field development set -- 20 no-target field layouts and 26 per encounter (HO, CRP,
 CRS, OT, BO: 20 constant-velocity + 6 varying-speed), 150 episodes, drawn like
 stage 7 from their own seed block (360,000+), every one space-time solvable;
 3 in 10 of each block are near-deployment layouts (45 in all), from seeds
