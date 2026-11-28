@@ -1,4 +1,4 @@
-"""Reader for the February 2026 radio-control logs (`field_deployment/data/test_1.log` .. `test_4.log`).
+"""Reader for the February 2026 radio-control logs (`field_deployment/STATIC/data/test_1.log` .. `test_4.log`).
 
 Line kinds, as recorded by the vessel's telemetry stream (vessel time stamps, not arrival times):
 
@@ -36,7 +36,7 @@ from scipy.signal import savgol_filter
 HERE = os.path.dirname(os.path.abspath(__file__))
 BLUEFIN = os.path.dirname(HERE)
 REPO = os.path.abspath(os.path.join(BLUEFIN, "..", ".."))
-DATA_DIR = os.path.join(REPO, "field_deployment", "data")
+DATA_DIR = os.path.join(REPO, "field_deployment", "STATIC", "data")
 if BLUEFIN not in sys.path:
     sys.path.insert(0, BLUEFIN)
 

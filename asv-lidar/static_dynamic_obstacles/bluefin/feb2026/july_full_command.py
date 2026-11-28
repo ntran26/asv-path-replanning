@@ -22,7 +22,7 @@ sys.path.insert(0, BLUEFIN)
 from build_dataset import classify, load_all  # noqa: E402
 from simulate import _smooth_derivative  # noqa: E402
 
-DATA_DIR = os.path.abspath(os.path.join(BLUEFIN, "..", "..", "field_deployment"))
+DATA_DIR = os.path.abspath(os.path.join(BLUEFIN, "..", "..", "field_deployment", "STATIC"))
 
 
 def main():

@@ -1,0 +1,23 @@
+/home/nam/.local/lib/python3.12/site-packages/matplotlib/projections/__init__.py:63: UserWarning: Unable to import Axes3D. This may be due to multiple versions of Matplotlib being installed (e.g. as a system package and as a pip package). As a result, the 3D projection is not available.
+  warnings.warn("Unable to import Axes3D. This may be due to multiple versions of "
+/home/nam/.local/lib/python3.12/site-packages/stable_baselines3/common/save_util.py:167: UserWarning: Could not deserialize object lr_schedule. Consider using `custom_objects` argument to replace this object.
+Exception: code() argument 13 must be str, not int
+  warnings.warn(
+/home/nam/.local/lib/python3.12/site-packages/matplotlib/projections/__init__.py:63: UserWarning: Unable to import Axes3D. This may be due to multiple versions of Matplotlib being installed (e.g. as a system package and as a pip package). As a result, the 3D projection is not available.
+  warnings.warn("Unable to import Axes3D. This may be due to multiple versions of "
+[FAKE VESSEL] Listening on {}:{} 0.0.0.0 15050
+[FAKE VESSEL] Waiting for START...
+[FAKE VESSEL] Got START from {}, streaming will start ('127.0.0.1', 15000)
+[FAKE VESSEL] End of log reached. Exiting.
+[P3] run july-2026-07-03-3: test_run case 3, safety=shadow, send=no
+[UDP] START sent to 127.0.0.1:15050; listening on 0.0.0.0:15000
+Max velocity: 0.283 m/s
+Max velocity: 0.599 m/s
+Max velocity: 0.826 m/s
+Max velocity: 1.020 m/s
+Max velocity: 1.023 m/s
+Max velocity: 1.198 m/s
+Max velocity: 1.265 m/s
+Max velocity: 1.340 m/s
+Max velocity: 1.442 m/s
+[P3] 41 decisions logged to /home/nam/asv-path-replanning/asv-lidar/field_deployment/DYNAMIC/p3_bench/shadow_replay/folder_split_check/udp/july-2026-07-03-3; shadow: {'type': 'done', 'decisions': 41, 'changes': 0, 'first_change': None, 'committed': None, 'obs_mismatches': 0}

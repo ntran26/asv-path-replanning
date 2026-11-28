@@ -65,7 +65,7 @@ from simulate import (make_batch, objective_multi, residuals, rms,  # noqa: E402
                       simulate, _smooth_derivative)
 import ship_model_v3 as v3  # noqa: E402
 
-DATA_DIR = BLUEFIN.parent.parent / "field_deployment"
+DATA_DIR = BLUEFIN.parent.parent / "field_deployment" / "STATIC"
 OUT = HERE / ("out" if os.environ.get("REFIT_VARIANT", "a") == "a" else "out_b")
 
 AGAINST_MIN_STEP_M = 0.15

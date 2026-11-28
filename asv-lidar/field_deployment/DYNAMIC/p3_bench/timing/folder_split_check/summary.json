@@ -1,0 +1,128 @@
+{
+ "tag": "folder_split_check",
+ "episodes": 2,
+ "decisions": 107,
+ "stopping_table": {
+  "installed": true,
+  "path": "/home/nam/asv-path-replanning/asv-lidar/field_deployment/DYNAMIC/p3_stopping_profiles.pkl",
+  "entries": 602,
+  "max_cmps": 300
+ },
+ "machine": {
+  "platform": "Linux-6.17.0-23-generic-x86_64-with-glibc2.39",
+  "processor": "x86_64",
+  "logical_cpus": 8,
+  "python": "3.12.3",
+  "threads": {
+   "OMP_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1"
+  }
+ },
+ "timing": [
+  {
+   "component": "observation",
+   "n": 107,
+   "p50_ms": 11.222207001992501,
+   "p95_ms": 14.791942901501896,
+   "p99_ms": 16.322475076885894,
+   "max_ms": 20.23792300315108,
+   "mean_ms": 11.48389688832794,
+   "share_over_500ms": 0.0
+  },
+  {
+   "component": "policy",
+   "n": 107,
+   "p50_ms": 1.0996790078934282,
+   "p95_ms": 1.479662497877143,
+   "p99_ms": 1.6509235024568625,
+   "max_ms": 1.6699089901521802,
+   "mean_ms": 1.1465378409190643,
+   "share_over_500ms": 0.0
+  },
+  {
+   "component": "command",
+   "n": 107,
+   "p50_ms": 0.060000005760230124,
+   "p95_ms": 0.08664909546496347,
+   "p99_ms": 0.09637554758228362,
+   "max_ms": 0.09654599125497043,
+   "mean_ms": 0.06481560823511959,
+   "share_over_500ms": 0.0
+  },
+  {
+   "component": "command_path",
+   "n": 107,
+   "p50_ms": 12.45703200402204,
+   "p95_ms": 16.08760430535767,
+   "p99_ms": 17.496868792804886,
+   "max_ms": 21.957873992505483,
+   "mean_ms": 12.695250337482126,
+   "share_over_500ms": 0.0
+  },
+  {
+   "component": "layer",
+   "n": 107,
+   "p50_ms": 55.878968007164076,
+   "p95_ms": 221.848619703087,
+   "p99_ms": 790.9928378419128,
+   "max_ms": 825.6998269935139,
+   "mean_ms": 74.2010611871575,
+   "share_over_500ms": 0.018691588785046728
+  },
+  {
+   "component": "layer_in_loop",
+   "n": 107,
+   "p50_ms": 68.43008102441672,
+   "p95_ms": 231.90673630160742,
+   "p99_ms": 800.9877772734027,
+   "max_ms": 838.3743549929932,
+   "mean_ms": 86.89631152463964,
+   "share_over_500ms": 0.018691588785046728
+  },
+  {
+   "component": "worker_lag",
+   "n": 107,
+   "p50_ms": 67.32535400078632,
+   "p95_ms": 230.80812140688064,
+   "p99_ms": 815.2483875266618,
+   "max_ms": 1158.053913997719,
+   "mean_ms": 88.83670260806059,
+   "share_over_500ms": 0.018691588785046728
+  },
+  {
+   "component": "first_decision_observation",
+   "n": 2,
+   "p50_ms": 6.17379549657926,
+   "p95_ms": 6.3695639473735355,
+   "p99_ms": 6.386965587444138,
+   "max_ms": 6.391315997461788,
+   "mean_ms": 6.17379549657926,
+   "share_over_500ms": 0.0
+  },
+  {
+   "component": "first_decision_layer",
+   "n": 2,
+   "p50_ms": 46.423834006418474,
+   "p95_ms": 46.93287130794488,
+   "p99_ms": 46.97811906808056,
+   "max_ms": 46.98943100811448,
+   "mean_ms": 46.423834006418474,
+   "share_over_500ms": 0.0
+  },
+  {
+   "component": "layer_with_context",
+   "n": 41,
+   "p50_ms": 52.06920800264925,
+   "p95_ms": 82.63083201018162,
+   "p99_ms": 84.55083539884072,
+   "max_ms": 85.29881499998737,
+   "mean_ms": 50.152130317789066,
+   "share_over_500ms": 0.0
+  }
+ ],
+ "cases": [
+  "FS-HO-FIX-001",
+  "FS-NT-001"
+ ],
+ "git_head": "342666109ae15bb40a687beb8f61b653885e2704"
+}
