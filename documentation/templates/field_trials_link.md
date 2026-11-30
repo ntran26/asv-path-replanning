@@ -101,8 +101,8 @@ The three numbers of a pose line, A, B and C, are read in one of two ways:
 
 | Layout | x | y | heading (clockwise from +y) | Used by |
 | --- | --- | --- | --- | --- |
-| `july` | B | −A | −C | the February and July 2026 logs; the bridge's decoder (until its switch) |
-| `nov2026` | −B | A | −C | the vessel's output since November 2026; the logger, manoeuvre sender and window by default |
+| `july` | B | −A | −C | the February and July 2026 logs; `log_parser`'s default; the bridge with `--pose-map july` |
+| `nov2026` | −B | A | −C | the vessel's output since November 2026; the logger, manoeuvre sender, window and Paper 3 bridge by default |
 
 With the November output, A is the map x, B the map y and C the map yaw (counter-clockwise). The
 `nov2026` reading therefore puts the field +y along the map +x axis, the field +x along the map
@@ -462,8 +462,9 @@ The result is in degrees, counter-clockwise from the map +x axis.
 - `layout="vessel"` writes the position and yaw as they are: A = x, B = y, C = yaw. This is what
   the vessel itself writes since November 2026.
 - `layout="july"` negates x and y, giving −A, −B, C. A reader in the July layout then decodes
-  x = B′ = −B and y = −A′ = A, the same position as a `nov2026` reader of the vessel layout. The
-  bridge's decoder, still in the July layout, can therefore read relay lines correctly.
+  x = B′ = −B and y = −A′ = A, the same position as a `nov2026` reader of the vessel layout. A
+  reader in the July layout (the July bridge, or the Paper 3 bridge with `--pose-map july`) can
+  therefore read relay lines correctly; the Paper 3 bridge's default needs the vessel layout.
 - The format `%+05.1f` (for one decimal) prints a sign, at least five characters and one decimal
   place, as in `-000.0`. `--pose-decimals 3` gives millimetres, which removes the vessel's 0.1 m
   rounding (`ego_estimate_check.py` measured the effect).

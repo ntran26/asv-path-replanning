@@ -152,8 +152,10 @@ several can, each on its own `--local-port`.
     frame of the D0 plan.
   - The `--fence` box of `udp_manoeuvre.py` is written in the frame of the chosen layout; heading
     changes and speeds are the same under both.
-  - The Paper 3 bridge (`udp_live_p3.py`, through `log_parser`) still reads the July layout, so
-    it must be changed before it runs on the vessel.
+  - The Paper 3 bridge (`udp_live_p3.py`) reads `nov2026` by default since 2026-11-30
+    (`--pose-map`, in both its decoder and its ego-motion window); `--pose-map july` replays the
+    July and February logs. On the D0-4 log the bridge's surge is positive in 90 % of moving
+    decisions with `nov2026` (course and heading within 18°, median) and in 10 % with `july`.
 - Network: the July set-up (P-11). The Ubuntu laptop's firewall (ufw) is disabled and stays so;
   UDP 5000, 5001 and 5050 are free on it (checked 2026-11-25).
 
@@ -185,8 +187,9 @@ logger, the manoeuvre sender and the bridge run unchanged apart from
   0.4 s after the last decision's, so the relay passes one scan per 0.5 s on average, never two
   closer than 0.425 s: from scans 0.098 s apart, intervals of 0.49 or 0.59 s.
 - **Pose layout.** `--pose-layout vessel` (default) writes the vessel's layout (`nov2026`).
-  `--pose-layout july` writes -A, -B, C, which the bridge's decoder (still in the July layout)
-  reads as the same position and heading that `nov2026` gives; this is for the bridge only.
+  `--pose-layout july` writes -A, -B, C, which a reader in the July layout (the July bridge, or
+  `udp_live_p3.py --pose-map july`) reads as the same position and heading that `nov2026` gives.
+  The Paper 3 bridge does not need it since 2026-11-30: give the bridge the default layout.
 - **Commands** from the tools go to the vessel only with `--vessel IP:5050`, from a separate
   socket; without it they are counted and dropped. Whether `amsl_skipper` accepts `$CMD` from a
   sender that never sent START is not known yet (a question for the operator).
@@ -228,10 +231,11 @@ cd ~/asv-path-replanning/asv-lidar/field_deployment/DYNAMIC
 python udp_raw_logger.py --server-ip 127.0.0.1 --server-port 5051 --out $(date +%F)/R-01.log --duration-s 120
 ```
 
-For the bridge, the relay runs with `--pose-layout july` until the bridge reads `nov2026`:
+For the bridge, the relay runs in its default layout, which the bridge reads by default
+(`--pose-map nov2026`, since 2026-11-30):
 
 ```bash
-python3 ros2_relay.py --vessel $IP:5050 --pose-layout july --log $(date +%F)/relay-02.log
+python3 ros2_relay.py --vessel $IP:5050 --log $(date +%F)/relay-02.log
 python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5051 --layout L1 --run-id relay-link-01 --no-send
 ```
 
@@ -660,6 +664,8 @@ python udp_live_p3.py --server-ip 10.201.205.110 --scenario easy_1 --run-id T1-e
   - `--ego-window-s` (default 0.5 s, the decision interval): surge, sway and yaw rate from pose
     lines that far apart;
   - `--min-decision-interval` (0.4 s);
+  - `--pose-map nov2026|july` (default `nov2026`, the vessel's and the relay's layout since
+    November 2026; `july` for the July and February logs, section 2);
   - `--lidar-raw-beams` (720), `--lidar-index0-deg` (0);
   - `--rudder-sign` (-1);
   - `--model-path` (default: the deployed policy).

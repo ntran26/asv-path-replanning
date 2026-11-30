@@ -29,8 +29,9 @@ Line stamps are this laptop's clock when the message arrives (--stamp receive, a
 stamps its own arrival times) or the message's own stamp (--stamp header).
 
 Pose layout.  --pose-layout vessel (default) writes A, B, C as the vessel does since November 2026
-(read with --pose-map nov2026).  --pose-layout july writes -A, -B, C, which a reader in the July
-layout (the bridge's decoder before its switch) decodes to the same position and heading.
+(read with --pose-map nov2026, the Paper 3 bridge's default).  --pose-layout july writes -A, -B, C,
+which a reader in the July layout (the July bridge, or udp_live_p3.py --pose-map july) decodes to the
+same position and heading.
 
 Commands.  A `$CMD` datagram from a tool goes on to --vessel IP:PORT (the vessel's command port) if
 given; otherwise it is counted and dropped.  The relay itself never sends a command.

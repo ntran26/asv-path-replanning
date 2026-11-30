@@ -55,6 +55,7 @@ OUT_ROOT = os.path.join(pb.HERE, "p3_bench", "shadow_replay")
 TS_RE = re.compile(r"^\[(\d{2}):(\d{2}):(\d{2})\.(\d{6})\]")
 DEFAULT_UDP_LOGS = ("2026-07-03/1.log", "2026-07-03/2.log", "2026-07-03/3.log")
 FALLBACK_TEST_CASE: Optional[int] = None    # --test-case, for logs without a #CONFIG line
+POSE_MAP = "july"                            # --pose-map: the layout of the replayed logs
 
 
 def line_time(line: str) -> Optional[float]:
@@ -86,7 +87,7 @@ def run_id_for(path: str) -> str:
 def args_for(path: str, out_dir: str, extra: List[str] = ()) -> argparse.Namespace:
     return bridge_cli.build_parser().parse_args(
         ["--test-case", str(log_test_case(path)), "--run-id", run_id_for(path), "--out-dir", out_dir,
-         "--safety", "shadow", "--no-send", "--headless", *extra])
+         "--pose-map", POSE_MAP, "--safety", "shadow", "--no-send", "--headless", *extra])
 
 
 # ---------------------------------------------------------------------------
@@ -95,7 +96,7 @@ def args_for(path: str, out_dir: str, extra: List[str] = ()) -> argparse.Namespa
 def replay_inproc(path: str, out_dir: str) -> Dict:
     args = args_for(path, out_dir)
     handler, run_dir, geometry = bridge_cli.setup(args, shadow_kind="runner")
-    decoder = BluefinStreamDecoder(lidar_out_beams=cfg.LIDAR_BEAMS)
+    decoder = BluefinStreamDecoder(lidar_out_beams=cfg.LIDAR_BEAMS, pose_map=args.pose_map)
     sync = bridge_cli.PoseSync(decoder, enabled=True, wait_s=args.pose_wait_s)
     stats = {"lines": 0, "backlog_frames": 0, "backlog_max": 0}
     t0 = None
@@ -173,6 +174,7 @@ def replay_udp(path: str, out_dir: str, *, port: int, local_port: int, idle_exit
         started = time.monotonic()
         bridge = subprocess.run([sys.executable, "udp_live_p3.py", "--test-case", str(log_test_case(path)),
                                  "--run-id", run_id_for(path), "--out-dir", out_dir, "--server-port", str(port),
+                                 "--pose-map", POSE_MAP,
                                  "--local-port", str(local_port),
                                  "--safety", "shadow", "--no-send", "--headless", "--idle-exit-s", str(idle_exit_s)],
                                 cwd=pb.HERE, stdout=console, stderr=subprocess.STDOUT)
@@ -285,9 +287,13 @@ def main() -> int:
     ap.add_argument("--idle-exit-s", type=float, default=5.0)
     ap.add_argument("--test-case", type=int, default=None,
                     help="geometry for logs without a #CONFIG line (the July bridge's test_run case)")
+    ap.add_argument("--pose-map", choices=("july", "nov2026"), default="july",
+                    help="pose layout of the logs: july for the July and February 2026 logs (the default "
+                         "here), nov2026 for the vessel's logs since November 2026")
     args = ap.parse_args()
-    global FALLBACK_TEST_CASE
+    global FALLBACK_TEST_CASE, POSE_MAP
     FALLBACK_TEST_CASE = args.test_case
+    POSE_MAP = args.pose_map
     out = os.path.join(OUT_ROOT, args.tag)
     os.makedirs(out, exist_ok=False)
     summary = {"tag": args.tag, "inproc": [], "udp": [], "git_head": pb.git_head()}

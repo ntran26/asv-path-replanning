@@ -166,7 +166,8 @@ python3 ros2_relay.py --bag ~/rosbag2_2026_11_26-11_08_31 --log bag.log --lidar-
 Every line tool then works on it: `udp_raw_logger.py --check`, `log_replay_view.py`,
 `ros2_relay_check.py`, `ego_estimate_check.py`. Options: `--pose-decimals 4` for full-precision
 poses (the vessel writes 0.1 m), `--stamp header` for the messages' own times instead of the
-recorder's, `--pose-layout july` for the bridge's decoder.
+recorder's, `--pose-layout july` for a reader in the July layout (the July bridge, or
+`udp_live_p3.py --pose-map july`).
 
 ### 4.3 Read it in Python (any field of any topic)
 

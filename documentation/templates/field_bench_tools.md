@@ -241,15 +241,16 @@ python p3_shadow_replay.py --logs "data/test_*.log" --udp-logs data/test_3.log -
 
 ### 2.2 Helpers
 
-@code field_deployment/DYNAMIC/p3_shadow_replay.py:32-89
+@code field_deployment/DYNAMIC/p3_shadow_replay.py:32-91
 
 - `udp_live_p3` is imported first, which imports `p3_bridge` first in turn.
 - `line_time` reads a stamp as `fake_vessel_replay` does; unstamped lines are not sent.
 - `log_test_case` takes the July case number from the log's `#CONFIG` line (written by the July
   bridge), or from `--test-case` for logs without one.
 - `run_id_for` names a run after its log, for example `july-2026-07-03-1`.
-- `args_for` builds the live bridge's options for a replay: the case, the run, shadow mode,
-  no-send, headless.
+- `args_for` builds the live bridge's options for a replay: the case, the run, the logs' pose
+  layout (`--pose-map`, `july` by default here, for the July and February logs; `nov2026` for the
+  vessel's logs since November 2026), shadow mode, no-send, headless.
 
 ### 2.3 Part A
 

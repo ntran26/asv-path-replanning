@@ -63,7 +63,7 @@ python udp_manoeuvre.py --server-ip 127.0.0.1 --server-port 15051 --local-port 1
 Tab 1 prints `$CMD,0.00,0.00`, `$CMD,-25.00,0.00`, `$CMD,25.00,0.00`; the relay's report shows
 `commands forwarded` rising, `dropped 0` (checked on this laptop on 2026-11-30: 55 forwarded, 0
 dropped). Then C3 (`pkill -9 -f udp_manoeuvre.py` during a `hold`: tab 1 stops printing, no zero
-arrives) and C6 with the bridge on a second relay (`--listen-port 15052 --pose-layout july
+arrives) and C6 with the bridge on a second relay (`--listen-port 15052
 --vessel 127.0.0.1:15050`; `udp_live_p3.py --server-ip 127.0.0.1 --server-port 15052 --local-port
 15002 --layout L1 --run-id rehearsal-C6`): tab 1 shows the policy's commands about twice a second,
 and three `$CMD,0.00,0.00` after Ctrl+C, then nothing. `nc` keeps only the first sender's address, so tab 1 is restarted before
@@ -134,7 +134,7 @@ export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
 | Port | Program |
 | --- | --- |
 | 5051 | relay for the logger and the sender (vessel layout) |
-| 5052 | relay for the bridge (July layout) |
+| 5052 | relay for the bridge |
 | 5001, 5002, 5003 | logger, bridge, sender on the relays |
 | 5000 | any tool on the direct link to `IP_CMD` (one at a time) |
 | 5050 | the vessel's command port at `IP_CMD` |
@@ -239,10 +239,11 @@ walls; the logger's end table has no `decoder error`.
 
 ### 5.2 Relay to the bridge, no-send (5 min) = B4
 
-Tab 1 stays. Tab 3, a second relay in the July layout:
+Tab 1 stays. Tab 3, a second relay for the bridge (the vessel's layout, which the bridge reads by
+default since 2026-11-30):
 
 ```bash
-python3 ros2_relay.py --listen-port 5052 --pose-layout july --log lab_2026-12-01/R2-relay.log
+python3 ros2_relay.py --listen-port 5052 --log lab_2026-12-01/R2-relay.log
 ```
 
 Tab 4:
@@ -329,7 +330,8 @@ python udp_manoeuvre.py --server-ip 127.0.0.1 --server-port 5051 --local-port 50
 Pass: as C1; the relay's 10 s report shows `cmd_forwarded` rising and `cmd_dropped` 0. This answers
 Q5. If the relay forwards and the rudder does not move, the vessel takes `$CMD` only from the
 address that sent START: commands then stay on the direct link (as in July), with the relay for
-data only. Note it; the bridge option to send commands to a separate address is then a follow-up.
+data only. Note it; the bridge option to send commands to a separate address is then a follow-up,
+and C6 runs on the direct link (see C6).
 
 ### C3. What happens when commands stop (5 min)
 
@@ -371,17 +373,28 @@ python udp_manoeuvre.py --server-ip $IP_CMD --rudder-sign $SIGN --out lab_2026-1
 ### C6. The bridge sending (10 min; optional, propulsion isolated)
 
 The policy commands rudder and propulsion (S2 up to 50 %), so this runs only with propulsion
-isolated (Q9). Tab 1, the July-layout relay with command forwarding (or, if C2 failed, skip the
-relay and use the direct link: `--server-ip $IP_CMD` and no `--server-port`):
+isolated (Q9). The bridge reads poses in the November layout (x = −B, y = A, heading = −C) by
+default since 2026-11-30 (`--pose-map nov2026`), the layout of both the relay and the vessel's own
+stream, so it can take either. Never combine it with a relay in `--pose-layout july`: the vessel
+would reach it mirrored, seen moving stern first.
+
+Tab 1, the relay with command forwarding:
 
 ```bash
-python3 ros2_relay.py --listen-port 5052 --pose-layout july --vessel $IP_CMD:5050 --log lab_2026-12-01/C6-relay.log
+python3 ros2_relay.py --listen-port 5052 --vessel $IP_CMD:5050 --log lab_2026-12-01/C6-relay.log
 ```
 
 Tab 2, the bridge without `--no-send`, for 60 s:
 
 ```bash
 python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5002 --layout L1 --run-id lab-C6 --rudder-sign $SIGN
+```
+
+If C2 failed (the vessel takes `$CMD` only from the address that sent START), skip tab 1 and run
+the bridge on the direct link instead, with port 5000 free:
+
+```bash
+python udp_live_p3.py --server-ip $IP_CMD --layout L1 --run-id lab-C6 --rudder-sign $SIGN
 ```
 
 Then Ctrl+C: the bridge prints `[UDP] exit: $CMD,0.00,0.00 sent 3 times` and the rudder returns

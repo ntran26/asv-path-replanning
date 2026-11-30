@@ -56,7 +56,8 @@ Reference numbers come from the bench test of 2026-11-28 (FIELD_SCRIPTS_GUIDE.md
 
 ## Part A: the recording, this laptop only
 
-Ports: relays on 15051 (vessel layout) and 15052 (July layout, for the bridge); logger on 15000,
+Ports: relays on 15051 (for the logger) and 15052 (for the bridge), both in the vessel's layout,
+which the bridge reads by default since 2026-11-30; logger on 15000,
 bridge on 15001. The bag is `~/rosbag2_2026_11_26-11_08_31`.
 
 ### A1. Self-tests
@@ -133,7 +134,7 @@ python3 ros2_relay.py --listen-port 15051 --log lab_$(date +%F)/A4-relay-logger.
 ```
 
 ```bash
-python3 ros2_relay.py --listen-port 15052 --pose-layout july --log lab_$(date +%F)/A4-relay-bridge.log
+python3 ros2_relay.py --listen-port 15052 --log lab_$(date +%F)/A4-relay-bridge.log
 ```
 
 ```bash
@@ -269,7 +270,7 @@ drop rate from the relay's reports); the UDP log shows its usual 2 Hz.
 ### B4. Bridge on the relay, no-send (5 min)
 
 ```bash
-python3 ros2_relay.py --listen-port 5052 --pose-layout july --log lab_$(date +%F)/B4-relay.log
+python3 ros2_relay.py --listen-port 5052 --log lab_$(date +%F)/B4-relay.log
 ```
 
 ```bash
@@ -292,9 +293,10 @@ resume by themselves (time to resume written down), or the restart needed is not
 - Commands through the relay (`--vessel`): whether the vessel accepts `$CMD` from a sender that
   never sent START is a question for the operator, tested at the basin with the vessel in the
   water and the operator's stop at hand.
-- The bridge's switch to full-precision poses, gyro yaw rate and the November pose layout (bridge
-  item B-3): once that lands, A4 and B4 are repeated with the relay's `--pose-decimals 3` and
-  without `--pose-layout july`.
+- The bridge's switch to full-precision poses and the gyro yaw rate (bridge item B-3): once that
+  lands, A4 and B4 are repeated with the relay's `--pose-decimals 3`. The November pose layout is
+  done (2026-11-30: `udp_live_p3.py --pose-map nov2026`, the default), so the bridge's relay no
+  longer needs `--pose-layout july`.
 
 ## Results
 

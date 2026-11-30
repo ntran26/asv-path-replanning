@@ -102,8 +102,8 @@ The three numbers of a pose line, A, B and C, are read in one of two ways:
 
 | Layout | x | y | heading (clockwise from +y) | Used by |
 | --- | --- | --- | --- | --- |
-| `july` | B | −A | −C | the February and July 2026 logs; the bridge's decoder (until its switch) |
-| `nov2026` | −B | A | −C | the vessel's output since November 2026; the logger, manoeuvre sender and window by default |
+| `july` | B | −A | −C | the February and July 2026 logs; `log_parser`'s default; the bridge with `--pose-map july` |
+| `nov2026` | −B | A | −C | the vessel's output since November 2026; the logger, manoeuvre sender, window and Paper 3 bridge by default |
 
 With the November output, A is the map x, B the map y and C the map yaw (counter-clockwise). The
 `nov2026` reading therefore puts the field +y along the map +x axis, the field +x along the map
@@ -1031,6 +1031,7 @@ are reproduced character for character.
 <sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 52-64</sub>
 
 ```python
+
 import argparse
 import datetime
 import math
@@ -1043,7 +1044,6 @@ import numpy as np
 
 LISTEN_PORT = 5051
 LIDAR_MIN_M = 1.0              # the vessel writes 0 for returns of this or less (RAW_LOG, 2026-11-26)
-IMU_COUNTER_MOD = 1_000_000_000
 ```
 
 - The standard library covers the network (`socket`), times and dates, and the command line.
@@ -1057,7 +1057,7 @@ IMU_COUNTER_MOD = 1_000_000_000
 
 ### 6.3 Line formatting functions
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 68-70</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 69-71</sub>
 
 ```python
 def stamp_text(t: float) -> str:
@@ -1068,7 +1068,7 @@ def stamp_text(t: float) -> str:
 Formats a Unix time (seconds since 1970) as `[HH:MM:SS.ffffff]` in the laptop's local time zone,
 which is how the vessel stamps its own log.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 73-74</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 74-75</sub>
 
 ```python
 def yaw_deg(qx: float, qy: float, qz: float, qw: float) -> float:
@@ -1082,7 +1082,7 @@ $$\text{yaw} = \operatorname{atan2}\bigl(2(wz + xy),\; 1 - 2(y^2 + z^2)\bigr)$$
 
 The result is in degrees, counter-clockwise from the map +x axis.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 77-82</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 78-83</sub>
 
 ```python
 def pose_line(t: float, x: float, y: float, yaw: float, layout: str = "vessel", decimals: int = 1) -> str:
@@ -1096,13 +1096,14 @@ def pose_line(t: float, x: float, y: float, yaw: float, layout: str = "vessel", 
 - `layout="vessel"` writes the position and yaw as they are: A = x, B = y, C = yaw. This is what
   the vessel itself writes since November 2026.
 - `layout="july"` negates x and y, giving −A, −B, C. A reader in the July layout then decodes
-  x = B′ = −B and y = −A′ = A, the same position as a `nov2026` reader of the vessel layout. The
-  bridge's decoder, still in the July layout, can therefore read relay lines correctly.
+  x = B′ = −B and y = −A′ = A, the same position as a `nov2026` reader of the vessel layout. A
+  reader in the July layout (the July bridge, or the Paper 3 bridge with `--pose-map july`) can
+  therefore read relay lines correctly; the Paper 3 bridge's default needs the vessel layout.
 - The format `%+05.1f` (for one decimal) prints a sign, at least five characters and one decimal
   place, as in `-000.0`. `--pose-decimals 3` gives millimetres, which removes the vessel's 0.1 m
   rounding (`ego_estimate_check.py` measured the effect).
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 85-89</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 86-90</sub>
 
 ```python
 def lidar_values(ranges) -> np.ndarray:
@@ -1122,7 +1123,7 @@ Copies the vessel's conversion exactly:
 `np.where(condition, a, b)` picks `a` where the condition holds and `b` elsewhere, element by
 element.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 92-93</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 93-94</sub>
 
 ```python
 def lidar_line(t: float, ranges) -> str:
@@ -1131,7 +1132,7 @@ def lidar_line(t: float, ranges) -> str:
 
 Joins the integers, each printed three characters wide (`%3d`), inside brackets after the stamp.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 96-103</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 97-104</sub>
 
 ```python
 def imu_lines(t: float, stamp_s: float, gyro_rad_s, accel_m_s2, quat_xyzw):
@@ -1151,7 +1152,7 @@ characters wide, six decimals.
 
 ### 6.4 The rate gate: `RateGate`
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 106-129</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 107-130</sub>
 
 ```python
 class RateGate:
@@ -1202,7 +1203,7 @@ message. The times are the messages' own stamps, so the gate behaves the same li
 
 ### 6.5 The UDP side: `UdpLink`
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 136-150</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 137-151</sub>
 
 ```python
 def __init__(self, listen_ip: str, listen_port: int, vessel=None, hey_hz: float = 2.0, log_path=None,
@@ -1231,7 +1232,7 @@ def __init__(self, listen_ip: str, listen_port: int, vessel=None, hey_hz: float 
   once.
 - `counts` holds the totals shown in the reports.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 152-180</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 153-181</sub>
 
 ```python
 def poll(self) -> None:
@@ -1275,7 +1276,7 @@ Called every 10 ms by a ROS timer:
    every sender gets an immediate `hey`.
 4. Every `1/hey_hz` seconds each client gets another `hey`, as the vessel sends them.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 182-187</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 183-188</sub>
 
 ```python
 def _send(self, line: str, addr) -> None:
@@ -1289,7 +1290,7 @@ def _send(self, line: str, addr) -> None:
 Sends one line with its newline. A send error (a client gone) is counted, never raised, so one
 lost client cannot stop the relay.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 189-194</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 190-195</sub>
 
 ```python
 def emit(self, kind: str, line: str) -> None:
@@ -1303,7 +1304,7 @@ def emit(self, kind: str, line: str) -> None:
 Counts the line by kind, writes it to the log file, and sends it to every client. `list(...)`
 takes a copy, so the list may change while it is being walked.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 196-201</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 197-202</sub>
 
 ```python
 def close(self) -> None:
@@ -1318,7 +1319,7 @@ Closes the log and both sockets.
 
 ### 6.6 Turning messages into lines: `Formatter`
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 205-234</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 206-235</sub>
 
 ```python
 class Formatter:
@@ -1369,7 +1370,7 @@ Each method returns a list of `(kind, line)` pairs, so the caller treats every t
 
 ### 6.7 Live mode: `run_live`
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 238-262</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 239-263</sub>
 
 ```python
 def run_live(args) -> None:
@@ -1409,7 +1410,7 @@ def run_live(args) -> None:
 4. `cb(kind_fn)` builds a callback for one topic: each message is formatted with the arrival time
    `time.time()`, and every resulting line is emitted.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 264-297</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 265-298</sub>
 
 ```python
 node.create_subscription(Odometry, args.pose_topic, cb(fmt.pose), qos)
@@ -1459,7 +1460,7 @@ finally:
 
 ### 6.8 Bag mode: `run_bag`
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 301-332</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 302-333</sub>
 
 ```python
 def run_bag(args) -> None:
@@ -1509,7 +1510,7 @@ Writes a recorded bag as a raw log, without a ROS network:
 
 ### 6.9 Self-test
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 336-360</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 337-361</sub>
 
 ```python
 def selftest() -> int:
@@ -1548,7 +1549,7 @@ The self-test needs no ROS. It compares the output with lines taken from the ves
 - the rate gate on scans 0.0977 s apart: 12 passes in 60 scans, intervals between 0.425 s and
   0.6 s.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 361-377</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 362-378</sub>
 
 ```python
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -1574,7 +1575,7 @@ It then feeds the relay's own lines to `log_parser` in raw-log mode and checks t
 exactly one frame, the gyro value read, and the pose decoded as x = −2, y = 1, heading 330°.
 That is what the `nov2026` reading of (A, B, C) = (1, 2, 30) must give.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 378-422</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 379-423</sub>
 
 ```python
 # UDP: two tools, handshake, streaming, command forwarding
@@ -1635,7 +1636,7 @@ reasons.
 
 ### 6.10 Command line
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 437-468</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 438-469</sub>
 
 ```python
 def main() -> None:

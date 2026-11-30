@@ -72,14 +72,15 @@ it, using the simulator's own functions wherever they exist.
 
 ### 3.1 Paths and constants
 
-@code field_deployment/DYNAMIC/trial_analysis/trial_io.py:42-77
+@code field_deployment/DYNAMIC/trial_analysis/trial_io.py:42-78
 
-- The simulator's sources go first on the import path, because the field folder carries Paper 2
-  modules of the same names.
+- The simulator's sources go first on the import path.
 - Next comes the identified vessel model (`bluefin/`), placed **ahead of the installed packages**.
   Its module `validate` has the same name as a module of `configobj`, which Ubuntu's Python 3.12
   installs system-wide.
-- The diagnostics and the field folder (for `p3_bridge`) follow.
+- The diagnostics and the field folder (for `p3_bridge`) follow, and last the July folder
+  (`../STATIC/`), whose Paper 2 hull `ship_model` the vessel model's `validate` imports through
+  `baseline_v2` for its comparison with v2.
 - `DT` is the decision interval, 0.5 s.
 - The allowed values of each run-sheet column are listed. The mappings translate between the run
   sheet's names and the simulator's: encounter to class and crossing side, encounter to the test

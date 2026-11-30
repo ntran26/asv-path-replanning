@@ -44,6 +44,10 @@ simulated; the attributes the environment would hold as truth hold the estimate.
 
 Conventions at the field boundary (`frame_to_sensor`):
 
+* pose lines `[ts]A,B,C` are read in the layout of `--pose-map`: `nov2026` (default since
+  2026-11-30; x = -B, y = A, heading = -C), the vessel's and the relay's output since November
+  2026, or `july` (x = B, y = -A, heading = -C) for the July and February logs; the LiDAR order is
+  the same in both;
 * the decoder's 720 beams run clockwise from `--lidar-index0-deg` (0 in the July logs), the
   simulator's from dead ahead; the scan is rolled accordingly;
 * the decoder's sway is positive to port, the simulator's to starboard: its sign is reversed;

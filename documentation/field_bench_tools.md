@@ -662,12 +662,12 @@ python p3_shadow_replay.py --logs "data/test_*.log" --udp-logs data/test_3.log -
 
 ### 2.2 Helpers
 
-<sub>`field_deployment/DYNAMIC/p3_shadow_replay.py`, lines 32-89</sub>
+<sub>`field_deployment/DYNAMIC/p3_shadow_replay.py`, lines 32-90</sub>
 
 ```python
 from __future__ import annotations
 
-import udp_live_p3 as bridge_cli  # first: the simulator's modules, then the July bridge's pieces
+import udp_live_p3 as bridge_cli  # first: the simulator's modules
 
 import argparse
 import csv
@@ -691,6 +691,7 @@ OUT_ROOT = os.path.join(pb.HERE, "p3_bench", "shadow_replay")
 TS_RE = re.compile(r"^\[(\d{2}):(\d{2}):(\d{2})\.(\d{6})\]")
 DEFAULT_UDP_LOGS = ("2026-07-03/1.log", "2026-07-03/2.log", "2026-07-03/3.log")
 FALLBACK_TEST_CASE: Optional[int] = None    # --test-case, for logs without a #CONFIG line
+POSE_MAP = "july"                            # --pose-map: the layout of the replayed logs
 
 
 def line_time(line: str) -> Optional[float]:
@@ -722,7 +723,7 @@ def run_id_for(path: str) -> str:
 def args_for(path: str, out_dir: str, extra: List[str] = ()) -> argparse.Namespace:
     return bridge_cli.build_parser().parse_args(
         ["--test-case", str(log_test_case(path)), "--run-id", run_id_for(path), "--out-dir", out_dir,
-         "--safety", "shadow", "--no-send", "--headless", *extra])
+         "--pose-map", POSE_MAP, "--safety", "shadow", "--no-send", "--headless", *extra])
 ```
 
 - `udp_live_p3` is imported first, which imports `p3_bridge` first in turn.
@@ -730,19 +731,20 @@ def args_for(path: str, out_dir: str, extra: List[str] = ()) -> argparse.Namespa
 - `log_test_case` takes the July case number from the log's `#CONFIG` line (written by the July
   bridge), or from `--test-case` for logs without one.
 - `run_id_for` names a run after its log, for example `july-2026-07-03-1`.
-- `args_for` builds the live bridge's options for a replay: the case, the run, shadow mode,
-  no-send, headless.
+- `args_for` builds the live bridge's options for a replay: the case, the run, the logs' pose
+  layout (`--pose-map`, `july` by default here, for the July and February logs; `nov2026` for the
+  vessel's logs since November 2026), shadow mode, no-send, headless.
 
 ### 2.3 Part A
 
-<sub>`field_deployment/DYNAMIC/p3_shadow_replay.py`, lines 95-117</sub>
+<sub>`field_deployment/DYNAMIC/p3_shadow_replay.py`, lines 96-118</sub>
 
 ```python
 def replay_inproc(path: str, out_dir: str) -> Dict:
     args = args_for(path, out_dir)
     handler, run_dir, geometry = bridge_cli.setup(args, shadow_kind="runner")
-    decoder = BluefinStreamDecoder(lidar_out_beams=cfg.LIDAR_BEAMS)
-    sync = bridge_cli.p2.PoseSync(decoder, enabled=True, wait_s=args.pose_wait_s)
+    decoder = BluefinStreamDecoder(lidar_out_beams=cfg.LIDAR_BEAMS, pose_map=args.pose_map)
+    sync = bridge_cli.PoseSync(decoder, enabled=True, wait_s=args.pose_wait_s)
     stats = {"lines": 0, "backlog_frames": 0, "backlog_max": 0}
     t0 = None
     with open(path, errors="ignore") as fh:
@@ -767,7 +769,7 @@ The live bridge's set-up, with the shadow sink in the worker's code path (`runne
 line is fed through `handler.take` with its log time as "now", so the pose sync waits on the log's
 clock. Each released frame is handled with a `send` that sends nothing.
 
-<sub>`field_deployment/DYNAMIC/p3_shadow_replay.py`, lines 120-122</sub>
+<sub>`field_deployment/DYNAMIC/p3_shadow_replay.py`, lines 121-123</sub>
 
 ```python
 def read_jsonl(path: str) -> List[Dict]:
@@ -775,7 +777,7 @@ def read_jsonl(path: str) -> List[Dict]:
         return [json.loads(line) for line in fh if line.strip()]
 ```
 
-<sub>`field_deployment/DYNAMIC/p3_shadow_replay.py`, lines 125-160</sub>
+<sub>`field_deployment/DYNAMIC/p3_shadow_replay.py`, lines 126-161</sub>
 
 ```python
 def check_run(run_dir: str, summary: Dict) -> Dict:
@@ -834,7 +836,7 @@ It also reports:
 
 ### 2.4 Part B
 
-<sub>`field_deployment/DYNAMIC/p3_shadow_replay.py`, lines 166-191</sub>
+<sub>`field_deployment/DYNAMIC/p3_shadow_replay.py`, lines 167-193</sub>
 
 ```python
 def replay_udp(path: str, out_dir: str, *, port: int, local_port: int, idle_exit_s: float) -> Dict:
@@ -847,6 +849,7 @@ def replay_udp(path: str, out_dir: str, *, port: int, local_port: int, idle_exit
         started = time.monotonic()
         bridge = subprocess.run([sys.executable, "udp_live_p3.py", "--test-case", str(log_test_case(path)),
                                  "--run-id", run_id_for(path), "--out-dir", out_dir, "--server-port", str(port),
+                                 "--pose-map", POSE_MAP,
                                  "--local-port", str(local_port),
                                  "--safety", "shadow", "--no-send", "--headless", "--idle-exit-s", str(idle_exit_s)],
                                 cwd=pb.HERE, stdout=console, stderr=subprocess.STDOUT)
@@ -870,7 +873,7 @@ def replay_udp(path: str, out_dir: str, *, port: int, local_port: int, idle_exit
 2. Both programs' console output goes to one file.
 3. The run is checked as in part A, and a non-zero exit code of the bridge is a failure.
 
-<sub>`field_deployment/DYNAMIC/p3_shadow_replay.py`, lines 194-212</sub>
+<sub>`field_deployment/DYNAMIC/p3_shadow_replay.py`, lines 196-214</sub>
 
 ```python
 def same_decisions(run_a: str, run_b: str) -> Dict:
@@ -897,7 +900,7 @@ def same_decisions(run_a: str, run_b: str) -> Dict:
 Part A's and part B's runs are compared decision by decision: observation, action, command text
 and sensor input, and the shadow decisions without their run times.
 
-<sub>`field_deployment/DYNAMIC/p3_shadow_replay.py`, lines 215-220</sub>
+<sub>`field_deployment/DYNAMIC/p3_shadow_replay.py`, lines 217-222</sub>
 
 ```python
 def strip_seconds(value):
@@ -908,7 +911,7 @@ def strip_seconds(value):
     return value
 ```
 
-<sub>`field_deployment/DYNAMIC/p3_shadow_replay.py`, lines 223-246</sub>
+<sub>`field_deployment/DYNAMIC/p3_shadow_replay.py`, lines 225-248</sub>
 
 ```python
 def offline_from_log(run_dir: str, built) -> Dict:
@@ -944,7 +947,7 @@ after a field session.
 
 ### 2.5 Timing and main
 
-<sub>`field_deployment/DYNAMIC/p3_shadow_replay.py`, lines 249-255</sub>
+<sub>`field_deployment/DYNAMIC/p3_shadow_replay.py`, lines 251-257</sub>
 
 ```python
 def percentiles(name: str, values) -> Dict:
@@ -956,7 +959,7 @@ def percentiles(name: str, values) -> Dict:
             "max_ms": 1e3 * float(v.max())}
 ```
 
-<sub>`field_deployment/DYNAMIC/p3_shadow_replay.py`, lines 258-273</sub>
+<sub>`field_deployment/DYNAMIC/p3_shadow_replay.py`, lines 260-275</sub>
 
 ```python
 def timing(run_dirs: List[str]) -> List[Dict]:
@@ -989,7 +992,7 @@ Percentiles (50, 95, 99, maximum, in ms) of each timed component over part B's d
 | `shadow_handoff` | putting the decision on the worker's queue |
 | `shadow_layer`, `shadow_behind_frame` | the layer's run time, and how far behind the bridge it ran |
 
-<sub>`field_deployment/DYNAMIC/p3_shadow_replay.py`, lines 276-331</sub>
+<sub>`field_deployment/DYNAMIC/p3_shadow_replay.py`, lines 278-337</sub>
 
 ```python
 def main() -> int:
@@ -1004,9 +1007,13 @@ def main() -> int:
     ap.add_argument("--idle-exit-s", type=float, default=5.0)
     ap.add_argument("--test-case", type=int, default=None,
                     help="geometry for logs without a #CONFIG line (the July bridge's test_run case)")
+    ap.add_argument("--pose-map", choices=("july", "nov2026"), default="july",
+                    help="pose layout of the logs: july for the July and February 2026 logs (the default "
+                         "here), nov2026 for the vessel's logs since November 2026")
     args = ap.parse_args()
-    global FALLBACK_TEST_CASE
+    global FALLBACK_TEST_CASE, POSE_MAP
     FALLBACK_TEST_CASE = args.test_case
+    POSE_MAP = args.pose_map
     out = os.path.join(OUT_ROOT, args.tag)
     os.makedirs(out, exist_ok=False)
     summary = {"tag": args.tag, "inproc": [], "udp": [], "git_head": pb.git_head()}

@@ -91,6 +91,7 @@ Decisions follow the LiDAR lines, one every 0.5 s (`UPDATE_RATE`), the simulator
 
 | Quantity | Decoder (`BluefinFrame`) | Simulator (`SensorFrame`) | Conversion |
 | --- | --- | --- | --- |
+| Pose line `[ts]A,B,C` | read in the layout of `--pose-map`: `nov2026` (default; x = −B, y = A, heading = −C), or `july` (x = B, y = −A, heading = −C) for the July and February logs | — | `log_parser.POSE_MAPS`, in the decoder and in `EgoWindow` |
 | LiDAR order | 720 beams, clockwise from `lidar_index0_deg` | 720 beams, bin 0 dead ahead, clockwise, 0.5° | circular shift by `lidar_index0_deg` / 0.5 |
 | Position | pose frame (m) | map frame of the scenario (m) | `PoseTransform` (rotation, then offset) |
 | Heading | degrees clockwise from +y | the same (compass degrees) | plus the rotation |
@@ -701,12 +702,12 @@ approach is already behind.
 
 ### 7.1 Imports and module constants
 
-@code field_deployment/DYNAMIC/udp_live_p3.py:45-71
+@code field_deployment/DYNAMIC/udp_live_p3.py:50-76
 
 `p3_bridge` is imported **first**, so the simulator's modules take precedence (section 4.1). The
 rest is the standard library, numpy, simulator modules, the decoder and `p3_link` (section 5).
 
-@code field_deployment/DYNAMIC/udp_live_p3.py:74-83
+@code field_deployment/DYNAMIC/udp_live_p3.py:79-88
 
 - `JULY_DIR` is the July folder (`../STATIC/`), read only by `--test-case` for the July test
   cases.
@@ -792,9 +793,10 @@ speed then jumps between zero and about 1.4 times the true speed.
 whose age is nearest `window_s` (0.5 s by default), with the decoder's own formulas (section 4.8 of
 `field_trials_link.md`). At 2 Hz that is the previous line, so the result equals the decoder's.
 
-- `feed` takes every line in arrival order. Pose lines are read in the **July layout**
-  (x = B, y = −A, heading = −C), the layout the bridge's decoder still uses. LiDAR lines only set
-  the time origin, as in the decoder.
+- `feed` takes every line in arrival order. Pose lines are read in the bridge's layout
+  (`pose_map`, through `log_parser.POSE_MAPS`, the decoder's own definitions): `nov2026` by
+  default, `july` for the July and February logs. LiDAR lines only set the time origin, as in
+  the decoder.
 - `_update` walks back through the stored poses, newest first, and keeps the one whose age is
   nearest the window. It stops once older lines can only be further away. Without any earlier
   pose, the last velocity is kept, as the decoder does.
@@ -947,8 +949,8 @@ override and the operator remain the stop of last resort.
 @code field_deployment/DYNAMIC/udp_live_p3.py::main:19-38
 
 3. `send` sends a message, or does nothing in no-send mode.
-4. The decoder (July layout, 720 beams) and the pose sync are created, then the window and the
-   optional recorder.
+4. The decoder (the layout of `--pose-map`, 720 beams) and the pose sync are created, then the
+   window and the optional recorder.
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::main:39-78
 

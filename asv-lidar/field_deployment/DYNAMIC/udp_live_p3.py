@@ -13,6 +13,11 @@ Geometry (one of): --case <test set v4 ID> (a simulated twin's map and path), --
 (Paper 2's basin layouts), --start x,y --goal x,y (a basin leg), --test-case N (the July
 bridge's `test_run.TestCase`, read from ../STATIC/, for replaying the July logs).
 
+Pose layout (--pose-map): a pose line [ts]A,B,C is read as x = -B, y = A, heading = -C, the
+vessel's output since November 2026 and the relay's default (`nov2026`, the default here), or as
+x = B, y = -A, heading = -C for the July and February 2026 logs (`july`).  The LiDAR order is the
+same in both.
+
 Per LiDAR frame (2 Hz):
 - the frame is paired with its own pose line (`p3_link.PoseSync`) and mapped into the
   simulator's frame (`p3_bridge.frame_to_sensor`); the first pose is anchored at the path
@@ -278,14 +283,15 @@ class EgoWindow:
     unchanged on 26-62 % of consecutive samples, so the speed jumps between zero and up to about
     1.4 times the speed over 1 s.  This keeps the pose lines of the last few seconds and
     differences the newest against the one whose age is nearest `window_s`, with the decoder's
-    own time base, conventions and arithmetic; at 2 Hz that is the previous line, so the result
+    own time base, pose layout (`pose_map`), conventions and arithmetic; at 2 Hz that is the previous line, so the result
     is the decoder's.  `window_s = 0` gives the decoder's consecutive differences at any rate.
     The yaw rate comes from the pose heading; the separate `HDG` readings are not used (their
     offset from the pose heading drifts within a run).
     """
 
-    def __init__(self, window_s: float, *, keep_s: float = 5.0) -> None:
+    def __init__(self, window_s: float, *, keep_s: float = 5.0, pose_map: str = "nov2026") -> None:
         self.window_s = max(0.0, float(window_s))
+        self._pose_fn = log_parser.POSE_MAPS[pose_map]      # the decoder's layouts, one definition
         self.keep_s = max(float(keep_s), 2.0 * self.window_s)
         self._t0: Optional[float] = None
         self._poses: Deque[Tuple[float, float, float, float]] = collections.deque()
@@ -307,7 +313,7 @@ class EgoWindow:
         m = BluefinStreamDecoder._re_pose.match(line)
         if m:
             t = self._time(m.group("ts"))
-            x, y, yaw_deg = float(m.group("x")), -float(m.group("y")), -float(m.group("yaw"))
+            x, y, yaw_deg = self._pose_fn(float(m.group("y")), float(m.group("x")), float(m.group("yaw")))
             self._update(t, x, y, yaw_deg)
             self._poses.append((t, x, y, yaw_deg))
             while len(self._poses) > 2 and t - self._poses[0][0] > self.keep_s:
@@ -357,14 +363,15 @@ class FrameHandler:
                  transform: Optional[pb.PoseTransform], map_rotation: float, lidar_index0_deg: float,
                  latch: estop_mod.EmergencyStop, safety_mode: str, compact: bool, config: Dict,
                  shadow=None, pose_point: str = "origin", min_interval_s: float = 0.4,
-                 ego_window_s: float = cfg.UPDATE_RATE, lidar_raw_beams: int = LIDAR_RAW_BEAMS) -> None:
+                 ego_window_s: float = cfg.UPDATE_RATE, lidar_raw_beams: int = LIDAR_RAW_BEAMS,
+                 pose_map: str = "nov2026") -> None:
         self.bridge, self.policy, self.run_id = bridge, policy, run_id
         self.start_xy, self.transform, self.map_rotation = start_xy, transform, map_rotation
         self.lidar_index0_deg = lidar_index0_deg
         self.latch, self.safety_mode, self.compact, self.config = latch, safety_mode, compact, config
         self.shadow = shadow
         self.pose_point, self.min_interval_s = pose_point, float(min_interval_s)
-        self.ego = EgoWindow(ego_window_s)
+        self.ego = EgoWindow(ego_window_s, pose_map=pose_map)
         self.skipped = 0
         self.decisions = open(os.path.join(run_dir, "decisions.jsonl"), "a", encoding="utf-8", buffering=1)
         self.raw = open(os.path.join(run_dir, "telemetry.log"), "a", encoding="utf-8", buffering=1)
@@ -709,6 +716,10 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--lidar-raw-beams", type=int, default=LIDAR_RAW_BEAMS,
                     help="values in a vessel LiDAR line; a bracketed line of another length or with values "
                          "that are not integers (an IMU record, say) is logged, not decoded; 0: any length")
+    ap.add_argument("--pose-map", choices=tuple(sorted(log_parser.POSE_MAPS)), default="nov2026",
+                    help="pose layout of the stream: nov2026 (x=-B, y=A, heading=-C), the vessel's and the "
+                         "relay's since November 2026; july (x=B, y=-A, heading=-C) for the July and "
+                         "February 2026 logs")
     ap.add_argument("--lidar-index0-deg", type=float, default=0.0,
                     help="bearing of the decoder's beam 0, deg clockwise from the bow (July logs: 0)")
     ap.add_argument("--pose-point", choices=("origin", "sensor"), default="origin",
@@ -775,21 +786,23 @@ def setup(args, *, shadow_kind: Optional[str] = None):
               "shadow": kind if shadow is not None else None, "start_xy": path_start(built),
               "wall_utc_at_start": time.time(), "perf_counter_at_start": time.perf_counter(),
               "git_head": pb.git_head(), "source_sha256": pb.source_hashes(),
-              "pose_match_s": POSE_MATCH_S, "rudder_sign": pb.RUDDER_SIGN, "compact": compact,
+              "pose_match_s": POSE_MATCH_S, "pose_map": args.pose_map, "rudder_sign": pb.RUDDER_SIGN, "compact": compact,
               "stopping_table": table}
     handler = FrameHandler(bridge=bridge, policy=policy, run_id=run_id, run_dir=run_dir,
                            start_xy=path_start(built), transform=transform, map_rotation=args.map_rotation,
                            lidar_index0_deg=args.lidar_index0_deg, latch=make_latch(args),
                            safety_mode=args.safety, compact=compact, config=config, shadow=shadow,
                            pose_point=args.pose_point, min_interval_s=args.min_decision_interval,
-                           ego_window_s=args.ego_window_s, lidar_raw_beams=args.lidar_raw_beams)
+                           ego_window_s=args.ego_window_s, lidar_raw_beams=args.lidar_raw_beams,
+                           pose_map=args.pose_map)
     return handler, run_dir, geometry
 
 
 def finish(handler: FrameHandler, run_dir: str, *, args, geometry: str, stats: Dict, pose_sync) -> Dict:
     shadow = handler.shadow.close() if handler.shadow is not None else None
     layer = handler.bridge.layer
-    summary = {"run_id": handler.run_id, "geometry": geometry, "safety": args.safety, **stats,
+    summary = {"run_id": handler.run_id, "geometry": geometry, "safety": args.safety,
+               "pose_map": args.pose_map, **stats,
                "decisions": handler.frames, "frames_skipped": handler.skipped, "errors": handler.errors,
                "line_kinds": dict(handler.line_kinds), "lines_not_decoded": handler.not_decoded,
                "decode_errors": handler.decode_errors,
@@ -856,7 +869,7 @@ def main() -> int:
         sock.sendto(message.encode(), server)
         return True
 
-    decoder = BluefinStreamDecoder(lidar_out_beams=cfg.LIDAR_BEAMS)
+    decoder = BluefinStreamDecoder(lidar_out_beams=cfg.LIDAR_BEAMS, pose_map=args.pose_map)
     pose_sync = PoseSync(decoder, enabled=not args.no_pose_sync, wait_s=args.pose_wait_s)
     display = None if args.headless else Display(f"Paper 3 bridge [{handler.run_id}] safety={args.safety}")
     stats = {"lines": 0, "backlog_frames": 0, "backlog_max": 0}

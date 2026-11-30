@@ -73,7 +73,7 @@ it, using the simulator's own functions wherever they exist.
 
 ### 3.1 Paths and constants
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 42-77</sub>
+<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 42-78</sub>
 
 ```python
 HERE = Path(__file__).resolve().parent
@@ -81,15 +81,16 @@ FIELD_DIR = HERE.parent
 SIM_ROOT = FIELD_DIR.parent.parent / "static_dynamic_obstacles"
 SIM_SRC = SIM_ROOT / "src"
 
-# The simulator's sources first (field_deployment/DYNAMIC carries Paper 2 modules of the same names);
-# the identified model next, ahead of the installed packages (its `validate` shares a name with
-# configobj's module, which Ubuntu's Python 3.12 installs system-wide); the diagnostics and the
-# bridge after them.
+# The simulator's sources first; the identified model next, ahead of the installed packages (its
+# `validate` shares a name with configobj's module, which Ubuntu's Python 3.12 installs
+# system-wide); the diagnostics and the bridge after them; last the July folder, whose Paper 2 hull
+# (`ship_model`) the identified model's `validate` -> `baseline_v2` imports for its v2 comparison.
+JULY_DIR = FIELD_DIR.parent / "STATIC"
 if str(SIM_SRC) not in sys.path:
     sys.path.insert(0, str(SIM_SRC))
 if str(SIM_ROOT / "bluefin") not in sys.path:
     sys.path.insert(sys.path.index(str(SIM_SRC)) + 1, str(SIM_ROOT / "bluefin"))
-for _extra in (SIM_ROOT / "tools" / "diagnostics", FIELD_DIR):
+for _extra in (SIM_ROOT / "tools" / "diagnostics", FIELD_DIR, JULY_DIR):
     if str(_extra) not in sys.path:
         sys.path.append(str(_extra))
 
@@ -114,18 +115,19 @@ SIM_OUTCOME = {"goal": "goal", "contact_panel": "collision:obstacle", "contact_b
                "contact_target": "collision:target", "operator_stop": "operator_stop", "timeout": "timeout"}
 ```
 
-- The simulator's sources go first on the import path, because the field folder carries Paper 2
-  modules of the same names.
+- The simulator's sources go first on the import path.
 - Next comes the identified vessel model (`bluefin/`), placed **ahead of the installed packages**.
   Its module `validate` has the same name as a module of `configobj`, which Ubuntu's Python 3.12
   installs system-wide.
-- The diagnostics and the field folder (for `p3_bridge`) follow.
+- The diagnostics and the field folder (for `p3_bridge`) follow, and last the July folder
+  (`../STATIC/`), whose Paper 2 hull `ship_model` the vessel model's `validate` imports through
+  `baseline_v2` for its comparison with v2.
 - `DT` is the decision interval, 0.5 s.
 - The allowed values of each run-sheet column are listed. The mappings translate between the run
   sheet's names and the simulator's: encounter to class and crossing side, encounter to the test
   set's cell code, and the operator's outcome to the simulator's outcome string.
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 80-88</sub>
+<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 81-89</sub>
 
 ```python
 def load_module(name: str, path: Path):
@@ -142,7 +144,7 @@ def load_module(name: str, path: Path):
 Imports a file under a unique module name, for files whose names would clash with another module
 (the tiers' `common.py`).
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 91-92</sub>
+<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 92-93</sub>
 
 ```python
 def wrap180(a):
@@ -151,7 +153,7 @@ def wrap180(a):
 
 ### 3.2 A run's logs: `FieldRun` and `load_run`
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 103-145</sub>
+<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 104-146</sub>
 
 ```python
 @dataclass
@@ -212,7 +214,7 @@ One bridge run, with one array entry per decision:
 `policy_span` is the number of decisions before the first command not from the policy or the layer,
 in practice the operator's stop. Everything after it is no longer the policy's behaviour.
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 148-199</sub>
+<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 149-200</sub>
 
 ```python
 def load_run(folder: Path) -> FieldRun:
@@ -282,7 +284,7 @@ def load_run(folder: Path) -> FieldRun:
 
 ### 3.3 The run sheet
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 205-218</sub>
+<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 206-219</sub>
 
 ```python
 def load_run_sheet(path: Path) -> List[Dict]:
@@ -305,7 +307,7 @@ Reads the sheet and normalises the spelling (family in capitals, encounter and o
 case). `valid` is read as a yes/no value. Any value outside the allowed lists stops the analysis
 with the run and the field named: a typo cannot silently drop a run from a claim.
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 221-225</sub>
+<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 222-226</sub>
 
 ```python
 def sim_cell(sheet_row: Dict) -> Optional[str]:
@@ -320,7 +322,7 @@ the same cell.
 
 ### 3.4 Tracks
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 231-251</sub>
+<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 232-252</sub>
 
 ```python
 @dataclass
@@ -350,7 +352,7 @@ A measured track on the run's time base. `at(times)` interpolates position, head
 linearly. The heading is stored unwrapped, so that interpolating between 359° and 1° gives 0°, not
 180°. `covers` tells whether a time lies inside the track.
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 254-268</sub>
+<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 255-269</sub>
 
 ```python
 def ground_speed(t: np.ndarray, x: np.ndarray, y: np.ndarray, half_span_s: float = 0.5) -> np.ndarray:
@@ -374,7 +376,7 @@ Speed by **centred differences**: for each sample, the distance between the samp
 before and after it, divided by their time difference (a 1 s span). At the ends of the track the
 nearest pair is used.
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 271-292</sub>
+<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 272-293</sub>
 
 ```python
 def make_track(t, x, y, heading_deg=None, speed=None) -> Track:
@@ -405,7 +407,7 @@ Sorts the samples by time and computes the speed if none is given. Without a hea
 heading is the direction of motion, `atan2(Δx, Δy)` between neighbouring samples. Below 0.05 m/s
 the direction is meaningless, so the last known heading is held there.
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 295-313</sub>
+<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 296-314</sub>
 
 ```python
 def load_track(path: Path, run: FieldRun) -> Track:
@@ -429,7 +431,7 @@ def load_track(path: Path, run: FieldRun) -> Track:
     return make_track(t, x, y, h, speed)
 ```
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 316-320</sub>
+<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 317-321</sub>
 
 ```python
 def own_track(run: FieldRun, gt: Optional[Track] = None) -> Track:
@@ -439,7 +441,7 @@ def own_track(run: FieldRun, gt: Optional[Track] = None) -> Track:
     return make_track(run.t, run.pose[:, 0], run.pose[:, 1], run.pose[:, 2])
 ```
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 323-326</sub>
+<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 324-327</sub>
 
 ```python
 def uniform_grid(run: FieldRun, end: Optional[float] = None) -> np.ndarray:
@@ -448,7 +450,7 @@ def uniform_grid(run: FieldRun, end: Optional[float] = None) -> np.ndarray:
     return np.arange(0.0, end + 1e-9, DT)
 ```
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 329-332</sub>
+<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 330-333</sub>
 
 ```python
 def nearest_decision(run: FieldRun, times: Sequence[float]) -> np.ndarray:
@@ -464,7 +466,7 @@ def nearest_decision(run: FieldRun, times: Sequence[float]) -> np.ndarray:
 - `nearest_decision` gives the last decision at or before each time: the state the vessel was
   acting on.
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 335-340</sub>
+<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 336-341</sub>
 
 ```python
 @dataclass
@@ -475,7 +477,7 @@ class TrialInputs:
     own_gt: Optional[Track]
 ```
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 343-361</sub>
+<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 344-362</sub>
 
 ```python
 def load_session(session_dir: Path, *, require_truth: bool = False) -> List[TrialInputs]:
@@ -1053,9 +1055,9 @@ def bridge_scenario(header: Dict):
     elif args.get("layout"):
         built = pb.layout_scenario(args["layout"])
     elif args.get("test_case") is not None:
-        sys.path.insert(0, pb.HERE)
+        sys.path.insert(0, os.path.join(pb.HERE, "..", "STATIC"))   # the July bridge's test cases
         try:
-            from test_run import TestCase
+            from test_run import TestCase  # pyright: ignore[reportMissingImports] (../STATIC/, on the path above)
         finally:
             sys.path.pop(0)
         case = TestCase()

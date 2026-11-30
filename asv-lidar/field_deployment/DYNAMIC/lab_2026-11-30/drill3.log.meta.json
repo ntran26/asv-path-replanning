@@ -1,0 +1,95 @@
+{
+ "program": "udp_raw_logger.py",
+ "log": "/home/nam/asv-path-replanning/asv-lidar/field_deployment/DYNAMIC/lab_2026-11-30/drill3.log",
+ "started_utc": "2026-11-30T12:25:58.234+00:00",
+ "options": {
+  "bind_ip": "0.0.0.0",
+  "local_port": 15000,
+  "server_ip": "127.0.0.1",
+  "server_port": 15051,
+  "hello": "START",
+  "hello_every_s": 2.0,
+  "out": "lab_2026-11-30/drill3.log",
+  "duration_s": 0.0,
+  "no_summary": false,
+  "status_s": 2.0,
+  "table_s": 10.0,
+  "render": true,
+  "render_fps": 10.0,
+  "pose_map": "nov2026",
+  "check": null,
+  "selftest": false
+ },
+ "python": "3.12.3",
+ "finished_utc": "2026-11-30T12:29:10.878+00:00",
+ "stopped_by": "ctrl+c",
+ "datagrams": 10708,
+ "bytes": 993712,
+ "handshakes_sent": 1,
+ "vessel_answered_hey": true,
+ "seconds_to_first_datagram": 0.002296086007845588,
+ "seconds_recorded": 191.6135712050018,
+ "summary_errors": 0,
+ "line_kinds": {
+  "hey": {
+   "verdict": "ignored",
+   "count": 316,
+   "example": "hey",
+   "first_arrival": 112772.911544136,
+   "last_arrival": 112931.931695032,
+   "first_vessel": null,
+   "last_vessel": null,
+   "rate_per_s": 1.9808810281283673
+  },
+  "pose (3 values)": {
+   "verdict": "read",
+   "count": 7560,
+   "example": "[23:25:59.274241]+006.5,-006.4,+164.1",
+   "first_arrival": 112772.919473898,
+   "last_arrival": 112932.08853386,
+   "first_vessel": 84359.274241,
+   "last_vessel": 84518.444248,
+   "rate_per_s": 47.49010283074446
+  },
+  "vessel GYRO (3 values)": {
+   "verdict": "read",
+   "count": 885,
+   "example": "[23:25:59.292587]653255999,GYRO,+000.000000,-000.111906,-007.609596",
+   "first_arrival": 112772.937052736,
+   "last_arrival": 112932.045352845,
+   "first_vessel": 84359.292587,
+   "last_vessel": 84518.400983,
+   "rate_per_s": 5.555960730067459
+  },
+  "vessel ACCEL (3 values)": {
+   "verdict": "read",
+   "count": 885,
+   "example": "[23:25:59.292587]653255999,ACCEL,-000.007812,+000.015625,+000.019531",
+   "first_arrival": 112772.937542242,
+   "last_arrival": 112932.045585871,
+   "first_vessel": 84359.292587,
+   "last_vessel": 84518.400983,
+   "rate_per_s": 5.555960730067459
+  },
+  "vessel QUAT (4 values)": {
+   "verdict": "read",
+   "count": 885,
+   "example": "[23:25:59.292587]653255999,QUAT,-000.002502,+000.004883,-000.995850,+000.091187",
+   "first_arrival": 112772.93796708,
+   "last_arrival": 112932.045763252,
+   "first_vessel": 84359.292587,
+   "last_vessel": 84518.400983,
+   "rate_per_s": 5.555960730067459
+  },
+  "LiDAR scan (720)": {
+   "verdict": "read",
+   "count": 177,
+   "example": "[23:25:59.335278][ 85, 85, 86,  0,  0, 85, 85,  0, 91, 91, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 91, 91, 91, 91, 91, 91, 90, 91, 91, 91, 91, 91, 91, 91, 92, 92, 92, 92, 92, 92, 93, 93, 93, 94, 94, 94, 94, 95, 95, 95, 96, 96, 96, 96, 96, 97, 97, 97, 98, 9",
+   "first_arrival": 112772.980043272,
+   "last_arrival": 112931.703907882,
+   "first_vessel": 84359.335278,
+   "last_vessel": 84518.058811,
+   "rate_per_s": 1.1088462855725603
+  }
+ }
+}
