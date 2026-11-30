@@ -11,10 +11,10 @@ Live (calibration session 2, field trials):
 
 Geometry (one of): --case <test set v4 ID> (a simulated twin's map and path), --layout L1|L2|L3
 (Paper 2's basin layouts), --start x,y --goal x,y (a basin leg), --test-case N (the July
-bridge's `test_run.TestCase`, for replaying the July logs).
+bridge's `test_run.TestCase`, read from ../STATIC/, for replaying the July logs).
 
 Per LiDAR frame (2 Hz):
-- the frame is paired with its own pose line (`udp_live_rl.PoseSync`) and mapped into the
+- the frame is paired with its own pose line (`p3_link.PoseSync`) and mapped into the
   simulator's frame (`p3_bridge.frame_to_sensor`); the first pose is anchored at the path
   start, as the July bridge did, unless --origin map;
 - the 70-value observation is built by the simulator's perception (`p3_bridge.LiveEnv`), the
@@ -32,6 +32,11 @@ Operator stop (the only physical stop in shadow mode): E latches full astern (S2
 the measured surge reads stopped, then zero propulsion; R hands control back after the minimum
 hold.  The latch is `static_dynamic_obstacles/src/emergency_stop.py`, through the July bridge's
 `apply_emergency_stop`.  The key acts only while this program runs and has its window.
+
+Exit: unless --no-send, the program sends `$CMD,0.00,0.00` (rudder centred, zero propulsion)
+three times as it stops, however it stops (Ctrl+C, Escape, --max-frames, --idle-exit-s or an
+error), so the vessel is not left on the last command.  The count is in summary.json
+(`exit_zero_sent`).  A process killed outright (kill -9, power loss) sends nothing.
 
 --safety active puts E1 in the command path (its brake is full astern).  Not for the water
 before the ESC reverses (FIELD_CALIBRATION_PLAN.md P-8) and the layer's run time meets T-14.
@@ -63,33 +68,12 @@ import log_parser
 import scenario as scn
 import tracking
 from log_parser import BluefinStreamDecoder
+from p3_link import POSE_MATCH_S, POSE_WAIT_S, PoseSync, apply_emergency_stop
 
 
-def _paper2_bridge():
-    """`udp_live_rl` (the July bridge, kept as flown), for `PoseSync` and the stop latch.
-
-    It imports this directory's `asv_lidar` and `lidar_pooling`, names the simulator's modules
-    also carry.  They stay bound inside it and are taken out of `sys.modules` again, so every
-    later import resolves to the simulator's.
-    """
-    clash = ("asv_lidar", "lidar_pooling")
-    saved = {n: sys.modules.pop(n) for n in clash if n in sys.modules}
-    sys.path.insert(0, pb.HERE)
-    try:
-        import udp_live_rl
-    finally:
-        sys.path.pop(0)
-        for n in clash:
-            sys.modules.pop(n, None)
-        sys.modules.update(saved)
-    for n in clash:
-        mod = sys.modules.get(n)
-        if mod is not None and os.path.dirname(os.path.abspath(mod.__file__)) != os.path.abspath(pb.SIM_SRC):
-            raise ImportError(f"{n} resolves to {mod.__file__}")
-    return udp_live_rl
-
-
-p2 = _paper2_bridge()
+# The July 2026 bridge's test cases (`test_run.TestCase`), read from the July folder when a July
+# log is replayed with --test-case.  Nothing else of the July experiment is used.
+JULY_DIR = os.path.normpath(os.path.join(pb.HERE, "..", "STATIC"))
 
 LINE_KINDS = (("rc", BluefinStreamDecoder._re_rc), ("hdg", BluefinStreamDecoder._re_hdg),
               ("pose", BluefinStreamDecoder._re_pose), ("lidar", BluefinStreamDecoder._re_lidar))
@@ -150,10 +134,10 @@ def scenario_from_args(args) -> Tuple[object, Optional[int], str]:
 
 
 def test_case_scenario(number: int):
-    """The July bridge's start, goal and panels (`field_deployment/DYNAMIC/test_run.py`)."""
-    sys.path.insert(0, pb.HERE)
+    """The July bridge's start, goal and panels (`field_deployment/STATIC/test_run.py`)."""
+    sys.path.insert(0, JULY_DIR)
     try:
-        from test_run import TestCase
+        from test_run import TestCase  # pyright: ignore[reportMissingImports] (../STATIC/, on the path above)
     finally:
         sys.path.pop(0)
     case = TestCase()
@@ -474,7 +458,7 @@ class FrameHandler:
         dt_cmd = cfg.UPDATE_RATE if self.t_prev is None else max(1e-3, frame.t_sec - self.t_prev)
         self.t_prev = frame.t_sec
         before = self.latch.state
-        s2_latch, state = p2.apply_emergency_stop(self.latch, 0.0, t=frame.t_sec, dt=dt_cmd, u=sensor.ego[0],
+        s2_latch, state = apply_emergency_stop(self.latch, 0.0, t=frame.t_sec, dt=dt_cmd, u=sensor.ego[0],
                                                   request=self.request, release=self.release)
         self.request = None
         if state != estop_mod.HOLDING:
@@ -698,7 +682,7 @@ def status_lines(handler: FrameHandler, *, run_id, geometry, safety, send, stats
 
 # ---------------------------------------------------------------------------
 def build_parser() -> argparse.ArgumentParser:
-    # Network options, their defaults and the shared flags keep the July bridge's (udp_live_rl.py)
+    # Network options, their defaults and the shared flags keep the July bridge's (../STATIC/udp_live_rl.py)
     # names.  No abbreviations: a July option this bridge lacks must fail, not match a longer one.
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
                                  allow_abbrev=False)
@@ -744,7 +728,7 @@ def build_parser() -> argparse.ArgumentParser:
                     help="compute and log, but send no $CMD (--shadow: the July bridge's name)")
     ap.add_argument("--rudder-sign", type=float, default=pb.RUDDER_SIGN)
     ap.add_argument("--no-pose-sync", action="store_true")
-    ap.add_argument("--pose-wait-s", type=float, default=p2.POSE_WAIT_S)
+    ap.add_argument("--pose-wait-s", type=float, default=POSE_WAIT_S)
     ap.add_argument("--estop-stop-speed", type=float, default=0.05)
     ap.add_argument("--estop-min-hold-s", type=float, default=2.0)
     ap.add_argument("--estop-max-brake-s", type=float, default=8.0)
@@ -791,7 +775,7 @@ def setup(args, *, shadow_kind: Optional[str] = None):
               "shadow": kind if shadow is not None else None, "start_xy": path_start(built),
               "wall_utc_at_start": time.time(), "perf_counter_at_start": time.perf_counter(),
               "git_head": pb.git_head(), "source_sha256": pb.source_hashes(),
-              "pose_match_s": p2.POSE_MATCH_S, "rudder_sign": pb.RUDDER_SIGN, "compact": compact,
+              "pose_match_s": POSE_MATCH_S, "rudder_sign": pb.RUDDER_SIGN, "compact": compact,
               "stopping_table": table}
     handler = FrameHandler(bridge=bridge, policy=policy, run_id=run_id, run_dir=run_dir,
                            start_xy=path_start(built), transform=transform, map_rotation=args.map_rotation,
@@ -822,6 +806,31 @@ def finish(handler: FrameHandler, run_dir: str, *, args, geometry: str, stats: D
     return summary
 
 
+EXIT_ZERO = "$CMD,0.00,0.00"
+EXIT_ZERO_REPEATS = 3
+EXIT_ZERO_GAP_S = 0.05
+
+
+def send_zero_on_exit(sock, server, *, enabled: bool) -> int:
+    """Rudder centred and zero propulsion, three times; returns how many went out."""
+    if not enabled:
+        return 0
+    sent = 0
+    for i in range(EXIT_ZERO_REPEATS):
+        try:
+            sock.sendto(EXIT_ZERO.encode(), server)
+            sent += 1
+        except OSError as exc:
+            print(f"[UDP] zero command {i + 1} not sent: {exc}")
+        if i < EXIT_ZERO_REPEATS - 1:
+            try:
+                time.sleep(EXIT_ZERO_GAP_S)
+            except KeyboardInterrupt:              # a second Ctrl+C does not skip the zeros
+                pass
+    print(f"[UDP] exit: {EXIT_ZERO} sent {sent} times to {server[0]}:{server[1]}")
+    return sent
+
+
 def main() -> int:
     ap = build_parser()
     args = ap.parse_args()
@@ -848,7 +857,7 @@ def main() -> int:
         return True
 
     decoder = BluefinStreamDecoder(lidar_out_beams=cfg.LIDAR_BEAMS)
-    pose_sync = p2.PoseSync(decoder, enabled=not args.no_pose_sync, wait_s=args.pose_wait_s)
+    pose_sync = PoseSync(decoder, enabled=not args.no_pose_sync, wait_s=args.pose_wait_s)
     display = None if args.headless else Display(f"Paper 3 bridge [{handler.run_id}] safety={args.safety}")
     stats = {"lines": 0, "backlog_frames": 0, "backlog_max": 0}
     if display is not None and args.record_video:
@@ -916,6 +925,9 @@ def main() -> int:
     except KeyboardInterrupt:
         pass
     finally:
+        # Leave the vessel on rudder 0 and zero propulsion, not on the last command: the vessel
+        # holds a command until the next one arrives (as far as known before the lab test C3).
+        stats["exit_zero_sent"] = send_zero_on_exit(sock, server, enabled=not args.no_send)
         sock.close()
         if display is not None and display.recorder is not None:
             stats["video"] = display.recorder.close()

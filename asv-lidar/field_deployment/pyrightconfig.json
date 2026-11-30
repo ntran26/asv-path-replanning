@@ -1,0 +1,33 @@
+{
+  // Editor import resolution (Pylance/Pyright) when this folder is opened on its own. The same settings as the repository root's pyrightconfig.json; typeCheckingMode stays at Pylance's default.
+  "typeCheckingMode": "off",
+  "executionEnvironments": [
+    {
+      "root": "DYNAMIC/trial_analysis",
+      "extraPaths": [
+        "DYNAMIC",
+        "../static_dynamic_obstacles/src",
+        "../static_dynamic_obstacles/bluefin",
+        "../static_dynamic_obstacles/tools/diagnostics"
+      ]
+    },
+    {
+      "root": "DYNAMIC",
+      "extraPaths": [
+        "../static_dynamic_obstacles/src",
+        "../static_dynamic_obstacles/bluefin",
+        "../static_dynamic_obstacles/tools/diagnostics/safety",
+        "/opt/ros/jazzy/lib/python3.12/site-packages"
+      ]
+    },
+    {
+      "root": "STATIC",
+      "extraPaths": [
+        "../static_dynamic_obstacles/src"
+      ]
+    },
+    {
+      "root": "."
+    }
+  ]
+}

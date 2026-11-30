@@ -1,0 +1,40 @@
+{
+  // Editor import resolution (Pylance/Pyright) for scripts that add the simulator's folders to sys.path at run time. typeCheckingMode stays at Pylance's default.
+  "typeCheckingMode": "off",
+  "executionEnvironments": [
+    {
+      "root": "asv-lidar/field_deployment/DYNAMIC/trial_analysis",
+      "extraPaths": [
+        "asv-lidar/field_deployment/DYNAMIC",
+        "asv-lidar/static_dynamic_obstacles/src",
+        "asv-lidar/static_dynamic_obstacles/bluefin",
+        "asv-lidar/static_dynamic_obstacles/tools/diagnostics"
+      ]
+    },
+    {
+      "root": "asv-lidar/field_deployment/DYNAMIC",
+      "extraPaths": [
+        "asv-lidar/static_dynamic_obstacles/src",
+        "asv-lidar/static_dynamic_obstacles/bluefin",
+        "asv-lidar/static_dynamic_obstacles/tools/diagnostics/safety",
+        "/opt/ros/jazzy/lib/python3.12/site-packages"
+      ]
+    },
+    {
+      "root": "asv-lidar/field_deployment/STATIC",
+      "extraPaths": [
+        "asv-lidar/static_dynamic_obstacles/src"
+      ]
+    },
+    {
+      "root": "asv-lidar/static_dynamic_obstacles",
+      "extraPaths": [
+        "asv-lidar/static_dynamic_obstacles/src",
+        "asv-lidar/static_dynamic_obstacles/bluefin"
+      ]
+    },
+    {
+      "root": "."
+    }
+  ]
+}

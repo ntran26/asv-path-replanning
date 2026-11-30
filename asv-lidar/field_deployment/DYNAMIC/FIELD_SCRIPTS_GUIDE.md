@@ -41,7 +41,7 @@ Contents:
 | Bridge against simulator, decision by decision (bench) | `p3_parity_replay.py` | no | the pinned environment |
 | Run time per decision (bench) | `p3_timing.py` | no | the pinned environment |
 | Replay a saved log in the live window, with the full trajectory at the end | `log_replay_view.py` | no | pygame, `telemetry_view.py` |
-| Offline viewer of a raw log (July tools) | `log_viewer.py`; `rl_log_viewer.py` in `../STATIC/` | no | pygame |
+| Offline viewer of a raw log (July tools) | `log_viewer.py`, `rl_log_viewer.py`, both in `../STATIC/` | no | pygame |
 | The vessel's ROS 2 topics received directly and served to the tools above as the vessel's lines (section 2.1) | `ros2_relay.py` | forwards the tools' `$CMD` only with `--vessel` | `python3` with ROS 2 Jazzy loaded; the vessel's network and `ROS_DOMAIN_ID` |
 | A relay log against the vessel's own log of the same run | `ros2_relay_check.py` | no | numpy |
 
@@ -926,16 +926,18 @@ have done on that stream, with its own `p3_runs/<run-id>/` record.
 ### 7.3 Viewers: `log_viewer.py`, `rl_log_viewer.py`
 
 Offline pygame viewers of a raw log: decoded pose, derived velocity, LiDAR statistics, and the
-trajectory on a map panel.
+trajectory on a map panel. Both are July tools, in `../STATIC/`; `log_replay_view.py`
+(section 7.4) is this folder's viewer and reads the November pose layout.
+
+```bash
+cd ../STATIC
+```
 
 ```bash
 python log_viewer.py 2026-07-03/1.log --rate 2
 ```
 
-`rl_log_viewer.py` is a July tool, in `../STATIC/`:
-
 ```bash
-cd ../STATIC
 python rl_log_viewer.py 2026-07-03/1.log --test-case 1
 ```
 
@@ -1000,9 +1002,9 @@ the right.
 | --- | --- | --- |
 | `udp_live_p3.py` | `--record-video` | works (section 5.5) |
 | `log_replay_view.py` | `--save-png` (the final view) | works (section 7.4); no video |
-| `udp_live_rl.py` (July) | `--record-video`, `--out-video`, `--video-fps` | works: `--shadow` against the mock vessel, 270 frames at 10 fps, 27.0 s, 1280 x 720 |
-| `log_viewer.py` | `--record` | works (section 7.3) |
-| `rl_log_viewer.py` | `--record` | stops at start-up (section 7.3) |
+| `../STATIC/udp_live_rl.py` (July) | `--record-video`, `--out-video`, `--video-fps` | works: `--shadow` against the mock vessel, 270 frames at 10 fps, 27.0 s, 1280 x 720 |
+| `../STATIC/log_viewer.py` | `--record` | works (section 7.3) |
+| `../STATIC/rl_log_viewer.py` | `--record` | stops at start-up (section 7.3) |
 | `static_dynamic_obstacles/src/test_asv.py` (simulator) | `--save-mp4` | does not run on Linux: the run's `config.json` records its baseline path as `configs\baseline_v3.json`, which is not found on Linux; past that, imageio needs its ffmpeg backend (`imageio[ffmpeg]`), which is not in the pinned requirements |
 | `udp_raw_logger.py`, `udp_manoeuvre.py` | none | no display; the raw logs hold everything |
 
@@ -1028,19 +1030,28 @@ the table after a deliberate change to the vessel model; it is not run in the fi
 
 ## 9. Older and helper scripts
 
-- `udp_live_rl.py`: the July 2026 bridge, unchanged. It runs the Paper 2 policy
-  (`best_model.zip`, the Paper 2 observation). Its decoder raises on bracketed lines that are not
-  integers, so it stops on IMU-style lines. Not used for Paper 3.
-- `udp_listener.py` (in `../STATIC/` only): the early pygame telemetry viewer and recorder (`--server-ip`,
-  `--record-log`, `--print-raw`), without a policy. `udp_raw_logger.py` replaces it for recording.
-- `udp_send_receive_template.py` (in `../STATIC/` only): a minimal example of the handshake and the receive and send loop
-  (hard-coded addresses). Reference only.
+This folder holds only the November 2026 (Paper 3) tools (since 2026-11-30). The July 2026 scripts
+are in `../STATIC/`, unchanged:
+
+- `udp_live_rl.py`: the July 2026 bridge. It runs the Paper 2 policy (`best_model.zip`, the
+  Paper 2 observation). Its decoder raises on bracketed lines that are not integers, so it stops on
+  IMU-style lines. Not used for Paper 3: the two parts the Paper 3 bridge keeps (`PoseSync` and
+  `apply_emergency_stop`) are copied unchanged into this folder's `p3_link.py`.
 - `test_run.py`: the July bridge's test cases (`TestCase`, `--test-case N`): the path and obstacle
-  geometry used when replaying the July logs.
-- `log_parser.py`: the decoder (`BluefinStreamDecoder`), shared by every bridge. July defaults;
-  `BluefinStreamDecoder.raw_format()` for the vessel's raw format (section 2).
-- `policy_render.py`, `lidar_pooling.py`, `asv_lidar.py`, `ship_model.py`: support modules of
-  the July bridge and viewers (`rl_env.py`, the Paper 2 environment, in `../STATIC/` only).
+  geometry of the July runs. `udp_live_p3.py --test-case` and the trial analysis's twins read it
+  from `../STATIC/` when a July log is replayed.
+- `ship_model.py`: the Paper 2 hull. The trial analysis's open-loop test reads it from `../STATIC/`
+  through the vessel model's validation code, which compares against it.
+- `log_viewer.py`, `rl_log_viewer.py`, `policy_render.py`, `lidar_pooling.py`, `asv_lidar.py`,
+  `images.py`, `rl_env.py`: the July viewers and their support modules.
+- `udp_listener.py`: the early pygame telemetry viewer and recorder (`--server-ip`, `--record-log`,
+  `--print-raw`), without a policy. `udp_raw_logger.py` replaces it for recording.
+- `udp_send_receive_template.py`: a minimal example of the handshake and the receive and send loop
+  (hard-coded addresses). Reference only.
+
+Shared by both folders, one copy in each: `log_parser.py`, the decoder (`BluefinStreamDecoder`),
+July defaults, `BluefinStreamDecoder.raw_format()` for the vessel's raw format (section 2); and
+`fake_vessel_replay.py`, the stand-in vessel.
 
 ## 10. Same as July, and what changed
 

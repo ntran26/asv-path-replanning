@@ -5,7 +5,8 @@ Code reference for the program that runs the deployed policy on the vessel:
 
 - `p3_bridge.py`, the core: no sockets, no window;
 - `udp_live_p3.py`, the live program built on it;
-- the parts of the July 2026 bridge (`udp_live_rl.py`) that it reuses;
+- `p3_link.py`, the two parts of the July 2026 bridge it keeps, copied unchanged from
+  `../STATIC/udp_live_rl.py`;
 - the operator's stop latch (`static_dynamic_obstacles/src/emergency_stop.py`).
 
 The bridge files are in `asv-lidar/field_deployment/DYNAMIC/`.
@@ -30,10 +31,10 @@ layer in `safety_layer.md`.
    - 4.8 The safety layer in shadow or active mode (`SafetyLayer`)
    - 4.9 The bridge and the shadow runner
    - 4.10 Logging helpers
-5. Borrowed from the July bridge: `PoseSync` and `apply_emergency_stop`
+5. Kept from the July bridge (`p3_link.py`): `PoseSync` and `apply_emergency_stop`
 6. The operator stop latch: `emergency_stop.py`
 7. `udp_live_p3.py`
-   - 7.1 Imports and the July bridge's parts
+   - 7.1 Imports and module constants
    - 7.2 Geometry from the command line
    - 7.3 Where the shadow layer runs
    - 7.4 Ego motion over the decision interval: `EgoWindow`
@@ -1417,13 +1418,36 @@ Run as a program, the module only builds (and then checks) the stopping table.
 
 ---
 
-## 5. Borrowed from the July bridge
+## 5. Kept from the July bridge (`p3_link.py`)
 
-`udp_live_p3.py` reuses two pieces of `udp_live_rl.py`, the July 2026 bridge, kept as it was flown.
+`udp_live_p3.py` uses two pieces of the July 2026 bridge (`udp_live_rl.py`, kept as it was flown in
+`../STATIC/`). They are copied unchanged into `p3_link.py`, so the Paper 3 folder holds no July
+module and the bridge does not import the July bridge's display, model and test-case files.
+
+<sub>`field_deployment/DYNAMIC/p3_link.py`, lines 24-35</sub>
+
+```python
+# The stop latch is imported from the simulator's source, not copied: it has no
+# simulator dependency, and one implementation is the only way the stop a policy
+# was trained around is the stop the vessel performs.  Appended to the path, so
+# every module of this directory keeps precedence.
+_SIM_SRC = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                         "..", "..", "static_dynamic_obstacles", "src"))
+if _SIM_SRC not in sys.path:
+    sys.path.append(_SIM_SRC)
+import emergency_stop as estop_mod  # noqa: E402
+
+S2_MAX_CMD = 100.0    # policy propulsion command S2 range: 0-100 (forward only)
+S2_ESTOP_FLOOR = estop_mod.S2_FULL_ASTERN        # -100
+```
+
+The stop latch is imported from the simulator's source (section 6), appended to the path so the
+field folder's own modules keep precedence. The policy's S2 is 0 to 100 (forward only); only the
+latch can command down to full astern (−100).
 
 ### 5.1 Pose pairing: `PoseSync`
 
-<sub>`field_deployment/DYNAMIC/udp_live_rl.py`, lines 140-147</sub>
+<sub>`field_deployment/DYNAMIC/p3_link.py`, lines 37-44</sub>
 
 ```python
 # Pose/LiDAR pairing.  Telemetry sends one pose line and one LiDAR line per
@@ -1445,7 +1469,7 @@ cycle's pose, 0.5 s old.
 within `POSE_WAIT_S` (0.3 s) of wall time, it goes ahead with the old pose and is counted stale. A
 lost pose line therefore costs one stale frame, never a stalled controller.
 
-<sub>`field_deployment/DYNAMIC/udp_live_rl.py`, lines 393-470</sub>
+<sub>`field_deployment/DYNAMIC/p3_link.py`, lines 47-124</sub>
 
 ```python
 class PoseSync:
@@ -1544,7 +1568,7 @@ class PoseSync:
 
 ### 5.2 The stop latch, per frame: `apply_emergency_stop`
 
-<sub>`field_deployment/DYNAMIC/udp_live_rl.py`, lines 473-489</sub>
+<sub>`field_deployment/DYNAMIC/p3_link.py`, lines 127-143</sub>
 
 ```python
 def apply_emergency_stop(latch, policy_s2: float, *, t: float, dt: float, u: float,
@@ -1847,9 +1871,9 @@ approach is already behind.
 
 ## 7. `udp_live_p3.py`
 
-### 7.1 Imports and the July bridge's parts
+### 7.1 Imports and module constants
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 40-65</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 45-71</sub>
 
 ```python
 from __future__ import annotations
@@ -1878,53 +1902,18 @@ import log_parser
 import scenario as scn
 import tracking
 from log_parser import BluefinStreamDecoder
+from p3_link import POSE_MATCH_S, POSE_WAIT_S, PoseSync, apply_emergency_stop
 ```
 
 `p3_bridge` is imported **first**, so the simulator's modules take precedence (section 4.1). The
-rest is the standard library, numpy, simulator modules and the decoder.
+rest is the standard library, numpy, simulator modules, the decoder and `p3_link` (section 5).
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 68-89</sub>
-
-```python
-def _paper2_bridge():
-    """`udp_live_rl` (the July bridge, kept as flown), for `PoseSync` and the stop latch.
-
-    It imports this directory's `asv_lidar` and `lidar_pooling`, names the simulator's modules
-    also carry.  They stay bound inside it and are taken out of `sys.modules` again, so every
-    later import resolves to the simulator's.
-    """
-    clash = ("asv_lidar", "lidar_pooling")
-    saved = {n: sys.modules.pop(n) for n in clash if n in sys.modules}
-    sys.path.insert(0, pb.HERE)
-    try:
-        import udp_live_rl
-    finally:
-        sys.path.pop(0)
-        for n in clash:
-            sys.modules.pop(n, None)
-        sys.modules.update(saved)
-    for n in clash:
-        mod = sys.modules.get(n)
-        if mod is not None and os.path.dirname(os.path.abspath(mod.__file__)) != os.path.abspath(pb.SIM_SRC):
-            raise ImportError(f"{n} resolves to {mod.__file__}")
-    return udp_live_rl
-```
-
-Imports the July bridge for `PoseSync` and the stop latch helper. That file imports the field
-folder's own `asv_lidar` and `lidar_pooling`, which have the same names as simulator modules. The
-function therefore:
-
-1. puts the field folder first on the path;
-2. sets aside any simulator modules of those names;
-3. imports the July bridge, which keeps its own copies bound inside it;
-4. removes the two names from the module cache and restores the simulator's.
-
-Finally it checks that both names again resolve to the simulator's source.
-
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 92-99</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 74-83</sub>
 
 ```python
-p2 = _paper2_bridge()
+# The July 2026 bridge's test cases (`test_run.TestCase`), read from the July folder when a July
+# log is replayed with --test-case.  Nothing else of the July experiment is used.
+JULY_DIR = os.path.normpath(os.path.join(pb.HERE, "..", "STATIC"))
 
 LINE_KINDS = (("rc", BluefinStreamDecoder._re_rc), ("hdg", BluefinStreamDecoder._re_hdg),
               ("pose", BluefinStreamDecoder._re_pose), ("lidar", BluefinStreamDecoder._re_lidar))
@@ -1934,12 +1923,13 @@ OTHER_LINES_MAX = 2000      # unrecognised lines kept per decision record (all a
 _INTEGER = re.compile(r"[-+]?\d+")
 ```
 
-- `p2` is the July bridge module.
+- `JULY_DIR` is the July folder (`../STATIC/`), read only by `--test-case` for the July test
+  cases.
 - `LINE_KINDS` names the decoder's line patterns, for counting.
 - `OTHER_LINES_MAX` caps how many unrecognised lines are kept per decision record. All of them are
   in `telemetry.log` anyway.
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 102-121</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 86-105</sub>
 
 ```python
 def not_decodable(line: str, raw_beams: int = LIDAR_RAW_BEAMS) -> Optional[str]:
@@ -1977,7 +1967,7 @@ refused.
 
 ### 7.2 Geometry from the command line
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 129-149</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 113-133</sub>
 
 ```python
 def scenario_from_args(args) -> Tuple[object, Optional[int], str]:
@@ -2009,17 +1999,17 @@ Exactly one geometry source:
   type, the layout, where the own ship passes at cruise, and the target's start, heading and speed.
 - `--case`: a test set v4 scenario and its seed.
 - `--layout`: L1 to L3.
-- `--test-case`: the July cases, for replaying July logs.
+- `--test-case`: the July cases (`../STATIC/test_run.py`), for replaying July logs.
 - `--start` and `--goal`: a basin leg.
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 152-162</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 136-146</sub>
 
 ```python
 def test_case_scenario(number: int):
-    """The July bridge's start, goal and panels (`field_deployment/DYNAMIC/test_run.py`)."""
-    sys.path.insert(0, pb.HERE)
+    """The July bridge's start, goal and panels (`field_deployment/STATIC/test_run.py`)."""
+    sys.path.insert(0, JULY_DIR)
     try:
-        from test_run import TestCase
+        from test_run import TestCase  # pyright: ignore[reportMissingImports] (../STATIC/, on the path above)
     finally:
         sys.path.pop(0)
     case = TestCase()
@@ -2028,7 +2018,7 @@ def test_case_scenario(number: int):
                              case_id=f"test_run-{number}")
 ```
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 165-168</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 149-152</sub>
 
 ```python
 def path_start(built) -> Tuple[float, float]:
@@ -2037,7 +2027,7 @@ def path_start(built) -> Tuple[float, float]:
     return float(points[0][0]), float(points[0][1])
 ```
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 171-175</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 155-159</sub>
 
 ```python
 def make_latch(args) -> estop_mod.EmergencyStop:
@@ -2057,7 +2047,7 @@ def make_latch(args) -> estop_mod.EmergencyStop:
 Three interchangeable *sinks* receive each decision for the shadow layer. All three have the same
 methods (`__call__`, `poll`, `close`):
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 181-206</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 165-190</sub>
 
 ```python
 class InlineShadow:
@@ -2091,7 +2081,7 @@ class InlineShadow:
 In this process, on the bridge's own environment, after the command has gone (`--shadow-inline`).
 Simple, but its run time delays the next frame.
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 209-233</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 193-217</sub>
 
 ```python
 class RunnerShadow(InlineShadow):
@@ -2124,7 +2114,7 @@ class RunnerShadow(InlineShadow):
 In this process, but with its own environment (`ShadowRunner`), the worker's code path. The bench
 replay uses it to check that the worker's environment reproduces the bridge's observation.
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 236-282</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 220-266</sub>
 
 ```python
 class WorkerShadow:
@@ -2189,7 +2179,7 @@ The command path never waits for the layer.
 
 ### 7.4 Ego motion over the decision interval: `EgoWindow`
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 288-366</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 272-350</sub>
 
 ```python
 class EgoWindow:
@@ -2296,7 +2286,7 @@ offset from the pose heading drifts within a run.
 
 ### 7.5 One frame, from line to logged decision: `FrameHandler`
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 372-402</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 356-386</sub>
 
 ```python
 def __init__(self, *, bridge: pb.Bridge, policy: pb.Policy, run_id: str, run_dir: str, start_xy,
@@ -2336,7 +2326,7 @@ Shared by the live loop and the bench replay. It holds the bridge, the transform
 first pose under `--origin start`), the latch, the shadow sink, the ego window, the counters and
 the two log files. Its first line in `telemetry.log` is the run's configuration (`#P3CONFIG`).
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 415-431</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 399-415</sub>
 
 ```python
 def note_line(self, line: str, now: float) -> Optional[str]:
@@ -2363,7 +2353,7 @@ decoded is kept with its reason and announced once per reason; the function retu
 other line goes to the ego window and is counted by kind. Unrecognised lines (IMU, anything new)
 are kept for the decision record.
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 433-449</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 417-433</sub>
 
 ```python
 def take(self, line: str, now: float, pose_sync) -> Optional[object]:
@@ -2390,7 +2380,7 @@ def take(self, line: str, now: float, pose_sync) -> Optional[object]:
 2. A decoder exception is caught, counted and kept, never raised: an unexpected line type cannot
    stop a session.
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 451-461</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 435-445</sub>
 
 ```python
 def handle(self, frame, *, fresh: bool, pose_age_s: float, pose_wait_s: float, t_release: float,
@@ -2409,7 +2399,7 @@ def handle(self, frame, *, fresh: bool, pose_age_s: float, pose_wait_s: float, t
 Any error while handling a frame is logged, and **zero propulsion is sent**
 (`$CMD,0.00,0.00`); the program carries on with the next frame.
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 463-484</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 447-468</sub>
 
 ```python
 def _handle(self, frame, fresh, pose_age_s, pose_wait_s, t_release, send):
@@ -2426,7 +2416,7 @@ def _handle(self, frame, fresh, pose_age_s, pose_wait_s, t_release, send):
     dt_cmd = cfg.UPDATE_RATE if self.t_prev is None else max(1e-3, frame.t_sec - self.t_prev)
     self.t_prev = frame.t_sec
     before = self.latch.state
-    s2_latch, state = p2.apply_emergency_stop(self.latch, 0.0, t=frame.t_sec, dt=dt_cmd, u=sensor.ego[0],
+    s2_latch, state = apply_emergency_stop(self.latch, 0.0, t=frame.t_sec, dt=dt_cmd, u=sensor.ego[0],
                                               request=self.request, release=self.release)
     self.request = None
     if state != estop_mod.HOLDING:
@@ -2446,7 +2436,7 @@ def _handle(self, frame, fresh, pose_age_s, pose_wait_s, t_release, send):
    A pending E request starts a stop. A pending release is consumed once the latch leaves HOLDING.
    State changes are printed. While the latch is active, its S2 becomes the override.
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 486-497</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 470-481</sub>
 
 ```python
 decision = self.bridge.decide(sensor, override_s2=override)
@@ -2468,7 +2458,7 @@ t_shadow = time.perf_counter()
 7. On the first decision, the run header is written.
 8. The decision is handed to the shadow sink, after the command has gone.
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 498-526</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 482-510</sub>
 
 ```python
 
@@ -2515,7 +2505,7 @@ return decision
 
 ### 7.6 Video and the operator panel
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 536-590</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 520-574</sub>
 
 ```python
 class VideoRecorder:
@@ -2583,7 +2573,7 @@ Records the panel to MP4 (`--record-video`) without slowing the commands:
 - the queue holds at most two seconds of frames. When it is full, the newest frame is dropped and
   counted, instead of memory growing without bound.
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 596-663</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 580-647</sub>
 
 ```python
 class Display:
@@ -2666,7 +2656,7 @@ The operator's window (1280 × 720):
   - each track as a circle, orange if dynamic, with a 2 s velocity vector;
   - the own ship with its heading.
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 666-696</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 650-680</sub>
 
 ```python
 def status_lines(handler: FrameHandler, *, run_id, geometry, safety, send, stats, pose_sync) -> List[str]:
@@ -2714,11 +2704,11 @@ The panel's text:
 
 ### 7.7 Options, set-up and the main loop
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 700-761</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 684-745</sub>
 
 ```python
 def build_parser() -> argparse.ArgumentParser:
-    # Network options, their defaults and the shared flags keep the July bridge's (udp_live_rl.py)
+    # Network options, their defaults and the shared flags keep the July bridge's (../STATIC/udp_live_rl.py)
     # names.  No abbreviations: a July option this bridge lacks must fail, not match a longer one.
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
                                  allow_abbrev=False)
@@ -2764,7 +2754,7 @@ def build_parser() -> argparse.ArgumentParser:
                     help="compute and log, but send no $CMD (--shadow: the July bridge's name)")
     ap.add_argument("--rudder-sign", type=float, default=pb.RUDDER_SIGN)
     ap.add_argument("--no-pose-sync", action="store_true")
-    ap.add_argument("--pose-wait-s", type=float, default=p2.POSE_WAIT_S)
+    ap.add_argument("--pose-wait-s", type=float, default=POSE_WAIT_S)
     ap.add_argument("--estop-stop-speed", type=float, default=0.05)
     ap.add_argument("--estop-min-hold-s", type=float, default=2.0)
     ap.add_argument("--estop-max-brake-s", type=float, default=8.0)
@@ -2784,7 +2774,7 @@ def build_parser() -> argparse.ArgumentParser:
 The network options keep the July bridge's names and defaults. Abbreviations are off, so a July
 option that this bridge lacks fails instead of silently matching another.
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 764-802</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 748-786</sub>
 
 ```python
 def setup(args, *, shadow_kind: Optional[str] = None):
@@ -2817,7 +2807,7 @@ def setup(args, *, shadow_kind: Optional[str] = None):
               "shadow": kind if shadow is not None else None, "start_xy": path_start(built),
               "wall_utc_at_start": time.time(), "perf_counter_at_start": time.perf_counter(),
               "git_head": pb.git_head(), "source_sha256": pb.source_hashes(),
-              "pose_match_s": p2.POSE_MATCH_S, "rudder_sign": pb.RUDDER_SIGN, "compact": compact,
+              "pose_match_s": POSE_MATCH_S, "rudder_sign": pb.RUDDER_SIGN, "compact": compact,
               "stopping_table": table}
     handler = FrameHandler(bridge=bridge, policy=policy, run_id=run_id, run_dir=run_dir,
                            start_xy=path_start(built), transform=transform, map_rotation=args.map_rotation,
@@ -2841,7 +2831,7 @@ Everything except the socket and the window, shared with the bench replay:
    hashes) is written.
 7. The frame handler is built.
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 805-822</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 789-806</sub>
 
 ```python
 def finish(handler: FrameHandler, run_dir: str, *, args, geometry: str, stats: Dict, pose_sync) -> Dict:
@@ -2871,7 +2861,37 @@ Closes the shadow sink (waiting for its backlog) and writes `summary.json`:
 - the shadow and active layer totals;
 - every operator stop.
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 825-842</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 814-831</sub>
+
+```python
+def send_zero_on_exit(sock, server, *, enabled: bool) -> int:
+    """Rudder centred and zero propulsion, three times; returns how many went out."""
+    if not enabled:
+        return 0
+    sent = 0
+    for i in range(EXIT_ZERO_REPEATS):
+        try:
+            sock.sendto(EXIT_ZERO.encode(), server)
+            sent += 1
+        except OSError as exc:
+            print(f"[UDP] zero command {i + 1} not sent: {exc}")
+        if i < EXIT_ZERO_REPEATS - 1:
+            try:
+                time.sleep(EXIT_ZERO_GAP_S)
+            except KeyboardInterrupt:              # a second Ctrl+C does not skip the zeros
+                pass
+    print(f"[UDP] exit: {EXIT_ZERO} sent {sent} times to {server[0]}:{server[1]}")
+    return sent
+```
+
+The zero command on exit: `$CMD,0.00,0.00` (rudder centred, zero propulsion) three times, 50 ms
+apart, unless the run is in no-send mode. A send that fails is reported and the others still go;
+a second Ctrl+C during the pause does not skip them. It returns the count sent, which the summary
+records as `exit_zero_sent`. Without it the vessel would be left on the last command the policy
+issued. A process killed outright (`kill -9`, power loss) sends nothing, so the radio-control
+override and the operator remain the stop of last resort.
+
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 834-851</sub>
 
 ```python
 def main() -> int:
@@ -2897,7 +2917,7 @@ def main() -> int:
 1. Option checks: a video needs the window.
 2. Set-up, then the socket: bound to the local port, and `START` sent once (the July handshake).
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 843-862</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 852-871</sub>
 
 ```python
 
@@ -2908,7 +2928,7 @@ def send(message: str) -> bool:
     return True
 
 decoder = BluefinStreamDecoder(lidar_out_beams=cfg.LIDAR_BEAMS)
-pose_sync = p2.PoseSync(decoder, enabled=not args.no_pose_sync, wait_s=args.pose_wait_s)
+pose_sync = PoseSync(decoder, enabled=not args.no_pose_sync, wait_s=args.pose_wait_s)
 display = None if args.headless else Display(f"Paper 3 bridge [{handler.run_id}] safety={args.safety}")
 stats = {"lines": 0, "backlog_frames": 0, "backlog_max": 0}
 if display is not None and args.record_video:
@@ -2926,7 +2946,7 @@ last_line: Optional[float] = None
 4. The decoder (July layout, 720 beams) and the pose sync are created, then the window and the
    optional recorder.
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 863-902</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 872-911</sub>
 
 ```python
 running = True
@@ -2980,7 +3000,7 @@ try:
       observation assume one scan per decision interval. The backlog size is counted.
    4. The shadow summaries are collected.
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 903-930</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 912-942</sub>
 
 ```python
         if display is not None:
@@ -2999,6 +3019,9 @@ try:
 except KeyboardInterrupt:
     pass
 finally:
+    # Leave the vessel on rudder 0 and zero propulsion, not on the last command: the vessel
+    # holds a command until the next one arrives (as far as known before the lab test C3).
+    stats["exit_zero_sent"] = send_zero_on_exit(sock, server, enabled=not args.no_send)
     sock.close()
     if display is not None and display.recorder is not None:
         stats["video"] = display.recorder.close()
@@ -3016,8 +3039,9 @@ return 0
    5. The window is redrawn, with a banner for an engaged operator stop or for 1.5 s without
       telemetry.
    6. Bench limits (`--max-frames`, `--idle-exit-s`) can end the loop.
-6. **Ending** (Ctrl+C, Esc or a limit): the socket is closed, the video finished, the summary
-   written and the window closed.
+6. **Ending** (Ctrl+C, Esc, a limit or an error): the zero command goes out three times (not in
+   no-send mode), then the socket is closed, the video finished, the summary written and the
+   window closed.
 
 ---
 

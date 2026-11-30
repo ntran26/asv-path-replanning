@@ -92,7 +92,8 @@ ros2 bag play ~/rosbag2_2026_11_26-11_08_31 --start-offset 900 --playback-durati
 ```
 
 Pass:
-- the relay's 10 s report: pose about 86/s, LiDAR 2.0/s, IMU 10/s, `1 listening`;
+- the relay's 10 s report: pose about 86/s, LiDAR 2.0/s, IMU 30/s (10 samples a second, three lines
+  each: GYRO, ACCEL, QUAT), `1 listening`;
 - the logger answers `hey` and its status line keeps "last ... ago" under 1 s while the bag plays;
 - the window draws the track and the scan without freezing; the scan turns with the heading;
 - the logger's table at the end: pose, LiDAR scan (720) and IMU lines `read` or `ignored`, no

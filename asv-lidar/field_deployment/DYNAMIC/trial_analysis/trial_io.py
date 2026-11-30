@@ -44,15 +44,16 @@ FIELD_DIR = HERE.parent
 SIM_ROOT = FIELD_DIR.parent.parent / "static_dynamic_obstacles"
 SIM_SRC = SIM_ROOT / "src"
 
-# The simulator's sources first (field_deployment/DYNAMIC carries Paper 2 modules of the same names);
-# the identified model next, ahead of the installed packages (its `validate` shares a name with
-# configobj's module, which Ubuntu's Python 3.12 installs system-wide); the diagnostics and the
-# bridge after them.
+# The simulator's sources first; the identified model next, ahead of the installed packages (its
+# `validate` shares a name with configobj's module, which Ubuntu's Python 3.12 installs
+# system-wide); the diagnostics and the bridge after them; last the July folder, whose Paper 2 hull
+# (`ship_model`) the identified model's `validate` -> `baseline_v2` imports for its v2 comparison.
+JULY_DIR = FIELD_DIR.parent / "STATIC"
 if str(SIM_SRC) not in sys.path:
     sys.path.insert(0, str(SIM_SRC))
 if str(SIM_ROOT / "bluefin") not in sys.path:
     sys.path.insert(sys.path.index(str(SIM_SRC)) + 1, str(SIM_ROOT / "bluefin"))
-for _extra in (SIM_ROOT / "tools" / "diagnostics", FIELD_DIR):
+for _extra in (SIM_ROOT / "tools" / "diagnostics", FIELD_DIR, JULY_DIR):
     if str(_extra) not in sys.path:
         sys.path.append(str(_extra))
 

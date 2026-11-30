@@ -3,13 +3,15 @@
 The live UDP bridge that runs Paper 3's deployed policy on the Bluefin vessel, with the E1
 safety layer in shadow mode. Design: `static_dynamic_obstacles/planning/FIELD_TRIALS_PLAN.md`
 sections 3 and 5; bench items P-9 and P-10 of `planning/FIELD_CALIBRATION_PLAN.md`.
-`udp_live_rl.py` (the July 2026 bridge, Paper 2 observation) is unchanged and still reproduces
-the July runs.
+This folder holds only the November 2026 (Paper 3) tools. The July 2026 bridge (`udp_live_rl.py`,
+Paper 2 observation) and its modules are in `../STATIC/`, unchanged; the Paper 3 bridge keeps two of
+its parts in `p3_link.py` and reads `../STATIC/test_run.py` only for `--test-case`.
 
 | File | Role |
 | --- | --- |
 | `p3_bridge.py` | Core, no sockets or display: `LiveEnv` (observation adapter), `Policy`, `resolve_command`, `SafetyLayer` (E1, shadow or active), `ShadowRunner` and `shadow_worker`, logging helpers, the stopping-profile table |
-| `udp_live_p3.py` | The live bridge: UDP, pose sync, operator stop, display, logs |
+| `udp_live_p3.py` | The live bridge: UDP, pose sync, operator stop, display, logs; three zero commands (`$CMD,0.00,0.00`) on any exit unless `--no-send` |
+| `p3_link.py` | `PoseSync` (each LiDAR frame paired with its own pose line) and `apply_emergency_stop` (the stop latch per frame), copied unchanged from the July bridge |
 | `p3_parity_replay.py` | Bench parity test on simulated test set v4 episodes (P-9) |
 | `p3_shadow_replay.py` | Bench shadow session on the July logs, in process and over UDP with `fake_vessel_replay.py` |
 | `p3_timing.py` | Run time per decision on this computer (P-10, T-14) |
@@ -125,7 +127,7 @@ python udp_live_p3.py --server-ip 10.201.205.110 --layout L1 --run-id T1-A-L1-r1
 
 The link is the July one: the shore laptop runs the bridge, which listens on 5000 and sends to
 5050 on the laptop that controls the vessel (`--server-ip`). The command line keeps the July
-bridge's (`udp_live_rl.py`) names and defaults for the options both share: `--bind-ip`
+bridge's (`../STATIC/udp_live_rl.py`) names and defaults for the options both share: `--bind-ip`
 (0.0.0.0), `--local-port` (5000), `--server-ip`, `--server-port` (5050), `--test-case`,
 `--lidar-index0-deg`, `--rudder-sign`, `--no-pose-sync`, `--pose-wait-s` and the `--estop-*`
 options; `--model-path` keeps its name, with the deployed model as its default; `--shadow` is
@@ -141,7 +143,7 @@ the format `src/test_asv.py` also loads: a field test case, `easy_1` ... `hard_5
 set-up printed at start-up, or a test set v4 ID),
 `--layout L1|L2|L3` (Paper 2's basin layouts, `paper2_set.LAYOUTS`),
 `--case <test set v4 ID>` (the simulated twin's map and path, e.g. `P2-L1-HO-FIX-03`),
-`--start x,y --goal x,y` (a basin leg), `--test-case N` (the July bridge's `test_run.py`).
+`--start x,y --goal x,y` (a basin leg), `--test-case N` (the July bridge's cases, read from `../STATIC/test_run.py`).
 
 Shadow session on the bench, against a July log:
 
@@ -176,7 +178,7 @@ LiDAR lines of the April, May, July and February logs and the bench runs hold 72
 the change leaves their decisions unchanged. If a new firmware appends fields to the pose line,
 the decoder no longer finds a pose, the bridge makes no decision, and the display shows the
 count of pose, LiDAR and other lines received while it waits. The July bridge
-(`udp_live_rl.py`, unchanged) still stops on such a bracketed line.
+(`../STATIC/udp_live_rl.py`, unchanged) still stops on such a bracketed line.
 
 `udp_raw_logger.py` records a session with no decoder at all: the handshake, then every datagram
 as received, written to disk before anything reads it, with its arrival time in a CSV beside it.

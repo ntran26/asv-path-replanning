@@ -12,7 +12,8 @@ For the policy, read the documents in this order; each builds on the ones before
 | Document | Content |
 | --- | --- |
 | [rl_policy_constants.md](rl_policy_constants.md) | every constant of the formulation, the curriculum's propulsion stage, and the frozen-baseline check |
-| [rl_policy_vessel_sensors.md](rl_policy_vessel_sensors.md) | the identified vessel model and its randomisation, the stopping table, the LiDAR and its pooling, the boundary rays |
+| [rl_policy_vessel_sensors.md](rl_policy_vessel_sensors.md) | the simulator's vessel (sub-steps, reverse braking), the stop test, the LiDAR and its pooling, the boundary rays |
+| [vessel_model.md](vessel_model.md) | the vessel model in full: the July data, the equations, the fit and bootstrap, validation, acceptance tests, the refits and the February logs |
 | [rl_policy_world.md](rl_policy_world.md) | path, corridor, targets, static obstacles, the scenario generator, feasibility checks and the nominal encounter |
 | [rl_policy_perception.md](rl_policy_perception.md) | tracking, collision risk, encounter classification and context, the 70-value observation and the network's feature extractor |
 | [rl_policy_reward.md](rl_policy_reward.md) | the reward terms, their weights and checks, and the reward audit |

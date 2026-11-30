@@ -4,7 +4,8 @@ Code reference for the program that runs the deployed policy on the vessel:
 
 - `p3_bridge.py`, the core: no sockets, no window;
 - `udp_live_p3.py`, the live program built on it;
-- the parts of the July 2026 bridge (`udp_live_rl.py`) that it reuses;
+- `p3_link.py`, the two parts of the July 2026 bridge it keeps, copied unchanged from
+  `../STATIC/udp_live_rl.py`;
 - the operator's stop latch (`static_dynamic_obstacles/src/emergency_stop.py`).
 
 The bridge files are in `asv-lidar/field_deployment/DYNAMIC/`.
@@ -29,10 +30,10 @@ layer in `safety_layer.md`.
    - 4.8 The safety layer in shadow or active mode (`SafetyLayer`)
    - 4.9 The bridge and the shadow runner
    - 4.10 Logging helpers
-5. Borrowed from the July bridge: `PoseSync` and `apply_emergency_stop`
+5. Kept from the July bridge (`p3_link.py`): `PoseSync` and `apply_emergency_stop`
 6. The operator stop latch: `emergency_stop.py`
 7. `udp_live_p3.py`
-   - 7.1 Imports and the July bridge's parts
+   - 7.1 Imports and module constants
    - 7.2 Geometry from the command line
    - 7.3 Where the shadow layer runs
    - 7.4 Ego motion over the decision interval: `EgoWindow`
@@ -557,13 +558,21 @@ Run as a program, the module only builds (and then checks) the stopping table.
 
 ---
 
-## 5. Borrowed from the July bridge
+## 5. Kept from the July bridge (`p3_link.py`)
 
-`udp_live_p3.py` reuses two pieces of `udp_live_rl.py`, the July 2026 bridge, kept as it was flown.
+`udp_live_p3.py` uses two pieces of the July 2026 bridge (`udp_live_rl.py`, kept as it was flown in
+`../STATIC/`). They are copied unchanged into `p3_link.py`, so the Paper 3 folder holds no July
+module and the bridge does not import the July bridge's display, model and test-case files.
+
+@code field_deployment/DYNAMIC/p3_link.py:24-35
+
+The stop latch is imported from the simulator's source (section 6), appended to the path so the
+field folder's own modules keep precedence. The policy's S2 is 0 to 100 (forward only); only the
+latch can command down to full astern (−100).
 
 ### 5.1 Pose pairing: `PoseSync`
 
-@code field_deployment/DYNAMIC/udp_live_rl.py:140-147
+@code field_deployment/DYNAMIC/p3_link.py:37-44
 
 **Problem.** The decoder makes a frame when the LiDAR line arrives and gives it the pose it last
 saw. The vessel sends each cycle's pose line a few milliseconds before or after the LiDAR line. On
@@ -574,7 +583,7 @@ cycle's pose, 0.5 s old.
 within `POSE_WAIT_S` (0.3 s) of wall time, it goes ahead with the old pose and is counted stale. A
 lost pose line therefore costs one stale frame, never a stalled controller.
 
-@code field_deployment/DYNAMIC/udp_live_rl.py::PoseSync
+@code field_deployment/DYNAMIC/p3_link.py::PoseSync
 
 - `_matches`: the decoder's latest pose time is within 0.1 s of the frame's time.
 - `_with_latest_pose`: a copy of the frame with the decoder's latest pose and velocity.
@@ -592,7 +601,7 @@ lost pose line therefore costs one stale frame, never a stalled controller.
 
 ### 5.2 The stop latch, per frame: `apply_emergency_stop`
 
-@code field_deployment/DYNAMIC/udp_live_rl.py::apply_emergency_stop
+@code field_deployment/DYNAMIC/p3_link.py::apply_emergency_stop
 
 Runs the latch (section 6) once per frame:
 
@@ -690,29 +699,17 @@ approach is already behind.
 
 ## 7. `udp_live_p3.py`
 
-### 7.1 Imports and the July bridge's parts
+### 7.1 Imports and module constants
 
-@code field_deployment/DYNAMIC/udp_live_p3.py:40-65
+@code field_deployment/DYNAMIC/udp_live_p3.py:45-71
 
 `p3_bridge` is imported **first**, so the simulator's modules take precedence (section 4.1). The
-rest is the standard library, numpy, simulator modules and the decoder.
+rest is the standard library, numpy, simulator modules, the decoder and `p3_link` (section 5).
 
-@code field_deployment/DYNAMIC/udp_live_p3.py::_paper2_bridge
+@code field_deployment/DYNAMIC/udp_live_p3.py:74-83
 
-Imports the July bridge for `PoseSync` and the stop latch helper. That file imports the field
-folder's own `asv_lidar` and `lidar_pooling`, which have the same names as simulator modules. The
-function therefore:
-
-1. puts the field folder first on the path;
-2. sets aside any simulator modules of those names;
-3. imports the July bridge, which keeps its own copies bound inside it;
-4. removes the two names from the module cache and restores the simulator's.
-
-Finally it checks that both names again resolve to the simulator's source.
-
-@code field_deployment/DYNAMIC/udp_live_p3.py:92-99
-
-- `p2` is the July bridge module.
+- `JULY_DIR` is the July folder (`../STATIC/`), read only by `--test-case` for the July test
+  cases.
 - `LINE_KINDS` names the decoder's line patterns, for counting.
 - `OTHER_LINES_MAX` caps how many unrecognised lines are kept per decision record. All of them are
   in `telemetry.log` anyway.
@@ -740,7 +737,7 @@ Exactly one geometry source:
   type, the layout, where the own ship passes at cruise, and the target's start, heading and speed.
 - `--case`: a test set v4 scenario and its seed.
 - `--layout`: L1 to L3.
-- `--test-case`: the July cases, for replaying July logs.
+- `--test-case`: the July cases (`../STATIC/test_run.py`), for replaying July logs.
 - `--start` and `--goal`: a basin leg.
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::test_case_scenario
@@ -933,6 +930,15 @@ Closes the shadow sink (waiting for its backlog) and writes `summary.json`:
 - the shadow and active layer totals;
 - every operator stop.
 
+@code field_deployment/DYNAMIC/udp_live_p3.py::send_zero_on_exit
+
+The zero command on exit: `$CMD,0.00,0.00` (rudder centred, zero propulsion) three times, 50 ms
+apart, unless the run is in no-send mode. A send that fails is reported and the others still go;
+a second Ctrl+C during the pause does not skip them. It returns the count sent, which the summary
+records as `exit_zero_sent`. Without it the vessel would be left on the last command the policy
+issued. A process killed outright (`kill -9`, power loss) sends nothing, so the radio-control
+override and the operator remain the stop of last resort.
+
 @code field_deployment/DYNAMIC/udp_live_p3.py::main:1-18
 
 1. Option checks: a video needs the window.
@@ -955,13 +961,14 @@ Closes the shadow sink (waiting for its backlog) and writes `summary.json`:
       observation assume one scan per decision interval. The backlog size is counted.
    4. The shadow summaries are collected.
 
-@code field_deployment/DYNAMIC/udp_live_p3.py::main:79-106
+@code field_deployment/DYNAMIC/udp_live_p3.py::main:79-109
 
    5. The window is redrawn, with a banner for an engaged operator stop or for 1.5 s without
       telemetry.
    6. Bench limits (`--max-frames`, `--idle-exit-s`) can end the loop.
-6. **Ending** (Ctrl+C, Esc or a limit): the socket is closed, the video finished, the summary
-   written and the window closed.
+6. **Ending** (Ctrl+C, Esc, a limit or an error): the zero command goes out three times (not in
+   no-send mode), then the socket is closed, the video finished, the summary written and the
+   window closed.
 
 ---
 

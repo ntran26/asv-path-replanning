@@ -2436,7 +2436,7 @@ def _attach_gates(self, ctx, d_required) -> None:
 
 | Branch | Contents | Size |
 | --- | --- | --- |
-| `lidar` | pooled sector closeness, static obstacles only | 27 |
+| `lidar` | pooled sector closeness of every gated return: panels and the target hull alike | 27 |
 | `boundary` | the 7 virtual boundary rays, as closeness | 7 |
 | `ego` | surge u, sway v, yaw rate r | 3 |
 | `path` | cross-track error, course error, look-ahead course error | 3 |

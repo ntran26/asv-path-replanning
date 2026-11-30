@@ -12,7 +12,8 @@ Code reference for the simulated vessel and its sensors:
 | `static_dynamic_obstacles/src/lidar_pooling.py` | 720 beams pooled into 27 sector closeness values |
 | `static_dynamic_obstacles/src/boundary_raycast.py` | the 7 virtual boundary rays, and the gate that removes returns from beyond the boundary |
 
-Constants are explained in `rl_policy_constants.md`.
+Constants are explained in `rl_policy_constants.md`; the identification of the vessel model, its
+validation and the related scripts in `vessel_model.md`.
 
 ## Contents
 
@@ -44,64 +45,14 @@ Constants are explained in `rl_policy_constants.md`.
 
 ## 2. The identified vessel model (`bluefin/dynamics.py`)
 
-### 2.1 What it is
-
 A **3-degree-of-freedom manoeuvring model** (surge, sway, yaw) identified from the July 2026 field
-logs: fitted on 2026-07-02 and validated on 2026-07-03. It follows the MMG style of ship
-manoeuvring models: hull, propeller and rudder forces are added separately. Its parameters carry
-physical units and were fitted, not assumed. The state of each vessel is the 7-vector
+logs: fitted on 2026-07-02 and validated on 2026-07-03. Hull, propeller and rudder forces are added
+separately, as in the MMG form, with parameters in physical units. The state of each vessel is
 
 $$s = [u,\ v,\ r,\ \psi,\ \delta,\ x,\ y]$$
 
-with δ the actual rudder angle. The code works on whole batches of vessels at once (shape
-(7, N)), which the identification uses. The simulator uses a batch of one.
-
-### 2.2 Parameters
-
-@code static_dynamic_obstacles/bluefin/dynamics.py:162-180
-
-| Group | Parameters | Meaning |
-| --- | --- | --- |
-| Thrust | `T12`, `t_boost`, `u_boost` | thrust at 12 rpm units, and an optional low-speed boost (0 in the fit) |
-| Surge damping | `X_uu`, `X_vv`, `X_rr`, `X_delta` | quadratic drag, cross-flow drag from sway and from yaw, rudder drag |
-| Sway damping | `Y_v`, `Y_vv` | speed-dependent and quadratic |
-| Rudder | `k_R`, `k_race` | rudder effectiveness, and the propeller race inflow at 12 rpm units |
-| Yaw | `N_r`, `N_rr`, `N_uv` | speed-dependent and quadratic yaw damping, and the drift-induced yaw moment |
-| Actuator | `rud_rate`, `rud_tau`, `rud_delay` | servo rate limit, first-order lag, and transport delay from command to deflection |
-
-The fixed physical constants (mass 64.55 kg, added masses, yaw inertia, rudder area, geometry)
-are defined above these lines. The masses including added mass are $m_{11}$ (surge), $m_{22}$ (sway)
-and $m_{33}$ (yaw inertia).
-
-### 2.3 Forces
-
-@code static_dynamic_obstacles/bluefin/dynamics.py::rudder_normal_force
-
-The force normal to the rudder blade:
-
-$$F_N = \tfrac12\,\rho\,A_R\,f_\alpha\,u_R^2\,\sin\alpha_R$$
-
-- The **inflow speed** at the rudder is
-  $u_R = \max\bigl(0.05,\ (1 - w_R)\,u + k_{race}\sqrt{n/12}\bigr)$. The second part is the
-  propeller race, which keeps the rudder effective at low speed. It scales with the square root of
-  the command, following momentum theory.
-- The **angle of attack** is the rudder angle minus the flow angle:
-  $\alpha_R = \delta - \operatorname{atan2}(v + l_R r,\ u_R)$.
-- The dynamic pressure uses the axial inflow only. Using the total inflow would make the force grow
-  with the yaw rate squared and diverge in a sustained turn.
-
-@code static_dynamic_obstacles/bluefin/dynamics.py::thrust
-
-$$T = T_{12}\,(n/12)^2\,\bigl(1 + t_{boost}\,e^{-u/u_{boost}}\bigr)$$
-
-with n the command in rpm units, clamped at zero. The square-law exponent is assumed: the July
-runs held 12 rpm units almost throughout.
-
-### 2.4 Equations of motion
-
-@code static_dynamic_obstacles/bluefin/dynamics.py::derivatives
-
-With $u^+ = \max(u, 0)$ and L the hull length:
+with δ the actual rudder angle; the code works on batches of vessels (shape (7, N)), and the
+simulator uses a batch of one.
 
 $$m_{11}\dot u = T - X_{uu}u^+|u^+| - X_{vv}v^2 - X_{rr}(Lr)^2 - X_\delta|F_N||\sin\delta| + m_{22}vr$$
 
@@ -109,57 +60,23 @@ $$m_{22}\dot v = -Y_v u^+ v - Y_{vv}v|v| - (1 + a_H)\,k_R F_N\cos\delta - m_{11}
 
 $$m_{33}\dot r = -N_r u^+ r - N_{rr} r|r| - N_{uv}u^+ v + (m_{11} - m_{22})u^+ v - x_{arm}k_R F_N\cos\delta$$
 
-- The damping terms are **speed-dependent** (they carry a u factor), as in the MMG form.
-- The cross-flow drag uses even powers ($v^2$, $(Lr)^2$), so it always resists forward motion.
-- $m_{22}vr$ and $-m_{11}ur$ are the Coriolis terms. $(m_{11} - m_{22})uv$ is the **Munk moment**,
-  without which the model gains energy in a sustained turn.
-- $a_H$ amplifies the rudder's sway force through the hull's reaction. $x_{arm}$ is the rudder's
-  effective lever arm.
-- The rudder's derivative is zero here, because it is advanced separately (below).
-
-@code static_dynamic_obstacles/bluefin/dynamics.py::advance_rudder
-
-The servo is solved exactly, not as an integrator state:
-
-$$\delta \leftarrow \delta + \operatorname{clip}\bigl((\delta_c - \delta)(1 - e^{-\Delta t/\tau}),\ \pm\,\text{rate}\cdot\Delta t\bigr)$$
-
-That is a first-order approach to the command, limited by the rate limit and clipped to ±40°. A
-servo lag of 0.01 s integrated as an ordinary state at a 0.05 s step would be numerically stiff and
-settle short of the command.
-
-@code static_dynamic_obstacles/bluefin/dynamics.py::rk4_step
-
-One time step:
-
-1. The rudder is advanced first, and the body dynamics see its mid-step value.
-2. The other states are advanced by the classical **4th-order Runge-Kutta** method: four
-   derivative evaluations k1–k4, combined as $s + \tfrac{\Delta t}{6}(k_1 + 2k_2 + 2k_3 + k_4)$.
-3. The surge is clipped to [0, 5] m/s (no astern motion), and the sway and yaw rate to their
-   physical limits.
-
-@code static_dynamic_obstacles/bluefin/dynamics.py::cmd_percent_to_angle
-
-A transmitted command in percent becomes a rudder angle: ±100 % is ±40°.
+with the thrust $T = T_{12}(n/12)^2$, the rudder's normal force $F_N$ from its angle of attack in
+the propeller-and-hull inflow, a transport delay and a first-order servo in front of the rudder,
+and one RK4 step per call. The equations, every force term, the identification that produced the
+parameters, its validation and its known limits are explained in **`vessel_model.md`**
+(sections 3 to 9).
 
 ---
 
 ## 3. Randomised vessels (`bluefin/ship_model_v3.sample_params`)
 
-@code static_dynamic_obstacles/bluefin/ship_model_v3.py::sample_params
-
 Training uses a different vessel in each episode, so the policy does not over-fit one parameter
-estimate. The identification's **bootstrap** gives 28 parameter vectors: the fit repeated on
-resampled runs. A draw:
-
-1. picks two bootstrap vectors and blends them with a random weight w:
-   $\theta = w\,\theta_i + (1 - w)\,\theta_k$;
-2. widens the spread about the bootstrap mean by `scale` (1.0 in training);
-3. adds a small jitter (5 % of each parameter's spread);
-4. keeps each parameter's sign.
-
-Whole vectors are blended because the parameters are correlated (`k_R`, `N_r` and `N_uv` all scale
-the yaw response). Drawing each parameter independently would produce vessels that are unstable or
-turn the wrong way.
+estimate. A draw blends two of the 28 bootstrap parameter vectors of the identification with a
+random weight, widens the spread about their mean by `scale` (1.0 in training), adds a small
+jitter (5 % of each parameter's spread) and keeps each parameter's sign. Whole vectors are blended
+because the parameters are correlated (`k_R`, `N_r` and `N_uv` all scale the yaw response);
+independent draws would produce vessels that are unstable or turn the wrong way. The code is
+explained in `vessel_model.md`, section 9.
 
 ---
 

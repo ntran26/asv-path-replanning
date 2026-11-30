@@ -115,9 +115,9 @@ def bridge_scenario(header: Dict):
     elif args.get("layout"):
         built = pb.layout_scenario(args["layout"])
     elif args.get("test_case") is not None:
-        sys.path.insert(0, pb.HERE)
+        sys.path.insert(0, os.path.join(pb.HERE, "..", "STATIC"))   # the July bridge's test cases
         try:
-            from test_run import TestCase
+            from test_run import TestCase  # pyright: ignore[reportMissingImports] (../STATIC/, on the path above)
         finally:
             sys.path.pop(0)
         case = TestCase()

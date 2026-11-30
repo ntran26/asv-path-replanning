@@ -31,7 +31,7 @@ Output: p3_bench/shadow_replay/<tag>/ (summary.json, timing.csv, the runs' own l
 
 from __future__ import annotations
 
-import udp_live_p3 as bridge_cli  # first: the simulator's modules, then the July bridge's pieces
+import udp_live_p3 as bridge_cli  # first: the simulator's modules
 
 import argparse
 import csv
@@ -96,7 +96,7 @@ def replay_inproc(path: str, out_dir: str) -> Dict:
     args = args_for(path, out_dir)
     handler, run_dir, geometry = bridge_cli.setup(args, shadow_kind="runner")
     decoder = BluefinStreamDecoder(lidar_out_beams=cfg.LIDAR_BEAMS)
-    sync = bridge_cli.p2.PoseSync(decoder, enabled=True, wait_s=args.pose_wait_s)
+    sync = bridge_cli.PoseSync(decoder, enabled=True, wait_s=args.pose_wait_s)
     stats = {"lines": 0, "backlog_frames": 0, "backlog_max": 0}
     t0 = None
     with open(path, errors="ignore") as fh:
