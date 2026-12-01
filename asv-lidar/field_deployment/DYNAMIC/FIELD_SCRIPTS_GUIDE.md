@@ -42,7 +42,7 @@ Contents:
 | Run time per decision (bench) | `p3_timing.py` | no | the pinned environment |
 | Replay a saved log in the live window, with the full trajectory at the end | `log_replay_view.py` | no | pygame, `telemetry_view.py` |
 | Offline viewer of a raw log (July tools) | `log_viewer.py`, `rl_log_viewer.py`, both in `../STATIC/` | no | pygame |
-| The vessel's ROS 2 topics received directly and served to the tools above as the vessel's lines (section 2.1) | `ros2_relay.py` | forwards the tools' `$CMD` only with `--vessel` | `python3` with ROS 2 Jazzy loaded; the vessel's network and `ROS_DOMAIN_ID` |
+| The vessel's ROS 2 topics received directly and served to the tools above as the vessel's lines (section 2.1) | `ros2_relay.py` | forwards the tools' `$CMD` only with `--vessel` | `python` with ROS 2 Jazzy loaded; the vessel's network and `ROS_DOMAIN_ID` |
 | A relay log against the vessel's own log of the same run | `ros2_relay_check.py` | no | numpy |
 
 Only one program can receive at a time: the logger, the manoeuvre sender and the bridge all listen
@@ -209,7 +209,7 @@ Self-test (no ROS needed): formats, the parser, the LiDAR gate, handshake, two t
 forwarding:
 
 ```bash
-python3 ros2_relay.py --selftest
+python ros2_relay.py --selftest
 ```
 
 On the day. Terminal 1, the relay (`VESSEL_DOMAIN` from the operator; `IP` as in section 12):
@@ -220,7 +220,7 @@ source /opt/ros/jazzy/setup.bash
 export ROS_DOMAIN_ID=${VESSEL_DOMAIN:?set VESSEL_DOMAIN first}
 ros2 topic hz /map_odom
 mkdir -p $(date +%F)
-python3 ros2_relay.py --vessel $IP:5050 --log $(date +%F)/relay-01.log
+python ros2_relay.py --vessel $IP:5050 --log $(date +%F)/relay-01.log
 ```
 
 (`ros2 topic hz` should show about 86 Hz; stop it with Ctrl+C before starting the relay.)
@@ -235,7 +235,7 @@ For the bridge, the relay runs in its default layout, which the bridge reads by 
 (`--pose-map nov2026`, since 2026-11-30):
 
 ```bash
-python3 ros2_relay.py --vessel $IP:5050 --log $(date +%F)/relay-02.log
+python ros2_relay.py --vessel $IP:5050 --log $(date +%F)/relay-02.log
 python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5051 --layout L1 --run-id relay-link-01 --no-send
 ```
 
@@ -244,7 +244,7 @@ own log of the same run:
 
 ```bash
 source /opt/ros/jazzy/setup.bash
-python3 ros2_relay.py --bag ~/rosbag2_2026_11_26-11_08_31 --log relay_from_bag.log --lidar-hz 0
+python ros2_relay.py --bag ~/rosbag2_2026_11_26-11_08_31 --log relay_from_bag.log --lidar-hz 0
 python ros2_relay_check.py relay_from_bag.log 2026-11-26/RAW_LOG.log
 ```
 
@@ -253,7 +253,7 @@ Bench replay without the vessel (private domain, bench ports), three terminals:
 ```bash
 source /opt/ros/jazzy/setup.bash
 export ROS_DOMAIN_ID=77 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
-python3 ros2_relay.py --listen-port 15051
+python ros2_relay.py --listen-port 15051
 ```
 
 ```bash
@@ -1135,7 +1135,7 @@ python udp_live_p3.py --server-ip $IP --layout L1 --run-id link-2026-11-26 --no-
 python udp_live_p3.py --server-ip $IP --scenario easy_1 --run-id T1-easy_1-r1 --record-video
 python log_replay_view.py 2026-11-26/D0-5.log --full-track
 python fake_vessel_replay.py --log 2026-11-26/D0-4-RAW.log --port 15050
-python3 ros2_relay.py --selftest
-python3 ros2_relay.py --vessel $IP:5050 --log $(date +%F)/relay-01.log
+python ros2_relay.py --selftest
+python ros2_relay.py --vessel $IP:5050 --log $(date +%F)/relay-01.log
 python udp_raw_logger.py --server-ip 127.0.0.1 --server-port 5051 --out $(date +%F)/R-01.log --duration-s 120
 ```

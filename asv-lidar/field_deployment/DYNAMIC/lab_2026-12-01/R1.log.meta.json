@@ -1,0 +1,75 @@
+{
+ "program": "udp_raw_logger.py",
+ "log": "/home/nam/asv-path-replanning/asv-lidar/field_deployment/DYNAMIC/lab_2026-12-01/R1.log",
+ "started_utc": "2026-12-01T01:23:05.769+00:00",
+ "options": {
+  "bind_ip": "0.0.0.0",
+  "local_port": 5001,
+  "server_ip": "127.0.0.1",
+  "server_port": 5051,
+  "hello": "START",
+  "hello_every_s": 2.0,
+  "out": "lab_2026-12-01/R1.log",
+  "duration_s": 600.0,
+  "no_summary": false,
+  "status_s": 2.0,
+  "table_s": 10.0,
+  "render": true,
+  "render_fps": 10.0,
+  "pose_map": "nov2026",
+  "check": null,
+  "selftest": false
+ },
+ "python": "3.12.3",
+ "finished_utc": "2026-12-01T01:25:29.367+00:00",
+ "stopped_by": "ctrl+c",
+ "datagrams": 784,
+ "bytes": 53361,
+ "handshakes_sent": 1,
+ "vessel_answered_hey": true,
+ "seconds_to_first_datagram": 0.001106088000597083,
+ "seconds_recorded": 142.8280183679999,
+ "summary_errors": 0,
+ "line_kinds": {
+  "hey": {
+   "verdict": "ignored",
+   "count": 49,
+   "example": "hey",
+   "first_arrival": 10215.69739407,
+   "last_arrival": 10239.707926225,
+   "first_vessel": null,
+   "last_vessel": null,
+   "rate_per_s": 1.9991227054084455
+  },
+  "vessel GYRO (3 values)": {
+   "verdict": "read",
+   "count": 245,
+   "example": "[12:23:06.584963]088186586,GYRO,+000.000000,+000.000000,+000.000000",
+   "first_arrival": 10215.741806557,
+   "last_arrival": 10240.133692062,
+   "first_vessel": 44586.584963,
+   "last_vessel": 44610.976666,
+   "rate_per_s": 10.003401566507618
+  },
+  "vessel ACCEL (3 values)": {
+   "verdict": "read",
+   "count": 245,
+   "example": "[12:23:06.584963]088186586,ACCEL,+000.003906,+000.003906,+000.019531",
+   "first_arrival": 10215.742126266,
+   "last_arrival": 10240.133988758,
+   "first_vessel": 44586.584963,
+   "last_vessel": 44610.976666,
+   "rate_per_s": 10.003401566507618
+  },
+  "vessel QUAT (4 values)": {
+   "verdict": "read",
+   "count": 245,
+   "example": "[12:23:06.584963]088186586,QUAT,+000.010437,-000.027893,-000.046021,+000.998474",
+   "first_arrival": 10215.742338582,
+   "last_arrival": 10240.134223015,
+   "first_vessel": 44586.584963,
+   "last_vessel": 44610.976666,
+   "rate_per_s": 10.003401566507618
+  }
+ }
+}

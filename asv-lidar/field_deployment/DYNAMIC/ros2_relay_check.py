@@ -1,7 +1,7 @@
 """
 Compare a raw log written by ros2_relay.py with the vessel's own log of the same run.
 
-    python3 ros2_relay.py --bag ~/rosbag2_2026_11_26-11_08_31 --log relay_from_bag.log --lidar-hz 0
+    python ros2_relay.py --bag ~/rosbag2_2026_11_26-11_08_31 --log relay_from_bag.log --lidar-hz 0
     python ros2_relay_check.py relay_from_bag.log 2026-11-26/RAW_LOG.log --out p3_bench/relay_check/summary.json
 
 Pose and LiDAR lines: for each line of the vessel's log inside the relay log's time span, whether a

@@ -41,7 +41,7 @@ import time
 @dataclass
 class BluefinFrame:
     """
-    A single frame for Bluefin is 10 Hz
+    A single frame for Bluefin is 2 Hz
 
     Time
         t_sec: seconds since the start of the run
@@ -224,7 +224,7 @@ class BluefinStreamDecoder:
             lidar_max_m: float = 16,
             lidar_unit_scale: float = 0.1,
             lidar_out_of_range: bool = True,
-            pose_map: str = "july",
+            pose_map: str = "nov2026",
             velocity_window_s: float = 0.0) -> None:
         """
         lidar_out_beams:
@@ -238,7 +238,7 @@ class BluefinStreamDecoder:
         lidar_out_of_range:
             if True, replace zeros with lidar_max_m
         pose_map:
-            "july" (default) or "nov2026": how a pose line [ts]A,B,C is read (POSE_MAPS)
+            "july" or "nov2026" (default): how a pose line [ts]A,B,C is read (POSE_MAPS)
         velocity_window_s:
             0 (default): velocity and yaw rate from consecutive pose lines, as in July;
             > 0: from the pose about this long before (the vessel's raw log repeats pose lines

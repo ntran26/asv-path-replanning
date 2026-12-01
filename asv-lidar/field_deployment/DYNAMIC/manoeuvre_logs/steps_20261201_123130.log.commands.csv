@@ -1,0 +1,4 @@
+t_since_start_s,t_unix_s,phase,reason,rudder_pct,rpm,s2,message,sent
+4.961593,1796088695.703999,end,abort: Ctrl+C,0.00,0.000,0.00,"$CMD,0.00,0.00",0
+5.062165,1796088695.804578,end,abort: Ctrl+C,0.00,0.000,0.00,"$CMD,0.00,0.00",0
+5.162634,1796088695.905047,end,abort: Ctrl+C,0.00,0.000,0.00,"$CMD,0.00,0.00",0

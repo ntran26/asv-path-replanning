@@ -63,7 +63,7 @@ bridge on 15001. The bag is `~/rosbag2_2026_11_26-11_08_31`.
 ### A1. Self-tests
 
 ```bash
-python3 ros2_relay.py --selftest
+python ros2_relay.py --selftest
 ```
 
 ```bash
@@ -77,7 +77,7 @@ Pass: both print `PASSED`.
 Tab 1, the relay:
 
 ```bash
-python3 ros2_relay.py --listen-port 15051 --log lab_$(date +%F)/A2-relay.log
+python ros2_relay.py --listen-port 15051 --log lab_$(date +%F)/A2-relay.log
 ```
 
 Tab 2, the logger and its window:
@@ -105,7 +105,7 @@ Pass:
 The same three tabs, with the relay at every scan and the messages' own stamps:
 
 ```bash
-python3 ros2_relay.py --listen-port 15051 --lidar-hz 0 --stamp header
+python ros2_relay.py --listen-port 15051 --lidar-hz 0 --stamp header
 ```
 
 ```bash
@@ -130,11 +130,11 @@ and 99.92 %).
 Two relays (both in Part A tabs), the logger on the first, the bridge on the second:
 
 ```bash
-python3 ros2_relay.py --listen-port 15051 --log lab_$(date +%F)/A4-relay-logger.log
+python ros2_relay.py --listen-port 15051 --log lab_$(date +%F)/A4-relay-logger.log
 ```
 
 ```bash
-python3 ros2_relay.py --listen-port 15052 --log lab_$(date +%F)/A4-relay-bridge.log
+python ros2_relay.py --listen-port 15052 --log lab_$(date +%F)/A4-relay-bridge.log
 ```
 
 ```bash
@@ -237,7 +237,7 @@ domain and RMW with the operator.
 ### B2. Relay to the logger, vessel moved by hand (10 min)
 
 ```bash
-python3 ros2_relay.py --log lab_$(date +%F)/B2-relay.log
+python ros2_relay.py --log lab_$(date +%F)/B2-relay.log
 ```
 
 ```bash
@@ -270,7 +270,7 @@ drop rate from the relay's reports); the UDP log shows its usual 2 Hz.
 ### B4. Bridge on the relay, no-send (5 min)
 
 ```bash
-python3 ros2_relay.py --listen-port 5052 --log lab_$(date +%F)/B4-relay.log
+python ros2_relay.py --listen-port 5052 --log lab_$(date +%F)/B4-relay.log
 ```
 
 ```bash
@@ -309,8 +309,8 @@ resume by themselves (time to resume written down), or the restart needed is not
 | A5 | | | |
 | A6 | | | |
 | A7 | | | |
-| B1 | | | |
-| B2 | | | |
-| B3 | | | |
-| B4 | | | |
+| B1 | 2026-12-01 | part | domain 0; `/imu/data_raw` 100 Hz; `/scan` and `/map_odom` absent (the vessel's LiDAR not working); bag `lab_2026-12-01/bag` |
+| B2 | 2026-12-01 | part | relay to logger 2 min 24 s, `R1.log`: IMU lines only (10 samples/s), `hey` answered, ran smoothly; no pose or LiDAR |
+| B3 | 2026-12-01 | not run | LiDAR down |
+| B4 | 2026-12-01 | not run | the bridge needs the LiDAR |
 | B5 | | | |

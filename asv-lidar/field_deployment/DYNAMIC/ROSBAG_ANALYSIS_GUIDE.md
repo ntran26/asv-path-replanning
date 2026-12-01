@@ -64,7 +64,7 @@ RAW_LOG.log ──udp_raw_logger.py --check──▶ line kinds and rates
 The commands, as run:
 
 ```bash
-python3 ros2_relay.py --bag ~/rosbag2_2026_11_26-11_08_31 --log relay_from_bag.log --lidar-hz 0
+python ros2_relay.py --bag ~/rosbag2_2026_11_26-11_08_31 --log relay_from_bag.log --lidar-hz 0
 ```
 
 ```bash
@@ -72,7 +72,7 @@ python ros2_relay_check.py relay_from_bag.log 2026-11-26/RAW_LOG.log --out p3_be
 ```
 
 ```bash
-python3 ros2_relay.py --bag ~/rosbag2_2026_11_26-11_08_31 --log full.log --pose-decimals 4 --imu-hz 0 --stamp header
+python ros2_relay.py --bag ~/rosbag2_2026_11_26-11_08_31 --log full.log --pose-decimals 4 --imu-hz 0 --stamp header
 ```
 
 ```bash
@@ -160,7 +160,7 @@ field tools run on a playback exactly as on the vessel (`RELAY_LAB_TEST_PLAN.md`
 ### 4.2 Turn it into the vessel's text lines
 
 ```bash
-python3 ros2_relay.py --bag ~/rosbag2_2026_11_26-11_08_31 --log bag.log --lidar-hz 0 --imu-hz 0
+python ros2_relay.py --bag ~/rosbag2_2026_11_26-11_08_31 --log bag.log --lidar-hz 0 --imu-hz 0
 ```
 
 Every line tool then works on it: `udp_raw_logger.py --check`, `log_replay_view.py`,
@@ -171,7 +171,7 @@ recorder's, `--pose-layout july` for a reader in the July layout (the July bridg
 
 ### 4.3 Read it in Python (any field of any topic)
 
-`rosbag2_py` comes with ROS 2 Jazzy; run with `python3` after sourcing ROS. A template that
+`rosbag2_py` comes with ROS 2 Jazzy; run with `python` after sourcing ROS. A template that
 writes chosen fields of `/map_odom` to CSV:
 
 ```python
@@ -199,7 +199,7 @@ with open("map_odom.csv", "w", newline="") as fh:
                       p.x, p.y, q.z, q.w, tw.linear.x, tw.angular.z])
 ```
 
-Saved as `bag_to_csv.py` and run with `python3 bag_to_csv.py`. Other topics: change the topic
+Saved as `bag_to_csv.py` and run with `python bag_to_csv.py`. Other topics: change the topic
 name and the fields (`ros2 interface show sensor_msgs/msg/LaserScan` lists a type's fields). For
 `/scan`, `m.ranges` is the list of 720 ranges in metres (`inf` = no return), `m.angle_min` and
 `m.angle_increment` give each beam's angle (counter-clockwise from the LiDAR's x axis). The yaw

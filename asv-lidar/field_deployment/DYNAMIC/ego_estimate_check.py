@@ -7,7 +7,7 @@ This compares causal estimates of u, v and r, as a bridge could form them at a d
 non-causal reference from the same log: full-precision poses differenced over +-0.25 s around
 the instant (no lag; smoothed over 0.5 s).
 
-    python3 ros2_relay.py --bag ~/rosbag2_2026_11_26-11_08_31 --log full.log --pose-decimals 4 --imu-hz 0 --stamp header
+    python ros2_relay.py --bag ~/rosbag2_2026_11_26-11_08_31 --log full.log --pose-decimals 4 --imu-hz 0 --stamp header
     python ego_estimate_check.py full.log --out p3_bench/ego_estimate_check
 
 Estimates:

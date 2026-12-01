@@ -45,7 +45,7 @@ nc -u -l 127.0.0.1 15050
 Tab 2, the relay forwarding to it:
 
 ```bash
-python3 ros2_relay.py --listen-port 15051 --vessel 127.0.0.1:15050
+python ros2_relay.py --listen-port 15051 --vessel 127.0.0.1:15050
 ```
 
 Tab 3, the vessel's topics:
@@ -142,7 +142,7 @@ export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
 ### 3.5 Self-tests
 
 ```bash
-python3 ros2_relay.py --selftest
+python ros2_relay.py --selftest
 ```
 
 ```bash
@@ -222,7 +222,7 @@ ros2 bag record -s mcap -o lab_2026-12-01/bag /map_odom /scan /imu/data_raw /tf 
 Tab 1:
 
 ```bash
-python3 ros2_relay.py --listen-port 5051 --log lab_2026-12-01/R1-relay.log
+python ros2_relay.py --listen-port 5051 --log lab_2026-12-01/R1-relay.log
 ```
 
 Tab 2:
@@ -243,7 +243,7 @@ Tab 1 stays. Tab 3, a second relay for the bridge (the vessel's layout, which th
 default since 2026-11-30):
 
 ```bash
-python3 ros2_relay.py --listen-port 5052 --log lab_2026-12-01/R2-relay.log
+python ros2_relay.py --listen-port 5052 --log lab_2026-12-01/R2-relay.log
 ```
 
 Tab 4:
@@ -318,7 +318,7 @@ remaining steps with `SIGN=1`, and repeat C1 as `C1b`.
 Tab 1, the relay forwarding commands:
 
 ```bash
-python3 ros2_relay.py --listen-port 5051 --vessel $IP_CMD:5050 --log lab_2026-12-01/C2-relay.log
+python ros2_relay.py --listen-port 5051 --vessel $IP_CMD:5050 --log lab_2026-12-01/C2-relay.log
 ```
 
 Tab 2, the sender on the relay (pose layout of the relay's default: nov2026):
@@ -381,7 +381,7 @@ would reach it mirrored, seen moving stern first.
 Tab 1, the relay with command forwarding:
 
 ```bash
-python3 ros2_relay.py --listen-port 5052 --vessel $IP_CMD:5050 --log lab_2026-12-01/C6-relay.log
+python ros2_relay.py --listen-port 5052 --vessel $IP_CMD:5050 --log lab_2026-12-01/C6-relay.log
 ```
 
 Tab 2, the bridge without `--no-send`, for 60 s:
@@ -419,18 +419,22 @@ Afterwards (not on the day): commands against `SRVO` in the vessel's log, as in
 
 ## Results
 
+2026-12-01: **the vessel's LiDAR did not work (technical issue)**, so no scan and no SLAM pose;
+every test that needs them was left for the next session. Logs in `lab_2026-12-01/` and
+`manoeuvre_logs/`.
+
 | Test | Pass | Numbers and notes |
 | --- | --- | --- |
-| Q1-Q9 | | |
+| Q1-Q9 | part | Q1: `ROS_DOMAIN_ID` 0 (default). Q5: **yes**, the vessel takes `$CMD` forwarded by the relay from a socket that never sent START (C2). Others open |
 | Self-tests | | |
-| Block 1 | | rates: |
-| R1 (B2) | | |
-| R2 (B4) | | decisions, interval range: |
-| R3 (B3) | | |
-| C0 | | |
-| C1 | | sign: |
-| C2 | | forwarded / moved: |
-| C3 | | timeout: |
+| Block 1 | part | only `/imu/data_raw`: 110,296 messages in 1,103 s (100.0 Hz), recorded in `lab_2026-12-01/bag`; `/scan` and `/map_odom` absent (LiDAR down) |
+| R1 (B2) | part | relay to logger 12:23-12:25, 784 datagrams: `hey` answered, IMU at 10 samples/s (GYRO, ACCEL, QUAT 245 each); no pose or LiDAR lines; ran smoothly |
+| R2 (B4) | not run | the bridge needs the LiDAR |
+| R3 (B3) | not run | |
+| C0 | pass | five dry runs on the direct link (`manoeuvre_logs/`, 12:30-12:34). Without the LiDAR the vessel's stream sends placeholders at 2 Hz, an empty pose `[ts]` and an empty scan `[ts][0.]`; enough for the sender to start, no data |
+| C1 | not run | commands tested through the relay instead (C2) |
+| C2 | pass | through the relay (12:36-12:41): `C2` rudder steps 25/50 % at rpm 0 complete; `C2_3` -100 then +100 %, sign -1: **-100 % turns to port, +100 % to starboard** (sent as `$CMD,100.00,0.00` and `$CMD,-100.00,0.00`); `C2_4` the same with sign +1 for comparison (reversed); **rudder sign stays -1** |
+| C3 | not run | timeout when commands stop: open |
 | C4 | | |
-| C5 | | |
-| C6 | | |
+| C5 | done | `C2_2`: rpm 10 (S2 41.7) through the relay, rudder steps 25/50 %; propeller and rudder observed |
+| C6 | not run | the bridge needs the LiDAR |

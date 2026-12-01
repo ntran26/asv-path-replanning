@@ -38,13 +38,13 @@ given; otherwise it is counted and dropped.  The relay itself never sends a comm
 
     source /opt/ros/jazzy/setup.bash
     export ROS_DOMAIN_ID=<the vessel's>
-    python3 ros2_relay.py --log 2026-12-03/relay-01.log
-    python3 ros2_relay.py --vessel 192.168.8.197:5050 --log 2026-12-03/relay-02.log
-    python udp_raw_logger.py --server-ip 127.0.0.1 --server-port 5051 --out 2026-12-03/S1a-01.log
+    python ros2_relay.py --log 2026-12-03/relay-01.log
+    python ros2_relay.py --vessel 192.168.8.197:5050 --log 2026-12-01/relay-02.log
+    python udp_raw_logger.py --server-ip 127.0.0.1 --server-port 5051 --out 2026-12-01/S1a-01.log
 
 A recorded bag becomes a raw log, with the bag's arrival times as stamps (no network, no ROS graph):
 
-    python3 ros2_relay.py --bag ~/rosbag2_2026_11_26-11_08_31 --log relay_from_bag.log --lidar-hz 0
+    python ros2_relay.py --bag ~/rosbag2_2026_11_26-11_08_31 --log relay_from_bag.log --lidar-hz 0
 
 --selftest checks the line formats and the UDP link (handshake, streaming to two tools, command
 forwarding) on loopback ports, without ROS.
@@ -245,7 +245,7 @@ def run_live(args) -> None:
         from nav_msgs.msg import Odometry
         from sensor_msgs.msg import Imu, LaserScan
     except ImportError as exc:
-        sys.exit("[RELAY] ROS 2 is not loaded (%s): run `source /opt/ros/jazzy/setup.bash` first, with python3" % exc)
+        sys.exit("[RELAY] ROS 2 is not loaded (%s): run `source /opt/ros/jazzy/setup.bash` first" % exc)
     vessel = parse_addr(args.vessel) if args.vessel else None
     link = UdpLink(args.listen_ip, args.listen_port, vessel, args.hey_hz, args.log)
     fmt = Formatter(args)
@@ -305,7 +305,7 @@ def run_bag(args) -> None:
         from rclpy.serialization import deserialize_message
         from rosidl_runtime_py.utilities import get_message
     except ImportError as exc:
-        sys.exit("[RELAY] ROS 2 is not loaded (%s): run `source /opt/ros/jazzy/setup.bash` first, with python3" % exc)
+        sys.exit("[RELAY] ROS 2 is not loaded (%s): run `source /opt/ros/jazzy/setup.bash` first" % exc)
     if not args.log:
         sys.exit("[RELAY] --bag needs --log")
     meta = os.path.join(os.path.expanduser(args.bag), "metadata.yaml")
