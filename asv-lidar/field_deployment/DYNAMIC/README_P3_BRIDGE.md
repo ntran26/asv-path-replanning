@@ -224,7 +224,7 @@ Windows 11, Python 3.10.11, one native thread). Outputs under `p3_bench/`.
 | 16 test set v4 episodes (stops, target contacts, interventions, every class, L1-L3, a channel, a null encounter, a no-target leg) x {shadow, active} | **32/32 pass, 1,497 decisions**: observation (all 70 values), policy action, issued command, executed action and the layer's decision (branch, command, brake, stop, plan, every diagnostic) exactly equal; in shadow mode the worker's code path equal too (`parity/ts4_selection16_table/`, with the stopping table; `parity/ts4_selection16/` without it, same result) |
 | Simulator reference against the recorded E1 traces of the same episodes (`ts4_final_e1_*`) | 16/16 equal, decision by decision |
 | Same 16 episodes x {shadow, active} on the personal laptop (2026-11-14) | 32/32 pass, 1,497 decisions, recorded E1 traces 16/16 equal (`parity/personal_i7_shadow/`, `parity/personal_i7_active/`, with the stopping table) |
-| Same on the Ubuntu lab laptop (2026-11-25, Python 3.10.11, B-8) | 32/32 pass, 1,497 decisions, every count equal to the UTAS laptop's; run without the stopping table (refused at b210f6939, see the stopping-table note). Recorded E1 traces 0/16 exactly equal: in 2-31 decisions per active run one filter clearance differs in the 15th-17th significant digit (the Linux maths library against the Windows one), with observation, action, command, changed and brake equal. The trace check now compares float diagnostics within 1e-9 (`TRACE_FLOAT_TOL`); a rerun with the table and the tolerance follows |
+| Same 16 episodes x {shadow, active} on the Ubuntu lab laptop (2026-11-25, Python 3.10.11, B-8) | 32/32 pass, 1,497 decisions, every count equal to the UTAS laptop's, recorded E1 traces 16/16 within 1e-9 (`parity/ubuntu_i5_table/`, with the stopping table, at b87cc9bed). The traces are not equal bit for bit: in 2-31 decisions per active run one filter clearance differs in the 15th-17th significant digit (the Linux maths library against the Windows one), with observation, action, command, changed and brake exactly equal, so the trace check compares float diagnostics within 1e-9 (`TRACE_FLOAT_TOL`). A first run at b210f6939, with the table refused (see the stopping-table note), gave the same counts |
 | Same on the Ubuntu lab laptop on Python 3.12.3 (2026-11-28, same pins as on 3.10.11) | 32/32 pass, 1,497 decisions, recorded E1 traces 16/16 equal, with the stopping table (`parity/ubuntu_i5_py312/`); the same model hash. Loading the checkpoint saved under 3.10 prints SB3's "Could not deserialize object lr_schedule" (a training-only object; the policy's actions on 256 sampled observations are bit-identical to 3.10.11's). Run time on the same laptop (`timing/ubuntu_i5_py312/`, 61 episodes, 2,590 decisions): command path p50 10.8 ms, p95 17.6 ms; E1 layer p50 47.6 ms, p95 364 ms; against 11.1 / 17.1 ms and 47.7 / 359 ms on 3.10.11 (`timing/ubuntu_i5_table/`) |
 | 3 episodes x {shadow, active} with the environment's staleness model on (p = 0.2, 49 stale frames) | 6/6 pass (`parity/stale02/`) |
 | Telemetry encoding, full precision | ranges within the 0.05 m quantisation, pose within 5e-7 m; decoded u, v, r against the simulator's motion: slopes 0.91-1.18 (signs agree); a LiDAR-point pose decoded with `--pose-point sensor` recovers the reference point within 5e-7 m |
@@ -238,7 +238,7 @@ vessel can show (S1-A: stationary at a known pose and heading).
 | Part | Result |
 | --- | --- |
 | A, in process, all 19 July logs (1,085 decisions) | pass: every frame decided, every observation finite and inside the space, one shadow decision per decision, the worker path's perception equal to the bridge's, no errors (`shadow_replay/july_inproc/`) |
-| B, UDP over loopback, `fake_vessel_replay.py` -> `udp_live_p3.py` (headless, worker), 2026-07-03 logs 1-3 (133 decisions) | pass: decisions and shadow decisions equal to part A's; the decision log alone reproduces every shadow decision offline (`shadow_replay/july_udp/`). Repeated 2026-11-14 on the personal laptop, bridge on its live port 5000 (`shadow_replay/udp_personal_i7/`): same result, part A and part B equal to the development laptop's |
+| B, UDP over loopback, `fake_vessel_replay.py` -> `udp_live_p3.py` (headless, worker), 2026-07-03 logs 1-3 (133 decisions) | pass: decisions and shadow decisions equal to part A's; the decision log alone reproduces every shadow decision offline (`shadow_replay/july_udp/`). Repeated 2026-11-14 on the personal laptop, bridge on its live port 5000 (`shadow_replay/udp_personal_i7/`): same result, part A and part B equal to the development laptop's. Repeated 2026-11-25 on the Ubuntu lab laptop: part A (19 logs, 1,085 decisions) equal on every field to the personal laptop's; part B with the stopping table (`shadow_replay/udp_ubuntu_i5_table/`) the same, and reproduced offline |
 
 The July runs are open loop for Paper 3: the vessel followed the Paper 2 policy at RPM 12,
 about 1.1-1.3 m/s against the deployed policy's 0.56 m/s, with no target. Their shadow
@@ -269,17 +269,33 @@ Python 3.10.11; `timing/personal_i7/`), same 61 episodes and 2,590 decisions:
 | E1 in the loop (command path + layer) | 76 ms | 496 ms | 887 ms | 1.67 s | 5.0 % |
 | shadow worker, frame to decision at 2 Hz | 75 ms | 783 ms | 2.08 s | 3.67 s | 6.9 % |
 
+Ubuntu lab laptop, the main field computer since 2026-11-25 (Intel Core i5-8350U, 4 cores / 8
+logical CPUs, 15 GB, Python 3.10.11, with the stopping table; B-8), same 61 episodes and 2,590
+decisions (values not reported are left blank):
+
+| Component | p50 | p95 | p99 | max | > 0.5 s |
+| --- | --- | --- | --- | --- | --- |
+| command path (observation + policy + command) | 11.1 ms | | 18.4 ms | 20.8 ms | 0 % |
+| E1 in the loop (command path + layer) | 59 ms | 371 ms | 697 ms | 1.18 s | 3.9 % |
+| shadow worker, frame to decision at 2 Hz | | | 1.16 s | 2.28 s | 4.5 % |
+
 July logs over loopback UDP (130 decisions): observation p99 75 ms (real scans hold about 550
 returns); frame release to `$CMD` sent p50 34 ms, p99 79 ms; LiDAR line to sent (pose-sync
 wait included) p99 86 ms; E1 layer p50 149 ms, p95 1.55 s, p99 2.06 s; the worker fell up to
 13 s behind the frames and caught up after each run. Personal laptop (`shadow_replay/
 udp_personal_i7/`, bridge on port 5000): observation p99 80 ms; frame release to `$CMD` sent
 p50 34 ms, p99 85 ms; LiDAR line to sent p50 39 ms, p99 92 ms, max 103 ms; E1 layer p50 83 ms,
-p95 759 ms, p99 962 ms.
+p95 759 ms, p99 962 ms. Ubuntu lab laptop with the stopping table (`shadow_replay/
+udp_ubuntu_i5_table/`): observation p99 46 ms; LiDAR line to sent p50 21 ms, p99 51 ms, max
+54 ms. Without the table (its first run) the observation p99 was 199 ms and LiDAR line to sent
+p99 203 ms: the cold stopping cache, which the table removes.
 
 **T-14.** The command path meets it with a wide margin: p99 about 0.09 s from the LiDAR line
 to the command, against 0.5 s. **E1 in the loop does not**: its p99 is 0.89 s on test-set
-streams and 2.06 s on the July logs. Shadow mode is unaffected, because the worker runs it
+streams and 2.06 s on the July logs. On the Ubuntu lab laptop, the main field computer, the
+command path p99 is 18 ms and the LiDAR line to sent p99 51 ms; E1 in the loop p99 is 0.70 s
+(3.9 % of decisions above 0.5 s), lower than the personal laptop's at every percentile but
+still above the interval. Shadow mode is unaffected, because the worker runs it
 off the command path and its decisions do not depend on when they are computed. The
 vessel-link latency is not in these figures: the bench has no vessel.
 

@@ -1,6 +1,6 @@
 # Explainer artifact: edit instructions (kept current)
 
-> **Kept current.** Last updated 2026-11-05 (all blocks applied). This file holds the next edit instructions for the
+> **Kept current.** Last updated 2026-12-01 (block H for Section 11). This file holds the next edit instructions for the
 > explainer artifact (https://claude.ai/artifact/S1Bm5Lf1199eXx2fC41hYF), each as a block to paste
 > into the chat that holds the artifact. The blocks name planning files by path. That chat reads
 > them from the synced project, so each push needs a Sync before the next block is sent. Only files
@@ -11,7 +11,8 @@
 The artifact was last checked on 2026-11-05, at version 1793854625-a135 (14,161 lines), rendered
 locally.
 
-- **Built:** Sections 0–10 and 12. Section 11 (field trials) is the only titled placeholder.
+- **Built:** Sections 0–10 and 12. Section 11 (field trials) is the only titled placeholder; block H
+  builds it.
 - **Section 10:** complete (10.1–10.14) on the results data of 2026-10-26:
   - all twelve runs, the deployed policy (SAC seed 0) and both comparators at v2;
   - 10.12, the reward scale audit;
@@ -22,12 +23,56 @@ locally.
 - **Still to come**, read from the data: the COLREGs trajectory snapshots for the deployed policy,
   and the field trials (Section 11, waiting for the field-trial plan).
 
-## 2. Next
+## 2. Next: block H (Section 11, the field trials)
 
-No block is pending. Next blocks are written when one of these changes:
-- **the results files are regenerated** (refresh the data block, then re-check the interpretive
-  sentences);
-- **the snapshots or the field-trial plan exist** (fill 10.14's items and Section 11).
+The field-trial plan is final (2026-12-01). `MASTER_ARTIFACT_FACTS.md` section 7 was rewritten from
+`FIELD_TRIALS_PLAN.md`, `FIELD_SESSIONS_PLAN.md`, `FIELD_CALIBRATION_PLAN.md` and the bridge
+record. The brief's Section 11 spec was rewritten to match. Needs the commit with both files,
+synced. No attachments.
+
+### Block H: Section 11 built; Sections 0, 1 and 10 updated
+
+```
+Replace the Section 11 placeholder of the Master Artifact ("Field trials and the vessel–computer link", at present a titled list in secs.js) with the built section, as specified under "### 11. Field trials and the vessel–computer link" in the project's planning/MASTER_ARTIFACT/MASTER_ARTIFACT_BRIEF.md (rewritten 2026-12-01).
+
+Sources:
+- the facts: planning/MASTER_ARTIFACT_FACTS.md, section 7 (rewritten 2026-12-01);
+- the trial cases' set-up: planning/FIELD_SESSIONS_PLAN.md, sections 8–10. Take only the target's start, heading and speed, and the own ship's start where one is given. Leave out the simulated columns.
+
+Build:
+- Put the section in a new module, sec11.js, before secs.js.
+- Remove Section 11 from the placeholder list, and its "Later stage" mark from the rail.
+- Follow the artifact's existing patterns: H2 subsections, figures, widgets with .seg controls, T(), AB() and XS(), the "In this section" box and three takeaways.
+- It must work in light and dark mode, at 375 px and by keyboard.
+
+Rules for the section (the brief's list):
+- no field result exists, and none is estimated;
+- no simulated outcome from the case tables is shown;
+- the trial cases are named by layout and encounter, with nothing said about how they were chosen;
+- the safety layer runs in shadow mode only on the water;
+- the ground truth is known to the operators and never reaches the policy;
+- open items are marked as open.
+
+Subsections 11.1–11.9 as the brief lists them, with three widgets:
+- the link animation (11.2);
+- the case viewer (11.6);
+- the session timeline (11.7).
+
+Then these edits elsewhere:
+1. Section 1, contribution 5: "The trial design is still to come [TBD: field-trial design (target vessel, encounter types, layouts, number of runs)]." → "The trial design is fixed (" + XS(11) + "); the trials themselves are still to come."
+2. Section 0: "Section 11 is being written in a later stage; its page already lists what it will contain." → "Section 11 describes the field trials, whose results are still to come."
+3. Section 10, the status board's field-trials card: "Paper 2’s basin trials and the vessel–computer link, in Section 11; Paper 3’s physical encounter trials are planned." → "The trial design and the vessel–computer link are in Section 11; the trials' results are still to come."
+4. 10.14 Still to come, the field-trials item: "The field trials: Paper 2’s basin trials and the vessel–computer link are in Section 11; Paper 3’s physical encounter trials are planned." → "The field trials' results: the trials are described in Section 11 and have not run yet."
+5. Search every other section for statements that the trial design is open, or that Section 11 is a placeholder, and update them the same way. If a quoted string above has changed, update its present equivalent.
+6. Nomenclature: register the new terms, with Section 11 as first use: shadow mode (unless already registered), ROS 2 relay, pose sync, virtual hull, closed-loop twin, run validity. Register the abbreviations used: UDP, ROS, IMU.
+
+Then check:
+- no field result and no simulated case outcome appear anywhere;
+- every number in Section 11 is in facts section 7 or in the set-up columns of the case tables;
+- the case viewer draws each of the 15 cases at scale, on its layout and leg;
+- the rail and pager reach Section 11;
+- the console is clean.
+```
 
 ## 3. Log of applied blocks
 

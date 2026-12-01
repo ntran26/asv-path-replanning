@@ -634,8 +634,9 @@ is across seeds and checkpoint choice. / Which results are still to come.
   is passed beyond what the counts show.
 
 **10.14 Still to come**
-- The trajectory snapshots of each encounter type for the deployed policy; the field trials
-  (Section 11). Each as a short `.planned`-style list item, dropped once its data exists.
+- The trajectory snapshots of each encounter type for the deployed policy; the field trials'
+  results (Section 11 describes the trials). Each as a short `.planned`-style list item, dropped once
+  its data exists.
 
 **Takeaways** (three bullets, numbers rendered from the data): which learners succeed most often,
 with seed ranges, against the two classical comparators (v2); that coupled layouts and crossings are
@@ -655,21 +656,98 @@ Wilson interval, stratified bootstrap, RMS (root mean square), selected checkpoi
 seed, the outcome terms (success, collision by type, timeout), and, for 10.12, the weighted
 episode integral and a term's realized per-step magnitude.
 
-### 11. Field trials and the vessel–computer link
-- Paper 2's basin trials (platform, basin, panels, procedure) from the Paper 2
-  PDF.
-- ▶ **System diagram and packet animation:** vessel onboard computer ⇄ UDP ⇄
-  shore laptop; START registration; pose/LiDAR lines arriving; frame
-  assembly; policy; `$CMD,S1,S2` back.
-- Decoding step by step (facts section 7): message formats, frame change (−Y, X,
-  −Yaw), range units, beam order and rotation, pose–scan pairing, velocity
-  from pose differencing.
-- **Observation conversion updated to Paper 3** (facts section 7 table): the same
-  perception modules run on the real scan to produce the 70-value
-  observation; contrast with Paper 2's observation.
-- Action mapping to S1/S2 (sign reversal; S2 = n/24 × 100), shadow mode,
-  operator stop latch, logging and replay.
-- State clearly that Paper 3's physical encounter trials are planned.
+### 11. Field trials and the vessel–computer link (rewritten 2026-12-01: plan final, no trial run yet)
+
+Subsystem color: testing. Facts: `MASTER_ARTIFACT_FACTS.md` section 7. Detail where needed:
+`FIELD_TRIALS_PLAN.md`, `FIELD_SESSIONS_PLAN.md` and `FIELD_CALIBRATION_PLAN.md`.
+
+**Rules for the section:**
+- It describes the design, the link and the status. No field result exists, and none is
+  estimated.
+- The simulated outcomes in the sessions plan's case tables are not shown: results stay in
+  Section 10 and the results files.
+- The 15 trial cases are named by layout and encounter, with nothing said about how they were
+  chosen.
+- The safety layer runs in shadow mode only on the water.
+- Ground truth is known to the operators, never to the policy.
+- Open items are marked as open, not resolved.
+
+"In this section": how the deployed policy is taken from the simulator onto the real vessel, and
+how the basin trials test it / what is fixed, what is still open, and that the results are still
+to come.
+
+**11.1 Why field trials:**
+- contribution C5;
+- the independent evaluation of the deployed policy, which was chosen on test set v4;
+- what the trials can claim: behavior per encounter type and the sim-to-field gap, with n/N per
+  scenario, under one basin, calm water and constant-velocity targets.
+
+**11.2 The vessel–computer link:**
+- ▶ **System diagram and packet animation:**
+  - the vessel's computer, the shore laptop (the main field computer) and the optional ROS 2
+    relay between them;
+  - `START` and `hey`;
+  - a pose line and a LiDAR line arriving every 0.5 s;
+  - pose sync and frame assembly;
+  - the observation, the policy and `$CMD` back, through the relay to the vessel's control node;
+  - the shadow safety-layer worker beside the command path;
+  - the operator stop and the radio-control override.
+  A step control and play/pause; labeled illustrative timing.
+- **Decoding step by step** (facts 7.3), with a small table of conventions:
+  - the November pose layout x = −B, y = A, heading = −C;
+  - ranges × 0.1 m, 0 for no return, beam 0 rolled to dead ahead;
+  - stale frames;
+  - ego motion over 0.5 s, with the sway sign reversed;
+  - the rudder sign −1 and S2 = n/24 × 100.
+
+**11.3 The same perception on real data:**
+- the bridge is the simulator's environment with only the sensor models replaced (facts 7.4);
+- the bench parity check;
+- the contrast with Paper 2's observation.
+
+**11.4 The safety layer on the water:**
+- shadow mode only, and why (run time on the main field computer, facts 7.2);
+- what is logged;
+- its would-be interventions reported apart;
+- the operator stop and the radio-control override as the physical safety;
+- it is refined after the trials.
+
+**11.5 The target vessel and ground truth:**
+- the catamaran with its vertical pipe, and the virtual hull drawn at the tracked pipe
+  (dimensions pending);
+- operator-estimated ground truth, never reaching the policy.
+
+**11.6 The trial cases:**
+- ▶ **Case viewer:** a .seg control or select over `easy_1` … `hard_5`, drawing at scale:
+  - the basin;
+  - the layout's panels (facts 7.6);
+  - the own ship's leg and start;
+  - the target's start and velocity arrow, from `FIELD_SESSIONS_PLAN.md` sections 8–10 (set-up
+    columns only);
+  - the encounter name.
+  Labeled as the planned set-up.
+- A 3 × 5 table, layouts against encounters.
+- Constant-velocity targets only, stated as a limitation.
+
+**11.7 Procedure and sessions:**
+- ▶ a timeline: D0, S1a/S1b, S2, then T1, T2, T3;
+- start from rest with a release offset;
+- run validity;
+- 3 runs per case in rounds;
+- the run sheet;
+- invalid runs kept.
+
+**11.8 Measurement and the sim-to-field comparison:**
+- the logs;
+- the metric axes;
+- trajectory snapshots against the rule conditions;
+- the three levels of comparison (model, closed-loop twin, population);
+- the attribution rule.
+
+**11.9 Status and open items (2026-12-01):** the facts 7 status line and section 7.9, as a
+`.planned`-style list.
+
+**Takeaways:** three bullets on the link, the evaluation design, and the status.
 
 ### 12. Nomenclature, abbreviations and references
 

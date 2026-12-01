@@ -681,59 +681,200 @@ only if some manoeuvre that starts at or after that moment reaches the goal with
 clearance throughout; otherwise it is replaced by a fresh episode of the same kind that passes.
 Of the 1,000 episodes, 67 were replaced (`src/oracle_feasibility.py`).
 
-## 7. Field trials and the UDP bridge (Section 11)
+## 7. Field trials and the vessel–computer link (Section 11)
 
-(Paper 2's basin trials; Paper 3's physical encounter trials are planned. Take
-the trial description — site, panels, procedure, results — from Paper 2.)
+Sources: `planning/FIELD_TRIALS_PLAN.md` (design, decisions D-1 to D-6),
+`planning/FIELD_SESSIONS_PLAN.md` (sessions and protocol), `planning/FIELD_CALIBRATION_PLAN.md`
+(vessel-model calibration), and `field_deployment/DYNAMIC/README_P3_BRIDGE.md` (the bridge, outside
+`planning/`; the points needed are copied here).
 
-**Network:** the vessel's onboard computer streams telemetry over UDP; the
-shore laptop runs the bridge (`udp_live_rl.py`).
+**Status, 2026-12-01.**
+- The trial plan is final.
+- Calibration is under way: data collection D0 on 2026-11-26, and a lab session with the vessel's
+  computer on 2026-12-01.
+- No trial run has taken place, and every field result is still to come.
 
-1. The laptop binds a UDP socket (local port 5000) and sends `START\n` to the
-   vessel (server port 5050) to register as a listener.
-2. The vessel streams text lines; per control cycle one pose line and one LiDAR
-   line (0.5 s cycle):
-   - pose: `[HH:MM:SS.ffffff]Y,X,Yaw` (the vessel frame is rotated: the
-     bridge uses (−Y, X, −Yaw) as (x, y, heading));
-   - LiDAR: `[HH:MM:SS.ffffff][r0,r1,…,r719]` — 720 integer ranges, × 0.1 to
-     metres, reversed to clockwise order, 0 = no return → max range, rotated
-     to the simulator's beam-0 direction;
-   - heading reference `HDG:` and actuator echo `S1:… S2:… RC` lines.
-3. A streaming decoder latches the latest pose/actuator lines and emits a frame
-   when a LiDAR line arrives; each LiDAR frame waits (≤ 0.3 s) for the pose
-   line of its own cycle (stamps within 0.1 s), otherwise it uses the latest
-   pose and counts the frame stale.
-4. Velocity and yaw rate are differenced from successive poses; the reference
-   path and the goal are set per test case in the basin frame.
-5. **Observation** built exactly as in simulation (Paper 3 version below).
-6. **Action to vessel:** rudder S1 = −100 · a_δ (the real rudder sign is
-   opposite to the simulator's); propulsion S2 = (n/24) · 100 with n = clip(6 +
-   6 a_n, 0, 12) rpm-units, so the policy commands S2 ∈ [0, 50] (cruise 25).
-   Sent as `$CMD,<S1>,<S2>` (two decimals). A shadow mode computes and logs
-   actions without sending them.
-7. **Safety:** an operator can latch the stop (full astern S2 = −100 until
-   stopped, then hold) and hand control back; the latch is the same code as
-   the simulator's runtime layer.
-8. Everything is logged (raw lines, decoded frames, observations, actions) and
-   can be replayed through a fake vessel server for offline testing.
+### 7.1 Purpose
 
-**Paper 3 observation in the bridge (planned update of Paper 2's adapter):**
-the bridge runs the simulator's own perception modules on the real scan, so
-the policy sees the same 70-value observation:
+- **Contribution C5:** the deployed policy (SAC seed 0) runs on the model-scale vessel in the
+  basin, with its observation built from the real LiDAR scan and pose by the simulator's own
+  perception modules, in encounters with a moving target.
+- **Independent evaluation:** the deployed learner was chosen on test set v4, so the field trials
+  are the evaluation it was not chosen on.
+- **What can be claimed:**
+  - behavior per encounter type, and the size of the sim-to-field gap, under the stated
+    conditions (one basin, calm water, constant-velocity targets);
+  - with tens of runs, field successes are reported as n/N per scenario, not as a rate comparable
+    with the 1,000-episode test set.
 
-| Branch | From the real data |
+### 7.2 Fixed configuration
+
+| Item | Setting |
 |---|---|
-| lidar (27) | gate the scan against the basin polygon → segment → track → keep static returns → feasibility pooling over ±135° → closeness |
-| boundary (7) | ray-cast the basin's navigable polygon from the decoded pose |
-| ego (3) | surge, sway, yaw rate from pose differencing (body frame) |
-| path (3) | cross-track and course errors against the test case's reference leg |
-| target (16) | the moving track (Kalman estimate) → CPA, domain distance, CRI, class |
-| context (14) | the engagement state machine run on that track; previous executed action |
+| Policy | the deployed model file, unchanged; the bridge refuses any other file (hash check) |
+| Observation | the baseline-v3 70-value observation, built by the simulator's own modules |
+| Decision rate | 2 Hz, one decision per LiDAR frame |
+| Speed | cruise 0.558 m/s at 6 rpm-units; propulsion 0–12 rpm-units, no astern from the policy; rudder command limiter off, as in training |
+| Safety layer | the reported layer (section 5), in **shadow mode only** on the water, in a separate worker process off the command path; refined after the trials |
+| Physical safety | the operator stop on the bridge (always armed), and the radio-control override, the manual safety layer for every run |
+| Map | the basin's navigable polygon as in simulation, in a map frame registered on a landmark survey |
+| Basin | planned in the simulator's 10 × 25 m, kept as the safe width although the real basin is wider |
 
-Paper 2's observation (225 beams over 270° pooled into 25 sectors, u, v, yaw rate, three path
-errors, front clearance, side-clearance difference, local target cross-track)
-is replaced; the three LiDAR-derived cues were dropped so the passing side is
-learned rather than supplied.
+**Why shadow mode.** On the main field computer, the command path (observation, policy, command)
+takes 18 ms at p99. The safety layer in the loop takes 0.70 s at p99, with 3.9 % of decisions above
+the 0.5 s decision interval. In shadow mode the layer computes and logs every decision without
+acting. Its would-be interventions are measured on the water, and the learned behavior is reported
+as the policy's own.
+
+### 7.3 The link
+
+The **main field computer** is the Ubuntu lab laptop on the shore. It talks to the laptop that
+controls the vessel over the same UDP link as Paper 2's July 2026 trials (Tran et al., 2026).
+
+1. **Registration.** The bridge binds UDP port 5000 and sends `START` to the vessel side
+   (port 5050), which answers `hey` and streams text lines, one per datagram.
+2. **Lines, one pair every 0.5 s:**
+   - a pose line `[HH:MM:SS.ffffff]A,B,C`, read in the November 2026 layout:
+     x = −B, y = A, heading = −C. The layout was confirmed from the vessel's ROS bag; the vessel's
+     reported position and heading had disagreed by 180° under the July layout.
+   - a LiDAR line `[HH:MM:SS.ffffff][r0,…,r719]`: 720 ranges × 0.1 m, where 0 means no return.
+     The beams run clockwise and are rolled so that beam 0 points dead ahead, as in the simulator.
+   Other line types (heading, actuator echo, IMU) are logged; an unknown type never stops the
+   bridge.
+3. **Pose sync.** Each LiDAR frame waits for the pose line of its own cycle. Without one, the
+   frame is stale: the previous pose and ego estimate are held, and the tracker is not fed, as in
+   the simulator's staleness model.
+4. **Ego motion** (surge, sway, yaw rate) is differenced from the newest pose and the pose about
+   0.5 s older. The sway sign is reversed to the simulator's convention.
+5. **Command:** `$CMD,<rudder>,<S2>`, with:
+   - rudder = −100 · a_δ (the vessel's sign is −1, confirmed on the vessel 2026-12-01: a positive
+     policy command turns to starboard, as in the simulator);
+   - S2 = (n/24) · 100, with n = clip(6 + 6 a_n, 0, 12) rpm-units, so S2 is 0–50 (cruise 25).
+   Three zero commands are sent on any exit.
+6. **ROS 2 relay** (on the shore laptop, ROS 2 Jazzy):
+   - it subscribes to the vessel's topics (pose, scan, IMU) and serves the same line format over
+     UDP to the field tools (`START`/`hey`);
+   - it forwards `$CMD` to the vessel's command port, where the vessel's control node takes it;
+   - commands through the relay moved the rudder in the lab on 2026-12-01;
+   - the bridge running on the relay's stream is still to be tested, with the LiDAR working.
+
+### 7.4 The bridge
+
+- **Perception:** the bridge is the simulator's environment with only its sensor models replaced
+  by the live data:
+  - the raycast by the measured scan, through the simulator's 1 m dead zone and aft mask;
+  - the pose and ego estimates by the measured ones.
+  The gate against the map, the 27 pooled sectors, the 7 boundary rays, the clustering, the
+  tracker, the encounter classification and latch, and the 70-value observation all run unchanged.
+- **Bench parity:** 32 runs (16 test-set episodes, with the layer in shadow and in active mode;
+  1,497 decisions) give the observation, the action, the issued command and every safety-layer
+  decision exactly equal to the simulator's. This was repeated on the main field computer.
+- **Paper 2's observation**, which the Paper 3 observation replaces, had 225 beams over 270°
+  pooled into 25 sectors; u, v and yaw rate; three path errors; front clearance; the
+  side-clearance difference; and the local target cross-track. The three LiDAR-derived cues were
+  dropped so that the passing side is learned rather than supplied.
+- **Logs per run, on one clock:**
+  - `decisions.jsonl`: the scan, pose, observation, action, issued command, tracks and encounter
+    contexts;
+  - `shadow.jsonl`: every safety-layer decision;
+  - `telemetry.log`: every received line;
+  - `summary.json`.
+  Video, the run sheet and the ground truth are kept outside the bridge.
+
+### 7.5 Target and ground truth
+
+- **Target vessel (D-1):** a low twin-hull catamaran of PVC pipes, whose hulls sit below the
+  LiDAR's scan plane. A vertical pipe on its deck is the LiDAR's target. The bridge draws a virtual
+  hull with the measured outline at the tracked pipe before perception, so the policy's scan holds
+  a target outline as in simulation. The dimensions are pending, and the details follow from them.
+- **Ground truth (D-2):** the positions of both ships and of any static obstacles are estimated by
+  the operators during each trial's set-up, which replicates the predefined simulated scenario.
+  They are known to the operators only and never reach the policy, whose view of the target is
+  its LiDAR track. The measurement details are fixed after the calibration sessions.
+
+### 7.6 Scenarios
+
+- **Targets:** constant velocity only. Reactive, noncompliant and speed-changing targets cannot be
+  reproduced on the water with the control available; this is stated as a limitation.
+- **Fifteen trial cases**, named by layout and encounter. The layouts:
+  - `easy_1`–`easy_5`: the open basin, no panels;
+  - `medium_1`–`medium_5`: layout L1;
+  - `hard_1`–`hard_5`: layout L2 or L3.
+
+  The number gives the encounter: 1 head-on, 2 crossing from starboard, 3 crossing from port,
+  4 overtaking, 5 being overtaken. Target start, heading and speed per case are in
+  `FIELD_SESSIONS_PLAN.md` sections 8–10 (set-up columns only).
+- **Paper 2's basin layouts** (1 m panels, centers in m):
+  - L1: (5.0, 8.0), (7.2, 15.7), (2.0, 16.5);
+  - L2: (2.0, 8.5), (7.2, 9.3), (6.0, 17.0);
+  - L3: (1.5, 8.5), (6.5, 8.5), (5.0, 17.0).
+
+  The own ship's leg runs from (5, 2) to (5, 22) in the open basin and on L1, from (7, 2) to
+  (2, 22) on L3, and from (3, 2) to (8, 22) on L2. In the being-overtaken cases the own ship starts
+  further along the leg (the case tables give its start).
+- **Target speed:** being overtaken needs a target faster than the own ship's 0.56 m/s, and
+  overtaking a slower one.
+- **No-target runs** on the open leg give a same-day baseline for path keeping and phantom tracks.
+
+### 7.7 Procedure and sessions
+
+- **Programme:**
+  - calibration first: D0 data collection; S1a and S1b identification of the vessel model; S2
+    validation and a dress rehearsal;
+  - then the trials, about 4 h each: T1 the target only, open basin (`easy_*`); T2 the target and
+    layout L1 (`medium_*`); T3 layouts L3 and L2 (`hard_*`), plus repeats.
+- **Start:** both ships from rest at their marks; the target released at a set offset from the own
+  ship's release, chosen per case to reproduce the designed encounter.
+- **Run validity:**
+  - own start within 0.2 m and 5° of the mark, and the target released within 1 s of its time;
+  - target speed within 0.05 m/s, and on its line within 0.5 m until the closest approach
+    (proposed, to confirm at S2).
+  Invalid runs are kept and flagged, not dropped.
+- **Repeats and order:** 3 runs per case (45 runs), in rounds, every case once per round, with the
+  order changed each round. About 6–8 min per run including the reset.
+- **Before the first trial:** pre-registration of the scenario order, metric definitions,
+  analysis scripts and empty result tables. Abort criteria are written down before each session,
+  and a person stands at the target's control.
+
+### 7.8 Measurement and the sim-to-field comparison
+
+- **Metrics:** the simulation definitions, per axis, with no weighted score:
+  - outcome: goal, contact by type, operator stop, timeout;
+  - clearance: minimum distance to panels and boundary, minimum target range, DCPA;
+  - path keeping: RMS cross-track error, path-length ratio, completion time;
+  - motion;
+  - encounter behavior: class and engagement as perceived, first alteration (side, size, time),
+    passing side, speed change;
+  - the safety layer's would-change decisions and stops, reported apart;
+  - perception: track confirmation delay; track error against the ground truth; classification
+    agreement; phantom moving tracks.
+- **COLREGs behavior** is shown by trajectory snapshots against the rule conditions, with no
+  per-rule compliance table.
+- **Sim-to-field comparison, three levels:**
+  1. model level: the field command sequences replayed open loop through the training model and
+     the calibrated model;
+  2. closed-loop twin: each field run re-simulated from its logged start, with the target scripted
+     along its measured track, the same frozen policy and several sensor-noise seeds. Reported:
+     outcome agreement (a 2 × 2 table), each metric against the twin's spread, and trajectory
+     overlays;
+  3. population: field successes per case against the simulated results of the same cells, with
+     the small-sample caveat.
+- **Attribution:** if the calibrated twin reproduces the field better than the training model, the
+  gap lies in the dynamics; otherwise in perception, localisation or disturbance.
+
+### 7.9 Open items (2026-12-01)
+
+- **The link as found at D0 (2026-11-26):** the vessel's UDP stream is a 2 Hz resample of its own
+  log, without IMU lines, and 15–30 % of LiDAR lines were lost in fragments on Wi-Fi.
+- **The vessel's sensors and stream:**
+  - whether the ego motion takes the IMU, and the telemetry rate and resolution;
+  - the bridge on the relay's stream, to be tested with the LiDAR working (it was down on
+    2026-12-01).
+- **Trial preparation:**
+  - the target's dimensions and the virtual hull;
+  - the ground-truth measurement details;
+  - the landmark survey and the registered map frame;
+  - the check of phantom moving tracks at the wall (seen on the July logs) at the dress rehearsal.
 
 ## 8. References formerly marked [VERIFY] (checked 2026-10-10)
 

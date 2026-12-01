@@ -385,8 +385,10 @@ These are facts that earlier drafts or planning files had wrong; the current fil
     safety layer on, presenting the reported layer only.
   - **Section 9:** the reported safety layer and the evaluation design. **Section 4:** at
     comparators v2. **Sections 0 and 1:** framed as a formulation and a deployed policy.
-  - **Next:** nothing pending. A data refresh follows any regeneration of the results files; the
-    COLREGs snapshots and the field-trial plan will fill 10.14's items and Section 11.
+  - **Next:** block H (2026-12-01, ready): Section 11 built from the final field-trial plan
+    (`MASTER_ARTIFACT_FACTS.md` section 7 rewritten from the field plans and the bridge record),
+    with Sections 0, 1 and 10.14 updated; the trials' results stay to come. A data refresh follows
+    any regeneration of the results files.
 - **Decided 2026-10-24** (skeleton S19):
   - **Multi-axis results:** per-axis tables, the principal metrics in the main-text table and the
     full set in an appendix; no Pareto view and no weighted score.
