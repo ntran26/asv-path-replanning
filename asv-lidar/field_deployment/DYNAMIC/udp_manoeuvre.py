@@ -40,6 +40,8 @@ Files (an existing name is never overwritten: _2, _3, ... is added):
   <out>.arrivals.csv   arrival number, wall-clock time, time since start, size of each datagram
   <out>.commands.csv   every command: times, phase, reason, rudder, rpm, S2, the text sent
   <out>.meta.json      options, manoeuvre, events (switch times, overshoots, stop), how it ended
+  <out>.mp4            the window as shown, in real time (by default; --no-record-video turns it
+                       off; needs numpy and opencv-python, and is skipped with a message without)
 
 Needs only Python 3.6 or later and no other file of this repository.
 
@@ -531,6 +533,9 @@ class Runner:
                 fh.close()
             except Exception:
                 pass
+        self.write_meta(meta)
+
+    def write_meta(self, meta):
         try:
             with open(self.path + ".meta.json", "w", encoding="utf-8") as fh:
                 json.dump(meta, fh, indent=1, default=str)
@@ -585,9 +590,13 @@ class Runner:
                 fence = None
                 if a.fence:
                     fence = tuple(float(v) for v in a.fence.split(","))
+                video = None
+                if getattr(a, "record_video", False):
+                    video = a.out_video or self.path + ".mp4"
+                    meta["video"] = {"path": os.path.abspath(video)}
                 self.view = telemetry_view.open_view("Manoeuvre  " + os.path.basename(self.path), self.say,
                                                      fps=a.render_fps, fence=fence, fence_margin_m=a.fence_margin_m,
-                                                     pose_map=a.pose_map)
+                                                     pose_map=a.pose_map, video_path=video, video_fps=a.video_fps)
             except Exception as exc:
                 self.say("[VIEW] no display (%s: %s); the run goes on without the window" % (type(exc).__name__, exc))
                 self.view = None
@@ -732,6 +741,9 @@ class Runner:
             if "fence" in str(self.ended):
                 time.sleep(2.0)         # keep the take-over banner on screen a moment
             self.view.close()
+            if self.view.video is not None:
+                meta["video"] = self.view.video
+                self.write_meta(meta)
             self.view = None
         return meta
 
@@ -946,6 +958,10 @@ def common_args(p, suppress):
     p.add_argument("--no-render", dest="render", action="store_false", default=d(True),
                    help="no window: terminal only (the window is on by default)")
     p.add_argument("--render-fps", type=float, default=d(10.0), help="window redraws per second")
+    p.add_argument("--no-record-video", dest="record_video", action="store_false", default=d(True),
+                   help="do not record the window (it is recorded by default to <out>.mp4)")
+    p.add_argument("--out-video", default=d(None), help="MP4 file for the window (default <out>.mp4)")
+    p.add_argument("--video-fps", type=float, default=d(10.0), help="frames per second of the window video")
     p.add_argument("--pose-map", choices=("nov2026", "july"), default=d("nov2026"),
                    help="pose layout: nov2026 x=-B, y=A, heading=-C (the vessel since November 2026); july "
                         "x=B, y=-A, heading=-C (July and February logs). Sets the frame of --fence")

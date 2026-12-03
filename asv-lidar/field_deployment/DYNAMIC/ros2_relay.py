@@ -60,6 +60,7 @@ import time
 
 import numpy as np
 
+SESSION = "lab_2026-12-03"
 LISTEN_PORT = 5051
 LIDAR_MIN_M = 1.0              # the vessel writes 0 for returns of this or less (RAW_LOG, 2026-11-26)
 IMU_COUNTER_MOD = 1_000_000_000
@@ -440,7 +441,7 @@ def main() -> None:
                                  allow_abbrev=False)
     ap.add_argument("--listen-ip", default="127.0.0.1", help="where the tools send START (0.0.0.0: other computers too)")
     ap.add_argument("--listen-port", type=int, default=LISTEN_PORT)
-    ap.add_argument("--vessel", default=None, metavar="IP:PORT", help="forward the tools' $CMD datagrams here")
+    ap.add_argument("--vessel", default="192.168.8.198:5050", metavar="IP:PORT", help="forward the tools' $CMD datagrams here")
     ap.add_argument("--log", default=None, help="also write every line to this file (appended; with --bag: written)")
     ap.add_argument("--lidar-hz", type=float, default=2.0, help="LiDAR lines per second (0: every scan)")
     ap.add_argument("--imu-hz", type=float, default=10.0, help="IMU samples per second (0: every message, -1: none)")

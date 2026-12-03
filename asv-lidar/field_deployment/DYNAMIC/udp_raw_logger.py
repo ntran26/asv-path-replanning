@@ -26,6 +26,8 @@ Files (an existing name is never overwritten: _2, _3, ... is added):
                        telemetry logs and of the July logs, without their #CONFIG line)
   <out>.arrivals.csv   arrival number, wall-clock time, time since start and size of each datagram
   <out>.meta.json      the options, the start and end times and the count of each line kind
+  <out>.mp4            the window as shown, in real time (by default; --no-record-video turns it
+                       off; needs numpy and opencv-python, and is skipped with a message without)
 
 Console: a status line every few seconds (datagrams, rate, time since the last one) and a table
 of line kinds.  The first line of each new kind is printed in full when it arrives, so a new IMU
@@ -262,9 +264,14 @@ def record(args, *, on_bound=None, stop_event=None, out=sys.stdout):
     if getattr(args, "render", False):
         try:
             import telemetry_view
+            video = None
+            if getattr(args, "record_video", False):
+                video = args.out_video or out_path + ".mp4"
+                meta["video"] = {"path": os.path.abspath(video)}
             view_box[0] = telemetry_view.open_view("Raw logger  " + os.path.basename(out_path), say,
                                                    fps=getattr(args, "render_fps", 10.0),
-                                                   pose_map=getattr(args, "pose_map", "nov2026"))
+                                                   pose_map=getattr(args, "pose_map", "nov2026"),
+                                                   video_path=video, video_fps=getattr(args, "video_fps", 10.0))
         except Exception as exc:
             say("[VIEW] no display (%s: %s); recording continues without the window" % (type(exc).__name__, exc))
 
@@ -390,6 +397,8 @@ def record(args, *, on_bound=None, stop_event=None, out=sys.stdout):
     finally:
         if view_box[0] is not None:
             view_box[0].close()
+            if view_box[0].video is not None:
+                meta["video"] = view_box[0].video
             view_box[0] = None
         sock.close()
         log.close()
@@ -563,6 +572,10 @@ def build_parser():
     ap.add_argument("--no-render", dest="render", action="store_false",
                     help="no window: terminal only (the window is on by default)")
     ap.add_argument("--render-fps", type=float, default=10.0, help="window redraws per second")
+    ap.add_argument("--no-record-video", dest="record_video", action="store_false",
+                    help="do not record the window (it is recorded by default to <out>.mp4)")
+    ap.add_argument("--out-video", default=None, help="MP4 file for the window (default <out>.mp4)")
+    ap.add_argument("--video-fps", type=float, default=10.0, help="frames per second of the window video")
     ap.add_argument("--pose-map", choices=("nov2026", "july"), default="nov2026",
                     help="how the window reads a pose line [ts]A,B,C: nov2026 x=-B, y=A, heading=-C (the "
                          "vessel since November 2026); july x=B, y=-A, heading=-C (July and February logs). "

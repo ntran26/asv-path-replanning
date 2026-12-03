@@ -1,0 +1,54 @@
+{
+ "program": "udp_manoeuvre.py",
+ "log": "/home/nam/asv-path-replanning/asv-lidar/field_deployment/DYNAMIC/lab_2026-12-03/C2.log",
+ "started_utc": "2026-12-03T00:16:51.446+00:00",
+ "options": {
+  "bind_ip": "0.0.0.0",
+  "local_port": 5003,
+  "server_ip": "127.0.0.1",
+  "server_port": 5051,
+  "hello": "START",
+  "hello_every_s": 2.0,
+  "out": "lab_2026-12-03/C2.log",
+  "rudder_sign": -1.0,
+  "rpm_max": 24.0,
+  "cmd_rate": 2.0,
+  "watchdog_s": 1.5,
+  "max_s": 180.0,
+  "speed_window_s": 1.0,
+  "status_s": 2.0,
+  "tail_s": 3.0,
+  "fence": null,
+  "fence_margin_m": 1.5,
+  "allow_astern": false,
+  "dry_run": false,
+  "render": true,
+  "render_fps": 10.0,
+  "pose_map": "nov2026",
+  "selftest": false,
+  "manoeuvre": "steps",
+  "rpm": 0.0,
+  "rudder": [
+   25.0,
+   50.0
+  ],
+  "repeats": 1,
+  "hold_s": 3.0,
+  "reversal": false,
+  "fence_box": null
+ },
+ "python": "3.12.3",
+ "finished_utc": "2026-12-03T00:17:24.704+00:00",
+ "ended": "complete",
+ "datagrams": 2713,
+ "commands": 57,
+ "pose_lines": 1613,
+ "events": [
+  {
+   "kind": "manoeuvre start",
+   "t_manoeuvre_s": 0.0,
+   "t_mono_s": 2.767381,
+   "manoeuvre": "steps"
+  }
+ ]
+}

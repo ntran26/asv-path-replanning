@@ -1,0 +1,35 @@
+{
+ "run_id": "lab-R2",
+ "geometry": "layout L1",
+ "safety": "shadow",
+ "pose_map": "nov2026",
+ "lines": 13281,
+ "backlog_frames": 0,
+ "backlog_max": 0,
+ "exit_zero_sent": 0,
+ "decisions": 316,
+ "frames_skipped": 0,
+ "errors": 0,
+ "line_kinds": {
+  "other": 5057,
+  "pose": 7908,
+  "lidar": 316
+ },
+ "lines_not_decoded": 0,
+ "decode_errors": 0,
+ "pose_sync": {
+  "released": 316,
+  "stale": 0,
+  "superseded": 0
+ },
+ "shadow": {
+  "type": "done",
+  "decisions": 316,
+  "changes": 305,
+  "first_change": 11,
+  "committed": 12,
+  "obs_mismatches": 0
+ },
+ "active_layer": null,
+ "operator_stops": []
+}

@@ -1,0 +1,31 @@
+{
+ "run_id": "lab-C6",
+ "geometry": "layout L1",
+ "safety": "shadow",
+ "pose_map": "nov2026",
+ "lines": 8129,
+ "backlog_frames": 0,
+ "backlog_max": 0,
+ "exit_zero_sent": 3,
+ "decisions": 193,
+ "frames_skipped": 0,
+ "errors": 0,
+ "line_kinds": {
+  "other": 3096,
+  "pose": 4840,
+  "lidar": 193
+ },
+ "lines_not_decoded": 0,
+ "decode_errors": 0,
+ "pose_sync": {
+  "released": 193,
+  "stale": 0,
+  "superseded": 0
+ },
+ "shadow": {
+  "error": "the shadow worker did not finish",
+  "obs_mismatches": 0
+ },
+ "active_layer": null,
+ "operator_stops": []
+}

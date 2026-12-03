@@ -313,4 +313,8 @@ resume by themselves (time to resume written down), or the restart needed is not
 | B2 | 2026-12-01 | part | relay to logger 2 min 24 s, `R1.log`: IMU lines only (10 samples/s), `hey` answered, ran smoothly; no pose or LiDAR |
 | B3 | 2026-12-01 | not run | LiDAR down |
 | B4 | 2026-12-01 | not run | the bridge needs the LiDAR |
+| B1 | 2026-12-03 | pass | `/scan` 10 Hz, `/map_odom` 50 Hz, `/imu/data_raw` 100 Hz, no gap over 0.42 s; bag `lab_2026-12-03/rosbag2_2026_12_03-11_17_30_0.mcap` (no `metadata.yaml`) |
+| B2 | 2026-12-03 | pass | `R1.log`, `R1-1.log`: pose 50/s, LiDAR 2.0/s, IMU 10 samples/s, no decoder error, none lost; heading followed the turns; `GYRO` z same sign as the turn (96 %); scans show the walls; relayed lines equal the bag's poses (to the rounding) and scans (exactly) |
+| B3 | 2026-12-03 | not run | |
+| B4 | 2026-12-03 | pass | `lab-R2`: 316 decisions 0.50 s apart (93 % within 0.49-0.60 s, all within 0.47-0.61 s), every pose fresh; vessel still and carried. Sending run `lab-C6` the same (193 decisions); servos and propeller followed the policy (observed) |
 | B5 | | | |

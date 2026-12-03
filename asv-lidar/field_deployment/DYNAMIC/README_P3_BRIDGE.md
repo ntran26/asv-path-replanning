@@ -133,12 +133,14 @@ The link is the July one: the shore laptop runs the bridge, which listens on 500
 5050 on the laptop that controls the vessel (`--server-ip`). The command line keeps the July
 bridge's (`../STATIC/udp_live_rl.py`) names and defaults for the options both share: `--bind-ip`
 (0.0.0.0), `--local-port` (5000), `--server-ip`, `--server-port` (5050), `--test-case`,
-`--lidar-index0-deg`, `--rudder-sign`, `--no-pose-sync`, `--pose-wait-s` and the `--estop-*`
-options; `--model-path` keeps its name, with the deployed model as its default; `--shadow` is
+`--lidar-index0-deg`, `--rudder-sign`, `--no-pose-sync`, `--pose-wait-s`, the `--estop-*`
+options and `--record-video`/`--out-video`/`--video-fps` (the panel video, `display.mp4` in the
+run folder, recorded by default here whenever the window is open; `--no-record-video` turns it
+off); `--model-path` keeps its name, with the deployed model as its default; `--shadow` is
 accepted for `--no-send`. Abbreviated options are refused, so a July option this bridge does
 not take stops it at start-up instead of matching a longer option (the July `--shadow` would
 otherwise have matched `--shadow-inline`, and commands would have been sent). Not carried over: `--record-log` (every received line is logged to
-`telemetry.log` in the run folder), `--record-video`, `--fixed-rpm` and the RPM, S2 and
+`telemetry.log` in the run folder), `--fixed-rpm` and the RPM, S2 and
 rudder-scale options (the command is resolved as the simulator resolves it), the Paper 2
 observation options and the display options.
 
@@ -206,7 +208,8 @@ at start. Per run, under `p3_runs/<run-id>/`:
 | `decisions.jsonl` | a header (run identifier, checkpoint and config hashes, layer class and options, constants, geometry: boundary polygon, path, panels; arguments; source hashes; git head), then one record per decision: the 720 ranges and the pose, ego and staleness fed to perception, the previous executed action, the 70-value observation by branch, the policy action, the issued command (rudder, rpm, S2, vessel rudder, source, `$CMD` text, sent), the tracker's tracks and the encounter contexts, the raw telemetry pose and its pose-sync age and wait, any unrecognised line received since the last decision (an IMU line would appear here), the operator-stop state, the timings |
 | `shadow.jsonl` | one record per decision: branch (`why`), mode, would-change, brake, stop commitment, the command it would issue, the detector's T*, the checked clearances, its plan, its diagnostics (bulky keys dropped unless `--full-filter-trace`), its run time and its lag behind the frame |
 | `telemetry.log` | every received line, as received, with `#P3` lines for the commands; readable by `log_parser.py` and replayable by `fake_vessel_replay.py` |
-| `summary.json` | counts, pose-sync statistics, the shadow layer's totals (decisions, would-change, first change, stop), operator stops |
+| `summary.json` | counts, pose-sync statistics, the shadow layer's totals (decisions, would-change, first change, stop), operator stops, the panel video's summary |
+| `display.mp4` | the operator panel as shown, whenever the window is open (`--no-record-video` turns it off) |
 
 The decision log alone reproduces every shadow decision offline (`ShadowRunner` fed
 `decisions.jsonl`; checked in part B of the shadow replay). Target ground truth (D-2), video and

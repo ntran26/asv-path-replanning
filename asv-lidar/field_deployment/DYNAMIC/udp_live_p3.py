@@ -29,8 +29,8 @@ Per LiDAR frame (2 Hz):
 - everything is logged on the frame's clock under `<out-dir>/<run-id>/`: `decisions.jsonl`
   (sensor input, observation, action, command, tracks and encounter contexts, timings),
   `shadow.jsonl` (every shadow decision), `telemetry.log` (every received line as received)
-  and `summary.json`; with --record-video also `display.mp4`, the operator panel as shown
-  (the July bridge's option names; frames are encoded in a writer thread, never on the
+  and `summary.json`; and, whenever the window is open, `display.mp4`, the operator panel as
+  shown (--no-record-video turns it off; frames are encoded in a writer thread, never on the
   command path).
 
 Operator stop (the only physical stop in shadow mode): E latches full astern (S2 = -100) until
@@ -527,7 +527,8 @@ class FrameHandler:
 class VideoRecorder:
     """The operator panel to MP4 (OpenCV, mp4v), as the July bridge's --record-video.
 
-    A frame is copied from the window at most once per 1/fps; the colour conversion and the
+    A frame is copied from the window at most once per 1/fps, as raw RGB bytes (about 5 ms for
+    1280 x 720, against about 25 ms for `surfarray.array3d`); the colour conversion and the
     encoding run in a writer thread, so recording never delays a command.  When the writer falls
     behind, the newest frame is dropped and counted rather than queued without bound.
     """
@@ -542,6 +543,8 @@ class VideoRecorder:
         self.writer = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"mp4v"), self.fps, (int(size[0]), int(size[1])))
         if not self.writer.isOpened():
             raise RuntimeError(f"cv2.VideoWriter could not open {path}")
+        self.size = (int(size[0]), int(size[1]))
+        self.tobytes = None                     # pygame.image.tobytes (tostring before pygame 2.1.3)
         self.frames = self.dropped = 0
         self.next_due: Optional[float] = None
         self.t_first: Optional[float] = None
@@ -557,8 +560,10 @@ class VideoRecorder:
         self.next_due = max(now, (self.next_due or now) + self.period)
         self.t_first = now if self.t_first is None else self.t_first
         self.t_last = now
+        if self.tobytes is None:
+            self.tobytes = getattr(pg.image, "tobytes", None) or pg.image.tostring
         try:
-            self.queue.put_nowait(pg.surfarray.array3d(surface))     # a copy, (width, height, 3) RGB
+            self.queue.put_nowait(self.tobytes(surface, "RGB"))      # a copy, rows of RGB
         except self.queue_mod.Full:
             self.dropped += 1
 
@@ -567,7 +572,8 @@ class VideoRecorder:
             frame = self.queue.get()
             if frame is None:
                 return
-            bgr = self.cv2.cvtColor(np.ascontiguousarray(frame.transpose(1, 0, 2)), self.cv2.COLOR_RGB2BGR)
+            rgb = np.frombuffer(frame, np.uint8).reshape(self.size[1], self.size[0], 3)
+            bgr = self.cv2.cvtColor(rgb, self.cv2.COLOR_RGB2BGR)
             self.writer.write(bgr)
             self.frames += 1
 
@@ -745,11 +751,14 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--estop-max-brake-s", type=float, default=8.0)
     ap.add_argument("--estop-auto-release-s", type=float, default=0.0)
     ap.add_argument("--headless", action="store_true", help="no window (bench only: no E key)")
-    ap.add_argument("--record-video", action="store_true",
-                    help="record the operator panel to MP4 (the July bridge's option; needs the window)")
+    ap.add_argument("--record-video", dest="record_video", action="store_true", default=None,
+                    help="record the operator panel to MP4 (the default whenever the window is open; "
+                         "the July bridge's option name)")
+    ap.add_argument("--no-record-video", dest="record_video", action="store_false",
+                    help="do not record the operator panel")
     ap.add_argument("--out-video", default=None,
-                    help="MP4 file for --record-video (default <out-dir>/<run-id>/display.mp4)")
-    ap.add_argument("--video-fps", type=float, default=10.0, help="frames per second for --record-video")
+                    help="MP4 file for the panel video (default <out-dir>/<run-id>/display.mp4)")
+    ap.add_argument("--video-fps", type=float, default=10.0, help="frames per second of the panel video")
     ap.add_argument("--max-frames", type=int, default=0, help="stop after this many decisions (bench)")
     ap.add_argument("--idle-exit-s", type=float, default=0.0,
                     help="stop when no line has arrived for this long after the first line (bench)")
@@ -849,6 +858,8 @@ def main() -> int:
     args = ap.parse_args()
     if args.record_video and args.headless:
         ap.error("--record-video records the window, which --headless turns off")
+    if args.record_video is None:                # the default: record whenever there is a window
+        args.record_video = not args.headless
     if args.record_video and args.video_fps <= 0:
         ap.error("--video-fps must be positive")
     handler, run_dir, geometry = setup(args)

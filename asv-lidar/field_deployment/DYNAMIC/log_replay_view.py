@@ -20,6 +20,8 @@ window stays open until it is closed (or, with --exit-at-end, the program ends a
 Pose layout (--pose-map): nov2026 (default) x = -B, y = A, heading = -C, the vessel's output since
 November 2026; july x = B, y = -A, heading = -C, for the July and February logs.  Keys in the window:
 Space pauses, Esc or closing the window quits.
+--save-video FILE.mp4 records the window as shown, in real time (a pause is recorded as a still
+picture; at --rate 2 the video runs at twice the log's pace), until the window closes.
 """
 
 import argparse
@@ -86,6 +88,10 @@ def main():
     ap.add_argument("--fence-margin-m", type=float, default=1.5)
     ap.add_argument("--render-fps", type=float, default=20.0)
     ap.add_argument("--save-png", default=None, help="save the final view to this PNG")
+    ap.add_argument("--save-video", default=None, metavar="MP4",
+                    help="record the window to this MP4, in real time from start to close (off by default: "
+                         "the log itself replays at any time)")
+    ap.add_argument("--video-fps", type=float, default=10.0, help="frames per second for --save-video")
     ap.add_argument("--exit-at-end", action="store_true", help="end the program when the log ends")
     args = ap.parse_args()
 
@@ -99,6 +105,13 @@ def main():
                                       fence=fence, fence_margin_m=args.fence_margin_m, pose_map=args.pose_map)
     if view is None:
         sys.exit("no display: %s" % why)
+    if args.save_video:
+        why = view.start_video(args.save_video, args.video_fps)
+        if why is None:
+            view.say = print
+            print("[VIDEO] recording the window to %s at %g fps" % (os.path.abspath(args.save_video), args.video_fps))
+        else:
+            print("[VIDEO] window not recorded: %s" % why)
     pg = view.pg
     counts, last_pose = {}, None
     track = []                                  # the whole trajectory, for --full-track

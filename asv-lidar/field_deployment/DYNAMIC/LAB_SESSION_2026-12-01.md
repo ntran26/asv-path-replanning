@@ -432,9 +432,44 @@ every test that needs them was left for the next session. Logs in `lab_2026-12-0
 | R2 (B4) | not run | the bridge needs the LiDAR |
 | R3 (B3) | not run | |
 | C0 | pass | five dry runs on the direct link (`manoeuvre_logs/`, 12:30-12:34). Without the LiDAR the vessel's stream sends placeholders at 2 Hz, an empty pose `[ts]` and an empty scan `[ts][0.]`; enough for the sender to start, no data |
-| C1 | not run | commands tested through the relay instead (C2) |
+| C1 | pass | rudder steps over the direct link passed (reported on 2026-12-03); propulsion was tried in the same block (C5). The five runs logged in `manoeuvre_logs/` are dry runs (C0); no sending log of C1 was kept |
 | C2 | pass | through the relay (12:36-12:41): `C2` rudder steps 25/50 % at rpm 0 complete; `C2_3` -100 then +100 %, sign -1: **-100 % turns to port, +100 % to starboard** (sent as `$CMD,100.00,0.00` and `$CMD,-100.00,0.00`); `C2_4` the same with sign +1 for comparison (reversed); **rudder sign stays -1** |
 | C3 | not run | timeout when commands stop: open |
 | C4 | | |
 | C5 | done | `C2_2`: rpm 10 (S2 41.7) through the relay, rudder steps 25/50 %; propeller and rudder observed |
 | C6 | not run | the bridge needs the LiDAR |
+
+2026-12-03: **the LiDAR worked**; the session was run again on this plan. Logs in
+`lab_2026-12-03/`, bridge runs in `p3_runs/lab-R2/` and `p3_runs/lab-C6/`, the vessel's bag
+`lab_2026-12-03/rosbag2_2026_12_03-11_17_30_0.mcap` (11:17:30-11:26:01, during and after C6), and
+an overview figure `lab_2026-12-03/analysis_overview.png`. Servo and propeller behaviour judged by
+observation; the vessel's own raw log (SRVO lines) was not collected.
+
+| Test | Pass | Numbers and notes |
+| --- | --- | --- |
+| Q1-Q9 | part | no new answers recorded; Q2-Q4 and Q6-Q9 still open |
+| Block 1 | pass | the bag holds 15 topics: `/scan` 10 Hz (720 beams, -179 to +180 deg, `lidar_frame`), `/map_odom` **50 Hz** (86 Hz on 2026-11-26), `/imu/data_raw` 100 Hz, `/laser_odom` 10 Hz, `/odometry/filtered` 50 Hz, `/map` 1 Hz, `/tf`, `/tf_static` (`lidar_frame` 0.63 m ahead, yaw 180 deg; `imu_frame` 0.31 m ahead, 0.13 m to starboard) and the new `/Robot_Euler_Orientation` (degrees: roll, pitch, 360 - IMU yaw). No gap over 0.42 s. The bag has no `metadata.yaml` and no index (copied or stopped before it was closed) but reads normally |
+| R1 (B2) | pass | `R1.log` 10:45-10:49 (16,756 datagrams) and `R1-1.log` 10:50-10:52: pose 50/s (the plan's 86/s no longer applies), LiDAR 2.0/s, IMU 10 samples/s, no decoder error; vessel carried and turned (243 deg in R1); `GYRO` z follows the heading change (correlation +0.95, same sign 96 %); scans show the lab walls (about 575 of 720 beams return). Every line the relay logged reached the logger, none lost |
+| R2 (B4) | pass | `lab-R2` 11:04-11:06, no-send: 316 decisions 0.50 s apart (93 % within 0.49-0.60 s, all within 0.47-0.61 s), every pose fresh (age about 10 ms), LiDAR line to decision p50 112 ms, p95 156 ms; vessel still and carried. Logger `R2.log` (10:53) ran before it, not at the same time |
+| R3 (B3) | not run | no log of the vessel's UDP stream |
+| C0-C1 | pass (2026-12-01) | run and passed on 2026-12-01 (table above), not repeated |
+| C2 | pass | `C2.log` 11:16:51-11:17:24 through the relay (5051): rudder steps 25/50 % at rpm 0, 57 commands sent, complete; rudder moved as commanded (observed) |
+| C3 | not run | timeout when commands stop: still open (Q6) |
+| C4 | part | Ctrl+C: the rudder returns to centre (observed). Ctrl+C on the relay (watchdog) and the radio-control take-over not tested |
+| C5 | done (2026-12-01) | propulsion tried on 2026-12-01 (table above), not repeated |
+| C6 | pass | `lab-C6` 11:19-11:20, sending through the relay: 193 decisions 0.50 s apart (93 % within 0.49-0.60 s), every pose fresh, LiDAR line to command sent p50 132 ms, p95 159 ms; 193 policy commands, rudder and propulsion (rpm up to 12, S2 up to 50 %), and the servos and propeller followed them (observed); `exit_zero_sent: 3`; E key not tried. In the lab the walls 1.1-1.5 m away become 30-40 tracks, so the policy often holds full rudder (44 % of decisions) and the shadow layer latches its emergency stop after 12 s: expected in this room, not a trial result. The summary's `the shadow worker did not finish` is a reporting gap: all 193 shadow records were written |
+
+Checked against the bag (C6 minutes): the relay's 6,655 pose lines equal `/map_odom` to the format's
+0.1 m / 0.1 deg rounding, and its 266 LiDAR lines equal the vessel's scans (`ros2_relay.lidar_values`)
+exactly. Other observations:
+
+- **IMU orientation unreliable indoors:** the IMU's orientation yaw (and `/Robot_Euler_Orientation`)
+  jumps by several degrees with the vessel still and misses rotations (-7 deg against -14 deg from
+  SLAM); the integrated gyro matches SLAM within about 4 deg per move. Yaw rate from the gyro only.
+- **Heading creep at rest:** SLAM, filtered and laser odometry all creep -1.1 deg/min with the
+  vessel still (slam_toolbox does not correct while the vessel does not move).
+- **Vessel side:** the whole ROS stream stopped 10:58:47-10:59:58; at 11:02:55 the pose restarted
+  at (0, 0, 0) and settled at (-2.0, -1.0) within 8 s (the SLAM software restarted; to confirm with
+  the operator). Starting the C6 relay at 11:18:29 coincided with a 0.19 s `/map_odom` gap and
+  warnings from `ekf` and `rf2o_laser_odometry`: start the relays before a run.
+- `R2-relay.log` was written by two relays from 10:57 (lines doubled); no data lost.

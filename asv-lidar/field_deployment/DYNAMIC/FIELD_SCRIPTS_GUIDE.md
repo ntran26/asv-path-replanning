@@ -305,7 +305,8 @@ Files written:
 | --- | --- |
 | `<out>` | every datagram as received, one per line (the July log format, without the bridge's `#CONFIG` line) |
 | `<out>.arrivals.csv` | arrival number, wall-clock time, time since start, size of each datagram |
-| `<out>.meta.json` | the options, start and end times, whether the vessel answered `hey`, the count and rate of each line kind |
+| `<out>.meta.json` | the options, start and end times, whether the vessel answered `hey`, the count and rate of each line kind, the window video's summary |
+| `<out>.mp4` | the window as shown, in real time (on by default since 2026-12-03; section 3.4) |
 
 Console, from a rehearsal against the mock vessel (section 6) streaming the July log
 `2026-07-03/1.log`:
@@ -386,6 +387,20 @@ Added 2026-11-26. The logger opens a window beside the terminal, drawn by `telem
   - The view only grows, so the map does not jump.
 - **Options:** `--no-render` (terminal only), `--render-fps` (redraws per second, 10) and
   `--pose-map` (section 2; `nov2026` by default). The recording is raw under any layout.
+- **Window video (on by default since 2026-12-03):** the window is recorded to `<out>.mp4`
+  (MP4, 10 frames per second) from the moment it opens until it closes, so a session can be
+  rewatched.
+  - `--no-record-video` turns it off; `--out-video FILE.mp4` names another file;
+    `--video-fps N` sets the frame rate.
+  - The video runs on the wall clock: a quiet stretch with no redraw is filled with the last
+    picture, so it plays back in real time. Closing the window early ends the video there.
+  - The console prints `[VIDEO] recording the window to ...` at the start and
+    `[VIDEO] saved ...: <s> s, <n> frames at 10 fps` at the end; `<out>.meta.json` gets a `video`
+    entry (path, fps, frames, redraws, frames dropped, length).
+  - Needs numpy and opencv-python (both in the project's requirements). Without them, or if the
+    file cannot be written, one `[VIDEO] window not recorded (...)` line is printed and the log is
+    recorded as usual.
+  - About 1-2 MB per minute at 1180 x 720 (20 s of a LiDAR session: 1.8 MB).
 - **The window is optional:** without pygame, without a screen, or without `telemetry_view.py`
   beside the logger (a copied-alone file), one `[VIEW] no display (...)` line is printed and the
   recording goes on unchanged. An error while drawing closes the window, never the recording.
@@ -499,7 +514,8 @@ line is recognised in 2 s after the stream starts, they refuse to start and sugg
 | `<out>` | every datagram as received, with `#CMD` lines (every command sent) and `#MAN` lines (phases and events) between them, on one clock |
 | `<out>.arrivals.csv` | arrival number, wall-clock time, time since start, size of each datagram |
 | `<out>.commands.csv` | every command: times, phase, reason, rudder, rpm, S2, the text sent, and whether it was sent (`sent=0` in a dry run) |
-| `<out>.meta.json` | options, manoeuvre, events (switch times, overshoots, stop), how it ended |
+| `<out>.meta.json` | options, manoeuvre, events (switch times, overshoots, stop), how it ended, the window video's summary |
+| `<out>.mp4` | the window as shown, in real time (on by default since 2026-12-03; section 4.8) |
 
 ### 4.5 What a run looks like (dry run against the mock vessel)
 
@@ -620,6 +636,19 @@ the mock vessel streaming the July log.*
   +/-0.1 s (T-2), `--no-render` removes that extra delay.
 - **Optional, as the logger's:** without pygame, a screen or `telemetry_view.py`, one warning is
   printed and the manoeuvre runs unchanged. The self-test (`--selftest`) runs without a window.
+- **Window video (on by default since 2026-12-03):** as the logger's (section 3.4): `<out>.mp4`,
+  `--no-record-video`, `--out-video`, `--video-fps`. The window is copied after a redraw (about
+  5-10 ms) and encoded in a writer thread. Measured on 2026-12-03 with the same `steps` run (dry
+  run, mock vessel):
+
+  | Run | Change interval error, mean / max |
+  | --- | --- |
+  | window and video | 22.7 / 44.3 ms |
+  | window, `--no-record-video` | 18.3 / 28.3 ms |
+  | `--no-render` | 16.7 / 23.1 ms |
+
+  Every command's actual send time is logged either way; for the timed rudder steps of S1-B,
+  `--no-render` (no window, no video) remains the choice.
 
 ## 5. `udp_live_p3.py`: the Paper 3 bridge
 
@@ -705,22 +734,26 @@ and would have sent commands.
 - `NO TELEMETRY FOR > 1.5 s` appears on the display when the stream stops: an abort condition
   (FIELD_SESSIONS_PLAN.md section 2.5).
 
-### 5.5 Recording the display: `--record-video`
+### 5.5 Recording the display (on by default)
 
-Added 2026-11-26, with the July bridge's option names:
+Added 2026-11-26 with the July bridge's option names (`--record-video`); on by default since
+2026-12-03, whenever the window is open:
 
 ```bash
-python udp_live_p3.py --server-ip 10.201.205.110 --scenario easy_1 --run-id T1-easy_1-r1 --record-video
+python udp_live_p3.py --server-ip 10.201.205.110 --scenario easy_1 --run-id T1-easy_1-r1
+python udp_live_p3.py --server-ip 10.201.205.110 --scenario easy_1 --run-id T1-easy_1-r1 --no-record-video
 ```
 
 - **What is recorded:** the operator panel as shown (status lines, map, path, track, LiDAR
   returns, tracks, the `OPERATOR STOP` and `NO TELEMETRY` banners), as MP4.
 - **Where:** `p3_runs/<run-id>/display.mp4` by default (`--out-video` for another file).
 - **Frame rate:** `--video-fps`, 10 by default.
-- **Never on the command path:** a frame is copied from the window at most once per 1/fps, and the
-  colour conversion and encoding run in a writer thread. If the writer falls behind, a frame is
-  dropped and counted, not queued.
-- **Needs the window:** `--record-video` with `--headless` is refused
+- **Never on the command path:** a frame is copied from the window at most once per 1/fps (as raw
+  RGB bytes, about 5 ms; `surfarray.array3d` took about 25 ms and was replaced on 2026-12-03), and
+  the colour conversion and encoding run in a writer thread. If the writer falls behind, a frame
+  is dropped and counted, not queued.
+- **Off:** `--no-record-video`. With `--headless` there is no window and no video; asking for
+  `--record-video` with `--headless` is refused
   (`--record-video records the window, which --headless turns off`).
 - **Summary:** `summary.json` gains a `video` entry: path, fps, frames, frames dropped, video
   length and wall time.
@@ -755,8 +788,8 @@ Checked on 2026-11-26 against the mock vessel (July log `2026-07-03/1.log`, `--t
 | `telemetry.log` | every received line, as received (unknown lines included) |
 | `decisions.jsonl` | per decision: sensor input, observation, action, command, tracks and encounter contexts, timings |
 | `shadow.jsonl` | every shadow-layer decision |
-| `summary.json` | run identifier, geometry, safety mode, lines, decisions, skipped frames, errors, lines not decoded; `video` with `--record-video` |
-| `display.mp4` | the operator panel, with `--record-video` only |
+| `summary.json` | run identifier, geometry, safety mode, lines, decisions, skipped frames, errors, lines not decoded; `video` when the panel is recorded |
+| `display.mp4` | the operator panel as shown, whenever the window is open (`--no-record-video` turns it off) |
 
 `--out-dir` changes the parent folder (default `field_deployment/DYNAMIC/p3_runs/`).
 
@@ -989,6 +1022,8 @@ python log_replay_view.py 2026-07-03/1.log --pose-map july
 | `--start-s`, `--end-s` | 0 | replay part of the log (seconds from its first stamp; 0 for the end) |
 | `--fence=...`, `--fence-margin-m` | none, 1.5 | draw a fence, as `udp_manoeuvre.py` |
 | `--save-png` | none | save the final view |
+| `--save-video FILE.mp4` | none | record the window, in real time, until it closes (a pause is a still picture; at `--rate 2` the video runs at twice the log's pace). Off by default: the log can be replayed at any time |
+| `--video-fps` | 10 | frames per second of `--save-video` |
 | `--exit-at-end` | off | end when the log ends, after `--save-png` |
 
 Keys: Space pauses, and Esc or closing the window quits.
@@ -1006,13 +1041,13 @@ the right.
 
 | Script | Video option | State (2026-11-26, Ubuntu) |
 | --- | --- | --- |
-| `udp_live_p3.py` | `--record-video` | works (section 5.5) |
-| `log_replay_view.py` | `--save-png` (the final view) | works (section 7.4); no video |
+| `udp_live_p3.py` | on by default (`--no-record-video`) | works (section 5.5) |
+| `udp_raw_logger.py`, `udp_manoeuvre.py` | on by default (`--no-record-video`), `<out>.mp4` | works (sections 3.4, 4.8; added 2026-12-03) |
+| `log_replay_view.py` | `--save-video FILE.mp4`; `--save-png` (the final view) | works (section 7.4; video added 2026-12-03) |
 | `../STATIC/udp_live_rl.py` (July) | `--record-video`, `--out-video`, `--video-fps` | works: `--shadow` against the mock vessel, 270 frames at 10 fps, 27.0 s, 1280 x 720 |
 | `../STATIC/log_viewer.py` | `--record` | works (section 7.3) |
 | `../STATIC/rl_log_viewer.py` | `--record` | stops at start-up (section 7.3) |
 | `static_dynamic_obstacles/src/test_asv.py` (simulator) | `--save-mp4` | does not run on Linux: the run's `config.json` records its baseline path as `configs\baseline_v3.json`, which is not found on Linux; past that, imageio needs its ffmpeg backend (`imageio[ffmpeg]`), which is not in the pinned requirements |
-| `udp_raw_logger.py`, `udp_manoeuvre.py` | none | no display; the raw logs hold everything |
 
 ## 8. Bench tools
 
@@ -1084,7 +1119,7 @@ Checked in the code on the UTAS laptop (2026-11-25).
 - map registration options (`--origin`, `--map-rotation`, `--map-offset`, `--pose-point`);
 - one output folder per run (`p3_runs/<run-id>/`) in place of one `--record-log` file;
 - `--record-video` keeps the July name but writes `display.mp4` into the run folder, from a
-  writer thread (added 2026-11-26);
+  writer thread (added 2026-11-26), and is on by default since 2026-12-03 (`--no-record-video`);
 - unknown lines are logged and skipped;
 - the rendering.
 
@@ -1132,7 +1167,7 @@ python udp_manoeuvre.py --server-ip $IP --fence=${FENCE:?set FENCE first} --rudd
 python fake_vessel_replay.py --log 2026-07-03/1.log --port 15050
 python udp_live_p3.py --test-case 1 --run-id bench-0703-1 --no-send --headless --idle-exit-s 5 --server-port 15050 --local-port 15000
 python udp_live_p3.py --server-ip $IP --layout L1 --run-id link-2026-11-26 --no-send
-python udp_live_p3.py --server-ip $IP --scenario easy_1 --run-id T1-easy_1-r1 --record-video
+python udp_live_p3.py --server-ip $IP --scenario easy_1 --run-id T1-easy_1-r1
 python log_replay_view.py 2026-11-26/D0-5.log --full-track
 python fake_vessel_replay.py --log 2026-11-26/D0-4-RAW.log --port 15050
 python ros2_relay.py --selftest

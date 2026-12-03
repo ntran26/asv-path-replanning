@@ -13,6 +13,13 @@ rate-limited (--render-fps, 10 by default), so it adds at most a few millisecond
 already waits on the socket.  Closing the window closes the display only; the recording goes on
 until Ctrl+C in the terminal.
 
+Window video (VideoRecorder; the tools record by default to `<log>.mp4`, --no-record-video turns
+it off): the window as drawn, to MP4 on the wall clock, so it plays back in real time from the
+moment the window opened until it closed (closing the window early ends the video there).  The
+encoding runs in a writer thread; without numpy and opencv-python, or if the file cannot be
+written, one message is printed and the window runs unrecorded.  The video is for rewatching;
+the log beside it is the record.
+
 Pose layout (--pose-map): a pose line `[ts]A,B,C` is read as
   nov2026 (default): x = -B, y = A, heading = -C   the vessel's output since November 2026 (checked
                      on the D0 logs and videos of 2026-11-26: x across the basin from the left wall,
@@ -28,6 +35,7 @@ O-9).
 
 import collections
 import math
+import os
 import re
 import time
 
@@ -58,6 +66,96 @@ TRAIL, HULL, SCAN = (90, 160, 255), (255, 255, 255), (235, 220, 110)
 FENCE, MARGIN, WARN, ALERT = (220, 90, 90), (150, 80, 80), (255, 200, 60), (255, 90, 90)
 
 
+class VideoRecorder:
+    """The window to MP4 (OpenCV, mp4v) on the wall clock, so the video plays in real time.
+
+    The window is copied after each redraw (at most once per 1/fps, as raw RGB bytes: about 5 ms
+    for 1180 x 720, against about 25 ms for `surfarray.array3d`); the colour conversion and the
+    encoding run in a writer thread, so recording never delays the tool.  A redraw that comes late
+    (the tool waited on its socket) is written as many times as the frames it covers, and the last
+    picture is held until the window closes, so the video lasts as long as the window was open.
+    When the writer falls behind, the newest copy is dropped and counted rather than queued
+    without bound.  Needs numpy and opencv-python; without them the window runs unrecorded.
+    """
+
+    MAX_REPEAT_S = 600.0                      # one late redraw never fills more than this
+
+    def __init__(self, path, fps, size):
+        import queue
+        import threading
+        import cv2
+        import numpy
+        self.cv2, self.np, self.queue_mod = cv2, numpy, queue
+        self.path, self.fps = path, float(fps)
+        self.period = 1.0 / self.fps
+        folder = os.path.dirname(os.path.abspath(path))
+        os.makedirs(folder, exist_ok=True)
+        self.writer = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"mp4v"), self.fps, (int(size[0]), int(size[1])))
+        if not self.writer.isOpened():
+            raise RuntimeError("cv2.VideoWriter could not open %s" % path)
+        self.size = (int(size[0]), int(size[1]))
+        self.tobytes = None                   # pygame.image.tobytes (tostring before pygame 2.1.3)
+        self.frames = self.redraws = self.dropped = 0
+        self.t_first = self.t_next = None
+        self.error = None
+        self.queue = queue.Queue(maxsize=max(2, int(2 * self.fps)))
+        self.thread = threading.Thread(target=self._write, name="video-writer", daemon=True)
+        self.thread.start()
+
+    def offer(self, pg, surface):
+        if self.error is not None:
+            return
+        if self.tobytes is None:
+            self.tobytes = getattr(pg.image, "tobytes", None) or pg.image.tostring
+        now = time.monotonic()
+        if self.t_next is not None and now < self.t_next:
+            return
+        self.t_next = now + self.period
+        try:
+            self.queue.put_nowait((self.tobytes(surface, "RGB"), now))    # a copy, rows of RGB, ~5 ms
+        except self.queue_mod.Full:
+            self.dropped += 1
+
+    def _write(self):
+        last = None
+        while True:
+            item = self.queue.get()
+            if item is None:
+                return
+            frame, t = item
+            try:
+                if self.t_first is None:
+                    self.t_first = t
+                due = int((t - self.t_first) * self.fps) + 1          # frames the video should hold by t
+                repeat = min(due - self.frames, int(self.MAX_REPEAT_S * self.fps))
+                if frame is not None:
+                    rgb = self.np.frombuffer(frame, self.np.uint8).reshape(self.size[1], self.size[0], 3)
+                    last = self.cv2.cvtColor(rgb, self.cv2.COLOR_RGB2BGR)
+                    self.redraws += 1
+                    repeat = max(repeat, 1)
+                for _ in range(repeat if last is not None else 0):
+                    self.writer.write(last)
+                    self.frames += 1
+            except Exception as exc:                                   # stop recording, never the tool
+                self.error = "%s: %s" % (type(exc).__name__, exc)
+                return
+
+    def close(self):
+        """Hold the last picture to now, finish the file; a summary dict."""
+        try:
+            self.queue.put((None, time.monotonic()), timeout=5.0)
+            self.queue.put(None, timeout=5.0)
+        except self.queue_mod.Full:
+            pass
+        self.thread.join(timeout=60.0)
+        self.writer.release()
+        out = {"path": os.path.abspath(self.path), "fps": self.fps, "frames": self.frames,
+               "redraws": self.redraws, "dropped": self.dropped, "video_s": round(self.frames / self.fps, 2)}
+        if self.error is not None:
+            out["error"] = self.error
+        return out
+
+
 class TelemetryView:
     """The window.  Create with `TelemetryView.open(...)`; returns None (with a reason) if it cannot."""
 
@@ -79,11 +177,13 @@ class TelemetryView:
         self.bounds = None                    # expand-only view box (xmin, xmax, ymin, ymax)
         self.closed = False
         self.frames = 0
+        self.recorder = None                  # VideoRecorder while the window is being recorded
+        self.video = None                     # the recorder's summary once the window has closed
+        self.say = None                       # set by open_view: where the video messages go
 
     @classmethod
     def open(cls, title, fps=10.0, fence=None, fence_margin_m=0.0, size=(1180, 720), pose_map="nov2026"):
         try:
-            import os
             os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
             import pygame
             pygame.display.init()
@@ -234,10 +334,35 @@ class TelemetryView:
         else:
             scr.blit(self.font.render("waiting for a pose line", True, DIM), (rect.left + 10, rect.top + 10))
         pg.display.flip()
+        if self.recorder is not None:
+            self.recorder.offer(pg, scr)
+
+    def start_video(self, path, fps=10.0):
+        """Record the window to `path` from now until it closes; None, or the reason it cannot."""
+        try:
+            self.recorder = VideoRecorder(path, fps, self.screen.get_size())
+            return None
+        except Exception as exc:              # no opencv/numpy, a path that cannot be written, ...
+            self.recorder = None
+            return "%s: %s" % (type(exc).__name__, exc)
 
     def close(self):
         if not self.closed:
             self.closed = True
+            if self.recorder is not None:
+                recorder, self.recorder = self.recorder, None
+                try:
+                    self.video = recorder.close()
+                except Exception as exc:
+                    self.video = {"path": os.path.abspath(recorder.path), "error": "%s: %s" % (type(exc).__name__, exc)}
+                if self.say is not None:
+                    v = self.video
+                    if "frames" in v:
+                        self.say("[VIDEO] saved %s: %.0f s, %d frames at %g fps%s" % (
+                            v["path"], v["video_s"], v["frames"], v["fps"],
+                            "" if "error" not in v else " (writer stopped early: %s)" % v["error"]))
+                    else:
+                        self.say("[VIDEO] %s not finished: %s" % (v["path"], v["error"]))
             try:
                 self.pg.display.quit()
             except Exception:
@@ -250,6 +375,7 @@ class SafeView:
 
     def __init__(self, view, say):
         self.view, self.say = view, say
+        self.video = None                     # the recorder's summary once the window has closed
 
     def _guard(self, fn, *a, **k):
         if self.view is None:
@@ -257,14 +383,16 @@ class SafeView:
         try:
             fn(*a, **k)
             if self.view is not None and self.view.closed:
+                self.video = self.view.video
                 self.view = None
-                self.say("[VIEW] window closed; recording continues (Ctrl+C in the terminal stops)")
+                self.say("[VIEW] window closed; the log continues (Ctrl+C in the terminal stops)")
         except Exception as exc:
             view, self.view = self.view, None          # off first, so the message below cannot re-enter
             try:
                 view.close()
             except Exception:
                 pass
+            self.video = view.video
             self.say("[VIEW] display stopped after an error, recording continues: %s: %s" % (type(exc).__name__, exc))
 
     def feed(self, line, now=None):
@@ -278,23 +406,33 @@ class SafeView:
 
     def close(self):
         if self.view is not None:
+            view, self.view = self.view, None          # off first: the video message must not re-enter
             try:
-                self.view.close()
+                view.close()
             except Exception:
                 pass
-            self.view = None
+            self.video = view.video
 
     @property
     def frames(self):
         return 0 if self.view is None else self.view.frames
 
 
-def open_view(title, say, fps=10.0, fence=None, fence_margin_m=0.0, pose_map="nov2026", size=(1180, 720)):
-    """A SafeView, or None with the reason printed once."""
+def open_view(title, say, fps=10.0, fence=None, fence_margin_m=0.0, pose_map="nov2026", size=(1180, 720),
+              video_path=None, video_fps=10.0):
+    """A SafeView, or None with the reason printed once.  With `video_path`, the window is also
+    recorded to that MP4 until it closes; if it cannot be, the window runs unrecorded."""
     view, why = TelemetryView.open(title, fps=fps, fence=fence, fence_margin_m=fence_margin_m, size=size,
                                    pose_map=pose_map)
     if view is None:
         say("[VIEW] no display (%s); recording continues without the window" % why)
         return None
     say("[VIEW] display open (closing the window does not stop the recording)")
+    if video_path:
+        why = view.start_video(video_path, video_fps)
+        if why is None:
+            view.say = say
+            say("[VIDEO] recording the window to %s at %g fps" % (os.path.abspath(video_path), video_fps))
+        else:
+            say("[VIDEO] window not recorded (%s); the log is unaffected" % why)
     return SafeView(view, say)
