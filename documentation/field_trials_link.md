@@ -170,7 +170,7 @@ import time
 @dataclass
 class BluefinFrame:
     """
-    A single frame for Bluefin is 10 Hz
+    A single frame for Bluefin is 2 Hz
 
     Time
         t_sec: seconds since the start of the run
@@ -425,7 +425,7 @@ def __init__(
         lidar_max_m: float = 16,
         lidar_unit_scale: float = 0.1,
         lidar_out_of_range: bool = True,
-        pose_map: str = "july",
+        pose_map: str = "nov2026",
         velocity_window_s: float = 0.0) -> None:
     """
     lidar_out_beams:
@@ -439,7 +439,7 @@ def __init__(
     lidar_out_of_range:
         if True, replace zeros with lidar_max_m
     pose_map:
-        "july" (default) or "nov2026": how a pose line [ts]A,B,C is read (POSE_MAPS)
+        "july" or "nov2026" (default): how a pose line [ts]A,B,C is read (POSE_MAPS)
     velocity_window_s:
         0 (default): velocity and yaw rate from consecutive pose lines, as in July;
         > 0: from the pose about this long before (the vessel's raw log repeats pose lines
@@ -1022,7 +1022,7 @@ Three modes:
 - **`--bag`:** a recorded bag written as a raw log, without a network;
 - **`--selftest`:** formats and the UDP link checked without ROS.
 
-It needs ROS 2 Jazzy loaded (`source /opt/ros/jazzy/setup.bash`) and `python3`. The relay is
+It needs ROS 2 Jazzy loaded (`source /opt/ros/jazzy/setup.bash`) and Python 3.12 (`python`). The relay is
 checked against the vessel's own log of 2026-11-26: every pose line and 99.9 % of the LiDAR lines
 are reproduced character for character.
 
@@ -1042,8 +1042,8 @@ import time
 
 import numpy as np
 
+SESSION = "lab_2026-12-03"
 LISTEN_PORT = 5051
-LIDAR_MIN_M = 1.0              # the vessel writes 0 for returns of this or less (RAW_LOG, 2026-11-26)
 ```
 
 - The standard library covers the network (`socket`), times and dates, and the command line.
@@ -1057,7 +1057,7 @@ LIDAR_MIN_M = 1.0              # the vessel writes 0 for returns of this or less
 
 ### 6.3 Line formatting functions
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 69-71</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 70-72</sub>
 
 ```python
 def stamp_text(t: float) -> str:
@@ -1068,7 +1068,7 @@ def stamp_text(t: float) -> str:
 Formats a Unix time (seconds since 1970) as `[HH:MM:SS.ffffff]` in the laptop's local time zone,
 which is how the vessel stamps its own log.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 74-75</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 75-76</sub>
 
 ```python
 def yaw_deg(qx: float, qy: float, qz: float, qw: float) -> float:
@@ -1082,7 +1082,7 @@ $$\text{yaw} = \operatorname{atan2}\bigl(2(wz + xy),\; 1 - 2(y^2 + z^2)\bigr)$$
 
 The result is in degrees, counter-clockwise from the map +x axis.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 78-83</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 79-84</sub>
 
 ```python
 def pose_line(t: float, x: float, y: float, yaw: float, layout: str = "vessel", decimals: int = 1) -> str:
@@ -1103,7 +1103,7 @@ def pose_line(t: float, x: float, y: float, yaw: float, layout: str = "vessel", 
   place, as in `-000.0`. `--pose-decimals 3` gives millimetres, which removes the vessel's 0.1 m
   rounding (`ego_estimate_check.py` measured the effect).
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 86-90</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 87-91</sub>
 
 ```python
 def lidar_values(ranges) -> np.ndarray:
@@ -1123,7 +1123,7 @@ Copies the vessel's conversion exactly:
 `np.where(condition, a, b)` picks `a` where the condition holds and `b` elsewhere, element by
 element.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 93-94</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 94-95</sub>
 
 ```python
 def lidar_line(t: float, ranges) -> str:
@@ -1132,7 +1132,7 @@ def lidar_line(t: float, ranges) -> str:
 
 Joins the integers, each printed three characters wide (`%3d`), inside brackets after the stamp.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 97-104</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 98-105</sub>
 
 ```python
 def imu_lines(t: float, stamp_s: float, gyro_rad_s, accel_m_s2, quat_xyzw):
@@ -1152,7 +1152,7 @@ characters wide, six decimals.
 
 ### 6.4 The rate gate: `RateGate`
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 107-130</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 108-131</sub>
 
 ```python
 class RateGate:
@@ -1203,7 +1203,7 @@ message. The times are the messages' own stamps, so the gate behaves the same li
 
 ### 6.5 The UDP side: `UdpLink`
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 137-151</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 138-152</sub>
 
 ```python
 def __init__(self, listen_ip: str, listen_port: int, vessel=None, hey_hz: float = 2.0, log_path=None,
@@ -1232,7 +1232,7 @@ def __init__(self, listen_ip: str, listen_port: int, vessel=None, hey_hz: float 
   once.
 - `counts` holds the totals shown in the reports.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 153-181</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 154-182</sub>
 
 ```python
 def poll(self) -> None:
@@ -1276,7 +1276,7 @@ Called every 10 ms by a ROS timer:
    every sender gets an immediate `hey`.
 4. Every `1/hey_hz` seconds each client gets another `hey`, as the vessel sends them.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 183-188</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 184-189</sub>
 
 ```python
 def _send(self, line: str, addr) -> None:
@@ -1290,7 +1290,7 @@ def _send(self, line: str, addr) -> None:
 Sends one line with its newline. A send error (a client gone) is counted, never raised, so one
 lost client cannot stop the relay.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 190-195</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 191-196</sub>
 
 ```python
 def emit(self, kind: str, line: str) -> None:
@@ -1304,7 +1304,7 @@ def emit(self, kind: str, line: str) -> None:
 Counts the line by kind, writes it to the log file, and sends it to every client. `list(...)`
 takes a copy, so the list may change while it is being walked.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 197-202</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 198-203</sub>
 
 ```python
 def close(self) -> None:
@@ -1319,7 +1319,7 @@ Closes the log and both sockets.
 
 ### 6.6 Turning messages into lines: `Formatter`
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 206-235</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 207-236</sub>
 
 ```python
 class Formatter:
@@ -1370,7 +1370,7 @@ Each method returns a list of `(kind, line)` pairs, so the caller treats every t
 
 ### 6.7 Live mode: `run_live`
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 239-263</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 240-264</sub>
 
 ```python
 def run_live(args) -> None:
@@ -1382,7 +1382,7 @@ def run_live(args) -> None:
         from nav_msgs.msg import Odometry
         from sensor_msgs.msg import Imu, LaserScan
     except ImportError as exc:
-        sys.exit("[RELAY] ROS 2 is not loaded (%s): run `source /opt/ros/jazzy/setup.bash` first, with python3" % exc)
+        sys.exit("[RELAY] ROS 2 is not loaded (%s): run `source /opt/ros/jazzy/setup.bash` first" % exc)
     vessel = parse_addr(args.vessel) if args.vessel else None
     link = UdpLink(args.listen_ip, args.listen_port, vessel, args.hey_hz, args.log)
     fmt = Formatter(args)
@@ -1410,7 +1410,7 @@ def run_live(args) -> None:
 4. `cb(kind_fn)` builds a callback for one topic: each message is formatted with the arrival time
    `time.time()`, and every resulting line is emitted.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 265-298</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 266-299</sub>
 
 ```python
 node.create_subscription(Odometry, args.pose_topic, cb(fmt.pose), qos)
@@ -1460,7 +1460,7 @@ finally:
 
 ### 6.8 Bag mode: `run_bag`
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 302-333</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 303-334</sub>
 
 ```python
 def run_bag(args) -> None:
@@ -1469,7 +1469,7 @@ def run_bag(args) -> None:
         from rclpy.serialization import deserialize_message
         from rosidl_runtime_py.utilities import get_message
     except ImportError as exc:
-        sys.exit("[RELAY] ROS 2 is not loaded (%s): run `source /opt/ros/jazzy/setup.bash` first, with python3" % exc)
+        sys.exit("[RELAY] ROS 2 is not loaded (%s): run `source /opt/ros/jazzy/setup.bash` first" % exc)
     if not args.log:
         sys.exit("[RELAY] --bag needs --log")
     meta = os.path.join(os.path.expanduser(args.bag), "metadata.yaml")
@@ -1510,7 +1510,7 @@ Writes a recorded bag as a raw log, without a ROS network:
 
 ### 6.9 Self-test
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 337-361</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 338-362</sub>
 
 ```python
 def selftest() -> int:
@@ -1549,7 +1549,7 @@ The self-test needs no ROS. It compares the output with lines taken from the ves
 - the rate gate on scans 0.0977 s apart: 12 passes in 60 scans, intervals between 0.425 s and
   0.6 s.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 362-378</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 363-379</sub>
 
 ```python
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -1575,7 +1575,7 @@ It then feeds the relay's own lines to `log_parser` in raw-log mode and checks t
 exactly one frame, the gyro value read, and the pose decoded as x = −2, y = 1, heading 330°.
 That is what the `nov2026` reading of (A, B, C) = (1, 2, 30) must give.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 379-423</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 380-424</sub>
 
 ```python
 # UDP: two tools, handshake, streaming, command forwarding
@@ -1636,7 +1636,7 @@ reasons.
 
 ### 6.10 Command line
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 438-469</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 439-470</sub>
 
 ```python
 def main() -> None:
@@ -1644,7 +1644,7 @@ def main() -> None:
                                  allow_abbrev=False)
     ap.add_argument("--listen-ip", default="127.0.0.1", help="where the tools send START (0.0.0.0: other computers too)")
     ap.add_argument("--listen-port", type=int, default=LISTEN_PORT)
-    ap.add_argument("--vessel", default=None, metavar="IP:PORT", help="forward the tools' $CMD datagrams here")
+    ap.add_argument("--vessel", default="192.168.8.198:5050", metavar="IP:PORT", help="forward the tools' $CMD datagrams here")
     ap.add_argument("--log", default=None, help="also write every line to this file (appended; with --bag: written)")
     ap.add_argument("--lidar-hz", type=float, default=2.0, help="LiDAR lines per second (0: every scan)")
     ap.add_argument("--imu-hz", type=float, default=10.0, help="IMU samples per second (0: every message, -1: none)")
@@ -1699,14 +1699,16 @@ python udp_raw_logger.py --selftest
 | --- | --- |
 | `<out>` | every datagram as received, one per line |
 | `<out>.arrivals.csv` | arrival number, wall-clock time, time since start, size |
-| `<out>.meta.json` | options, start and end times, counts and rates of each line kind |
+| `<out>.meta.json` | options, start and end times, counts and rates of each line kind, the video's summary |
+| `<out>.mp4` | the window as shown, in real time (by default; `--no-record-video` turns it off, `--out-video` names another file) |
 
 The program uses only the Python standard library, so it can be copied alone to any computer;
-`telemetry_view.py` beside it adds the window.
+`telemetry_view.py` beside it adds the window, and the window's video also needs numpy and
+opencv-python. Without any of these, one message is printed and the log is recorded as usual.
 
 ### 7.2 Constants and patterns
 
-<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 56-82</sub>
+<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 58-84</sub>
 
 ```python
 HELLO = "START"
@@ -1748,7 +1750,7 @@ MAX_KINDS = 40
 
 ### 7.3 Classifying a line
 
-<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 88-94</sub>
+<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 90-96</sub>
 
 ```python
 def vessel_seconds(line):
@@ -1763,7 +1765,7 @@ def vessel_seconds(line):
 Seconds of the day from a line's stamp, or `None`. The fraction is divided by 10 to the power of
 its number of digits, so both `.5` and `.500000` read as half a second.
 
-<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 97-140</sub>
+<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 99-142</sub>
 
 ```python
 def classify(line):
@@ -1830,7 +1832,7 @@ after the more specific patterns.
 
 ### 7.4 Counting kinds: `Kinds`
 
-<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 143-189</sub>
+<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 145-191</sub>
 
 ```python
 class Kinds:
@@ -1896,7 +1898,7 @@ class Kinds:
 
 ### 7.5 Recording
 
-<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 195-203</sub>
+<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 197-205</sub>
 
 ```python
 def free_name(path):
@@ -1912,7 +1914,7 @@ def free_name(path):
 
 Never overwrites: if the file exists, `_2`, `_3`, … is added before the extension.
 
-<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 210-258</sub>
+<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 212-260</sub>
 
 ```python
 def record(args, *, on_bound=None, stop_event=None, out=sys.stdout):
@@ -1978,7 +1980,7 @@ Set-up, in order:
 4. The meta file is written at once, with `finished_utc` empty, so even a crash leaves a record of
    the options.
 
-<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 259-314</sub>
+<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 261-321</sub>
 
 ```python
 say("[RAW] recording to %s" % os.path.abspath(out_path))
@@ -1987,9 +1989,14 @@ say("[RAW] listening on %s:%d; handshake '%s' to %s:%d; no command is ever sent;
 if getattr(args, "render", False):
     try:
         import telemetry_view
+        video = None
+        if getattr(args, "record_video", False):
+            video = args.out_video or out_path + ".mp4"
+            meta["video"] = {"path": os.path.abspath(video)}
         view_box[0] = telemetry_view.open_view("Raw logger  " + os.path.basename(out_path), say,
                                                fps=getattr(args, "render_fps", 10.0),
-                                               pose_map=getattr(args, "pose_map", "nov2026"))
+                                               pose_map=getattr(args, "pose_map", "nov2026"),
+                                               video_path=video, video_fps=getattr(args, "video_fps", 10.0))
     except Exception as exc:
         say("[VIEW] no display (%s: %s); recording continues without the window" % (type(exc).__name__, exc))
 
@@ -2040,7 +2047,8 @@ def hello():
 ```
 
 5. The window is opened inside `try`. Any failure (no pygame, no screen) prints one line, and the
-   recording goes on without it.
+   recording goes on without it. Unless `--no-record-video` is given, the window is also recorded
+   to `<out>.mp4` (or `--out-video`), and the video's path goes into the meta record at once.
 6. The counters and clocks are set up. `time.monotonic()` never jumps when the system clock is
    adjusted, so it is used for every interval. The socket waits at most 0.2 s per receive, so the
    loop keeps running (status, deadline) when nothing arrives.
@@ -2048,7 +2056,7 @@ def hello():
    since the last datagram, whether `hey` was seen, and the seven most frequent kinds.
 8. `hello` sends the handshake and counts it.
 
-<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 316-387</sub>
+<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 323-394</sub>
 
 ```python
 hello()
@@ -2138,13 +2146,13 @@ The main loop:
 5. **Then the summary**, inside `try`: each line of the datagram is classified. The first `hey`
    and each new kind are announced. An error here is reported once and never touches the
    recording.
-6. **Then the window:** each line is fed to it, and it redraws when due. `SafeView` (section 8.4)
+6. **Then the window:** each line is fed to it, and it redraws when due. `SafeView` (section 8.5)
    ensures that no drawing error comes back.
 7. Every `--status-s` seconds a status line is printed: count, rate, data volume and time since
    the last datagram, with `NO DATA` after 2 s of silence. Every `--table-s` seconds the table of
    kinds is printed.
 
-<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 388-407</sub>
+<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 395-416</sub>
 
 ```python
 except KeyboardInterrupt:
@@ -2152,6 +2160,8 @@ except KeyboardInterrupt:
 finally:
     if view_box[0] is not None:
         view_box[0].close()
+        if view_box[0].video is not None:
+            meta["video"] = view_box[0].video
         view_box[0] = None
     sock.close()
     log.close()
@@ -2169,13 +2179,14 @@ finally:
 return meta
 ```
 
-The `finally` block always runs, after Ctrl+C or an error. It closes the window, the socket and
-both files, completes the meta file (end time, reason for stopping, totals, the kinds) and prints
+The `finally` block always runs, after Ctrl+C or an error. It closes the window (which finishes
+the video, whose summary replaces the path in the meta record), the socket and both files,
+completes the meta file (end time, reason for stopping, totals, the kinds) and prints
 the final table.
 
 ### 7.6 Checking a saved log
 
-<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 413-432</sub>
+<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 422-441</sub>
 
 ```python
 def check_file(path):
@@ -2206,7 +2217,7 @@ seen for unstamped lines. It prints the table and one example per kind.
 
 ### 7.7 Self-test
 
-<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 438-454</sub>
+<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 447-463</sub>
 
 ```python
 SAMPLE_LINES = [
@@ -2231,7 +2242,7 @@ SAMPLE_VERDICTS = ["ignored", "read", "read", "ignored", "decoder error", "taken
 Thirteen sample lines and the verdict each must get. They cover every branch of `classify`,
 including IMU formats that were considered before the vessel's real one was known.
 
-<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 457-543</sub>
+<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 466-552</sub>
 
 ```python
 def selftest():
@@ -2332,7 +2343,7 @@ def selftest():
 
 ### 7.8 Command line
 
-<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 547-572</sub>
+<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 556-585</sub>
 
 ```python
 def build_parser():
@@ -2354,6 +2365,10 @@ def build_parser():
     ap.add_argument("--no-render", dest="render", action="store_false",
                     help="no window: terminal only (the window is on by default)")
     ap.add_argument("--render-fps", type=float, default=10.0, help="window redraws per second")
+    ap.add_argument("--no-record-video", dest="record_video", action="store_false",
+                    help="do not record the window (it is recorded by default to <out>.mp4)")
+    ap.add_argument("--out-video", default=None, help="MP4 file for the window (default <out>.mp4)")
+    ap.add_argument("--video-fps", type=float, default=10.0, help="frames per second of the window video")
     ap.add_argument("--pose-map", choices=("nov2026", "july"), default="nov2026",
                     help="how the window reads a pose line [ts]A,B,C: nov2026 x=-B, y=A, heading=-C (the "
                          "vessel since November 2026); july x=B, y=-A, heading=-C (July and February logs). "
@@ -2363,7 +2378,7 @@ def build_parser():
     return ap
 ```
 
-<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 575-584</sub>
+<sub>`field_deployment/DYNAMIC/udp_raw_logger.py`, lines 588-597</sub>
 
 ```python
 def main():
@@ -2399,7 +2414,7 @@ It only reads lines the tool has already recorded and never sends anything.
 
 ### 8.2 Constants and pose reading
 
-<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 34-58</sub>
+<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 42-66</sub>
 
 ```python
 RE_POSE = re.compile(
@@ -2438,7 +2453,7 @@ FENCE, MARGIN, WARN, ALERT = (220, 90, 90), (150, 80, 80), (255, 200, 60), (255,
 
 ### 8.3 The window: `TelemetryView`
 
-<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 64-81</sub>
+<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 162-182</sub>
 
 ```python
 def __init__(self, pg, screen, title, fps, fence, fence_margin_m, pose_map="nov2026"):
@@ -2459,19 +2474,21 @@ def __init__(self, pg, screen, title, fps, fence, fence_margin_m, pose_map="nov2
     self.bounds = None                    # expand-only view box (xmin, xmax, ymin, ymax)
     self.closed = False
     self.frames = 0
+    self.recorder = None                  # VideoRecorder while the window is being recorded
+    self.video = None                     # the recorder's summary once the window has closed
+    self.say = None                       # set by open_view: where the video messages go
 ```
 
 Stores the pygame module, the screen and the settings. `period` is the minimum time between two
 redraws. The track is a `deque` with a maximum length: appending beyond it drops the oldest
 point. `bounds` is the visible area, which only grows (section 8.3, `_view`).
 
-<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 83-95</sub>
+<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 184-195</sub>
 
 ```python
 @classmethod
 def open(cls, title, fps=10.0, fence=None, fence_margin_m=0.0, size=(1180, 720), pose_map="nov2026"):
     try:
-        import os
         os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
         import pygame
         pygame.display.init()
@@ -2486,7 +2503,7 @@ def open(cls, title, fps=10.0, fence=None, fence_margin_m=0.0, size=(1180, 720),
 Opens pygame and a window, and returns `(view, None)`, or `(None, reason)` on any failure. pygame
 is imported here, so a tool without pygame still imports this module.
 
-<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 98-101</sub>
+<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 198-201</sub>
 
 ```python
 def note(self, text):
@@ -2498,7 +2515,7 @@ def note(self, text):
 Keeps the last eight console messages that start with `[`, such as `[RAW] ...`. Tables and
 continuation lines stay in the terminal only.
 
-<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 103-122</sub>
+<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 203-222</sub>
 
 ```python
 def feed(self, line, now=None):
@@ -2529,7 +2546,7 @@ def feed(self, line, now=None):
 - A LiDAR line of exactly 720 values is reversed (section 4.8) and stored as
   (bearing from the bow, range in metres) for each beam with a return.
 
-<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 125-141</sub>
+<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 225-241</sub>
 
 ```python
 def tick(self, status_lines, banner=None, force=False):
@@ -2555,7 +2572,7 @@ Draws only when a frame is due (rate limit), unless `force` is set. Every call a
 window's events, so a click on the close box takes effect. The status lines may be a list or a
 function that builds one, so the tool's status is computed only when a frame is actually drawn.
 
-<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 143-163</sub>
+<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 243-263</sub>
 
 ```python
 def _view(self, rect):
@@ -2589,7 +2606,7 @@ Chooses the visible area and returns a world-to-screen conversion:
 3. One scale for both axes keeps the shapes undistorted; it is the larger scale that still fits.
 4. `w2s` maps a world point (x, y) to pixels. Screen y grows downwards, so world y is subtracted.
 
-<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 165-236</sub>
+<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 265-338</sub>
 
 ```python
 def _draw(self, lines, banner):
@@ -2664,6 +2681,8 @@ def _draw(self, lines, banner):
     else:
         scr.blit(self.font.render("waiting for a pose line", True, DIM), (rect.left + 10, rect.top + 10))
     pg.display.flip()
+    if self.recorder is not None:
+        self.recorder.offer(pg, scr)
 ```
 
 1. **Left panel:** the title, the banner, the status lines (a line may carry its own colour) and
@@ -2680,21 +2699,167 @@ def _draw(self, lines, banner):
    midships, and the bow point.
 7. `display.flip()` shows the finished frame.
 
-<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 238-244</sub>
+8. With a recorder, the finished frame is offered to it (section 8.4).
+
+<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 340-347</sub>
+
+```python
+def start_video(self, path, fps=10.0):
+    """Record the window to `path` from now until it closes; None, or the reason it cannot."""
+    try:
+        self.recorder = VideoRecorder(path, fps, self.screen.get_size())
+        return None
+    except Exception as exc:              # no opencv/numpy, a path that cannot be written, ...
+        self.recorder = None
+        return "%s: %s" % (type(exc).__name__, exc)
+```
+
+Starts the recorder, or returns why it cannot (no OpenCV or numpy, a file that cannot be
+written); the window then runs unrecorded.
+
+<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 349-369</sub>
 
 ```python
 def close(self):
     if not self.closed:
         self.closed = True
+        if self.recorder is not None:
+            recorder, self.recorder = self.recorder, None
+            try:
+                self.video = recorder.close()
+            except Exception as exc:
+                self.video = {"path": os.path.abspath(recorder.path), "error": "%s: %s" % (type(exc).__name__, exc)}
+            if self.say is not None:
+                v = self.video
+                if "frames" in v:
+                    self.say("[VIDEO] saved %s: %.0f s, %d frames at %g fps%s" % (
+                        v["path"], v["video_s"], v["frames"], v["fps"],
+                        "" if "error" not in v else " (writer stopped early: %s)" % v["error"]))
+                else:
+                    self.say("[VIDEO] %s not finished: %s" % (v["path"], v["error"]))
         try:
             self.pg.display.quit()
         except Exception:
             pass
 ```
 
-### 8.4 Protecting the tool: `SafeView` and `open_view`
+Closing the window finishes the video first and keeps its summary in `video`, then prints where
+it was saved. Whether the owner closed the window or the tool ended, the video ends there.
 
-<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 247-289</sub>
+### 8.4 The window's video: `VideoRecorder`
+
+<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 69-156</sub>
+
+```python
+class VideoRecorder:
+    """The window to MP4 (OpenCV, mp4v) on the wall clock, so the video plays in real time.
+
+    The window is copied after each redraw (at most once per 1/fps, as raw RGB bytes: about 5 ms
+    for 1180 x 720, against about 25 ms for `surfarray.array3d`); the colour conversion and the
+    encoding run in a writer thread, so recording never delays the tool.  A redraw that comes late
+    (the tool waited on its socket) is written as many times as the frames it covers, and the last
+    picture is held until the window closes, so the video lasts as long as the window was open.
+    When the writer falls behind, the newest copy is dropped and counted rather than queued
+    without bound.  Needs numpy and opencv-python; without them the window runs unrecorded.
+    """
+
+    MAX_REPEAT_S = 600.0                      # one late redraw never fills more than this
+
+    def __init__(self, path, fps, size):
+        import queue
+        import threading
+        import cv2
+        import numpy
+        self.cv2, self.np, self.queue_mod = cv2, numpy, queue
+        self.path, self.fps = path, float(fps)
+        self.period = 1.0 / self.fps
+        folder = os.path.dirname(os.path.abspath(path))
+        os.makedirs(folder, exist_ok=True)
+        self.writer = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"mp4v"), self.fps, (int(size[0]), int(size[1])))
+        if not self.writer.isOpened():
+            raise RuntimeError("cv2.VideoWriter could not open %s" % path)
+        self.size = (int(size[0]), int(size[1]))
+        self.tobytes = None                   # pygame.image.tobytes (tostring before pygame 2.1.3)
+        self.frames = self.redraws = self.dropped = 0
+        self.t_first = self.t_next = None
+        self.error = None
+        self.queue = queue.Queue(maxsize=max(2, int(2 * self.fps)))
+        self.thread = threading.Thread(target=self._write, name="video-writer", daemon=True)
+        self.thread.start()
+
+    def offer(self, pg, surface):
+        if self.error is not None:
+            return
+        if self.tobytes is None:
+            self.tobytes = getattr(pg.image, "tobytes", None) or pg.image.tostring
+        now = time.monotonic()
+        if self.t_next is not None and now < self.t_next:
+            return
+        self.t_next = now + self.period
+        try:
+            self.queue.put_nowait((self.tobytes(surface, "RGB"), now))    # a copy, rows of RGB, ~5 ms
+        except self.queue_mod.Full:
+            self.dropped += 1
+
+    def _write(self):
+        last = None
+        while True:
+            item = self.queue.get()
+            if item is None:
+                return
+            frame, t = item
+            try:
+                if self.t_first is None:
+                    self.t_first = t
+                due = int((t - self.t_first) * self.fps) + 1          # frames the video should hold by t
+                repeat = min(due - self.frames, int(self.MAX_REPEAT_S * self.fps))
+                if frame is not None:
+                    rgb = self.np.frombuffer(frame, self.np.uint8).reshape(self.size[1], self.size[0], 3)
+                    last = self.cv2.cvtColor(rgb, self.cv2.COLOR_RGB2BGR)
+                    self.redraws += 1
+                    repeat = max(repeat, 1)
+                for _ in range(repeat if last is not None else 0):
+                    self.writer.write(last)
+                    self.frames += 1
+            except Exception as exc:                                   # stop recording, never the tool
+                self.error = "%s: %s" % (type(exc).__name__, exc)
+                return
+
+    def close(self):
+        """Hold the last picture to now, finish the file; a summary dict."""
+        try:
+            self.queue.put((None, time.monotonic()), timeout=5.0)
+            self.queue.put(None, timeout=5.0)
+        except self.queue_mod.Full:
+            pass
+        self.thread.join(timeout=60.0)
+        self.writer.release()
+        out = {"path": os.path.abspath(self.path), "fps": self.fps, "frames": self.frames,
+               "redraws": self.redraws, "dropped": self.dropped, "video_s": round(self.frames / self.fps, 2)}
+        if self.error is not None:
+            out["error"] = self.error
+        return out
+```
+
+The window as drawn, to MP4 (OpenCV, `mp4v`), so that a session can be rewatched. The design
+follows the bridge's panel recorder (Paper 3 bridge, section 7.6), with one difference: the video
+runs on the wall clock.
+
+- `offer` copies the window at most once per 1/fps, as raw RGB bytes (`pygame.image.tobytes`,
+  about 5 ms), with the time of the copy. The queue holds at most two seconds of copies; when it is full the newest is dropped and
+  counted.
+- `_write` runs in a writer thread. The video should hold ⌊(t − t₀)·fps⌋ + 1 frames by the time t
+  of a copy, so each copy is written as many times as the frames it covers. The tools redraw only
+  between socket waits, so a redraw can come late; without the repeats the video would run fast
+  over quiet stretches. One copy never fills more than 600 s.
+- `close` adds a last marker with the closing time, so the last picture is held until then: the
+  video lasts as long as the window was open. It returns the path, fps, frames written, redraws
+  copied, copies dropped and the length in seconds.
+- An error in the writer stops the recording, never the tool; it is reported in the summary.
+
+### 8.5 Protecting the tool: `SafeView` and `open_view`
+
+<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 372-418</sub>
 
 ```python
 class SafeView:
@@ -2703,6 +2868,7 @@ class SafeView:
 
     def __init__(self, view, say):
         self.view, self.say = view, say
+        self.video = None                     # the recorder's summary once the window has closed
 
     def _guard(self, fn, *a, **k):
         if self.view is None:
@@ -2710,14 +2876,16 @@ class SafeView:
         try:
             fn(*a, **k)
             if self.view is not None and self.view.closed:
+                self.video = self.view.video
                 self.view = None
-                self.say("[VIEW] window closed; recording continues (Ctrl+C in the terminal stops)")
+                self.say("[VIEW] window closed; the log continues (Ctrl+C in the terminal stops)")
         except Exception as exc:
             view, self.view = self.view, None          # off first, so the message below cannot re-enter
             try:
                 view.close()
             except Exception:
                 pass
+            self.video = view.video
             self.say("[VIEW] display stopped after an error, recording continues: %s: %s" % (type(exc).__name__, exc))
 
     def feed(self, line, now=None):
@@ -2731,11 +2899,12 @@ class SafeView:
 
     def close(self):
         if self.view is not None:
+            view, self.view = self.view, None          # off first: the video message must not re-enter
             try:
-                self.view.close()
+                view.close()
             except Exception:
                 pass
-            self.view = None
+            self.video = view.video
 
     @property
     def frames(self):
@@ -2745,30 +2914,41 @@ class SafeView:
 A wrapper with the same methods. Every call goes through `_guard`, which runs the real method
 inside `try`:
 
-- if the window was closed by its owner, the wrapper switches off and says the recording
-  continues;
+- if the window was closed by its owner, the wrapper keeps the video's summary, switches off and
+  says the log continues;
 - if anything raises, the window is closed and switched off first (so the message cannot raise
   again), then one message is printed.
 
 After either, every method does nothing. A drawing problem therefore never reaches the recording
 loop.
 
-<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 292-300</sub>
+<sub>`field_deployment/DYNAMIC/telemetry_view.py`, lines 421-438</sub>
 
 ```python
-def open_view(title, say, fps=10.0, fence=None, fence_margin_m=0.0, pose_map="nov2026", size=(1180, 720)):
-    """A SafeView, or None with the reason printed once."""
+def open_view(title, say, fps=10.0, fence=None, fence_margin_m=0.0, pose_map="nov2026", size=(1180, 720),
+              video_path=None, video_fps=10.0):
+    """A SafeView, or None with the reason printed once.  With `video_path`, the window is also
+    recorded to that MP4 until it closes; if it cannot be, the window runs unrecorded."""
     view, why = TelemetryView.open(title, fps=fps, fence=fence, fence_margin_m=fence_margin_m, size=size,
                                    pose_map=pose_map)
     if view is None:
         say("[VIEW] no display (%s); recording continues without the window" % why)
         return None
     say("[VIEW] display open (closing the window does not stop the recording)")
+    if video_path:
+        why = view.start_video(video_path, video_fps)
+        if why is None:
+            view.say = say
+            say("[VIDEO] recording the window to %s at %g fps" % (os.path.abspath(video_path), video_fps))
+        else:
+            say("[VIDEO] window not recorded (%s); the log is unaffected" % why)
     return SafeView(view, say)
 ```
 
 The function the tools call. It returns a `SafeView`, or `None` after printing why no window
-could be opened.
+could be opened. With `video_path`, it also starts the recorder and prints where the video goes,
+or why it does not. `SafeView.close` detaches the window before closing it, so the closing
+message cannot re-enter the wrapper.
 
 ---
 
@@ -2788,7 +2968,7 @@ python log_replay_view.py 2026-07-03/1.log --pose-map july
 
 ### 9.2 Code
 
-<sub>`field_deployment/DYNAMIC/log_replay_view.py`, lines 31-54</sub>
+<sub>`field_deployment/DYNAMIC/log_replay_view.py`, lines 33-56</sub>
 
 ```python
 import telemetry_view as tv
@@ -2821,7 +3001,7 @@ def kind(line):
 - `kind` names a line for the panel's counts: pose, LiDAR, the vessel's labels (GYRO, …), `hey`,
   or the first four characters of a comment line such as `#CMD`.
 
-<sub>`field_deployment/DYNAMIC/log_replay_view.py`, lines 57-71</sub>
+<sub>`field_deployment/DYNAMIC/log_replay_view.py`, lines 59-73</sub>
 
 ```python
 def load(path):
@@ -2845,7 +3025,7 @@ Reads every stamped line. A stamp more than 12 hours earlier than the previous o
 a pass through midnight and moved forward a day. The rows are then sorted by time: the vessel's
 own logs are not strictly in time order, because several threads write them.
 
-<sub>`field_deployment/DYNAMIC/log_replay_view.py`, lines 74-121</sub>
+<sub>`field_deployment/DYNAMIC/log_replay_view.py`, lines 76-134</sub>
 
 ```python
 def main():
@@ -2863,6 +3043,10 @@ def main():
     ap.add_argument("--fence-margin-m", type=float, default=1.5)
     ap.add_argument("--render-fps", type=float, default=20.0)
     ap.add_argument("--save-png", default=None, help="save the final view to this PNG")
+    ap.add_argument("--save-video", default=None, metavar="MP4",
+                    help="record the window to this MP4, in real time from start to close (off by default: "
+                         "the log itself replays at any time)")
+    ap.add_argument("--video-fps", type=float, default=10.0, help="frames per second for --save-video")
     ap.add_argument("--exit-at-end", action="store_true", help="end the program when the log ends")
     args = ap.parse_args()
 
@@ -2876,6 +3060,13 @@ def main():
                                       fence=fence, fence_margin_m=args.fence_margin_m, pose_map=args.pose_map)
     if view is None:
         sys.exit("no display: %s" % why)
+    if args.save_video:
+        why = view.start_video(args.save_video, args.video_fps)
+        if why is None:
+            view.say = print
+            print("[VIDEO] recording the window to %s at %g fps" % (os.path.abspath(args.save_video), args.video_fps))
+        else:
+            print("[VIDEO] window not recorded: %s" % why)
     pg = view.pg
     counts, last_pose = {}, None
     track = []                                  # the whole trajectory, for --full-track
@@ -2900,11 +3091,14 @@ def main():
 
 1. The options are read, the log is loaded and the rows are cut to `--start-s`/`--end-s`.
 2. The window is opened directly (no `SafeView`: the replay *is* the window, so without one the
-   program stops).
+   program stops). `--save-video FILE` records it, in real time, from here until it closes. It
+   is off by default, unlike the live tools, because the log itself can be replayed at any time;
+   a pause is recorded as a still picture, and at `--rate 2` the video runs at twice the log's
+   pace.
 3. The whole track is collected in advance for `--full-track`.
 4. `status` builds the panel: log time, rate, current pose, and the counts of each kind.
 
-<sub>`field_deployment/DYNAMIC/log_replay_view.py`, lines 123-154</sub>
+<sub>`field_deployment/DYNAMIC/log_replay_view.py`, lines 136-167</sub>
 
 ```python
 wall0, paused, quit_ = time.monotonic(), False, False
@@ -2951,7 +3145,7 @@ while i < len(rows) and not quit_:
 - The last-telemetry time is kept current, so the `NO TELEMETRY` banner never appears in a replay.
 - When ahead of the log, the loop sleeps briefly (at most 10 ms).
 
-<sub>`field_deployment/DYNAMIC/log_replay_view.py`, lines 156-174</sub>
+<sub>`field_deployment/DYNAMIC/log_replay_view.py`, lines 169-187</sub>
 
 ```python
 if not view.closed:

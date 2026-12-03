@@ -50,7 +50,8 @@ Each manoeuvre starts when Enter is pressed in the terminal, after the telemetry
 | `<out>` | every datagram as received, with `#CMD` lines (each command sent) and `#MAN` lines (phases and events) between them |
 | `<out>.arrivals.csv` | arrival number, wall-clock time, time since start, size |
 | `<out>.commands.csv` | each command: times, phase, reason, rudder, rpm, S2, the text sent, whether it was sent |
-| `<out>.meta.json` | options, events (switch times, overshoots, stop), how the run ended |
+| `<out>.meta.json` | options, events (switch times, overshoots, stop), how the run ended, the video's summary |
+| `<out>.mp4` | the window as shown, in real time (by default; `--no-record-video` turns it off, `--out-video` names another file) |
 
 ## 2. Conventions
 
@@ -84,7 +85,7 @@ generators that yield `None` until the time has passed.
 
 ## 4. Module header and helpers
 
-@code field_deployment/DYNAMIC/udp_manoeuvre.py:55-82
+@code field_deployment/DYNAMIC/udp_manoeuvre.py:57-84
 
 - Standard library only, so the file can be copied alone to any computer.
 - `ZERO` is the zero command (rudder 0, rpm 0).
@@ -93,7 +94,7 @@ generators that yield `None` until the time has passed.
 - `RE_STAMP` recognises any line carrying the vessel's stamp, so telemetry can be told from the
   `hey` replies.
 
-@code field_deployment/DYNAMIC/udp_manoeuvre.py:85-113
+@code field_deployment/DYNAMIC/udp_manoeuvre.py:87-115
 
 - `stamp_seconds` turns `HH:MM:SS.ffffff` into seconds of the day.
 - `wrap180` maps an angle difference into [−180, 180). `+ 540` is `+ 180 + 360`, which keeps the
@@ -318,7 +319,7 @@ least one very short receive.
 @code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.close_files
 
 The raw log is unbuffered (each datagram written at once); the arrivals file is line-buffered. The
-meta file is written at the end, with `default=str` so any value JSON cannot represent is written
+meta file is written at the end (`write_meta`), with `default=str` so any value JSON cannot represent is written
 as text instead of failing.
 
 @code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.generator
@@ -328,21 +329,23 @@ receive the pose track.
 
 ### 7.6 The run
 
-@code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.run:1-33
+@code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.run:1-37
 
 Set-up:
 
 1. The socket gets a 4 MB receive buffer and is bound to the local port. If another program holds
    the port, the run stops with that message.
 2. The files are opened and the meta record started.
-3. The window is opened, with the fence, inside `try`.
+3. The window is opened, with the fence, inside `try`. Unless `--no-record-video` is given, it is
+   recorded to `<out>.mp4` (or `--out-video`) until it closes (window video: telemetry link
+   document, section 8.4).
 
-@code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.run:34-48
+@code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.run:38-52
 
 **Step 1, handshake.** `START` is sent every `--hello-every-s` until a datagram *and* a stamped
 telemetry line have arrived.
 
-@code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.run:49-88
+@code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.run:53-92
 
 **Step 2, waiting for Enter.**
 
@@ -352,7 +355,7 @@ telemetry line have arrived.
 3. A background thread waits for Enter (`input()`), so the main loop keeps receiving and logging
    in the meantime. In the self-test an already-set event replaces the key press.
 
-@code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.run:89-122
+@code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.run:93-126
 
 **Step 3, the manoeuvre.** For each item the generator yields:
 
@@ -370,7 +373,7 @@ telemetry line have arrived.
 When the generator is exhausted, the zero command goes out three times and `--tail-s` more seconds
 of telemetry are logged.
 
-@code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.run:123-158
+@code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.run:127-162
 
 **Endings.** Every way out sends the zero command:
 
@@ -385,6 +388,8 @@ of telemetry are logged.
 
 Closes the socket, completes and writes the meta file, prints a summary, and draws the window a
 last time. After a fence stop, the take-over banner stays visible for 2 s before the window closes.
+Closing the window finishes its video, and the meta file is written again with the video's
+summary.
 
 @code field_deployment/DYNAMIC/udp_manoeuvre.py::describe
 

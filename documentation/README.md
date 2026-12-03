@@ -61,15 +61,15 @@ function or class (`::Symbol`), lines of one relative to its definition (`::Symb
 lines of the file (`:a-b`).
 
 ```bash
-python3 documentation/tools/build_code_docs.py
+python documentation/tools/build_code_docs.py
 ```
 
 ```bash
-python3 documentation/tools/build_code_docs.py rl_policy_training
+python documentation/tools/build_code_docs.py rl_policy_training
 ```
 
 ```bash
-python3 documentation/tools/build_code_docs.py --check
+python documentation/tools/build_code_docs.py --check
 ```
 
 The first builds every document, the second one document, the third only checks that every marker still

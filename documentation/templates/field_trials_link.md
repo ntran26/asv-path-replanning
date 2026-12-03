@@ -424,7 +424,7 @@ Three modes:
 - **`--bag`:** a recorded bag written as a raw log, without a network;
 - **`--selftest`:** formats and the UDP link checked without ROS.
 
-It needs ROS 2 Jazzy loaded (`source /opt/ros/jazzy/setup.bash`) and `python3`. The relay is
+It needs ROS 2 Jazzy loaded (`source /opt/ros/jazzy/setup.bash`) and Python 3.12 (`python`). The relay is
 checked against the vessel's own log of 2026-11-26: every pose line and 99.9 % of the LiDAR lines
 are reproduced character for character.
 
@@ -673,14 +673,16 @@ python udp_raw_logger.py --selftest
 | --- | --- |
 | `<out>` | every datagram as received, one per line |
 | `<out>.arrivals.csv` | arrival number, wall-clock time, time since start, size |
-| `<out>.meta.json` | options, start and end times, counts and rates of each line kind |
+| `<out>.meta.json` | options, start and end times, counts and rates of each line kind, the video's summary |
+| `<out>.mp4` | the window as shown, in real time (by default; `--no-record-video` turns it off, `--out-video` names another file) |
 
 The program uses only the Python standard library, so it can be copied alone to any computer;
-`telemetry_view.py` beside it adds the window.
+`telemetry_view.py` beside it adds the window, and the window's video also needs numpy and
+opencv-python. Without any of these, one message is printed and the log is recorded as usual.
 
 ### 7.2 Constants and patterns
 
-@code field_deployment/DYNAMIC/udp_raw_logger.py:56-82
+@code field_deployment/DYNAMIC/udp_raw_logger.py:58-84
 
 - `HELLO` is the handshake text.
 - The five line patterns are **copies** of the decoder's (section 4.6). The self-test checks that
@@ -751,10 +753,11 @@ Set-up, in order:
 4. The meta file is written at once, with `finished_utc` empty, so even a crash leaves a record of
    the options.
 
-@code field_deployment/DYNAMIC/udp_raw_logger.py::record:50-106
+@code field_deployment/DYNAMIC/udp_raw_logger.py::record:50-111
 
 5. The window is opened inside `try`. Any failure (no pygame, no screen) prints one line, and the
-   recording goes on without it.
+   recording goes on without it. Unless `--no-record-video` is given, the window is also recorded
+   to `<out>.mp4` (or `--out-video`), and the video's path goes into the meta record at once.
 6. The counters and clocks are set up. `time.monotonic()` never jumps when the system clock is
    adjusted, so it is used for every interval. The socket waits at most 0.2 s per receive, so the
    loop keeps running (status, deadline) when nothing arrives.
@@ -762,7 +765,7 @@ Set-up, in order:
    since the last datagram, whether `hey` was seen, and the seven most frequent kinds.
 8. `hello` sends the handshake and counts it.
 
-@code field_deployment/DYNAMIC/udp_raw_logger.py::record:107-178
+@code field_deployment/DYNAMIC/udp_raw_logger.py::record:112-183
 
 The main loop:
 
@@ -777,16 +780,17 @@ The main loop:
 5. **Then the summary**, inside `try`: each line of the datagram is classified. The first `hey`
    and each new kind are announced. An error here is reported once and never touches the
    recording.
-6. **Then the window:** each line is fed to it, and it redraws when due. `SafeView` (section 8.4)
+6. **Then the window:** each line is fed to it, and it redraws when due. `SafeView` (section 8.5)
    ensures that no drawing error comes back.
 7. Every `--status-s` seconds a status line is printed: count, rate, data volume and time since
    the last datagram, with `NO DATA` after 2 s of silence. Every `--table-s` seconds the table of
    kinds is printed.
 
-@code field_deployment/DYNAMIC/udp_raw_logger.py::record:179-198
+@code field_deployment/DYNAMIC/udp_raw_logger.py::record:184-205
 
-The `finally` block always runs, after Ctrl+C or an error. It closes the window, the socket and
-both files, completes the meta file (end time, reason for stopping, totals, the kinds) and prints
+The `finally` block always runs, after Ctrl+C or an error. It closes the window (which finishes
+the video, whose summary replaces the path in the meta record), the socket and both files,
+completes the meta file (end time, reason for stopping, totals, the kinds) and prints
 the final table.
 
 ### 7.6 Checking a saved log
@@ -799,7 +803,7 @@ seen for unstamped lines. It prints the table and one example per kind.
 
 ### 7.7 Self-test
 
-@code field_deployment/DYNAMIC/udp_raw_logger.py:438-454
+@code field_deployment/DYNAMIC/udp_raw_logger.py:447-463
 
 Thirteen sample lines and the verdict each must get. They cover every branch of `classify`,
 including IMU formats that were considered before the vessel's real one was known.
@@ -840,7 +844,7 @@ It only reads lines the tool has already recorded and never sends anything.
 
 ### 8.2 Constants and pose reading
 
-@code field_deployment/DYNAMIC/telemetry_view.py:34-58
+@code field_deployment/DYNAMIC/telemetry_view.py:42-66
 
 - The pose and LiDAR patterns are copies of the decoder's. The LiDAR pattern here accepts only
   digits, commas and spaces, because the window draws only real scans.
@@ -907,17 +911,47 @@ Chooses the visible area and returns a world-to-screen conversion:
    midships, and the bow point.
 7. `display.flip()` shows the finished frame.
 
+8. With a recorder, the finished frame is offered to it (section 8.4).
+
+@code field_deployment/DYNAMIC/telemetry_view.py::TelemetryView.start_video
+
+Starts the recorder, or returns why it cannot (no OpenCV or numpy, a file that cannot be
+written); the window then runs unrecorded.
+
 @code field_deployment/DYNAMIC/telemetry_view.py::TelemetryView.close
 
-### 8.4 Protecting the tool: `SafeView` and `open_view`
+Closing the window finishes the video first and keeps its summary in `video`, then prints where
+it was saved. Whether the owner closed the window or the tool ended, the video ends there.
+
+### 8.4 The window's video: `VideoRecorder`
+
+@code field_deployment/DYNAMIC/telemetry_view.py::VideoRecorder
+
+The window as drawn, to MP4 (OpenCV, `mp4v`), so that a session can be rewatched. The design
+follows the bridge's panel recorder (Paper 3 bridge, section 7.6), with one difference: the video
+runs on the wall clock.
+
+- `offer` copies the window at most once per 1/fps, as raw RGB bytes (`pygame.image.tobytes`,
+  about 5 ms), with the time of the copy. The queue holds at most two seconds of copies; when it is full the newest is dropped and
+  counted.
+- `_write` runs in a writer thread. The video should hold ⌊(t − t₀)·fps⌋ + 1 frames by the time t
+  of a copy, so each copy is written as many times as the frames it covers. The tools redraw only
+  between socket waits, so a redraw can come late; without the repeats the video would run fast
+  over quiet stretches. One copy never fills more than 600 s.
+- `close` adds a last marker with the closing time, so the last picture is held until then: the
+  video lasts as long as the window was open. It returns the path, fps, frames written, redraws
+  copied, copies dropped and the length in seconds.
+- An error in the writer stops the recording, never the tool; it is reported in the summary.
+
+### 8.5 Protecting the tool: `SafeView` and `open_view`
 
 @code field_deployment/DYNAMIC/telemetry_view.py::SafeView
 
 A wrapper with the same methods. Every call goes through `_guard`, which runs the real method
 inside `try`:
 
-- if the window was closed by its owner, the wrapper switches off and says the recording
-  continues;
+- if the window was closed by its owner, the wrapper keeps the video's summary, switches off and
+  says the log continues;
 - if anything raises, the window is closed and switched off first (so the message cannot raise
   again), then one message is printed.
 
@@ -927,7 +961,9 @@ loop.
 @code field_deployment/DYNAMIC/telemetry_view.py::open_view
 
 The function the tools call. It returns a `SafeView`, or `None` after printing why no window
-could be opened.
+could be opened. With `video_path`, it also starts the recorder and prints where the video goes,
+or why it does not. `SafeView.close` detaches the window before closing it, so the closing
+message cannot re-enter the wrapper.
 
 ---
 
@@ -947,7 +983,7 @@ python log_replay_view.py 2026-07-03/1.log --pose-map july
 
 ### 9.2 Code
 
-@code field_deployment/DYNAMIC/log_replay_view.py:31-54
+@code field_deployment/DYNAMIC/log_replay_view.py:33-56
 
 - `stamp` reads a line's time in seconds of the day.
 - `kind` names a line for the panel's counts: pose, LiDAR, the vessel's labels (GYRO, …), `hey`,
@@ -959,15 +995,18 @@ Reads every stamped line. A stamp more than 12 hours earlier than the previous o
 a pass through midnight and moved forward a day. The rows are then sorted by time: the vessel's
 own logs are not strictly in time order, because several threads write them.
 
-@code field_deployment/DYNAMIC/log_replay_view.py::main:1-49
+@code field_deployment/DYNAMIC/log_replay_view.py::main:1-60
 
 1. The options are read, the log is loaded and the rows are cut to `--start-s`/`--end-s`.
 2. The window is opened directly (no `SafeView`: the replay *is* the window, so without one the
-   program stops).
+   program stops). `--save-video FILE` records it, in real time, from here until it closes. It
+   is off by default, unlike the live tools, because the log itself can be replayed at any time;
+   a pause is recorded as a still picture, and at `--rate 2` the video runs at twice the log's
+   pace.
 3. The whole track is collected in advance for `--full-track`.
 4. `status` builds the panel: log time, rate, current pose, and the counts of each kind.
 
-@code field_deployment/DYNAMIC/log_replay_view.py::main:50-82
+@code field_deployment/DYNAMIC/log_replay_view.py::main:61-93
 
 **Playback loop.**
 
@@ -979,7 +1018,7 @@ own logs are not strictly in time order, because several threads write them.
 - The last-telemetry time is kept current, so the `NO TELEMETRY` banner never appears in a replay.
 - When ahead of the log, the loop sleeps briefly (at most 10 ms).
 
-@code field_deployment/DYNAMIC/log_replay_view.py::main:83-101
+@code field_deployment/DYNAMIC/log_replay_view.py::main:94-112
 
 At the end of the log:
 

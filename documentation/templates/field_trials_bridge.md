@@ -869,11 +869,14 @@ Any error while handling a frame is logged, and **zero propulsion is sent**
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::VideoRecorder
 
-Records the panel to MP4 (`--record-video`) without slowing the commands:
+Records the panel to MP4 without slowing the commands. It is on by default whenever the window
+is open (`display.mp4` in the run folder); `--no-record-video` turns it off.
 
-- at most one frame per 1/fps is copied from the window (`surfarray.array3d`);
-- the colour conversion (pygame's RGB to OpenCV's BGR, with width and height swapped back) and the
-  encoding run in a writer thread;
+- at most one frame per 1/fps is copied from the window, as raw RGB bytes
+  (`pygame.image.tobytes`: about 5 ms for 1280 × 720, against about 25 ms for
+  `surfarray.array3d`, with the same pixels);
+- the colour conversion (the bytes read as a height × width × 3 array, pygame's RGB to OpenCV's
+  BGR) and the encoding run in a writer thread;
 - the queue holds at most two seconds of frames. When it is full, the newest frame is dropped and
   counted, instead of memory growing without bound.
 
@@ -941,18 +944,19 @@ records as `exit_zero_sent`. Without it the vessel would be left on the last com
 issued. A process killed outright (`kill -9`, power loss) sends nothing, so the radio-control
 override and the operator remain the stop of last resort.
 
-@code field_deployment/DYNAMIC/udp_live_p3.py::main:1-18
+@code field_deployment/DYNAMIC/udp_live_p3.py::main:1-20
 
-1. Option checks: a video needs the window.
+1. Option checks: the panel video is on whenever the window is open (`--no-record-video` turns
+   it off); `--record-video` with `--headless` is an error.
 2. Set-up, then the socket: bound to the local port, and `START` sent once (the July handshake).
 
-@code field_deployment/DYNAMIC/udp_live_p3.py::main:19-38
+@code field_deployment/DYNAMIC/udp_live_p3.py::main:21-40
 
 3. `send` sends a message, or does nothing in no-send mode.
 4. The decoder (the layout of `--pose-map`, 720 beams) and the pose sync are created, then the
-   window and the optional recorder.
+   window and its recorder (on by default).
 
-@code field_deployment/DYNAMIC/udp_live_p3.py::main:39-78
+@code field_deployment/DYNAMIC/udp_live_p3.py::main:41-80
 
 5. **The loop.**
    1. Window events: quit, stop request, release.
@@ -963,7 +967,7 @@ override and the operator remain the stop of last resort.
       observation assume one scan per decision interval. The backlog size is counted.
    4. The shadow summaries are collected.
 
-@code field_deployment/DYNAMIC/udp_live_p3.py::main:79-109
+@code field_deployment/DYNAMIC/udp_live_p3.py::main:81-111
 
    5. The window is redrawn, with a banner for an engaged operator stop or for 1.5 s without
       telemetry.
@@ -984,7 +988,7 @@ All under `p3_runs/<run-id>/`:
 | `shadow.jsonl` | a header, then one line per shadow decision of the safety layer |
 | `telemetry.log` | `#P3CONFIG`, then every received line as received, with a `#P3` summary line after each decision |
 | `summary.json` | totals for the run |
-| `display.mp4` | the operator panel, with `--record-video` |
+| `display.mp4` | the operator panel as shown, whenever the window is open (`--no-record-video` turns it off) |
 
 `.jsonl` ("JSON lines") files hold one JSON object per line, so they can be read line by line and
 survive an interrupted run.

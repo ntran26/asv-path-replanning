@@ -1426,7 +1426,7 @@ compares possible **causal** estimates with a **reference** taken from the same 
 | gyro | r only: the gyro's yaw axis minus its at-rest bias, over the last sample, 0.1 s or 0.25 s |
 
 ```bash
-python3 ros2_relay.py --bag ~/rosbag2_2026_11_26-11_08_31 --log full.log --pose-decimals 4 --imu-hz 0 --stamp header
+python ros2_relay.py --bag ~/rosbag2_2026_11_26-11_08_31 --log full.log --pose-decimals 4 --imu-hz 0 --stamp header
 python ego_estimate_check.py full.log --out p3_bench/ego_estimate_check
 ```
 

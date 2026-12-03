@@ -2509,13 +2509,14 @@ return decision
 
 ### 7.6 Video and the operator panel
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 527-581</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 527-587</sub>
 
 ```python
 class VideoRecorder:
     """The operator panel to MP4 (OpenCV, mp4v), as the July bridge's --record-video.
 
-    A frame is copied from the window at most once per 1/fps; the colour conversion and the
+    A frame is copied from the window at most once per 1/fps, as raw RGB bytes (about 5 ms for
+    1280 x 720, against about 25 ms for `surfarray.array3d`); the colour conversion and the
     encoding run in a writer thread, so recording never delays a command.  When the writer falls
     behind, the newest frame is dropped and counted rather than queued without bound.
     """
@@ -2530,6 +2531,8 @@ class VideoRecorder:
         self.writer = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"mp4v"), self.fps, (int(size[0]), int(size[1])))
         if not self.writer.isOpened():
             raise RuntimeError(f"cv2.VideoWriter could not open {path}")
+        self.size = (int(size[0]), int(size[1]))
+        self.tobytes = None                     # pygame.image.tobytes (tostring before pygame 2.1.3)
         self.frames = self.dropped = 0
         self.next_due: Optional[float] = None
         self.t_first: Optional[float] = None
@@ -2545,8 +2548,10 @@ class VideoRecorder:
         self.next_due = max(now, (self.next_due or now) + self.period)
         self.t_first = now if self.t_first is None else self.t_first
         self.t_last = now
+        if self.tobytes is None:
+            self.tobytes = getattr(pg.image, "tobytes", None) or pg.image.tostring
         try:
-            self.queue.put_nowait(pg.surfarray.array3d(surface))     # a copy, (width, height, 3) RGB
+            self.queue.put_nowait(self.tobytes(surface, "RGB"))      # a copy, rows of RGB
         except self.queue_mod.Full:
             self.dropped += 1
 
@@ -2555,7 +2560,8 @@ class VideoRecorder:
             frame = self.queue.get()
             if frame is None:
                 return
-            bgr = self.cv2.cvtColor(np.ascontiguousarray(frame.transpose(1, 0, 2)), self.cv2.COLOR_RGB2BGR)
+            rgb = np.frombuffer(frame, np.uint8).reshape(self.size[1], self.size[0], 3)
+            bgr = self.cv2.cvtColor(rgb, self.cv2.COLOR_RGB2BGR)
             self.writer.write(bgr)
             self.frames += 1
 
@@ -2569,15 +2575,18 @@ class VideoRecorder:
                 "wall_s": round(wall, 2)}
 ```
 
-Records the panel to MP4 (`--record-video`) without slowing the commands:
+Records the panel to MP4 without slowing the commands. It is on by default whenever the window
+is open (`display.mp4` in the run folder); `--no-record-video` turns it off.
 
-- at most one frame per 1/fps is copied from the window (`surfarray.array3d`);
-- the colour conversion (pygame's RGB to OpenCV's BGR, with width and height swapped back) and the
-  encoding run in a writer thread;
+- at most one frame per 1/fps is copied from the window, as raw RGB bytes
+  (`pygame.image.tobytes`: about 5 ms for 1280 × 720, against about 25 ms for
+  `surfarray.array3d`, with the same pixels);
+- the colour conversion (the bytes read as a height × width × 3 array, pygame's RGB to OpenCV's
+  BGR) and the encoding run in a writer thread;
 - the queue holds at most two seconds of frames. When it is full, the newest frame is dropped and
   counted, instead of memory growing without bound.
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 587-654</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 593-660</sub>
 
 ```python
 class Display:
@@ -2660,7 +2669,7 @@ The operator's window (1280 × 720):
   - each track as a circle, orange if dynamic, with a 2 s velocity vector;
   - the own ship with its heading.
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 657-687</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 663-693</sub>
 
 ```python
 def status_lines(handler: FrameHandler, *, run_id, geometry, safety, send, stats, pose_sync) -> List[str]:
@@ -2708,7 +2717,7 @@ The panel's text:
 
 ### 7.7 Options, set-up and the main loop
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 691-756</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 697-765</sub>
 
 ```python
 def build_parser() -> argparse.ArgumentParser:
@@ -2768,11 +2777,14 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--estop-max-brake-s", type=float, default=8.0)
     ap.add_argument("--estop-auto-release-s", type=float, default=0.0)
     ap.add_argument("--headless", action="store_true", help="no window (bench only: no E key)")
-    ap.add_argument("--record-video", action="store_true",
-                    help="record the operator panel to MP4 (the July bridge's option; needs the window)")
+    ap.add_argument("--record-video", dest="record_video", action="store_true", default=None,
+                    help="record the operator panel to MP4 (the default whenever the window is open; "
+                         "the July bridge's option name)")
+    ap.add_argument("--no-record-video", dest="record_video", action="store_false",
+                    help="do not record the operator panel")
     ap.add_argument("--out-video", default=None,
-                    help="MP4 file for --record-video (default <out-dir>/<run-id>/display.mp4)")
-    ap.add_argument("--video-fps", type=float, default=10.0, help="frames per second for --record-video")
+                    help="MP4 file for the panel video (default <out-dir>/<run-id>/display.mp4)")
+    ap.add_argument("--video-fps", type=float, default=10.0, help="frames per second of the panel video")
     ap.add_argument("--max-frames", type=int, default=0, help="stop after this many decisions (bench)")
     ap.add_argument("--idle-exit-s", type=float, default=0.0,
                     help="stop when no line has arrived for this long after the first line (bench)")
@@ -2782,7 +2794,7 @@ def build_parser() -> argparse.ArgumentParser:
 The network options keep the July bridge's names and defaults. Abbreviations are off, so a July
 option that this bridge lacks fails instead of silently matching another.
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 759-798</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 768-807</sub>
 
 ```python
 def setup(args, *, shadow_kind: Optional[str] = None):
@@ -2840,7 +2852,7 @@ Everything except the socket and the window, shared with the bench replay:
    hashes) is written.
 7. The frame handler is built.
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 801-819</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 810-828</sub>
 
 ```python
 def finish(handler: FrameHandler, run_dir: str, *, args, geometry: str, stats: Dict, pose_sync) -> Dict:
@@ -2871,7 +2883,7 @@ Closes the shadow sink (waiting for its backlog) and writes `summary.json`:
 - the shadow and active layer totals;
 - every operator stop.
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 827-844</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 836-853</sub>
 
 ```python
 def send_zero_on_exit(sock, server, *, enabled: bool) -> int:
@@ -2901,7 +2913,7 @@ records as `exit_zero_sent`. Without it the vessel would be left on the last com
 issued. A process killed outright (`kill -9`, power loss) sends nothing, so the radio-control
 override and the operator remain the stop of last resort.
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 847-864</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 856-875</sub>
 
 ```python
 def main() -> int:
@@ -2909,6 +2921,8 @@ def main() -> int:
     args = ap.parse_args()
     if args.record_video and args.headless:
         ap.error("--record-video records the window, which --headless turns off")
+    if args.record_video is None:                # the default: record whenever there is a window
+        args.record_video = not args.headless
     if args.record_video and args.video_fps <= 0:
         ap.error("--video-fps must be positive")
     handler, run_dir, geometry = setup(args)
@@ -2924,10 +2938,11 @@ def main() -> int:
     print(f"[UDP] START sent to {server[0]}:{server[1]}; listening on {args.bind_ip}:{args.local_port}")
 ```
 
-1. Option checks: a video needs the window.
+1. Option checks: the panel video is on whenever the window is open (`--no-record-video` turns
+   it off); `--record-video` with `--headless` is an error.
 2. Set-up, then the socket: bound to the local port, and `START` sent once (the July handshake).
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 865-884</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 876-895</sub>
 
 ```python
 
@@ -2954,9 +2969,9 @@ last_line: Optional[float] = None
 
 3. `send` sends a message, or does nothing in no-send mode.
 4. The decoder (the layout of `--pose-map`, 720 beams) and the pose sync are created, then the
-   window and the optional recorder.
+   window and its recorder (on by default).
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 885-924</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 896-935</sub>
 
 ```python
 running = True
@@ -3010,7 +3025,7 @@ try:
       observation assume one scan per decision interval. The backlog size is counted.
    4. The shadow summaries are collected.
 
-<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 925-955</sub>
+<sub>`field_deployment/DYNAMIC/udp_live_p3.py`, lines 936-966</sub>
 
 ```python
         if display is not None:
@@ -3065,7 +3080,7 @@ All under `p3_runs/<run-id>/`:
 | `shadow.jsonl` | a header, then one line per shadow decision of the safety layer |
 | `telemetry.log` | `#P3CONFIG`, then every received line as received, with a `#P3` summary line after each decision |
 | `summary.json` | totals for the run |
-| `display.mp4` | the operator panel, with `--record-video` |
+| `display.mp4` | the operator panel as shown, whenever the window is open (`--no-record-video` turns it off) |
 
 `.jsonl` ("JSON lines") files hold one JSON object per line, so they can be read line by line and
 survive an interrupted run.

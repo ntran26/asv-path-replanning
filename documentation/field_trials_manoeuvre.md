@@ -51,7 +51,8 @@ Each manoeuvre starts when Enter is pressed in the terminal, after the telemetry
 | `<out>` | every datagram as received, with `#CMD` lines (each command sent) and `#MAN` lines (phases and events) between them |
 | `<out>.arrivals.csv` | arrival number, wall-clock time, time since start, size |
 | `<out>.commands.csv` | each command: times, phase, reason, rudder, rpm, S2, the text sent, whether it was sent |
-| `<out>.meta.json` | options, events (switch times, overshoots, stop), how the run ended |
+| `<out>.meta.json` | options, events (switch times, overshoots, stop), how the run ended, the video's summary |
+| `<out>.mp4` | the window as shown, in real time (by default; `--no-record-video` turns it off, `--out-video` names another file) |
 
 ## 2. Conventions
 
@@ -85,7 +86,7 @@ generators that yield `None` until the time has passed.
 
 ## 4. Module header and helpers
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 55-82</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 57-84</sub>
 
 ```python
 import argparse
@@ -125,7 +126,7 @@ RE_STAMP = re.compile(r"^\[\d{2}:\d{2}:\d{2}\.\d+\]")        # a telemetry line 
 - `RE_STAMP` recognises any line carrying the vessel's stamp, so telemetry can be told from the
   `hey` replies.
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 85-113</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 87-115</sub>
 
 ```python
 def stamp_seconds(ts):
@@ -169,7 +170,7 @@ class FenceStop(Abort):
 
 ## 5. Pose tracking: `PoseTrack`
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 119-162</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 121-164</sub>
 
 ```python
 class PoseTrack:
@@ -240,7 +241,7 @@ not distort it.
 
 ### 6.1 Shared helpers: `Context` and the run-up
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 168-182</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 170-184</sub>
 
 ```python
 class Context:
@@ -265,7 +266,7 @@ class Context:
   with `for _ in ctx.wait(4.0): yield None`, which hands control back to the runner during the wait.
 - `event()` records a named event (written as a `#MAN` line and kept for the meta file).
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 237-240</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 239-242</sub>
 
 ```python
 def runup(ctx, a):
@@ -279,7 +280,7 @@ long enough to reach about 90 % of the steady speed: about 14 s at rpm 6, 7 s at
 
 ### 6.2 `hold` and `coast`
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 185-188</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 187-190</sub>
 
 ```python
 def m_hold(ctx, a):
@@ -290,7 +291,7 @@ def m_hold(ctx, a):
 
 One command, then a wait of `--duration-s`.
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 191-197</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 193-199</sub>
 
 ```python
 def m_coast(ctx, a):
@@ -307,7 +308,7 @@ after the cut gives the hull's drag.
 
 ### 6.3 `steps` and `ramp`
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 200-216</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 202-218</sub>
 
 ```python
 def m_steps(ctx, a):
@@ -336,7 +337,7 @@ def m_steps(ctx, a):
 
 Each command carries a `reason` text naming the step, which ends up in the log.
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 219-234</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 221-236</sub>
 
 ```python
 def m_ramp(ctx, a):
@@ -364,7 +365,7 @@ leg is done at once.
 
 ### 6.4 `turn`
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 243-269</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 245-271</sub>
 
 ```python
 def m_turn(ctx, a, track):
@@ -406,7 +407,7 @@ def m_turn(ctx, a, track):
 
 ### 6.5 `zigzag`
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 272-313</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 274-315</sub>
 
 ```python
 def m_zigzag(ctx, a, track):
@@ -474,7 +475,7 @@ reversed again; and so on. The rudder in percent is δ / 40° × 100 (section 9.
 
 ### 6.6 `stop`
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 316-337</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 318-339</sub>
 
 ```python
 def m_stop(ctx, a, track):
@@ -513,7 +514,7 @@ has passed on the bench.
 
 ### 6.7 `sequence`
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 340-347</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 342-349</sub>
 
 ```python
 def m_sequence(ctx, a):
@@ -535,7 +536,7 @@ Each row (time, rudder, rpm) is sent when its time is reached and held until the
 
 ### 7.1 State
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 354-372</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 356-374</sub>
 
 ```python
 def __init__(self, args, out=sys.stdout):
@@ -565,7 +566,7 @@ the run ended, and the window (`None` without one).
 
 ### 7.2 Messages and the window's panel
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 374-381</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 376-383</sub>
 
 ```python
 def say(self, text):
@@ -578,7 +579,7 @@ def say(self, text):
         self.view.note(text)
 ```
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 383-409</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 385-411</sub>
 
 ```python
 def view_status(self):
@@ -610,7 +611,7 @@ def view_status(self):
     return lines
 ```
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 411-420</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 413-422</sub>
 
 ```python
 def view_banner(self):
@@ -634,7 +635,7 @@ def view_banner(self):
   - before telemetry, `WAITING FOR TELEMETRY`;
   - before Enter, `PRESS ENTER`.
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 422-427</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 424-429</sub>
 
 ```python
 def event(self, kind, **data):
@@ -651,7 +652,7 @@ lines on the same clock. `separators=(",", ":")` writes compact JSON without spa
 
 ### 7.3 Commands
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 430-434</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 432-436</sub>
 
 ```python
 def message(self, rudder, rpm):
@@ -668,7 +669,7 @@ Builds the message text from a simulator command:
 3. Two decimals each. `+ 0.0` turns a negative zero into a plain zero, so the text never reads
    `-0.00`.
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 436-457</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 438-459</sub>
 
 ```python
 def send(self, rudder, rpm, phase, reason):
@@ -703,7 +704,7 @@ def send(self, rudder, rpm, phase, reason):
 3. The same goes into `commands.csv`, flushed at once.
 4. Every command except keep-alives is printed.
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 459-465</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 461-467</sub>
 
 ```python
 def inside_fence(self):
@@ -718,7 +719,7 @@ def inside_fence(self):
 `True`/`False` for whether the latest pose is inside the fence box, which `finalise` has already
 shrunk by the margin; `None` without a fence or a pose.
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 467-470</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 469-472</sub>
 
 ```python
 def zero(self, reason):
@@ -732,7 +733,7 @@ datagram cannot leave the vessel running.
 
 ### 7.4 Telemetry
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 473-500</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 475-502</sub>
 
 ```python
 def receive(self, timeout):
@@ -773,7 +774,7 @@ Waits up to `timeout` for one datagram (redrawing the window first, at most at i
    the watchdog quiet if the real telemetry stops.
 3. Errors while reading the lines are ignored. The datagram is already on disk.
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 502-504</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 504-506</sub>
 
 ```python
 def render(self):
@@ -781,7 +782,7 @@ def render(self):
         self.view.tick(self.view_status, self.view_banner())
 ```
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 506-513</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 508-515</sub>
 
 ```python
 def drain(self, until):
@@ -799,7 +800,7 @@ least one very short receive.
 
 ### 7.5 Files and choosing the manoeuvre
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 516-526</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 518-528</sub>
 
 ```python
 def open_files(self):
@@ -815,7 +816,7 @@ def open_files(self):
     self.cmd_csv.writerow(["t_since_start_s", "t_unix_s", "phase", "reason", "rudder_pct", "rpm", "s2", "message", "sent"])
 ```
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 528-538</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 530-536</sub>
 
 ```python
 def close_files(self, meta):
@@ -824,18 +825,14 @@ def close_files(self, meta):
             fh.close()
         except Exception:
             pass
-    try:
-        with open(self.path + ".meta.json", "w", encoding="utf-8") as fh:
-            json.dump(meta, fh, indent=1, default=str)
-    except Exception as exc:
-        self.say("[MAN] meta file not written: %s" % exc)
+    self.write_meta(meta)
 ```
 
 The raw log is unbuffered (each datagram written at once); the arrivals file is line-buffered. The
-meta file is written at the end, with `default=str` so any value JSON cannot represent is written
+meta file is written at the end (`write_meta`), with `default=str` so any value JSON cannot represent is written
 as text instead of failing.
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 540-559</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 545-564</sub>
 
 ```python
 def generator(self):
@@ -865,7 +862,7 @@ receive the pose track.
 
 ### 7.6 The run
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 561-593</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 566-602</sub>
 
 ```python
 def run(self, start_event=None):
@@ -895,9 +892,13 @@ def run(self, start_event=None):
             fence = None
             if a.fence:
                 fence = tuple(float(v) for v in a.fence.split(","))
+            video = None
+            if getattr(a, "record_video", False):
+                video = a.out_video or self.path + ".mp4"
+                meta["video"] = {"path": os.path.abspath(video)}
             self.view = telemetry_view.open_view("Manoeuvre  " + os.path.basename(self.path), self.say,
                                                  fps=a.render_fps, fence=fence, fence_margin_m=a.fence_margin_m,
-                                                 pose_map=a.pose_map)
+                                                 pose_map=a.pose_map, video_path=video, video_fps=a.video_fps)
         except Exception as exc:
             self.say("[VIEW] no display (%s: %s); the run goes on without the window" % (type(exc).__name__, exc))
             self.view = None
@@ -908,9 +909,11 @@ Set-up:
 1. The socket gets a 4 MB receive buffer and is bound to the local port. If another program holds
    the port, the run stops with that message.
 2. The files are opened and the meta record started.
-3. The window is opened, with the fence, inside `try`.
+3. The window is opened, with the fence, inside `try`. Unless `--no-record-video` is given, it is
+   recorded to `<out>.mp4` (or `--out-video`) until it closes (window video: telemetry link
+   document, section 8.4).
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 594-608</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 603-617</sub>
 
 ```python
 try:
@@ -933,7 +936,7 @@ try:
 **Step 1, handshake.** `START` is sent every `--hello-every-s` until a datagram *and* a stamped
 telemetry line have arrived.
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 609-648</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 618-657</sub>
 
 ```python
 # 2. Wait for the start (Enter), logging all the while.
@@ -986,7 +989,7 @@ while not go.is_set():
 3. A background thread waits for Enter (`input()`), so the main loop keeps receiving and logging
    in the meantime. In the self-test an already-set event replaces the key press.
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 649-682</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 658-691</sub>
 
 ```python
 self.waiting_enter = False
@@ -1041,7 +1044,7 @@ self.drain(tail_end)
 When the generator is exhausted, the zero command goes out three times and `--tail-s` more seconds
 of telemetry are logged.
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 683-718</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 692-727</sub>
 
 ```python
 except FenceStop as exc:
@@ -1091,7 +1094,7 @@ return self.finish(meta)
 - **Other aborts** (watchdog, time limit), **Ctrl+C**, and **any unexpected error:** zero and record
   why. The error branch protects even the zeroing with its own `try`.
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 720-736</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 729-748</sub>
 
 ```python
 def finish(self, meta):
@@ -1109,14 +1112,19 @@ def finish(self, meta):
         if "fence" in str(self.ended):
             time.sleep(2.0)         # keep the take-over banner on screen a moment
         self.view.close()
+        if self.view.video is not None:
+            meta["video"] = self.view.video
+            self.write_meta(meta)
         self.view = None
     return meta
 ```
 
 Closes the socket, completes and writes the meta file, prints a summary, and draws the window a
 last time. After a fence stop, the take-over banner stays visible for 2 s before the window closes.
+Closing the window finishes its video, and the meta file is written again with the video's
+summary.
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 739-762</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 751-774</sub>
 
 ```python
 def describe(a):
@@ -1152,7 +1160,7 @@ meta file.
 
 ## 8. The stand-in vessel and the self-test
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 768-823</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 780-835</sub>
 
 ```python
 class ToyVessel(threading.Thread):
@@ -1228,7 +1236,7 @@ The stand-in writes its pose in the July layout. Under the default `nov2026` rea
 appears rotated by 180°, while heading changes and speeds, which the manoeuvres use, are the same.
 The fence case still ends at the fence, at the box's opposite edge.
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 826-911</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 838-923</sub>
 
 ```python
 def selftest():
@@ -1336,7 +1344,7 @@ Six cases, each against a fresh stand-in vessel, with the window off and Enter p
 
 ### 9.1 Options
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 915-951</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 927-967</sub>
 
 ```python
 def common_args(p, suppress):
@@ -1373,6 +1381,10 @@ def common_args(p, suppress):
     p.add_argument("--no-render", dest="render", action="store_false", default=d(True),
                    help="no window: terminal only (the window is on by default)")
     p.add_argument("--render-fps", type=float, default=d(10.0), help="window redraws per second")
+    p.add_argument("--no-record-video", dest="record_video", action="store_false", default=d(True),
+                   help="do not record the window (it is recorded by default to <out>.mp4)")
+    p.add_argument("--out-video", default=d(None), help="MP4 file for the window (default <out>.mp4)")
+    p.add_argument("--video-fps", type=float, default=d(10.0), help="frames per second of the window video")
     p.add_argument("--pose-map", choices=("nov2026", "july"), default=d("nov2026"),
                    help="pose layout: nov2026 x=-B, y=A, heading=-C (the vessel since November 2026); july "
                         "x=B, y=-A, heading=-C (July and February logs). Sets the frame of --fence")
@@ -1394,7 +1406,7 @@ Notable defaults:
 `--fence` must be written with `=` (`--fence=-10,0,0,25`), because a value starting with `-` would
 otherwise be read as an option.
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 954-1017</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 970-1033</sub>
 
 ```python
 def build_parser():
@@ -1468,7 +1480,7 @@ sub-command the shared options and turns off abbreviated option names.
 
 ### 9.2 Derived values and checks: `finalise`
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 1020-1062</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 1036-1078</sub>
 
 ```python
 def finalise(args):
@@ -1529,7 +1541,7 @@ def finalise(args):
   by the margin (`fence_box`).
 - Without `--out`, the log goes to `manoeuvre_logs/<manoeuvre>_<date>_<time>.log`.
 
-<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 1065-1073</sub>
+<sub>`field_deployment/DYNAMIC/udp_manoeuvre.py`, lines 1081-1089</sub>
 
 ```python
 def main():
