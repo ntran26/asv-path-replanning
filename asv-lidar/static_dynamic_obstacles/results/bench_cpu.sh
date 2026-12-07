@@ -18,11 +18,11 @@ OUT=results/bench_cpu_${A}.txt
 note() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" | tee -a "$LOG"; }
 busy() {
   powershell -NoProfile -Command "
-    @(Get-CimInstance Win32_Process -Filter \"Name='python3.10.exe'\" | Where-Object { \$_.CommandLine -match 'test_set.py|frozen_suite.py|paper2_suite.py|tier1_replay.py|train_formulation.py' }).Count" | tr -d '\r'
+    @(Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | Where-Object { \$_.CommandLine -match 'test_set.py|frozen_suite.py|paper2_suite.py|tier1_replay.py|train_formulation.py' }).Count" | tr -d '\r'
 }
 pin() {
   powershell -NoProfile -Command "
-    \$procs = Get-CimInstance Win32_Process -Filter \"Name='python3.10.exe'\";
+    \$procs = Get-CimInstance Win32_Process -Filter \"Name='python.exe'\";
     \$l = \$procs | Where-Object { \$_.CommandLine -match 'train_formulation.py --config configs/baseline_v3.json --algo $A --seed $S --smoke' } | Select-Object -First 1;
     if (\$l) { \$w = @(\$procs | Where-Object { \$_.ParentProcessId -eq \$l.ProcessId });
       if (\$w.Count -lt 10) { 'workers not up' } else {

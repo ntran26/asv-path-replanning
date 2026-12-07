@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="511pt" height="205pt" viewBox="0 0 511 205">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#24292f"/></marker></defs>
+<rect width="511" height="205" fill="#ffffff"/>
+<rect x="30" y="38" width="96" height="34" rx="17" fill="#ffffff" stroke="#24292f" stroke-width="0.6"/>
+<text x="78.0" y="55.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="8" fill="#24292f" text-anchor="middle" dominant-baseline="middle" font-weight="bold">Idle</text>
+<rect x="208" y="38" width="96" height="34" rx="17" fill="#ffffff" stroke="#24292f" stroke-width="0.6"/>
+<text x="256.0" y="55.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="8" fill="#24292f" text-anchor="middle" dominant-baseline="middle" font-weight="bold">Engaged</text>
+<rect x="386" y="38" width="96" height="34" rx="17" fill="#ffffff" stroke="#24292f" stroke-width="0.6"/>
+<text x="434.0" y="55.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="8" fill="#24292f" text-anchor="middle" dominant-baseline="middle" font-weight="bold">Clearing</text>
+<path d="M126,49 L206,49" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<circle cx="167.0" cy="42" r="5" fill="#ffffff" stroke="#24292f" stroke-width="0.6"/>
+<text x="167.0" y="42.3" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle" font-weight="bold">1</text>
+<path d="M304,49 L384,49" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<circle cx="345.0" cy="42" r="5" fill="#ffffff" stroke="#24292f" stroke-width="0.6"/>
+<text x="345.0" y="42.3" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle" font-weight="bold">2</text>
+<path d="M386,63 L306,63" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<circle cx="345.0" cy="70" r="5" fill="#ffffff" stroke="#24292f" stroke-width="0.6"/>
+<text x="345.0" y="70.3" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle" font-weight="bold">3</text>
+<path d="M434.0,72 C434.0,106 78.0,106 78.0,74" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<circle cx="256" cy="98" r="5" fill="#ffffff" stroke="#24292f" stroke-width="0.6"/>
+<text x="256" y="98.3" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle" font-weight="bold">4</text>
+<path d="M244,38 C238,12 274,12 268,36" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<circle cx="256" cy="13" r="5" fill="#ffffff" stroke="#24292f" stroke-width="0.6"/>
+<text x="256" y="13.3" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle" font-weight="bold">5</text>
+<circle cx="14" cy="128" r="5" fill="#ffffff" stroke="#24292f" stroke-width="0.6"/>
+<text x="14" y="128.3" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle" font-weight="bold">1</text>
+<text x="24" y="128" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6.3" fill="#24292f" text-anchor="start" dominant-baseline="middle">Engage: class ≠ none, 0 &lt; TCPA ≤ T_eng = 25 s and DCPA &lt; κ_eng d_req = 1.5 × 2.5 m. Latched: class and crossing side, compliant turn sense σ,</text>
+<text x="24" y="137" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6.3" fill="#24292f" text-anchor="start" dominant-baseline="middle">and the own ship's heading ψ_e, surge u_e and time t_e at engagement.</text>
+<circle cx="14" cy="150" r="5" fill="#ffffff" stroke="#24292f" stroke-width="0.6"/>
+<text x="14" y="150.3" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle" font-weight="bold">2</text>
+<text x="24" y="150" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6.3" fill="#24292f" text-anchor="start" dominant-baseline="middle">Range opening (TCPA &lt; 0) or DCPA &gt; κ_rel d_req = 2.5 × 2.5 m.</text>
+<circle cx="14" cy="163" r="5" fill="#ffffff" stroke="#24292f" stroke-width="0.6"/>
+<text x="14" y="163.3" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle" font-weight="bold">3</text>
+<text x="24" y="163" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6.3" fill="#24292f" text-anchor="start" dominant-baseline="middle">Risk returns (TCPA ≥ 0 and DCPA ≤ κ_rel d_req): the latch is restored, not decided again.</text>
+<circle cx="14" cy="176" r="5" fill="#ffffff" stroke="#24292f" stroke-width="0.6"/>
+<text x="14" y="176.3" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle" font-weight="bold">4</text>
+<text x="24" y="176" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6.3" fill="#24292f" text-anchor="start" dominant-baseline="middle">Passed clear, TCPA &lt; 0 and range &gt; d_req, for 3 s without a break: the latch is released.</text>
+<circle cx="14" cy="189" r="5" fill="#ffffff" stroke="#24292f" stroke-width="0.6"/>
+<text x="14" y="189.3" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle" font-weight="bold">5</text>
+<text x="24" y="189" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6.3" fill="#24292f" text-anchor="start" dominant-baseline="middle">Engaged or clearing: class, side and σ stay as latched (no re-classification).</text>
+</svg>

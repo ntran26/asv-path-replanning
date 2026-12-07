@@ -113,7 +113,8 @@ Decision T2 is open.
 
 ## 6. Drafts
 
-- One file per chapter: `PhD/0 Thesis/drafts/ChNN_<short-title>_vK.docx`, or `.md` before
-  typesetting. A new version is a new file; earlier versions are not edited.
+- One file per chapter version: `PhD/0 Thesis/drafts/ChNN_<short-title>_vK.md`, in Markdown
+  until typesetting (`PROJECT_SETUP.md` section 4). A new version is a new file; earlier
+  versions are not edited.
 - Every drafted section ends with a **Facts used** list: each number and factual statement,
   with the source file it came from. The list is removed only after the fact check.

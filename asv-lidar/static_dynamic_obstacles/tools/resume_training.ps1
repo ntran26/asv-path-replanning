@@ -11,7 +11,7 @@ public static class PR {
     [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
 }
 "@
-$stuck = Get-Process python3.10 -ErrorAction SilentlyContinue | Where-Object {
+$stuck = Get-Process python -ErrorAction SilentlyContinue | Where-Object {
     ($_.Threads | Where-Object { $_.WaitReason -ne 'Suspended' }).Count -eq 0 }
 foreach ($p in $stuck) {
     $h = [PR]::OpenProcess(0x0800, $false, $p.Id)

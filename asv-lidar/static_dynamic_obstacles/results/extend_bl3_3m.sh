@@ -12,7 +12,7 @@ note() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" | tee -a "$LOG"; }
 alive() { tasklist //FI "PID eq $1" //NH 2>/dev/null | grep -q " $1 "; }
 pin() {   # learner on the performance cores, workers on the efficiency cores (F: 29 Sep slowdown)
   powershell -NoProfile -Command "
-    \$procs = Get-CimInstance Win32_Process -Filter \"Name='python3.10.exe'\";
+    \$procs = Get-CimInstance Win32_Process -Filter \"Name='python.exe'\";
     \$l = \$procs | Where-Object { \$_.CommandLine -match 'train_formulation' } | Select-Object -First 1;
     if (\$l) { \$p = Get-Process -Id \$l.ProcessId; \$p.ProcessorAffinity = [IntPtr]0x00F; \$p.PriorityClass = 'AboveNormal';
       \$procs | Where-Object { \$_.ParentProcessId -eq \$l.ProcessId } | ForEach-Object { (Get-Process -Id \$_.ProcessId).ProcessorAffinity = [IntPtr]0xFF0 };

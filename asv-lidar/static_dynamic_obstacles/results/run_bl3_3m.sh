@@ -42,11 +42,11 @@ note() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" | tee -a "$LOG"; }
 
 busy() {   # number of evaluation processes running
   powershell -NoProfile -Command "
-    @(Get-CimInstance Win32_Process -Filter \"Name='python3.10.exe'\" | Where-Object { \$_.CommandLine -match 'test_set.py|frozen_suite.py|paper2_suite.py|tier1_replay.py' }).Count" | tr -d '\r'
+    @(Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | Where-Object { \$_.CommandLine -match 'test_set.py|frozen_suite.py|paper2_suite.py|tier1_replay.py' }).Count" | tr -d '\r'
 }
 pin() {   # learner on the performance cores, workers on the efficiency cores
   powershell -NoProfile -Command "
-    \$procs = Get-CimInstance Win32_Process -Filter \"Name='python3.10.exe'\";
+    \$procs = Get-CimInstance Win32_Process -Filter \"Name='python.exe'\";
     \$l = \$procs | Where-Object { \$_.CommandLine -match 'train_formulation.py --config configs/baseline_v3.json --algo $A --seed $S ' } | Select-Object -First 1;
     if (\$l) { \$p = Get-Process -Id \$l.ProcessId; \$p.ProcessorAffinity = [IntPtr]0x00F; \$p.PriorityClass = 'AboveNormal';
       \$procs | Where-Object { \$_.ParentProcessId -eq \$l.ProcessId } | ForEach-Object { (Get-Process -Id \$_.ProcessId).ProcessorAffinity = [IntPtr]0xFF0 };

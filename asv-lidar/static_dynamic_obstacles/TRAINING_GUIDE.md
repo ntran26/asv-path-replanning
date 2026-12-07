@@ -466,4 +466,3 @@ a run trains is safe (training only writes its own run folder).
 | nothing in the log for much longer, no CPU use | the processes are stuck or paused | `pause_run.ps1 ... -Action status`; if paused, resume (section 5a); otherwise stop and restart (section 5b) |
 | steps/s falls to a third (e.g. TQC 14 → 4) with the learner on CPUs 4–11 and CPUs 0–3 idle | Windows moved the hidden process to the efficiency cores (EcoQoS), not heat; `CurrentClockSpeed` 1600 MHz is only the base clock and always reads that | runs opt out at start (`_no_efficiency_mode`, 2026-09-26); anything else heavy running beside a training (evaluations, figure generation, OneDrive uploading many files) also slows it |
 | steps/s falls to about two thirds | the laptop is on battery | plug it in |
-| `Get-Process python` finds nothing | the Store Python's processes are named `python3.10` | use `Get-Process python3.10`, or `pause_run.ps1 ... -Action status` |

@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="511pt" height="318pt" viewBox="0 0 511 318">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#24292f"/></marker></defs>
+<rect width="511" height="318" fill="#ffffff"/>
+<rect x="4" y="10" width="78" height="24" rx="3" fill="#f6f8fa" stroke="#24292f" stroke-width="0.6"/>
+<text x="43.0" y="22.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6.5" fill="#24292f" text-anchor="middle" dominant-baseline="middle">LiDAR scan</text>
+<rect x="4" y="100" width="78" height="24" rx="3" fill="#f6f8fa" stroke="#24292f" stroke-width="0.6"/>
+<text x="43.0" y="108.4" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Map</text>
+<text x="43.0" y="115.60000000000001" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">(navigable polygon)</text>
+<rect x="4" y="145" width="78" height="24" rx="3" fill="#f6f8fa" stroke="#24292f" stroke-width="0.6"/>
+<text x="43.0" y="153.4" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Estimated pose</text>
+<text x="43.0" y="160.6" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">x, y, ψ</text>
+<rect x="4" y="190" width="78" height="24" rx="3" fill="#f6f8fa" stroke="#24292f" stroke-width="0.6"/>
+<text x="43.0" y="198.4" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Measured ego</text>
+<text x="43.0" y="205.6" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">motion u, v, r</text>
+<rect x="4" y="235" width="78" height="24" rx="3" fill="#f6f8fa" stroke="#24292f" stroke-width="0.6"/>
+<text x="43.0" y="247.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6.5" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Reference path</text>
+<rect x="98" y="10" width="58" height="24" rx="3" fill="#ddf4ff" stroke="#24292f" stroke-width="0.6"/>
+<text x="127.0" y="22.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6.5" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Map gate</text>
+<rect x="172" y="10" width="228" height="24" rx="3" fill="#ddf4ff" stroke="#24292f" stroke-width="0.6"/>
+<text x="286.0" y="22.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6.5" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Feasibility pooling of all gated returns (static panels and the target hull)</text>
+<rect x="98" y="55" width="58" height="24" rx="3" fill="#ddf4ff" stroke="#24292f" stroke-width="0.6"/>
+<text x="127.0" y="67.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Segmentation</text>
+<rect x="166" y="55" width="62" height="24" rx="3" fill="#ddf4ff" stroke="#24292f" stroke-width="0.6"/>
+<text x="197.0" y="63.4" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Ego-motion</text>
+<text x="197.0" y="70.6" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">compensation</text>
+<rect x="238" y="55" width="54" height="24" rx="3" fill="#ddf4ff" stroke="#24292f" stroke-width="0.6"/>
+<text x="265.0" y="67.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Association</text>
+<rect x="302" y="55" width="46" height="24" rx="3" fill="#ddf4ff" stroke="#24292f" stroke-width="0.6"/>
+<text x="325.0" y="63.4" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Kalman</text>
+<text x="325.0" y="70.6" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">filter</text>
+<rect x="358" y="55" width="52" height="24" rx="3" fill="#ddf4ff" stroke="#24292f" stroke-width="0.6"/>
+<text x="384.0" y="63.4" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Free-space</text>
+<text x="384.0" y="70.6" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">static/moving</text>
+<path d="M156,67.0 L165,67.0" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M228,67.0 L237,67.0" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M292,67.0 L301,67.0" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M348,67.0 L357,67.0" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<rect x="238" y="100" width="162" height="24" rx="3" fill="#ddf4ff" stroke="#24292f" stroke-width="0.6"/>
+<text x="319.0" y="108.4" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Encounter module: class, CPA/TCPA,</text>
+<text x="319.0" y="115.60000000000001" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">engagement (Fig. 2), turn sense σ</text>
+<rect x="98" y="100" width="92" height="24" rx="3" fill="#ffffff" stroke="#24292f" stroke-width="0.6" stroke-dasharray="3,2"/>
+<text x="144.0" y="108.76" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="5.4" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Reward (training only):</text>
+<text x="144.0" y="115.24000000000001" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="5.4" fill="#24292f" text-anchor="middle" dominant-baseline="middle">perceived state, ground truth</text>
+<rect x="98" y="145" width="162" height="24" rx="3" fill="#ddf4ff" stroke="#24292f" stroke-width="0.6"/>
+<text x="179.0" y="157.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Boundary ray-cast from the map at the pose</text>
+<rect x="98" y="235" width="162" height="24" rx="3" fill="#ddf4ff" stroke="#24292f" stroke-width="0.6"/>
+<text x="179.0" y="247.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Path errors e_y, χ̃, χ̃_LA</text>
+<rect x="420" y="10" width="64" height="24" rx="3" fill="#dafbe1" stroke="#24292f" stroke-width="0.6"/>
+<text x="452.0" y="22.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6.8" fill="#24292f" text-anchor="middle" dominant-baseline="middle" font-weight="bold">lidar · 27</text>
+<rect x="420" y="55" width="64" height="24" rx="3" fill="#dafbe1" stroke="#24292f" stroke-width="0.6"/>
+<text x="452.0" y="67.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6.8" fill="#24292f" text-anchor="middle" dominant-baseline="middle" font-weight="bold">target · 16</text>
+<rect x="420" y="100" width="64" height="24" rx="3" fill="#dafbe1" stroke="#24292f" stroke-width="0.6"/>
+<text x="452.0" y="112.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6.8" fill="#24292f" text-anchor="middle" dominant-baseline="middle" font-weight="bold">context · 14</text>
+<rect x="420" y="145" width="64" height="24" rx="3" fill="#dafbe1" stroke="#24292f" stroke-width="0.6"/>
+<text x="452.0" y="157.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6.8" fill="#24292f" text-anchor="middle" dominant-baseline="middle" font-weight="bold">boundary · 7</text>
+<rect x="420" y="190" width="64" height="24" rx="3" fill="#dafbe1" stroke="#24292f" stroke-width="0.6"/>
+<text x="452.0" y="202.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6.8" fill="#24292f" text-anchor="middle" dominant-baseline="middle" font-weight="bold">ego · 3</text>
+<rect x="420" y="235" width="64" height="24" rx="3" fill="#dafbe1" stroke="#24292f" stroke-width="0.6"/>
+<text x="452.0" y="247.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6.8" fill="#24292f" text-anchor="middle" dominant-baseline="middle" font-weight="bold">path · 3</text>
+<path d="M82,22.0 L97,22.0" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M156,22.0 L171,22.0" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M400,22.0 L419,22.0" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M127,34 L127,54" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M410,67.0 L419,67.0" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<text x="388" y="89" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="5.2" fill="#57606a" text-anchor="start" dominant-baseline="middle" font-style="italic">moving track</text>
+<path d="M384,79 L384,99" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M400,112.0 L419,112.0" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<text x="410" y="130" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="5.2" fill="#57606a" text-anchor="end" dominant-baseline="middle" font-style="italic">+ previous action</text>
+<path d="M238,112.0 L191,112.0" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M260,157.0 L419,157.0" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M82,202.0 L419,202.0" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M212,93 L212,80" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<text x="212" y="98" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="5.2" fill="#57606a" text-anchor="middle" dominant-baseline="middle" font-style="italic">u, v, r</text>
+<path d="M260,247.0 L419,247.0" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M82,247.0 L97,247.0" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M82,157.0 L97,157.0" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M90,157.0 L90,241 L97,241" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M86,157.0 L86,28 L97,28" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M82,112.0 L92,112.0 L92,151 L97,151" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M92,112.0 L92,16 L97,16" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M490,10 L498,10 L498,259 L490,259" fill="none" stroke="#24292f" stroke-width="0.7"/>
+<path d="M498,134.5 L504,134.5 L504,282 L401,282" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<rect x="296" y="272" width="104" height="22" rx="3" fill="#fff8c5" stroke="#24292f" stroke-width="0.6"/>
+<text x="348.0" y="283.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6.5" fill="#24292f" text-anchor="middle" dominant-baseline="middle" font-weight="bold">Observation, 70 values</text>
+<rect x="186" y="272" width="92" height="22" rx="3" fill="#fff8c5" stroke="#24292f" stroke-width="0.6"/>
+<text x="232.0" y="283.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6.5" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Policy (SAC actor)</text>
+<rect x="52" y="272" width="116" height="22" rx="3" fill="#fff8c5" stroke="#24292f" stroke-width="0.6"/>
+<text x="110.0" y="283.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6.5" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Rudder and propeller rpm</text>
+<path d="M296,283 L279,283" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M186,283 L169,283" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<text x="4" y="308" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="5.6" fill="#57606a" text-anchor="start" dominant-baseline="middle">Inputs (grey), processing (blue), observation branches with their sizes (green). The reward is used in training only.</text>
+</svg>

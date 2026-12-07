@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="511pt" height="250pt" viewBox="0 0 511 250">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#24292f"/></marker></defs>
+<rect width="511" height="250" fill="#ffffff"/>
+<rect x="4" y="6" width="166" height="214" rx="4" fill="none" stroke="#24292f" stroke-width="0.8"/>
+<text x="87" y="16" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6.8" fill="#24292f" text-anchor="middle" dominant-baseline="middle" font-weight="bold">Vessel (on-board computer, ROS 2)</text>
+<rect x="12" y="28" width="46" height="22" rx="3" fill="#f6f8fa" stroke="#24292f" stroke-width="0.6"/>
+<text x="35.0" y="39.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">LiDAR</text>
+<rect x="64" y="28" width="46" height="22" rx="3" fill="#f6f8fa" stroke="#24292f" stroke-width="0.6"/>
+<text x="87.0" y="39.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">SLAM pose</text>
+<rect x="116" y="28" width="46" height="22" rx="3" fill="#f6f8fa" stroke="#24292f" stroke-width="0.6"/>
+<text x="139.0" y="39.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">IMU</text>
+<rect x="12" y="80" width="150" height="36" rx="3" fill="#ddf4ff" stroke="#24292f" stroke-width="0.6"/>
+<text x="87.0" y="90.8" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Vessel node (amsl_skipper):</text>
+<text x="87.0" y="98.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">UDP out: pose and LiDAR lines, 2 Hz</text>
+<text x="87.0" y="105.19999999999999" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">UDP in: $CMD</text>
+<rect x="12" y="140" width="70" height="22" rx="3" fill="#f6f8fa" stroke="#24292f" stroke-width="0.6"/>
+<text x="47.0" y="151.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Rudder servo</text>
+<rect x="92" y="140" width="70" height="22" rx="3" fill="#f6f8fa" stroke="#24292f" stroke-width="0.6"/>
+<text x="127.0" y="151.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Propeller</text>
+<rect x="12" y="184" width="150" height="26" rx="3" fill="#ffebe9" stroke="#24292f" stroke-width="0.6"/>
+<text x="87.0" y="193.4" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Radio-control override</text>
+<text x="87.0" y="200.6" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">(safety operator)</text>
+<path d="M35,50 L35,79" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M87,50 L87,79" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M139,50 L139,79" fill="none" stroke="#24292f" stroke-width="0.7" stroke-dasharray="3,2" marker-end="url(#a)"/>
+<text x="143" y="66" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="5" fill="#57606a" text-anchor="start" dominant-baseline="middle" font-style="italic">not sent</text>
+<path d="M47,116 L47,139" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M127,116 L127,139" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M87,184 L87,163" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<text x="260" y="58" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6.6" fill="#24292f" text-anchor="middle" dominant-baseline="middle" font-weight="bold">Wi-Fi, UDP</text>
+<text x="260" y="68" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="5.8" fill="#24292f" text-anchor="middle" dominant-baseline="middle">vessel port 5050 ↔ shore port 5000</text>
+<text x="260" y="81" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="5.6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">pose [ts]A,B,C and LiDAR scan lines</text>
+<path d="M163,88 L349,88" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M349,106 L163,106" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<text x="260" y="114" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="5.6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">$CMD,&lt;rudder&gt;,&lt;S2&gt;</text>
+<text x="260" y="123" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="5.4" fill="#57606a" text-anchor="middle" dominant-baseline="middle">rudder sign −1; S2 = rpm/24 × 100</text>
+<text x="260" y="136" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="5.4" fill="#57606a" text-anchor="middle" dominant-baseline="middle">handshake START → hey</text>
+<text x="260" y="145" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="5.4" fill="#57606a" text-anchor="middle" dominant-baseline="middle">operator stop: S2 = −100</text>
+<rect x="208" y="164" width="104" height="46" rx="3" fill="#ffffff" stroke="#24292f" stroke-width="0.6" stroke-dasharray="3,2"/>
+<text x="260.0" y="177.28" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="5.4" fill="#24292f" text-anchor="middle" dominant-baseline="middle">ROS 2 relay (lab-tested</text>
+<text x="260.0" y="183.76" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="5.4" fill="#24292f" text-anchor="middle" dominant-baseline="middle">1 and 3 Dec 2026): topics</text>
+<text x="260.0" y="190.24" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="5.4" fill="#24292f" text-anchor="middle" dominant-baseline="middle">as log lines, IMU included;</text>
+<text x="260.0" y="196.72" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="5.4" fill="#24292f" text-anchor="middle" dominant-baseline="middle">$CMD forwarded</text>
+<path d="M170,130 L216,130 L216,163" fill="none" stroke="#24292f" stroke-width="0.7" stroke-dasharray="3,2" marker-end="url(#a)"/>
+<path d="M312,187 L349,187" fill="none" stroke="#24292f" stroke-width="0.7" stroke-dasharray="3,2" marker-end="url(#a)"/>
+<rect x="350" y="6" width="157" height="214" rx="4" fill="none" stroke="#24292f" stroke-width="0.8"/>
+<text x="428" y="16" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6.8" fill="#24292f" text-anchor="middle" dominant-baseline="middle" font-weight="bold">Shore computer (Ubuntu laptop)</text>
+<rect x="358" y="28" width="136" height="22" rx="3" fill="#ddf4ff" stroke="#24292f" stroke-width="0.6"/>
+<text x="426.0" y="39.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Decoder (pose layout nov2026)</text>
+<rect x="358" y="58" width="136" height="22" rx="3" fill="#ddf4ff" stroke="#24292f" stroke-width="0.6"/>
+<text x="426.0" y="69.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Observation, 70 values (Fig. 3)</text>
+<rect x="358" y="88" width="136" height="22" rx="3" fill="#fff8c5" stroke="#24292f" stroke-width="0.6"/>
+<text x="426.0" y="99.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Deployed policy (SAC, seed 0)</text>
+<rect x="358" y="118" width="136" height="22" rx="3" fill="#ddf4ff" stroke="#24292f" stroke-width="0.6"/>
+<text x="426.0" y="129.0" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">$CMD every 0.5 s</text>
+<rect x="358" y="150" width="136" height="26" rx="3" fill="#ffffff" stroke="#24292f" stroke-width="0.6" stroke-dasharray="3,2"/>
+<text x="426.0" y="159.4" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Safety layer E1, shadow mode:</text>
+<text x="426.0" y="166.6" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="6" fill="#24292f" text-anchor="middle" dominant-baseline="middle">logged, never sent</text>
+<rect x="358" y="186" width="136" height="26" rx="3" fill="#f6f8fa" stroke="#24292f" stroke-width="0.6"/>
+<text x="426.0" y="195.52" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="5.8" fill="#24292f" text-anchor="middle" dominant-baseline="middle">Per-run logs: telemetry, decisions,</text>
+<text x="426.0" y="202.48000000000002" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="5.8" fill="#24292f" text-anchor="middle" dominant-baseline="middle">shadow decisions, summary</text>
+<path d="M426,50 L426,57" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M426,80 L426,87" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M426,110 L426,117" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<path d="M494,69 L500,69 L500,163 L495,163" fill="none" stroke="#24292f" stroke-width="0.7" marker-end="url(#a)"/>
+<text x="4" y="236" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-size="5.6" fill="#57606a" text-anchor="start" dominant-baseline="middle">Solid: the link of the trial plan (as in July 2026). Dashed: outside the command path (shadow layer, IMU) or an alternative under test (relay).</text>
+</svg>

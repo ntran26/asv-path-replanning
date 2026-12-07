@@ -13,12 +13,12 @@ ID=ppos0_bl3_hb
 note() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*" | tee -a "$LOG"; }
 busy() {   # any fix-1 stage still running?
   powershell -NoProfile -Command "
-    @(Get-CimInstance Win32_Process -Filter \"Name='python3.10.exe'\" |
+    @(Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" |
       Where-Object { \$_.CommandLine -match 'finetune_field|frozen_suite|paper2_suite|fix1' }).Count"
 }
 pin() {   # learner on the performance cores, workers on the efficiency cores
   powershell -NoProfile -Command "
-    \$procs = Get-CimInstance Win32_Process -Filter \"Name='python3.10.exe'\";
+    \$procs = Get-CimInstance Win32_Process -Filter \"Name='python.exe'\";
     \$l = \$procs | Where-Object { \$_.CommandLine -match 'train_formulation' } | Select-Object -First 1;
     if (\$l) { \$p = Get-Process -Id \$l.ProcessId; \$p.ProcessorAffinity = [IntPtr]0x00F; \$p.PriorityClass = 'AboveNormal';
       \$procs | Where-Object { \$_.ParentProcessId -eq \$l.ProcessId } | ForEach-Object { (Get-Process -Id \$_.ProcessId).ProcessorAffinity = [IntPtr]0xFF0 };
