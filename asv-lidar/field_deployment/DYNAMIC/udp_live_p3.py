@@ -151,6 +151,28 @@ def test_case_scenario(number: int):
                              case_id=f"test_run-{number}")
 
 
+def goal_reached(env) -> bool:
+    """`ASVLidarEnv._reached_goal` on the current estimated pose, without changing the environment
+    (the bridge never steps it, so its own path errors and goal distance are not kept up)."""
+    x, y, heading = env.estimated_pose()
+    if math.hypot(x - env.goal_x, y - env.goal_y) <= cfg.GOAL_RADIUS:
+        return True
+    end = env.path.points[-1]
+    delta = np.array([x - end[0], y - end[1]])
+    if float(delta @ env.path.tangent(len(env.path) - 1)) > 0.0 and float(np.linalg.norm(delta)) > cfg.GOAL_CTE_RADIUS:
+        return False
+    state = env.path.project(x, y, heading)
+    remaining = env.path.length - float(env.path.s[state.closest_idx])
+    return remaining <= cfg.GOAL_ALONG_DIST and abs(state.cross_track_error) <= cfg.GOAL_CTE_RADIUS
+
+
+def path_heading(built) -> float:
+    """The path's heading at the own ship's start, deg clockwise from +y (the bridge's convention)."""
+    points = built.channel.reference_path_points(start_s=scn.own_start_s(built.encounter_class, built.channel))
+    (x0, y0), (x1, y1) = points[0][:2], points[min(1, len(points) - 1)][:2]
+    return math.degrees(math.atan2(float(x1) - float(x0), float(y1) - float(y0))) % 360.0
+
+
 def path_start(built) -> Tuple[float, float]:
     """Where `ASVLidarEnv._load_generated` starts the path (the own ship's start)."""
     points = built.channel.reference_path_points(start_s=scn.own_start_s(built.encounter_class, built.channel))
@@ -364,9 +386,14 @@ class FrameHandler:
                  latch: estop_mod.EmergencyStop, safety_mode: str, compact: bool, config: Dict,
                  shadow=None, pose_point: str = "origin", min_interval_s: float = 0.4,
                  ego_window_s: float = cfg.UPDATE_RATE, lidar_raw_beams: int = LIDAR_RAW_BEAMS,
-                 pose_map: str = "nov2026") -> None:
+                 pose_map: str = "nov2026", start_heading: Optional[float] = None,
+                 stop_at_goal: bool = False) -> None:
         self.bridge, self.policy, self.run_id = bridge, policy, run_id
         self.start_xy, self.transform, self.map_rotation = start_xy, transform, map_rotation
+        self.start_heading = start_heading          # --anchor-heading: the path's heading at its start
+        self.anchor_rotation: Optional[float] = None
+        self.stop_at_goal = stop_at_goal            # --stop-at-goal: zero commands once the goal is reached
+        self.goal_k: Optional[int] = None
         self.lidar_index0_deg = lidar_index0_deg
         self.latch, self.safety_mode, self.compact, self.config = latch, safety_mode, compact, config
         self.shadow = shadow
@@ -458,7 +485,13 @@ class FrameHandler:
             return None
         frame = self.ego.apply(frame)
         if self.transform is None:
-            self.transform = pb.PoseTransform.anchored((frame.x_m, frame.y_m), self.start_xy, self.map_rotation)
+            rotation = self.map_rotation
+            if self.start_heading is not None:      # the first heading becomes the path's heading
+                rotation = (self.start_heading - frame.yaw_deg + 180.0) % 360.0 - 180.0
+                self.anchor_rotation = rotation
+                print(f"[P3] heading anchored: received {frame.yaw_deg:.1f} deg -> path {self.start_heading:.1f} deg "
+                      f"(rotation {rotation:+.1f} deg)")
+            self.transform = pb.PoseTransform.anchored((frame.x_m, frame.y_m), self.start_xy, rotation)
         sensor = pb.frame_to_sensor(frame, self.transform, lidar_index0_deg=self.lidar_index0_deg,
                                     pose_stale=not fresh, missed_cycles=pb.missed_cycles(frame.t_sec, self.t_prev),
                                     pose_point=self.pose_point)
@@ -476,7 +509,13 @@ class FrameHandler:
 
         decision = self.bridge.decide(sensor, override_s2=override)
         c = decision.command
-        sent = send(c.message())
+        message = c.message()
+        if self.stop_at_goal and (self.goal_k is not None or goal_reached(self.bridge.env)):
+            if self.goal_k is None:                 # the simulator's goal test, on this frame's pose
+                self.goal_k = decision.k
+                print(f"[P3] goal reached at decision {decision.k}: rudder and propulsion zero from now on")
+            message = EXIT_ZERO
+        sent = send(message)
         t_sent = time.perf_counter()
         if not self.header_written:
             header = pb.run_header(run_id=self.run_id, policy=self.policy, env=self.bridge.env,
@@ -502,14 +541,16 @@ class FrameHandler:
         record["operator_stop"] = {"state": self.latch.state,
                                    "reason": self.latch.events[-1].reason if self.latch.active else ""}
         record["sent"] = bool(sent)
+        record["sent_message"] = message
+        record["goal_stop"] = self.goal_k is not None
         record["clock"] = {"t_wall_released": t_release, "t_wall_sent": t_sent}
         record["seconds"].update(release_to_sent=t_sent - t_release,
                                  lidar_line_to_sent=(t_sent - t_release) + float(pose_wait_s),
                                  shadow_handoff=t_shadow - t_sent)
         self.decisions.write(json.dumps(pb.jsonable(record), allow_nan=False) + "\n")
         self.raw.write(f"#P3,k={decision.k},ts={frame.ts_str},a0={decision.action[0]:+.6f},"
-                       f"a1={decision.action[1]:+.6f},cmd='{c.message()}',sent={int(bool(sent))},"
-                       f"source={c.source},estop={self.latch.state}\n")
+                       f"a1={decision.action[1]:+.6f},cmd='{message}',sent={int(bool(sent))},"
+                       f"source={'goal' if self.goal_k is not None else c.source},estop={self.latch.state}\n")
         x, y, _ = self.bridge.env.estimated_pose()
         self.trail.append((x, y))
         self.frames += 1
@@ -718,6 +759,12 @@ def build_parser() -> argparse.ArgumentParser:
                    help="start: the first pose is placed at the path start (the July rule); "
                         "map: telemetry is in the map frame up to --map-rotation and --map-offset")
     g.add_argument("--map-rotation", type=float, default=0.0, help="deg, clockwise, telemetry -> map")
+    g.add_argument("--stop-at-goal", action="store_true",
+                   help="once the simulator's goal test passes (within 0.5 m of the goal, or at its end of the path), "
+                        "send $CMD,0.00,0.00 for every later decision (rudder centred, propulsion off)")
+    g.add_argument("--anchor-heading", action="store_true",
+                   help="with --origin start: rotate the frame so that the first heading received is the path's "
+                        "heading (the vessel placed at the start, pointing along the path); replaces --map-rotation")
     g.add_argument("--map-offset", default="0,0", help="dx,dy, m, applied after the rotation (--origin map)")
     ap.add_argument("--lidar-raw-beams", type=int, default=LIDAR_RAW_BEAMS,
                     help="values in a vessel LiDAR line; a bracketed line of another length or with values "
@@ -803,7 +850,9 @@ def setup(args, *, shadow_kind: Optional[str] = None):
                            safety_mode=args.safety, compact=compact, config=config, shadow=shadow,
                            pose_point=args.pose_point, min_interval_s=args.min_decision_interval,
                            ego_window_s=args.ego_window_s, lidar_raw_beams=args.lidar_raw_beams,
-                           pose_map=args.pose_map)
+                           pose_map=args.pose_map,
+                           start_heading=path_heading(built) if args.anchor_heading else None,
+                           stop_at_goal=args.stop_at_goal)
     return handler, run_dir, geometry
 
 
@@ -811,7 +860,8 @@ def finish(handler: FrameHandler, run_dir: str, *, args, geometry: str, stats: D
     shadow = handler.shadow.close() if handler.shadow is not None else None
     layer = handler.bridge.layer
     summary = {"run_id": handler.run_id, "geometry": geometry, "safety": args.safety,
-               "pose_map": args.pose_map, **stats,
+               "pose_map": args.pose_map, "anchor_rotation_deg": handler.anchor_rotation,
+               "goal_stop_at_decision": handler.goal_k, **stats,
                "decisions": handler.frames, "frames_skipped": handler.skipped, "errors": handler.errors,
                "line_kinds": dict(handler.line_kinds), "lines_not_decoded": handler.not_decoded,
                "decode_errors": handler.decode_errors,
@@ -858,6 +908,8 @@ def main() -> int:
     args = ap.parse_args()
     if args.record_video and args.headless:
         ap.error("--record-video records the window, which --headless turns off")
+    if args.anchor_heading and args.origin == "map":
+        ap.error("--anchor-heading anchors at the path start: it needs --origin start")
     if args.record_video is None:                # the default: record whenever there is a window
         args.record_video = not args.headless
     if args.record_video and args.video_fps <= 0:

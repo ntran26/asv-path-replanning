@@ -1012,7 +1012,7 @@ vessel's own text format. Several tools can listen at once.
 
 | ROS topic | Message type | Line written | Rate |
 | --- | --- | --- | --- |
-| `/map_odom` | `nav_msgs/Odometry` | pose | every message (about 86 Hz) |
+| `/map_odom` (`--pose-source map`, default) or `/odometry/filtered` (`--pose-source odom`) | `nav_msgs/Odometry` | pose | every message (86 Hz on 2026-11-26, 50 Hz on 2026-12-03) |
 | `/scan` | `sensor_msgs/LaserScan` | LiDAR | `--lidar-hz` (default 2; 0: every scan, 10 Hz) |
 | `/imu/data_raw` | `sensor_msgs/Imu` | GYRO, ACCEL, QUAT | `--imu-hz` (default 10; 0: every message; −1: none) |
 
@@ -1022,16 +1022,22 @@ Three modes:
 - **`--bag`:** a recorded bag written as a raw log, without a network;
 - **`--selftest`:** formats and the UDP link checked without ROS.
 
+**Pose source.** `--pose-source map` takes `/map_odom`: base_link in the SLAM map of the pool, tied
+to its walls, with SLAM's corrections (jumps of up to 2.5 m on 2026-11-26). `--pose-source odom`
+takes `/odometry/filtered`: base_link in the odom frame of the vessel's EKF, smooth but drifting
+from the map, with its zero (heading included) wherever the odometry was last reset. The vessel
+publishes no `/odom` topic. `--pose-topic` takes any other `nav_msgs/Odometry` topic. The two are
+compared at the pool (`POOL_SESSION_S1.md`).
+
 It needs ROS 2 Jazzy loaded (`source /opt/ros/jazzy/setup.bash`) and Python 3.12 (`python`). The relay is
 checked against the vessel's own log of 2026-11-26: every pose line and 99.9 % of the LiDAR lines
 are reproduced character for character.
 
 ### 6.2 Imports and constants
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 52-64</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 63-77</sub>
 
 ```python
-
 import argparse
 import datetime
 import math
@@ -1044,20 +1050,26 @@ import numpy as np
 
 SESSION = "lab_2026-12-03"
 LISTEN_PORT = 5051
+POSE_SOURCES = {"map": "/map_odom", "odom": "/odometry/filtered"}
+LIDAR_MIN_M = 1.0              # the vessel writes 0 for returns of this or less (RAW_LOG, 2026-11-26)
+IMU_COUNTER_MOD = 1_000_000_000
 ```
 
 - The standard library covers the network (`socket`), times and dates, and the command line.
   `numpy` converts the LiDAR array.
 - The ROS modules (`rclpy`, message types, `rosbag2_py`) are imported **inside** the functions
   that need them, so `--selftest` and `--help` work without ROS.
+- `SESSION` names the current session's folder.
 - `LISTEN_PORT = 5051` keeps the relay off the tools' 5000 and the vessel's 5050.
+- `POSE_SOURCES` maps `--pose-source` to its topic: `map` to `/map_odom`, `odom` to
+  `/odometry/filtered`.
 - `LIDAR_MIN_M = 1.0`: the vessel writes 0 for returns of 1.0 m or less, and the relay copies that
   rule.
 - `IMU_COUNTER_MOD` keeps the millisecond counter at nine digits, as the vessel prints it.
 
 ### 6.3 Line formatting functions
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 70-72</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 81-83</sub>
 
 ```python
 def stamp_text(t: float) -> str:
@@ -1068,7 +1080,7 @@ def stamp_text(t: float) -> str:
 Formats a Unix time (seconds since 1970) as `[HH:MM:SS.ffffff]` in the laptop's local time zone,
 which is how the vessel stamps its own log.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 75-76</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 86-87</sub>
 
 ```python
 def yaw_deg(qx: float, qy: float, qz: float, qw: float) -> float:
@@ -1082,7 +1094,7 @@ $$\text{yaw} = \operatorname{atan2}\bigl(2(wz + xy),\; 1 - 2(y^2 + z^2)\bigr)$$
 
 The result is in degrees, counter-clockwise from the map +x axis.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 79-84</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 90-95</sub>
 
 ```python
 def pose_line(t: float, x: float, y: float, yaw: float, layout: str = "vessel", decimals: int = 1) -> str:
@@ -1103,7 +1115,7 @@ def pose_line(t: float, x: float, y: float, yaw: float, layout: str = "vessel", 
   place, as in `-000.0`. `--pose-decimals 3` gives millimetres, which removes the vessel's 0.1 m
   rounding (`ego_estimate_check.py` measured the effect).
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 87-91</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 98-102</sub>
 
 ```python
 def lidar_values(ranges) -> np.ndarray:
@@ -1123,7 +1135,7 @@ Copies the vessel's conversion exactly:
 `np.where(condition, a, b)` picks `a` where the condition holds and `b` elsewhere, element by
 element.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 94-95</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 105-106</sub>
 
 ```python
 def lidar_line(t: float, ranges) -> str:
@@ -1132,7 +1144,7 @@ def lidar_line(t: float, ranges) -> str:
 
 Joins the integers, each printed three characters wide (`%3d`), inside brackets after the stamp.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 98-105</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 109-116</sub>
 
 ```python
 def imu_lines(t: float, stamp_s: float, gyro_rad_s, accel_m_s2, quat_xyzw):
@@ -1152,7 +1164,7 @@ characters wide, six decimals.
 
 ### 6.4 The rate gate: `RateGate`
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 108-131</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 119-142</sub>
 
 ```python
 class RateGate:
@@ -1203,7 +1215,7 @@ message. The times are the messages' own stamps, so the gate behaves the same li
 
 ### 6.5 The UDP side: `UdpLink`
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 138-152</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 149-163</sub>
 
 ```python
 def __init__(self, listen_ip: str, listen_port: int, vessel=None, hey_hz: float = 2.0, log_path=None,
@@ -1232,7 +1244,7 @@ def __init__(self, listen_ip: str, listen_port: int, vessel=None, hey_hz: float 
   once.
 - `counts` holds the totals shown in the reports.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 154-182</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 165-193</sub>
 
 ```python
 def poll(self) -> None:
@@ -1276,7 +1288,7 @@ Called every 10 ms by a ROS timer:
    every sender gets an immediate `hey`.
 4. Every `1/hey_hz` seconds each client gets another `hey`, as the vessel sends them.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 184-189</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 195-200</sub>
 
 ```python
 def _send(self, line: str, addr) -> None:
@@ -1290,7 +1302,7 @@ def _send(self, line: str, addr) -> None:
 Sends one line with its newline. A send error (a client gone) is counted, never raised, so one
 lost client cannot stop the relay.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 191-196</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 202-207</sub>
 
 ```python
 def emit(self, kind: str, line: str) -> None:
@@ -1304,7 +1316,7 @@ def emit(self, kind: str, line: str) -> None:
 Counts the line by kind, writes it to the log file, and sends it to every client. `list(...)`
 takes a copy, so the list may change while it is being walked.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 198-203</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 209-214</sub>
 
 ```python
 def close(self) -> None:
@@ -1319,7 +1331,7 @@ Closes the log and both sockets.
 
 ### 6.6 Turning messages into lines: `Formatter`
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 207-236</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 218-247</sub>
 
 ```python
 class Formatter:
@@ -1370,7 +1382,31 @@ Each method returns a list of `(kind, line)` pairs, so the caller treats every t
 
 ### 6.7 Live mode: `run_live`
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 240-264</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 251-264</sub>
+
+```python
+def header_line(args, *, mode: str) -> str:
+    """The `#RELAY,{...}` line at the head of --log: which pose topic and options the lines carry."""
+    import json
+    info = {"program": "ros2_relay.py", "mode": mode, "started": datetime.datetime.now().isoformat(timespec="seconds"),
+            "pose_source": args.pose_source if args.pose_topic == POSE_SOURCES.get(args.pose_source) else "topic",
+            "pose_topic": args.pose_topic, "pose_decimals": args.pose_decimals, "pose_layout": args.pose_layout,
+            "scan_topic": args.scan_topic, "lidar_hz": args.lidar_hz, "imu_topic": args.imu_topic, "imu_hz": args.imu_hz,
+            "stamp": args.stamp}
+    if mode == "live":
+        info.update(listen="%s:%d" % (args.listen_ip, args.listen_port), vessel=args.vessel,
+                    ros_domain_id=os.environ.get("ROS_DOMAIN_ID", "0 (not set)"))
+    else:
+        info.update(bag=os.path.abspath(os.path.expanduser(args.bag)))
+    return "#RELAY," + json.dumps(info, separators=(",", ":"))
+```
+
+The first line of `--log`: `#RELAY,` and a JSON object with the pose source and topic, the
+decimals, the layout, the scan and IMU topics and rates, the stamp, and the listening address,
+command target and `ROS_DOMAIN_ID` (live) or the bag (bag mode). A relay log therefore says which
+source it carries. The line starts with `#`, so every tool that reads logs skips it as a comment.
+
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 267-293</sub>
 
 ```python
 def run_live(args) -> None:
@@ -1385,6 +1421,8 @@ def run_live(args) -> None:
         sys.exit("[RELAY] ROS 2 is not loaded (%s): run `source /opt/ros/jazzy/setup.bash` first" % exc)
     vessel = parse_addr(args.vessel) if args.vessel else None
     link = UdpLink(args.listen_ip, args.listen_port, vessel, args.hey_hz, args.log)
+    if link.log is not None:
+        link.log.write(header_line(args, mode="live") + "\n")
     fmt = Formatter(args)
     rclpy.init()
     node = Node("asv_shore_relay")
@@ -1402,15 +1440,15 @@ def run_live(args) -> None:
 
 1. The ROS modules are imported here. Without ROS loaded, the program stops with the command that
    loads it.
-2. The UDP link and the formatter are created, and ROS is initialised with one node named
-   `asv_shore_relay`.
+2. The UDP link is created and the header line written to the log; then the formatter, and ROS
+   is initialised with one node named `asv_shore_relay`.
 3. **Quality of service (QoS).** By default the relay uses ROS's sensor-data profile (best effort,
    recent messages only), which accepts both best-effort and reliable publishers. `--reliable`
    asks for reliable delivery.
 4. `cb(kind_fn)` builds a callback for one topic: each message is formatted with the arrival time
    `time.time()`, and every resulting line is emitted.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 266-299</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 295-331</sub>
 
 ```python
 node.create_subscription(Odometry, args.pose_topic, cb(fmt.pose), qos)
@@ -1432,6 +1470,9 @@ def report():
     last["t"], last["c"] = now, c
 
 node.create_timer(args.report_s, report)
+print("[RELAY] pose source %s: %s, %d decimal(s)%s" % (
+    args.pose_source if args.pose_topic == POSE_SOURCES.get(args.pose_source) else "topic", args.pose_topic,
+    args.pose_decimals, "; heading 0 = the odometry's last reset" if args.pose_topic == POSE_SOURCES["odom"] else ""))
 print("[RELAY] listening for START on %s:%d; topics %s, %s, %s; LiDAR %s, IMU %s; pose layout %s; "
       "ROS_DOMAIN_ID %s; commands %s" % (args.listen_ip, link.port, args.pose_topic, args.scan_topic,
                                          args.imu_topic, rate_text(args.lidar_hz), rate_text(args.imu_hz),
@@ -1454,13 +1495,15 @@ finally:
 7. Every `--report-s` seconds, `report` prints the rate of each kind since the previous report,
    the number of listening tools and the command counts. If no pose arrived, it names the
    `ROS_DOMAIN_ID` to check: a wrong domain is the most common reason for silence.
+   The start-up lines name the pose source and topic first (with odom: heading 0 is the
+   odometry's last reset), then the address, topics, rates, layout, domain and command target.
 8. `rclpy.spin(node)` runs the callbacks until Ctrl+C. Both ways ROS can end (a keyboard
    interrupt or an external shutdown) are caught, so the program ends without an error trace.
    The `finally` block prints the totals and closes everything.
 
 ### 6.8 Bag mode: `run_bag`
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 303-334</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 335-369</sub>
 
 ```python
 def run_bag(args) -> None:
@@ -1474,6 +1517,8 @@ def run_bag(args) -> None:
         sys.exit("[RELAY] --bag needs --log")
     meta = os.path.join(os.path.expanduser(args.bag), "metadata.yaml")
     storage = "mcap" if os.path.exists(meta) and "mcap" in open(meta).read() else "sqlite3"
+    if args.bag.endswith(".mcap"):             # a bare .mcap file (no folder or metadata.yaml)
+        storage = "mcap"
     reader = rosbag2_py.SequentialReader()
     reader.open(rosbag2_py.StorageOptions(uri=os.path.expanduser(args.bag), storage_id=storage),
                 rosbag2_py.ConverterOptions("cdr", "cdr"))
@@ -1489,6 +1534,7 @@ def run_bag(args) -> None:
     reader.set_filter(rosbag2_py.StorageFilter(topics=list(handlers)))
     counts = {"pose": 0, "LiDAR": 0, "IMU": 0}
     with open(args.log, "w") as out:
+        out.write(header_line(args, mode="bag") + "\n")
         while reader.has_next():
             topic, data, t_ns = reader.read_next()
             for kind, line in handlers[topic](deserialize_message(data, classes[topic]), t_ns * 1e-9):
@@ -1499,18 +1545,20 @@ def run_bag(args) -> None:
 
 Writes a recorded bag as a raw log, without a ROS network:
 
-1. The storage format is read from the bag's `metadata.yaml` (`mcap` or `sqlite3`).
+1. The storage format is read from the bag's `metadata.yaml` (`mcap` or `sqlite3`); a bare
+   `.mcap` file (a bag copied without its folder) is read as `mcap`.
 2. A `SequentialReader` opens the bag, and the type of each topic is listed.
 3. A handler is chosen per topic (the same `Formatter` methods as live). A missing topic stops the
    program with its name.
 4. `get_message` turns a type name such as `nav_msgs/msg/Odometry` into the Python class, and
    `deserialize_message` turns the stored bytes into a message.
-5. Messages are read in recorded order. The bag's receive time (nanoseconds) is the arrival
-   time, so the written stamps match what a live relay would have written during the recording.
+5. The header line (`header_line`, mode `bag`) is written first. Messages are then read in
+   recorded order. The bag's receive time (nanoseconds) is the arrival time, so the written
+   stamps match what a live relay would have written during the recording.
 
 ### 6.9 Self-test
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 338-362</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 373-397</sub>
 
 ```python
 def selftest() -> int:
@@ -1549,7 +1597,7 @@ The self-test needs no ROS. It compares the output with lines taken from the ves
 - the rate gate on scans 0.0977 s apart: 12 passes in 60 scans, intervals between 0.425 s and
   0.6 s.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 363-379</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 398-414</sub>
 
 ```python
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -1575,7 +1623,7 @@ It then feeds the relay's own lines to `log_parser` in raw-log mode and checks t
 exactly one frame, the gyro value read, and the pose decoded as x = −2, y = 1, heading 330°.
 That is what the `nov2026` reading of (A, B, C) = (1, 2, 30) must give.
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 380-424</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 415-459</sub>
 
 ```python
 # UDP: two tools, handshake, streaming, command forwarding
@@ -1636,7 +1684,7 @@ reasons.
 
 ### 6.10 Command line
 
-<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 439-470</sub>
+<sub>`field_deployment/DYNAMIC/ros2_relay.py`, lines 474-509</sub>
 
 ```python
 def main() -> None:
@@ -1653,7 +1701,10 @@ def main() -> None:
     ap.add_argument("--stamp", choices=("receive", "header"), default="receive")
     ap.add_argument("--hey-hz", type=float, default=2.0, help="'hey' lines per second to each tool (0: only in reply)")
     ap.add_argument("--reliable", action="store_true", help="reliable QoS (default: best effort, as sensor data)")
-    ap.add_argument("--pose-topic", default="/map_odom")
+    ap.add_argument("--pose-source", choices=tuple(POSE_SOURCES), default="map",
+                    help="map: /map_odom (SLAM map, tied to the pool, with jumps); odom: /odometry/filtered "
+                         "(smooth, drifts; zero at the odometry's last reset)")
+    ap.add_argument("--pose-topic", default=None, help="any other nav_msgs/Odometry topic; overrides --pose-source")
     ap.add_argument("--scan-topic", default="/scan")
     ap.add_argument("--imu-topic", default="/imu/data_raw")
     ap.add_argument("--report-s", type=float, default=10.0, help="seconds between rate reports")
@@ -1667,6 +1718,7 @@ def main() -> None:
                  % (args.listen_port, LISTEN_PORT))
     if args.pose_decimals < 1:
         ap.error("--pose-decimals must be at least 1")
+    args.pose_topic = args.pose_topic or POSE_SOURCES[args.pose_source]
     if args.bag:
         run_bag(args)
     else:
@@ -1674,7 +1726,7 @@ def main() -> None:
 ```
 
 `allow_abbrev=False` refuses shortened option names, so a typo cannot select a different option.
-The relay refuses ports 5000 and 5050, which belong to a field tool and to the vessel. It then
+`--pose-topic`, when given, overrides `--pose-source`. The relay refuses ports 5000 and 5050, which belong to a field tool and to the vessel. It then
 runs the self-test, bag mode or live mode.
 
 ---

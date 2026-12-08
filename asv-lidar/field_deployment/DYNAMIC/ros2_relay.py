@@ -7,8 +7,8 @@ and, towards the field tools, behaves as the vessel's own UDP link does: a tool 
 relay's port (127.0.0.1:5051 by default), the relay answers "hey" and streams lines to it, one line
 per datagram.  Several tools can listen at once (a logger and the bridge), each on its own port.
 
-    [HH:MM:SS.ffffff]A,B,C                   /map_odom: x, y (m) and yaw (deg, counter-clockwise),
-                                              base_link in the map frame, 0.1 steps
+    [HH:MM:SS.ffffff]A,B,C                   the pose topic (--pose-source): x, y (m) and yaw (deg,
+                                              counter-clockwise) of base_link, 0.1 steps (--pose-decimals)
     [HH:MM:SS.ffffff][ r0, r1, ..., r719]     /scan: range x 10, truncated (0.1 m steps); no return
                                               and returns of 1.0 m or less are 0
     [HH:MM:SS.ffffff]<ms>,GYRO,x,y,z          /imu/data_raw: angular rate, deg/s
@@ -22,7 +22,16 @@ source of the vessel's GYRO/ACCEL/QUAT lines: those come from an on-board IMU wi
 the recording (nor do the SRVO lines, which the relay cannot give).  The two agree on yaw rate
 (correlation 0.97), not on acceleration or the quaternion's heading.  log_parser reads every line.
 
-Rates.  Poses: every /map_odom message (about 86 Hz).  LiDAR: --lidar-hz 2 (default), one scan per
+Pose source (--pose-source).  map (default): /map_odom, base_link in the SLAM map of the pool,
+tied to its walls, with the SLAM corrections (jumps of up to 2.5 m on 2026-11-26).  odom:
+/odometry/filtered, base_link in the odom frame (the vessel's EKF on the LiDAR odometry): smooth, no
+jumps, but it drifts from the map (on 2026-11-26 about 0.9 m and 3 deg after 60 s of driving,
+median) and its zero, heading included, is wherever the odometry was last reset.  The vessel
+publishes no /odom topic (2026-11-26 and 2026-12-03 recordings); --pose-topic takes any other
+nav_msgs/Odometry topic (for example /laser_odom, 10 Hz).  The choice, with the other options, is
+written as a `#RELAY,{...}` line at the head of --log, so a log says which source it carries.
+
+Rates.  Poses: every message of the pose topic (86 Hz on 2026-11-26, 50 Hz on 2026-12-03).  LiDAR: --lidar-hz 2 (default), one scan per
 0.5 s, the bridge's decision interval (the bridge decides on every LiDAR line); 0 gives every scan
 (10 Hz) for logging.  IMU: --imu-hz 10 (default, as the vessel's log); 0 gives every message (100 Hz).
 Line stamps are this laptop's clock when the message arrives (--stamp receive, as the vessel's log
@@ -39,6 +48,7 @@ given; otherwise it is counted and dropped.  The relay itself never sends a comm
     source /opt/ros/jazzy/setup.bash
     export ROS_DOMAIN_ID=<the vessel's>
     python ros2_relay.py --log 2026-12-03/relay-01.log
+    python ros2_relay.py --pose-source odom --pose-decimals 3 --log 2026-12-10/relay-odom-01.log
     python ros2_relay.py --vessel 192.168.8.197:5050 --log 2026-12-01/relay-02.log
     python udp_raw_logger.py --server-ip 127.0.0.1 --server-port 5051 --out 2026-12-01/S1a-01.log
 
@@ -62,6 +72,7 @@ import numpy as np
 
 SESSION = "lab_2026-12-03"
 LISTEN_PORT = 5051
+POSE_SOURCES = {"map": "/map_odom", "odom": "/odometry/filtered"}
 LIDAR_MIN_M = 1.0              # the vessel writes 0 for returns of this or less (RAW_LOG, 2026-11-26)
 IMU_COUNTER_MOD = 1_000_000_000
 
@@ -237,6 +248,22 @@ class Formatter:
 
 
 # ----------------------------------------------------------------------------- live: ROS 2 subscriptions
+def header_line(args, *, mode: str) -> str:
+    """The `#RELAY,{...}` line at the head of --log: which pose topic and options the lines carry."""
+    import json
+    info = {"program": "ros2_relay.py", "mode": mode, "started": datetime.datetime.now().isoformat(timespec="seconds"),
+            "pose_source": args.pose_source if args.pose_topic == POSE_SOURCES.get(args.pose_source) else "topic",
+            "pose_topic": args.pose_topic, "pose_decimals": args.pose_decimals, "pose_layout": args.pose_layout,
+            "scan_topic": args.scan_topic, "lidar_hz": args.lidar_hz, "imu_topic": args.imu_topic, "imu_hz": args.imu_hz,
+            "stamp": args.stamp}
+    if mode == "live":
+        info.update(listen="%s:%d" % (args.listen_ip, args.listen_port), vessel=args.vessel,
+                    ros_domain_id=os.environ.get("ROS_DOMAIN_ID", "0 (not set)"))
+    else:
+        info.update(bag=os.path.abspath(os.path.expanduser(args.bag)))
+    return "#RELAY," + json.dumps(info, separators=(",", ":"))
+
+
 def run_live(args) -> None:
     try:
         import rclpy
@@ -249,6 +276,8 @@ def run_live(args) -> None:
         sys.exit("[RELAY] ROS 2 is not loaded (%s): run `source /opt/ros/jazzy/setup.bash` first" % exc)
     vessel = parse_addr(args.vessel) if args.vessel else None
     link = UdpLink(args.listen_ip, args.listen_port, vessel, args.hey_hz, args.log)
+    if link.log is not None:
+        link.log.write(header_line(args, mode="live") + "\n")
     fmt = Formatter(args)
     rclpy.init()
     node = Node("asv_shore_relay")
@@ -282,6 +311,9 @@ def run_live(args) -> None:
         last["t"], last["c"] = now, c
 
     node.create_timer(args.report_s, report)
+    print("[RELAY] pose source %s: %s, %d decimal(s)%s" % (
+        args.pose_source if args.pose_topic == POSE_SOURCES.get(args.pose_source) else "topic", args.pose_topic,
+        args.pose_decimals, "; heading 0 = the odometry's last reset" if args.pose_topic == POSE_SOURCES["odom"] else ""))
     print("[RELAY] listening for START on %s:%d; topics %s, %s, %s; LiDAR %s, IMU %s; pose layout %s; "
           "ROS_DOMAIN_ID %s; commands %s" % (args.listen_ip, link.port, args.pose_topic, args.scan_topic,
                                              args.imu_topic, rate_text(args.lidar_hz), rate_text(args.imu_hz),
@@ -311,6 +343,8 @@ def run_bag(args) -> None:
         sys.exit("[RELAY] --bag needs --log")
     meta = os.path.join(os.path.expanduser(args.bag), "metadata.yaml")
     storage = "mcap" if os.path.exists(meta) and "mcap" in open(meta).read() else "sqlite3"
+    if args.bag.endswith(".mcap"):             # a bare .mcap file (no folder or metadata.yaml)
+        storage = "mcap"
     reader = rosbag2_py.SequentialReader()
     reader.open(rosbag2_py.StorageOptions(uri=os.path.expanduser(args.bag), storage_id=storage),
                 rosbag2_py.ConverterOptions("cdr", "cdr"))
@@ -326,6 +360,7 @@ def run_bag(args) -> None:
     reader.set_filter(rosbag2_py.StorageFilter(topics=list(handlers)))
     counts = {"pose": 0, "LiDAR": 0, "IMU": 0}
     with open(args.log, "w") as out:
+        out.write(header_line(args, mode="bag") + "\n")
         while reader.has_next():
             topic, data, t_ns = reader.read_next()
             for kind, line in handlers[topic](deserialize_message(data, classes[topic]), t_ns * 1e-9):
@@ -450,7 +485,10 @@ def main() -> None:
     ap.add_argument("--stamp", choices=("receive", "header"), default="receive")
     ap.add_argument("--hey-hz", type=float, default=2.0, help="'hey' lines per second to each tool (0: only in reply)")
     ap.add_argument("--reliable", action="store_true", help="reliable QoS (default: best effort, as sensor data)")
-    ap.add_argument("--pose-topic", default="/map_odom")
+    ap.add_argument("--pose-source", choices=tuple(POSE_SOURCES), default="map",
+                    help="map: /map_odom (SLAM map, tied to the pool, with jumps); odom: /odometry/filtered "
+                         "(smooth, drifts; zero at the odometry's last reset)")
+    ap.add_argument("--pose-topic", default=None, help="any other nav_msgs/Odometry topic; overrides --pose-source")
     ap.add_argument("--scan-topic", default="/scan")
     ap.add_argument("--imu-topic", default="/imu/data_raw")
     ap.add_argument("--report-s", type=float, default=10.0, help="seconds between rate reports")
@@ -464,6 +502,7 @@ def main() -> None:
                  % (args.listen_port, LISTEN_PORT))
     if args.pose_decimals < 1:
         ap.error("--pose-decimals must be at least 1")
+    args.pose_topic = args.pose_topic or POSE_SOURCES[args.pose_source]
     if args.bag:
         run_bag(args)
     else:

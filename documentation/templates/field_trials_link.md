@@ -414,7 +414,7 @@ vessel's own text format. Several tools can listen at once.
 
 | ROS topic | Message type | Line written | Rate |
 | --- | --- | --- | --- |
-| `/map_odom` | `nav_msgs/Odometry` | pose | every message (about 86 Hz) |
+| `/map_odom` (`--pose-source map`, default) or `/odometry/filtered` (`--pose-source odom`) | `nav_msgs/Odometry` | pose | every message (86 Hz on 2026-11-26, 50 Hz on 2026-12-03) |
 | `/scan` | `sensor_msgs/LaserScan` | LiDAR | `--lidar-hz` (default 2; 0: every scan, 10 Hz) |
 | `/imu/data_raw` | `sensor_msgs/Imu` | GYRO, ACCEL, QUAT | `--imu-hz` (default 10; 0: every message; −1: none) |
 
@@ -424,19 +424,29 @@ Three modes:
 - **`--bag`:** a recorded bag written as a raw log, without a network;
 - **`--selftest`:** formats and the UDP link checked without ROS.
 
+**Pose source.** `--pose-source map` takes `/map_odom`: base_link in the SLAM map of the pool, tied
+to its walls, with SLAM's corrections (jumps of up to 2.5 m on 2026-11-26). `--pose-source odom`
+takes `/odometry/filtered`: base_link in the odom frame of the vessel's EKF, smooth but drifting
+from the map, with its zero (heading included) wherever the odometry was last reset. The vessel
+publishes no `/odom` topic. `--pose-topic` takes any other `nav_msgs/Odometry` topic. The two are
+compared at the pool (`POOL_SESSION_S1.md`).
+
 It needs ROS 2 Jazzy loaded (`source /opt/ros/jazzy/setup.bash`) and Python 3.12 (`python`). The relay is
 checked against the vessel's own log of 2026-11-26: every pose line and 99.9 % of the LiDAR lines
 are reproduced character for character.
 
 ### 6.2 Imports and constants
 
-@code field_deployment/DYNAMIC/ros2_relay.py:52-64
+@code field_deployment/DYNAMIC/ros2_relay.py:63-77
 
 - The standard library covers the network (`socket`), times and dates, and the command line.
   `numpy` converts the LiDAR array.
 - The ROS modules (`rclpy`, message types, `rosbag2_py`) are imported **inside** the functions
   that need them, so `--selftest` and `--help` work without ROS.
+- `SESSION` names the current session's folder.
 - `LISTEN_PORT = 5051` keeps the relay off the tools' 5000 and the vessel's 5050.
+- `POSE_SOURCES` maps `--pose-source` to its topic: `map` to `/map_odom`, `odom` to
+  `/odometry/filtered`.
 - `LIDAR_MIN_M = 1.0`: the vessel writes 0 for returns of 1.0 m or less, and the relay copies that
   rule.
 - `IMU_COUNTER_MOD` keeps the millisecond counter at nine digits, as the vessel prints it.
@@ -575,25 +585,34 @@ Each method returns a list of `(kind, line)` pairs, so the caller treats every t
 
 ### 6.7 Live mode: `run_live`
 
-@code field_deployment/DYNAMIC/ros2_relay.py::run_live:1-26
+@code field_deployment/DYNAMIC/ros2_relay.py::header_line
+
+The first line of `--log`: `#RELAY,` and a JSON object with the pose source and topic, the
+decimals, the layout, the scan and IMU topics and rates, the stamp, and the listening address,
+command target and `ROS_DOMAIN_ID` (live) or the bag (bag mode). A relay log therefore says which
+source it carries. The line starts with `#`, so every tool that reads logs skips it as a comment.
+
+@code field_deployment/DYNAMIC/ros2_relay.py::run_live:1-28
 
 1. The ROS modules are imported here. Without ROS loaded, the program stops with the command that
    loads it.
-2. The UDP link and the formatter are created, and ROS is initialised with one node named
-   `asv_shore_relay`.
+2. The UDP link is created and the header line written to the log; then the formatter, and ROS
+   is initialised with one node named `asv_shore_relay`.
 3. **Quality of service (QoS).** By default the relay uses ROS's sensor-data profile (best effort,
    recent messages only), which accepts both best-effort and reliable publishers. `--reliable`
    asks for reliable delivery.
 4. `cb(kind_fn)` builds a callback for one topic: each message is formatted with the arrival time
    `time.time()`, and every resulting line is emitted.
 
-@code field_deployment/DYNAMIC/ros2_relay.py::run_live:27-60
+@code field_deployment/DYNAMIC/ros2_relay.py::run_live:29-65
 
 5. One subscription per topic; the IMU is skipped with `--imu-hz -1`.
 6. A 10 ms timer runs `link.poll`, so handshakes and commands are handled between messages.
 7. Every `--report-s` seconds, `report` prints the rate of each kind since the previous report,
    the number of listening tools and the command counts. If no pose arrived, it names the
    `ROS_DOMAIN_ID` to check: a wrong domain is the most common reason for silence.
+   The start-up lines name the pose source and topic first (with odom: heading 0 is the
+   odometry's last reset), then the address, topics, rates, layout, domain and command target.
 8. `rclpy.spin(node)` runs the callbacks until Ctrl+C. Both ways ROS can end (a keyboard
    interrupt or an external shutdown) are caught, so the program ends without an error trace.
    The `finally` block prints the totals and closes everything.
@@ -604,14 +623,16 @@ Each method returns a list of `(kind, line)` pairs, so the caller treats every t
 
 Writes a recorded bag as a raw log, without a ROS network:
 
-1. The storage format is read from the bag's `metadata.yaml` (`mcap` or `sqlite3`).
+1. The storage format is read from the bag's `metadata.yaml` (`mcap` or `sqlite3`); a bare
+   `.mcap` file (a bag copied without its folder) is read as `mcap`.
 2. A `SequentialReader` opens the bag, and the type of each topic is listed.
 3. A handler is chosen per topic (the same `Formatter` methods as live). A missing topic stops the
    program with its name.
 4. `get_message` turns a type name such as `nav_msgs/msg/Odometry` into the Python class, and
    `deserialize_message` turns the stored bytes into a message.
-5. Messages are read in recorded order. The bag's receive time (nanoseconds) is the arrival
-   time, so the written stamps match what a live relay would have written during the recording.
+5. The header line (`header_line`, mode `bag`) is written first. Messages are then read in
+   recorded order. The bag's receive time (nanoseconds) is the arrival time, so the written
+   stamps match what a live relay would have written during the recording.
 
 ### 6.9 Self-test
 
@@ -648,7 +669,7 @@ reasons.
 @code field_deployment/DYNAMIC/ros2_relay.py::main
 
 `allow_abbrev=False` refuses shortened option names, so a typo cannot select a different option.
-The relay refuses ports 5000 and 5050, which belong to a field tool and to the vessel. It then
+`--pose-topic`, when given, overrides `--pose-source`. The relay refuses ports 5000 and 5050, which belong to a field tool and to the vessel. It then
 runs the self-test, bag mode or live mode.
 
 ---

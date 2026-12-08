@@ -1,5 +1,8 @@
 # Field scripts: how to use them (calibration and field trials)
 
+A one-page reference per script (command, key options, outputs) is `SCRIPTS_HOW_TO_USE.md`; the
+plans are `POOL_SESSION_S1.md` (next pool session) and `FIELD_TRIALS_SESSIONS.md` (trials).
+
 Written 2026-11-25 on the Ubuntu lab laptop (host SIMDELL; Python 3.10.11 then, Python 3.12.3
 since 2026-11-28; repository at b87cc9bed), the shore computer for every basin session. Every command below that needs no vessel
 was run on that laptop before it was written down; the quoted output is from those runs (paths
@@ -170,7 +173,7 @@ logger, the manoeuvre sender and the bridge run unchanged apart from
 
 | | The vessel's UDP stream | The relay |
 | --- | --- | --- |
-| Pose lines | 2/s | every `/map_odom` message, about 86/s |
+| Pose lines | 2/s | every message of the pose topic (`/map_odom` or `/odometry/filtered`), 50-86/s |
 | LiDAR lines | 2/s, 15-30 % lost on Wi-Fi | 2/s by default (`--lidar-hz 0`: every scan, 10/s) |
 | IMU lines | none | `/imu/data_raw` at 10/s (`--imu-hz 0`: 100/s) |
 | Servo lines (`SRVO`) | none | none (no ROS topic carries them) |
@@ -186,6 +189,15 @@ logger, the manoeuvre sender and the bridge run unchanged apart from
 - **LiDAR at 2/s by default.** The bridge decides on every LiDAR line and skips one less than
   0.4 s after the last decision's, so the relay passes one scan per 0.5 s on average, never two
   closer than 0.425 s: from scans 0.098 s apart, intervals of 0.49 or 0.59 s.
+- **Pose source (added 2026-12-03).** `--pose-source map` (default) relays `/map_odom`, the pose in
+  the SLAM map of the pool: tied to the walls, with jumps (13.6 per minute over 10 cm, up to 2.5 m,
+  on 2026-11-26). `--pose-source odom` relays `/odometry/filtered`, the EKF's pose in the odom
+  frame: smooth (0.4 jumps per minute) and a turn rate within 0.9 deg/s of the gyro, but drifting
+  from the map (0.9 m and 3 deg median after 60 s of driving) and zeroed, heading included,
+  wherever the odometry was last reset. The vessel publishes no `/odom` topic; `--pose-topic`
+  takes any other `nav_msgs/Odometry` topic. Each relay log starts with a `#RELAY,{...}` line
+  naming its source. `--pose-decimals 3` removes most of the 0.2 m/s phantom speed that the
+  vessel's 0.1 m rounding gives the bridge at rest. Pool comparison: `POOL_SESSION_S1.md`.
 - **Pose layout.** `--pose-layout vessel` (default) writes the vessel's layout (`nov2026`).
   `--pose-layout july` writes -A, -B, C, which a reader in the July layout (the July bridge, or
   `udp_live_p3.py --pose-map july`) reads as the same position and heading that `nov2026` gives.
@@ -807,6 +819,32 @@ on 2026-11-25 with the July log with IMU-style lines added, streamed by the mock
 The run's `summary.json` gave `decisions 20, errors 0, lines_not_decoded 8`, with line kinds
 `{'pose': 20, 'lidar': 20, 'not decoded': 8, 'other': 8}`. The IMU is decoded only after D0 has
 shown its format (bench item B-3).
+
+### 5.9 Runs where the policy drives: `--anchor-heading`, `--stop-at-goal`
+
+Added 2026-12-04 for the first path-following runs (`POOL_SESSION_S1.md` block D):
+
+```bash
+python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5003 --start 5,2 --goal 5,14 --anchor-heading --stop-at-goal --rudder-sign -1 --run-id S1-PF-odom-r1
+```
+
+- **`--anchor-heading`:** the first pose is placed at the path start (as always with
+  `--origin start`), and the first heading becomes the path's heading. The vessel is placed at
+  the start pointing along the path; any pose source then starts the policy at (5, 2) heading 0,
+  whatever its frame's zero (`/map_odom` read +60 deg at S on 2026-11-26). The rotation is printed
+  (`[P3] heading anchored: received 7.1 deg -> path 0.0 deg (rotation -7.1 deg)`) and kept in
+  `summary.json` as `anchor_rotation_deg`. Not with `--origin map`.
+- **`--stop-at-goal`:** once the simulator's goal test passes on the estimated pose (within 0.5 m
+  of the goal, or within 1.25 m of the path's end and 1.6 m of the path), every later command is
+  `$CMD,0.00,0.00`. The bridge prints `[P3] goal reached at decision k`; each decision record
+  keeps `sent_message` and `goal_stop`, and `summary.json` keeps `goal_stop_at_decision`. Without
+  astern the vessel coasts from there, so the goal leaves room to the wall (the leg above ends
+  11 m short of it).
+- **Checked 2026-12-04** offline on the lab bag of 2026-12-03 (in process, both pose sources):
+  the first simulated pose (5.0, 2.0, heading 0) with rotations -7.1 deg (map) and -16.9 deg
+  (odom); on a leg that the carried vessel crossed, the goal stop at decision 250, every later
+  message zero, every earlier decision equal to the run without the option. The July replay
+  (`p3_shadow_replay.py`, 2026-07-03/1.log) is unchanged: 49 decisions, PASS.
 
 ## 6. Mock vessel: testing the UDP connection without the vessel
 
