@@ -1,11 +1,11 @@
-# Thesis writing project: setup (2026-11-21, revised 2026-12-04)
+# Thesis writing project: setup (2026-11-21, revised 2026-12-09)
 
 How the Claude project for the thesis write-up is set up and run. It is a separate Claude
 project. The Paper 3 project ("ASV Project") finishes Paper 3 only and is archived after
 submission. The repository session (Claude Code) writes chapter briefs and fact-checks drafts.
 
 Since 2026-12-04 the project reads and writes files directly through the Filesystem extension
-of the Claude desktop app, instead of uploaded copies. The extension allows two folders only:
+of the Claude desktop app, instead of uploaded copies. The extension settings list two folders:
 
 | Folder | Holds | Chats may |
 |---|---|---|
@@ -15,6 +15,14 @@ of the Claude desktop app, instead of uploaded copies. The extension allows two 
 The planning folder is part of the repository: a chat never writes there, so the repository
 stays the single source of truth. The extension runs in the desktop app only; thesis chats are
 held there, not on the web or the phone.
+
+The saved folders do not reach the chats as set (checked 2026-12-08). The desktop app passes its
+own folder list to the extension, and that list replaces the saved one: a chat sees only
+`asv-path-replanning\asv-lidar`, the folder of the active Claude Code session, and cannot reach
+`0 Thesis`. Access is therefore granted per chat: at its start, each chat checks which folders
+it can reach and requests the missing ones, and the request is approved in the app. The grant
+lasts for that chat only. While the whole repository is reachable, the read-only rule in the
+instructions is the only guard on `src/`, `configs/` and the rest of the repository.
 
 ## 1. Project fields
 
@@ -36,7 +44,14 @@ rewrites.
 FILES (Filesystem extension)
 P = C:\Users\hntran\OneDrive - University of Tasmania\Documents\PhD\asv-path-replanning\asv-lidar\static_dynamic_obstacles\planning
 D = C:\Users\hntran\OneDrive - University of Tasmania\Documents\PhD\0 Thesis\drafts
-- At the start of every chat, read P\THESIS\THESIS_PLAN.md, P\THESIS\THESIS_FACTS.md and
+- First step of every chat, before reading anything: call list_allowed_directories. If P, or
+  the folder C:\Users\hntran\OneDrive - University of Tasmania\Documents\PhD\0 Thesis, is not
+  covered by an allowed folder, request access to each missing folder through the device
+  folder-access request (device_request_folder_access) and wait until it is approved. Report the
+  allowed folders in one line. If access is refused, say so and stop.
+- Write only in D, whatever other folders are allowed. Everything else is read-only, including
+  any wider folder such as the asv-lidar repository.
+- Then read P\THESIS\THESIS_PLAN.md, P\THESIS\THESIS_FACTS.md and
   P\THESIS\FORMAT_AND_STYLE.md. In a chapter chat, also read P\THESIS\briefs\ChNN_BRIEF.md and
   every file it lists. Read again when the candidate says a file has changed.
 - P is read-only: never create, edit or move a file there.
@@ -64,11 +79,16 @@ RULES
   coupled/decoupled; validation set; "the deployed policy"; the safety layer reported apart from
   the policy and never credited to it). Never write the statements in THESIS_FACTS.md section 10.
 - Claims stay within THESIS_PLAN.md section 4.
-- Citations: only sources in the reference lists, reading list or library named in the brief,
-  as EndNote temporary citations {FirstAuthor, Year}. Otherwise write [REF NEEDED: what]. Never
-  construct a reference from memory.
+- Citations: only sources in P\THESIS\REFERENCES.md, with its keys (EndNote temporary
+  citations {FirstAuthor, Year}). The thesis has topics that Papers 1-3 do not cover; for these
+  a new source may be needed. If web search is available, give it at the point of use as
+  [NEW REF: authors, year, title, venue, DOI], never as a key; the repository session checks it
+  and adds it to REFERENCES.md. Otherwise write [REF NEEDED: what]. Never construct a reference
+  from memory.
 - Figures and tables: mark as [Figure: content, source] or [Table: content, source]; never
   invent values.
+- Format and pace follow the two sample theses (FORMAT_AND_STYLE.md section 2); tone and
+  narrative follow Paper 2 (section 3).
 - Australian/British spelling; impersonal voice ("this thesis", "this chapter"); no "we".
 - Draft one section at a time unless asked otherwise. Keep to the section's share of the
   chapter's word budget and give the word count.
@@ -111,7 +131,9 @@ instead; the two sample theses, summarised in `FORMAT_AND_STYLE.md`.
      `planning/THESIS/briefs/ChNN_sources/`, so the chat can read them.
 2. **Draft.** In the chapter chat: "Read the Chapter NN brief and draft Section N.1." The chat
    saves `0 Thesis/drafts/ChNN_<short-title>_vK.md`.
-3. **Fact check.** The repository session checks the draft against the repository and writes
+3. **Fact check.** The repository session checks the draft against the repository, checks each
+   `[NEW REF]` against the publisher and adds the confirmed ones to
+   `planning/THESIS/REFERENCES.md` section 3 (thesis-only sources), and writes
    `planning/THESIS/corrections/ChNN_vK_corrections.md`.
 4. **Revise.** In the chapter chat: "Apply ChNN_vK_corrections." The chat saves version K+1.
 5. **Results change.** When results change, after the field sessions for example, the repository
@@ -124,13 +146,16 @@ not block drafting.
 
 ## 5. First steps
 
-1. Done: the project is created, the extension allows the two folders, and the folders
+1. Done: the project is created, the extension settings list the two folders, and the folders
    `PhD/0 Thesis/drafts/`, `planning/THESIS/briefs/` and `planning/THESIS/corrections/` exist.
+   The chats still need the per-chat grant (step 4 and the introduction).
 2. Replace the project instructions with the text in section 1.
 3. Remove the uploaded Markdown files from the project knowledge; keep or add the PDFs and the
    current Paper 3 draft (section 2).
 4. Open a chat in the desktop app and check the connection: "List the files in
-   P\THESIS and D." The first use asks for permission; allow it for the project.
+   P\THESIS and D." Under the instructions the chat first checks its allowed folders and
+   requests P and `0 Thesis` if either is missing; approve each request. This repeats in every
+   new chat.
 5. Ask the repository session for the first briefs. Chapters with no dependency: 2 (literature
    review) and 7 (deployment bridge). Chapter 4 follows run 1, the static evaluation.
 6. Take the plan's open decisions (T1 to T5) to the next supervision meeting.

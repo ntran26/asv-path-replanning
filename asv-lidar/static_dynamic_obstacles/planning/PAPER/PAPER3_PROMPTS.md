@@ -1,6 +1,6 @@
 # Paper 3 draft: edit instructions (kept current)
 
-> **Kept current.** Last updated 2026-11-23. This file holds the next edit instructions for the
+> **Kept current.** Last updated 2026-12-09. This file holds the next edit instructions for the
 > Paper 3 draft, each as a block to paste into the chat that writes the paper. The blocks name
 > planning files by path; that chat reads them from the synced project, so each push needs a Sync
 > before the next block is sent. Only files outside `planning/` are attached: the .docx draft,
@@ -9,47 +9,98 @@
 
 ## 1. State of the draft
 
-Current file: `Paper3_Sections1-5_rev23Nov_tracked.docx` in `PhD/3 Second Journal Paper -
-Dynamic Obstacle/Revision/`: block K (the shore laptop in 5.1) as tracked changes dated
-23 November 2026 on block H's output with its changes accepted, checked on 2026-11-24 (log,
-entry 9). The next round accepts these changes first.
+Current files: `Paper3_condensed_rev09Dec_tracked.docx` (block N as tracked changes dated
+9 December 2026 on the clean `Paper3_condensed_rev08Dec.docx`) and
+`Paper3_Additional_Material_rev09Dec.docx` (items S1–S20, not cited by the paper) in
+`PhD/3 Second Journal Paper - Dynamic Obstacle/Revision/`, with the block N addendum at the end of
+`PAPER3_REVISION_LOG_2026-12-08_L2.md`: checked on 2026-12-09 (log, entry 12). The paper has no
+appendices (decision of 2026-12-08).
 
-- **Drafted:** Sections 1–4 (4.5 included), 5.1–5.2, Appendices B–G (Algorithms A1–A3),
-  Discussion 6.2–6.3.
-- **Placeholders:** the opening of Section 5, 5.3, 5.4, 6.1 and 7; Appendix A; Figures 1–6 (to insert; Figures 4–6 are
-  final, Figures 1–3 are drafts).
-- **Applied and checked:** everything through block G, the clean version, and blocks I, H and K
-  (log, entries 1–9).
+- **Drafted:** Sections 1–4 (4.4 is the runtime safety layer; the reward check is 2.3.6),
+  5.1–5.2, Discussion 6.2–6.3. Tables 1–13, Algorithms 1–3, Figures 1–7, Eqs. (1)–(34).
+- **Placeholders:** the opening of Section 5, 5.3, 5.4, 6.1 and 7; the fit statistics in S8;
+  Figures 6 and 7 (final images to insert) and Figures 1–3 (drafts); the Data Availability Statement.
+- **Applied and checked:** everything through block G, the clean version, and blocks I, H, K, L and N
+  (log, entries 1–12).
 - **References:** 1–78, first cited in order; 62 is Paper 1 (ICMCR 2026), 68 de Boer et al.
-  (2005), 69–72 SAC, PPO, LSTM and TQC.
-- **Markers left:** [PENDING — field-trial design] (1.2.4, 1.3, 5, 5.3); eight [PENDING] platform
+  (2005), 69–72 SAC, PPO, LSTM and TQC; since L2, 74 Schulman et al. 2016, 75 Haarnoja et al.
+  2018b, 76 Fossen 2021, 77 Fossen, Breivik and Skjetne, 78 Fiorini and Shiller.
+- **Markers left:** [PENDING — field-trial design] (1.2.3, 1.3, 5, 5.3); eight [PENDING] platform
   markers in 5.1–5.2 (IMU, telemetry, pose reference point, independent stop, reversal test,
   latency of the link to the vessel, target ground truth, analysis definitions); [CHECK — wall-margin
-  convention]; [CHECK — Figure 2 placeholder terminology]; [VERIFY] (1.2.5); two [CITE]; [TBC —
+  convention]; [CHECK — Figure 2 placeholder terminology]; [VERIFY] (1.2.3); two [CITE]; [TBC —
   repository and DOI] and [CHECK — identification data] (Data Availability); comments 0, 1 and
   4–7 (comment 4 gives the reference history).
 
-## 2. Next
+## 2. Next: block O, block N follow-ups and the tone rule (2026-12-09)
 
-No block is pending. Queued:
-- Figures 1–3: the placeholder texts follow the final drawings (drafts in the liaison scratchpad;
-  the author returns to them). Figure 1's dashed outline is the own ship's domain, so "the
-  target's asymmetric ship domain" becomes the own ship's; Figure 2 uses "required turn sense",
-  which resolves [CHECK — Figure 2 placeholder terminology]; Figure 3 adds the ego and path
-  branches.
-- Section 6.1 (block J, after block I; writable now for the two simulation questions); 6.2 to state that the
+Found in the check of block N (log, entry 12):
+- Table 1 keeps the row "Mass / yaw moment of inertia: 64.55 kg / 10.45 kg·m²". 10.45 kg m² is
+  Paper 2's yaw inertia; the training model uses Iz = 9.6038 kg m² plus the added yaw inertia
+  0.6309 kg m² (`bluefin/dynamics.py`, `IZ_JZ = 10.2347`; `MODEL_EXPLAINED.md` section 3), hence
+  m33 = 10.23 kg m². The chat flagged the clash. The row merges into "Inertia", and the unit
+  becomes "kg m²" throughout (the paper had one "kg·m²").
+- 2.1.2 calls lR "the flow-straightening length"; the model has no flow-straightening factor
+  (`MODEL_EXPLAINED.md`, table of departures from MMG: lR is the inflow lever in αR).
+- 5.1 still points to "the dress rehearsal (Section 5.2)", which block N removed, says the bench
+  checks "precede the sessions", and keeps two markers that name calibration sessions.
+- Still open for the author: whether 5.2 keeps the refitted model (claim C-18); kept for now.
+
+**Attachments:** `Paper3_condensed_rev09Dec_tracked.docx` (Revision folder). The chat needs
+Filesystem access to the Revision folder for the log (access prompt of 2026-12-09).
+
+```
+BLOCK O — follow-ups to block N
+
+First: call list_allowed_directories; if C:\Users\hntran\OneDrive - University of Tasmania\Documents\PhD\3 Second Journal Paper - Dynamic Obstacle\Revision is not covered, request it (device_request_folder_access) and wait for approval. In that folder write only Markdown revision logs, with the Filesystem tool; never overwrite or delete another file there.
+
+Edit the attached Paper3_condensed_rev09Dec_tracked.docx. Accept all tracked changes of 9 December 2026 first, then make the changes below as new tracked changes dated 9 December 2026, and save the result as Paper3_condensed_rev09Dec_O_tracked.docx (offer it as a download). Write the report as a new file PAPER3_REVISION_LOG_2026-12-09_O.md in the Revision folder with the Filesystem tool.
+
+Tone, for this block and from now on: keep the narrative tone close to the previous study [13]. Meyer et al. remain the model for density, structure and algorithm format; [13] is the model for tone. Write explanatory prose in full paragraphs, each moving from the setting to the problem to what was done; state the physical reason plainly (slow yaw response, long stopping distance, rudder and thrust limits); describe cited studies by what their authors did and showed; state gaps and contributions directly ("Two gaps remain ...", "This work extends ..."); keep claims measured, with no promotional words.
+
+O1. Table 1. Delete the row "Mass / yaw moment of inertia" (64.55 kg / 10.45 kg·m²); 10.45 kg m² is not the yaw inertia of this model. Make the "Inertia" row read: "m = 64.55 kg [13]; yaw moment of inertia Iz = 9.60 kg m²; m11 = 68.21 kg, m22 = 127.29 kg, m33 = 10.23 kg m², with the added masses of [13]". Write the unit "kg m²" everywhere in the paper.
+
+O2. Section 2.1.2, the sentence after Eq. (7). Replace "lR the flow-straightening length" with "lR the effective longitudinal position of the rudder in the inflow angle".
+
+O3. Section 5.1, bench paragraph. Replace "precede the sessions" with "precede the trials", and "so the trials start only once the dress rehearsal (Section 5.2) shows that the registered map frame removes these tracks" with "so the trials start only once a closed-loop rehearsal of the deployed policy through the bridge shows that the registered map frame removes these tracks".
+
+O4. Section 5.1, markers. "[PENDING — pose reference point, hull or LiDAR, settled in the first calibration session]" becomes "[PENDING — pose reference point, hull or LiDAR]"; "[PENDING — target ground-truth method, fixed after the calibration sessions]" becomes "[PENDING — target ground-truth method]"; "before the first session" becomes "before the first trial".
+
+Change nothing else. The additional file is not changed.
+```
+
+Checks on return: rejecting the new changes gives back the accepted view of
+`Paper3_condensed_rev09Dec_tracked.docx`; O1–O4 exactly; no "10.45", "kg·m²", "calibration
+session", "dress rehearsal" or "flow-straightening" left; the log file written in Revision.
+
+Revision log written in place (decided 2026-12-09): from block O on, the Paper 3 chat has
+Filesystem access to `PhD/3 Second Journal Paper - Dynamic Obstacle/Revision` (requested per
+chat) and writes its revision log there directly; each block names the log file and says "write
+it to the Revision folder with the Filesystem tool". The .docx outputs remain downloads: the author leaves them in
+Downloads, and the liaison moves them to Revision under the names the block gives before the check.
+
+Standing style rule for every block after N (2026-12-09; point 7 of the block L request):
+paste this paragraph at the head of the next block, after its opening paragraph.
+
+```
+Tone, for this block and from now on: keep the narrative tone close to the previous study [13]. Meyer et al. remain the model for density, structure and algorithm format; [13] is the model for tone. Write explanatory prose in full paragraphs, each moving from the setting to the problem to what was done; state the physical reason plainly (slow yaw response, long stopping distance, rudder and thrust limits); describe cited studies by what their authors did and showed; state gaps and contributions directly ("Two gaps remain ...", "This work extends ..."); keep claims measured, with no promotional words.
+```
+
+Queued after block O:
+- Figures 1–3: the placeholder texts follow the final drawings (Figures 2 and 3 in the Figma file
+  "Paper 3 schematics"). Figure 1's dashed outline is the own ship's domain, so "the target's
+  asymmetric ship domain" becomes the own ship's; Figure 2 uses "required turn sense", which
+  resolves [CHECK — Figure 2 placeholder terminology]; Figure 3 adds the own-ship motion and path
+  features.
+- Section 6.1 (block J; writable now for the two simulation questions); 6.2 to state that the
   water runs use constant-velocity targets only and no channel layout.
-- Section 5.3 from `FIELD_TRIALS_PLAN.md` section 4 once D-1 is fixed; 5.4 after the trials.
-- Appendix A (needs a table of the identified parameters with their bootstrap spread; F4 after
-  the calibration).
+- Section 5.3 from `FIELD_TRIALS_PLAN.md` section 4 (D-1 fixed 2026-11); 5.4 after the trials.
+- The vessel model: fit statistics in S8; Table 1 and 2.1.2 again only if the model is refitted
+  before submission (F4).
+- Figures 4 and 5: swap in the regenerated images once `tools/paper_reward_figures_draft.py` says
+  "time penalty" and "realized" (item N6, not done).
+- Figures 6 and 7: insert the final images (the placeholders stand in the condensed draft).
 - Section 7, the abstract and the conclusion, after the field trials.
-- Length (held 2026-11-14): the clean rev05Nov runs to over 40 single-spaced pages (about 26,300
-  words of main text, half of it Section 2). Candidates that keep the content: Algorithms 1–4,
-  the 2.2.4 width derivation, Table 3a and Table 10 (Table 10 is in block I) to the appendices; the repeats in 1.3, of the
-  training-target behavior, of the tracker settings and of the curriculum prose against Table 8
-  removed; Appendices F and G to supplementary material; the literature review compressed. One
-  block after block H, once the venue is chosen. Block I (section 3) already moves Table 10 and
-  Figure 5 to the appendices and halves 3.2 and 3.3; the length block starts from its output.
 
 ## 3. Log of applied blocks
 
@@ -165,6 +216,70 @@ No block is pending. Queued:
    4–7 kept. The revision log's sources (O-10, P-9, P-10, T-14 and the bridge record's run-time and
    parity tables) hold. The header's history line is not extended for this block. Main-text words
    20,841 to 20,893 by the revision log's count.
+10. **2026-12-08, block L1** (Sections 1–2 condensed; three algorithms in pseudo-code; Tables A2
+    and A3 merged into Tables 6 and 2, Algorithm A3 into 2.3.4 as Algorithm 3 with Table 7; terms
+    of L1-B; the rule list of L1-C; seven items to the additional file). Outputs
+    `Paper3_condensed_L1_rev08Dec.docx` and `Paper3_Additional_Material_L1_rev08Dec.docx`, checked
+    2026-12-09:
+    - Numbers: none new; 26 values left the paper, 22 of them in the additional file; the other
+      four (6.4, 14.4 and 80 % of the stage list, and "since 2023") are the cuts the revision log
+      lists, the stage boundaries remaining in Table 8.
+    - References: 78, cited in first-citation order, none dropped; markers all kept (the generic
+      list of the header line rewritten; the Figure 2 [CHECK] reworded).
+    - Terms: one-hot, ego, latch, carve-out, existence, hinge, proximity gate, lateral deficit and
+      admissib* at 0; "branch" only in reference [25]'s "branching-course". Rule numbers: 13
+      mentions (2.2.1, Table 3 and its note, 3.4.2).
+    - Algorithms 1–3: 20, 18 and 16 lines, Require/Ensure, named function, ← assignments, no
+      prose; parameters in Tables 2, 4 and 7.
+    - Sections 3–7: only the renames and cross-references the log lists (appendices relettered
+      E→C, F→D, G→E; Tables A4–A9 → A2–A7); one typo, a double comma in 3.1, fixed by L2-T.
+    - Prose of Sections 1–2: 12,482 to 6,400 words (revision log's count A); 1.2 at 1,170 and 2.2
+      at 1,203 (with the 70-word wall-margin marker) are slightly above their targets.
+11. **2026-12-08, block L2** (Sections 3–7 condensed; Figures 4 and 5 for the reward design and the
+    reward check, the new 2.3.6; 4.4 and Table 11 deleted, old 4.5 now 4.4; the appendices
+    dissolved: learner settings Table 9 in 3.1, set composition Table 10 in 3.4.1, the rest to
+    the additional file as S8–S21). Outputs `Paper3_condensed_rev08Dec.docx` and
+    `Paper3_Additional_Material_rev08Dec.docx`, checked 2026-12-09:
+    - Numbers: the six new values in the paper are those of L2-R (9.16, 2.70, 1.82, 0.63, −24.7,
+      −361.1, rounded from the audit CSV). Of the values that left the paper, all are in the
+      additional file except four restatements: 8.9 % and 36.1 % (Table 13 keeps 0.089 and
+      0.361), "6.75" of a listed set (S15 states the steps) and 306 targets (Table 10 gives
+      156 + 150). No L1 item of the additional file lost a number.
+    - No "Appendix", "supplementary", "additional file" or S-number left in the paper; no
+      replaced term back; rule-number mentions still 13; markers 24/7/2/4/2 as after L1.
+    - References: 78 in first-citation order; 74–78 renumbered (Schulman 2016 to 74, Haarnoja
+      2018b to 75, Fossen 2021 to 76, Fossen–Breivik–Skjetne to 77, Fiorini–Shiller to 78),
+      matched by entry text; every reference still cited.
+    - Figures 4 and 5 embedded; the L2-R numbers and the guarantee 300 > 180 in the text.
+    - Reframing statements kept (3.2, 4.1, 6.2; PPO row of Table 9).
+    - Size: 37 pages from 48; main-text prose 10,779 words (Section 3 about 12 % over target).
+    - Error found: 2.1.2 attributes the model's identification to [13] (from L1), and the 5.2
+      provenance sentence was cut (L2); block N presents the model in full
+      instead (author's decision of 2026-12-09: no identification history, cite [13] only). Figure labels
+      "existence" and "realised" in the PNGs are for the figure build.
+    - `PAPER3_CLAIMS_AND_TABLES.md` updated to the condensed numbering (C-14 and R7 point to
+      Figure 5 and Table S9).
+12. **2026-12-09, block N** (the vessel model in full; no identification or calibration history).
+    Outputs `Paper3_condensed_rev09Dec_tracked.docx` (557 tracked changes) and
+    `Paper3_Additional_Material_rev09Dec.docx`, with the addendum at the end of
+    `PAPER3_REVISION_LOG_2026-12-08_L2.md` (downloaded; moved into Revision by the liaison).
+    Checked 2026-12-09:
+    - The reject view equals `Paper3_condensed_rev08Dec.docx` exactly.
+    - 2.1.2: Eqs. (3)–(8) as asked (kinematics, matrix form, surge, sway and yaw, rudder normal
+      force, inflow and angle of attack, thrust), checked in the equation markup (dot accents,
+      square root of n/12); the actuator, weak-identification and assumptions sentences present;
+      the placeholder replaced by the [PENDING] marker. Table 1 values as in block N.
+    - Equations renumbered: old (3)–(28c) are new (9)–(34c); every "Eq." reference and all 15 Eq.
+      entries of Table 6 shift by six; the additional file's S5 and S7 references follow
+      (34, 11, 25, 20); no reference without a label.
+    - No "July", "February", "November" (as a log date), "identified in" or "calibration" in the
+      text, apart from two 5.1 markers and "field-calibrated simulator" (future work, generic).
+    - 5.1 and 5.2 as asked; the duplicate IMU marker went with its paragraph (5.1 keeps one).
+    - S21 deleted; the first line reads S1–S20.
+    - N6 not done (no new figure files).
+    - Found: Table 1 keeps Paper 2's yaw inertia 10.45 kg·m² beside m33 = 10.23 kg m² (the model
+      has Iz = 9.60 kg m²); lR described as a flow-straightening length; 5.1 points to a dress
+      rehearsal in 5.2 and two markers name calibration sessions. Block O corrects these.
 
 ### Text of block G (sent 2026-11-05)
 
@@ -431,3 +546,253 @@ K3. Section 5.2, second paragraph. Replace "The July 2026 logs remain the proven
 
 K4. Marker list at the end: replace the entry "[PENDING — the shore laptop's figures] (11 November 2026): Section 5.1." with "[PENDING — latency of the link to the vessel] (23 November 2026): Section 5.1."
 ```
+
+### Text of block L (L1 and L2 sent 2026-12-08)
+
+Requested 2026-12-08 after the author read `Paper3_Sections1-5_rev23Nov_tracked.docx`. Six points:
+1. the draft is too long; cut it while keeping it credible and reproducible;
+2. the algorithm boxes are too wordy; use conventional pseudo-code, as in Paper 2;
+3. too many COLREGs rules are named; keep the main ones (narrow channel, head-on, crossing,
+   give-way, overtaking), since the results show five encounter scenarios;
+4. "one-hot" and "ego" are unfamiliar in this literature;
+5. follow the two papers of Meyer et al. (references [35] and [36] of the draft) for overall
+   writing and algorithm format;
+6. the reward scale audit becomes figures in the reward design section, before the results.
+
+Added 2026-12-09 (point 7, tone): keep the narrative tone close to Paper 2. Meyer et al. stay
+the model for density, structure and algorithm format (point 5); Paper 2 is the model for tone
+and narrative, as in the thesis `FORMAT_AND_STYLE.md` section 3:
+- explanatory prose in full paragraphs, each moving from the setting to the problem to what was
+  done;
+- the physical reason stated plainly (slow yaw response, long stopping distance, rudder and
+  thrust limits);
+- cited studies described by what their authors did and showed;
+- gaps and contributions stated directly ("Two gaps remain ...", "This work extends ...");
+- measured claims, no promotional words.
+
+Added the same day: the paper has no appendices and no supplementary material, and never refers
+to either. Material that a reviewer may ask for goes to a separate file,
+`Paper3_Additional_Material_rev08Dec.docx` (own numbering S1, S2, …; not cited by the paper);
+what the paper cannot do without moves into the main text. Placement decided here: the reward
+constants (Table A2) merge into Table 7 and the encounter thresholds (Table A3) into Table 3;
+the safety layer's algorithm (A3) moves to 2.3.4 with a compact parameter table; the learner
+settings (Table A1) become a compact table in 3.1; the set composition (Table A4) moves to 3.4;
+the identified vessel parameters (Appendix A) become rows of Table 1. To the additional file:
+Table 3a, the 2.2.4 width derivation, the episode generator, the pooling box, the comparator
+algorithms A1–A2 with Table A5 and their parameter tables, the run histories and Figure A1,
+Table 11 and Tables A6–A9; the paper keeps one sentence for each where a conclusion rests on it.
+
+Point 6's figures were built on 2026-12-08 by `tools/paper_reward_figures_draft.py`: a reward
+design figure from `src/reward/terms.py` at the deployed weights, and a reward check from
+`results/baseline_v3/reward_scale_audit.csv` (run `sacs0_bl3_audit`; `MASTER_ARTIFACT_RESULTS.md`
+section 17). Checked here against the CSV and `src/constants.py`: collision-episode per-step
+values boundary 9.16, obstacle 3.32, domain 0.63 against goal-episode 2.70, 1.82, 0.20; COLREGs
+integral in collision episodes −24.67; mean returns +26.16 (goal) and −361.11 (collision);
+`R_COLLISION = -300`, `W_COL = 9.0` and `MAX_ENCOUNTER_STEPS = steps_for(10.0)` = 20, so
+300 > 180; `D_SAFE = 0.35`. Item L2-R places them.
+
+**Measured on 2026-12-08** (liaison count: body paragraphs only; tables, algorithm boxes and
+display equations excluded):
+- Main text, Sections 1–7: about 20,900 words of prose and 5,100 in tables and algorithm boxes.
+  Appendices B–G: 9,061 words, 7,000 of them in tables and boxes. References: 78.
+- Meyer et al., "Taming an autonomous surface vehicle…" (IEEE Access 2020): about 12,100 words
+  with references, 3 algorithms, 2 tables, 12 figures. "COLREG-compliant collision avoidance…"
+  (IEEE Access 2020): about 14,900 words with references, 2 algorithms, 5 tables, 23 figures.
+  Neither uses appendices or subsections in the literature review.
+- Algorithm boxes: seven (1–4 in Section 2; A1–A3 in Appendix F), 335–919 words each, with
+  sentences inside the lines and parameter tables inside the boxes. Meyer et al. and Paper 2 use
+  Require/Ensure lists of symbols, a named procedure, and one short statement per line with
+  assignments by "←" and no prose; parameters stay outside the box.
+- Rule numbers: 66 mentions of 19 different rules or paragraphs (Rule 8: 10; 9: 7; 9(a): 7;
+  14: 5; 9(b), 8(e), 17(a)(i), 17(a)(ii), 17(b): 4 each; then 15, 18, 13, 9(e), 19, 2, 5, 7,
+  13(d), 17), 13 of them in 2.2.1 with Table 2 and 13 in 2.2.4.
+- Terms: "one-hot" 2 and "ego" 7 in the draft; neither appears in Meyer et al. (both papers),
+  Paper 2, Woo and Kim (2020), Chun et al. (2021), or the two restricted-water PPO papers in
+  `References/`. Meyer et al. build an "observation vector" from "navigation features" and
+  "perception features". Other terms of the draft not used in those papers: "branch" (31),
+  "latch(ed)" (28), "admissible/admissibility" (30), "carve-out" (5), "proximity gate" (4),
+  "existence term" (2), "hinge" (2). "In extremis" (12), CRI (5) and "interquartile mean" (4)
+  are standard in COLREGs and RL-evaluation writing and stay.
+
+**Two parts, sent one after the other in the same chat**, each checked here before the next:
+L1 rewrites Sections 1 and 2 (except the reward check) and every algorithm, and starts the
+additional file; L2 rewrites Sections 3–7, adds the reward figures to Section 2.3, and dissolves
+the appendices into the main text or the additional file. A cut this size is
+unreadable as tracked changes, so each part saves a clean file and a revision log with a
+paragraph-by-paragraph ledger (kept, condensed, moved to, cut) and the list of every number that
+leaves the paper.
+
+**Attachments**:
+- L1: `Paper3_Sections1-5_rev23Nov_tracked.docx` (Revision folder; if the chat holds a newer
+  draft, that one), Paper 2 (`PhD/Publications/Deep Reinforcement Learning Control for Path
+  Following and Static Obstacle Avoidance for Autonomous Surface Vessels.pdf`), and the two Meyer
+  et al. papers (`PhD/asv-path-replanning/References/Taming_an_Autonomous_Surface_Vehicle_for_Path_Following_and_Collision_Avoidance_Using_Deep_Reinforcement_Learning.pdf`,
+  `…/References/COLREG-Compliant_Collision_Avoidance_for_Unmanned_Surface_Vehicle_Using_Deep_Reinforcement_Learning.pdf`).
+- L2: `Paper3_condensed_L1_rev08Dec.docx` and `Paper3_Additional_Material_L1_rev08Dec.docx` (Revision folder) and the two reward figures, `static_dynamic_obstacles/results/paper_figures_draft/fig_r1_reward_design.png`
+  and `fig_r2_reward_check.png` (built by `tools/paper_reward_figures_draft.py`; PDFs beside them).
+
+Outputs: L1 `Paper3_condensed_L1_rev08Dec.docx` and `Paper3_Additional_Material_L1_rev08Dec.docx`;
+L2 `Paper3_condensed_rev08Dec.docx` and `Paper3_Additional_Material_rev08Dec.docx`.
+
+```
+BLOCK L1 — condensing Sections 1 and 2 and every algorithm
+
+Accept every tracked change in the attached Paper3_Sections1-5_rev23Nov_tracked.docx, then condense it as below and save a clean file (no tracked changes) as Paper3_condensed_L1_rev08Dec.docx, keeping comments 0, 1 and 4–7 where their text survives. The paper will have no appendices and no supplementary material, and it never refers to either. Material that a reviewer may ask for, but that the paper does not need, goes to a separate file, saved as Paper3_Additional_Material_L1_rev08Dec.docx: a first line stating that it accompanies the paper for review, then its items in the order of the paper, numbered S1, S2, … (tables, figures and algorithms), each with the paper section it supports. Material that the paper cannot do without stays in or moves into the main text. In this part, Sections 3–7 and the appendices are not touched, except for the appendix tables that L1-E moves into Section 2, the safety-layer algorithm that L1-A moves into 2.3.4, and the cross-references that these changes require; part L2 dissolves the remaining appendices. The attached papers of Meyer et al. are the model for density and structure, and they with Paper 2 are the model for algorithm format.
+
+Aim: a paper that is concise, credible and reproducible. Cut repetition, rationale stated twice, restatements of tables in prose, design history (what the previous study did differently, unless it changes how a result is read), and forward and backward references that do not help the reader. Keep in the main text every parameter value needed to reproduce the formulation and the deployed policy (in the text or a table); every claim's limiting condition; the [PENDING], [CHECK], [VERIFY], [CITE] and [TBC] markers; and the house terms (COLREGs-aware, never compliant; rule-consistent; required turn sense; coupled and decoupled; validation set). Change no number. Every number that leaves the paper is listed in the log, marked as moved to the additional file or cut.
+
+Length targets (body prose, excluding tables, algorithm boxes, display equations and captions; now → target):
+- 1.1 Problem statement: 550 → 350.
+- 1.2 Literature review: 2,370 → 1,100, as three paragraphs or three short subsections: classical and constrained collision avoidance; deep reinforcement learning for path following and COLREGs-aware navigation, with restricted waters; onboard sensing and physical validation, ending in the gap. Keep every reference cited at least once where it still supports a sentence; if a reference is dropped, renumber and list it in the log.
+- 1.3 Scope, objective and contributions: 1,170 → 500. State the objective, the three central questions, the scope in three or four sentences (one vessel, one target, up to three panels, basin and channels, 2 Hz; perception-only target information; the COLREGs subset as in L1-C), and the five contributions at one or two sentences each. The test-set composition, the training-target behavior and the safety-layer separation are stated where they belong (Sections 2.1.4, 2.3.4 and 3.4) and not here. Drop the roadmap paragraph or cut it to one sentence.
+- Section 2 opening and 2.1: 2,740 → 1,300. Move Table 3a to the additional file and keep the speed bands as one sentence.
+- 2.2: 2,840 → 1,100 (see L1-C).
+- 2.3.1 Perception: 840 → 450. 2.3.2 Observation: 730 → 400. 2.3.4 Runtime safety layer: 630 → 300. 2.3.5 Curriculum: 330 → 150, with Table 8 kept and no prose that repeats it.
+- 2.3.3 Reward: condense the term definitions only (1,090 → 600); the reward check of point L2-R is added in part L2.
+
+L1-A. Algorithms. Rewrite every algorithm box in the conventional format of the attached Paper 2 (Algorithm 1) and Meyer et al. (Algorithms 2 and 3): a title line "Algorithm n: Name"; "Require:" and "Ensure:" listing symbols with a few words each; a named procedure or function; numbered lines, one short statement each, with assignments by ← and the notation of the equations; if/for/while/return; a "▷" comment only to cite an equation or table. No full sentences inside the box, no parameter tables inside the box, and at most about 20 lines per algorithm. Parameter values go to a table beside the box and the box names the symbols only. The paper keeps three algorithms:
+ - Section 2.2: Algorithm 1, encounter assessment (classification, engagement and holding of the class, room and stopping tests), with the merged encounter table of L1-E beside it.
+ - Section 2.3.1: Algorithm 2, detection and tracking, with a perception parameter table beside it.
+ - Section 2.3.4: Algorithm 3, the runtime safety layer (now Algorithm A3 in Appendix F), with a compact parameter table beside it (hazard in reach, filter rollout, first commands and recoveries, hard gaps, terminal run-out, policy kept, selection, search, and the stop's window, continuations, reverse thrust, contact and action). Delete Algorithm A3 from Appendix F.
+ Moved out of the paper:
+ - Feasibility pooling (now Algorithm 2): delete the box from the paper; cite the previous study's algorithm [13] and Meyer et al. [35], and keep in one or two sentences the three changes (map-gated input with every gated return, target hull included; 27 non-uniform sectors assigned by bearing; the true beam spacing of 0.5°). Its parameters (swath and sector layout, safe width, beam spacing, maximum range) go to the perception parameter table; the box goes to the additional file in the new format.
+ - Episode generation (now Algorithm 4): to the additional file, in the same format, with its class table. Section 2.1.4 keeps in two sentences what the generator draws (encounter classes, speed bands, panel layouts and motifs).
+ - Algorithms A1 and A2 (the comparators, Appendix F) are left for part L2.
+ Renumber algorithms and tables, and update every cross-reference.
+
+L1-B. Terms. Replace across the whole paper (also in tables, captions and figure placeholders):
+ - "one-hot" → "the encounter class as five binary indicators" (or "a binary indicator per class").
+ - "ego" and "ego branch" → "own-ship motion" and "own-ship motion features".
+ - "branch" (the six parts of the observation) → "features", following Meyer et al.: the observation vector is the concatenation of range-sensor features (the 27 pooled sectors), boundary features (seven rays), own-ship motion features, path features, target features and encounter features (the present "context branch"). Rename Table 6's rows to match.
+ - "latch", "latched" → "hold", "held" (the class, crossing side and required turn sense are fixed at engagement and held until the encounter clears); define once.
+ - "carve-out" → "exception"; "existence term" → "time penalty"; "hinge" → "penalty"; "proximity gate" → "proximity weight"; "lateral deficit" → "required lateral offset".
+ - "admissible", "admissibility test" → "feasible", "room test", and "turn admissible" → "turn feasible", unless the sentence defines the test.
+ Keep "in extremis", CRI, "interquartile mean", "decision step", COLREGs-aware, and the names of the methods and learners. List every replacement in the log with its count.
+
+L1-C. COLREGs rules. The paper names only the rules that the formulation implements and the results show:
+ - Rule 9 (narrow channels): keeping to the starboard side and not impeding, in words, without paragraph letters;
+ - Rule 13 (overtaking), Rule 14 (head-on), Rule 15 (crossing), Rule 16 (give-way action), Rule 17 (stand-on, for the vessel being overtaken);
+ - Rule 8 only as "give-way action under Rules 8 and 16", where the reward charges late or insufficient action, and for slowing down; no paragraph letters.
+ In 2.2.1, replace Table 2 and its paragraphs by three sentences: the rules implemented (the list above); that each is implemented as the reward and the encounter classification encode it, not as a claim of compliance [8]; and the exclusions in one sentence (restricted visibility, lights and sound signals, multi-vessel encounters, and independent action by a stand-on vessel). Elsewhere, drop the mentions of Rules 2, 5, 6, 7, 18 and 19, of 13(d), 17(a)(ii), 17(b) and of the sound signals of 9(e); where a sentence needs the content, say it in words. Keep the narrow-channel crossing convention (the own ship gives way to a crossing target from either side) with its motivation in one sentence. Table 5 keeps its four encounter rows with the rule column reduced to rule numbers without paragraph letters. In 2.2.4, keep the room test, the stopping test and the three reference widths in one sentence each; move the width derivation (head-on 3.80 and 6.30 m, crossing 7.60 m, overtaking 4.26 m, and the test-set widths against them) to the additional file, and keep the [CHECK — wall-margin convention] marker beside the room test's wall clearance in the main text. Target: no more than about 15 rule-number mentions in the whole paper.
+
+L1-D. Figure placeholders 1–3 follow the new terms (Figure 3's labels: range-sensor, boundary, own-ship motion, path, target and encounter features).
+
+L1-E. Appendix tables into Section 2. (a) Merge Table A2 (Appendix C) into Table 7: one reward table with the term, its equation, weight, range, when it is active, and its constants; delete Table A2 and Appendix C's prose, keeping any sentence the paper needs in 2.3.3. (b) Merge Table A3 (Appendix D) into Table 3: one table of encounter parameters (classification bands and test order, bearing hysteresis and class persistence, engagement, held quantities, clearing and release, required passing distance and domain, in extremis, room and stopping tests); delete Table A3 and Appendix D's prose.
+
+Report in a revision log: the word count per section before and after, the ledger of paragraphs (kept, condensed, moved into the main text, moved to the additional file, cut), the list of numbers that left the paper, the term replacements with counts, the rule mentions before and after, and the new numbering of algorithms, tables and figures.
+```
+
+```
+BLOCK L2 — condensing Sections 3–7, the reward figures in Section 2.3, and the appendices dissolved
+
+Condense the attached Paper3_condensed_L1_rev08Dec.docx as below and save a clean file as Paper3_condensed_rev08Dec.docx. Add what this part moves out of the paper to the attached Paper3_Additional_Material_L1_rev08Dec.docx, in the same form, and save it as Paper3_Additional_Material_rev08Dec.docx. When this part is done, the paper has no appendices and no reference to an appendix, to supplementary material or to the additional file. Same rules as block L1 (concise, credible, reproducible; no number changed; every number that leaves the paper listed; markers and house terms kept; the term replacements of L1-B and the rule list of L1-C apply to these sections too). Keep the three statements of the 23 November reframing: the choice between SAC and TQC used the test set and the field trials are the independent evaluation; the SAC three-seed mean and range stand beside the deployed seed; the formulation was developed with PPO.
+
+Length targets (body prose; now → target):
+- Section 3: 1,890 → 1,000, not counting the tables that L2-S moves in. 3.1 keeps the Papers 1 and 2 evidence for SAC in two sentences; 3.4 keeps the test-set composition and the feasibility check.
+- Section 4 without 4.4: 2,520 → 1,700. Keep Table 9 as the single comparison table and Table 10 by target behavior; the prose interprets and does not restate table rows; keep the McNemar tests and the numbers that no table shows.
+- 5.1 and 5.2: 1,470 → 800, keeping every [PENDING] marker, the shadow-mode description, the bench checks as bench results, and the three comparison levels.
+- 6.2 and 6.3: 910 → 550.
+
+L2-R. Reward design and reward check in Section 2.3 (point 6), with the two attached figures fig_r1_reward_design.png and fig_r2_reward_check.png. Insert them as figures; if images cannot be inserted, write placeholders with the captions below. Delete Section 4.4 and Table 11 (the reward scale audit), and renumber Section 4, the safety-layer table and the figures (the two new figures follow Figure 3; the results figures follow them).
+ (a) Reward design figure, in 2.3.3 after the reward equations. It is drawn from the reward code at the deployed weights; no policy is run. Panel (a): the weighted safety terms against distance. At contact, the boundary term reaches −15, the ship-domain term −12.5 and the static-obstacle term −11, all below the COLREGs-group bound of −9 and the path-following bound of −3, so the order of the weights is visible. Each term is exactly zero beyond its range: the boundary term beyond 0.35 m from the hull to the boundary; the obstacle term beyond 2.0 m of hull clearance (decay scale 0.6 m); the domain term beyond 1.25 m with the target abeam and 3.14 m with it ahead (center to center). Panel (b): the sum of path following, progress and the time penalty at cruise speed, against the cross-track error divided by half the local width, for course errors of 0°, 45° and 90°: +1.25 per step on the path and heading along it; negative beyond 0.48 of the half-width at 0° and beyond 0.31 at 45°; negative everywhere at 90° (−0.70 on the path). The text states the design guarantee that a collision always costs more than the largest COLREGs penalty over an encounter: |r_collision| = 300 > 9 × 20 = 180, the COLREGs-group bound over 20 decision steps (10 s). The scripted-turn check (a 30° turn in the required direction earns a discounted return 61 higher than the same turn made the wrong way) stays beside this figure.
+ (b) Reward check figure, as the last subsection of Section 2.3 ("Reward check"), evaluated with the deployed policy of Section 4 on the test set (1,000 episodes; 865 goal and 135 collision episodes). Panel (a): each term's weight, its largest per-step value, against its mean magnitude per step when active, for goal and collision episodes: no term exceeds its weight, and the safety terms are larger in collision episodes (boundary 9.16 against 2.70, static obstacle 3.32 against 1.82, ship domain 0.63 against 0.20). Panel (b): the mean episode integral of each term and of the terminal reward, by outcome: the −300 collision reward is about 12 times the COLREGs group's integral in collision episodes (−24.7). Mean return: +26.2 in goal episodes and −361.1 in collision episodes (caption or text; not drawn). Keep from the present 4.4, in two or three sentences: the realized order over all episodes and its three departures from the order of the weights (the domain term realizes 0.47 of its 12.5 and is nonzero in 8.4 % of the episodes; the COLREGs group, 2.34 of 9.0, lies above the obstacle term, 2.06 of 11.0; progress, 1.45, lies above path following, 1.37), and the dependence on the scenario (in the coupled episodes the obstacle term is nonzero in 97.3 % of the episodes and its per-step value, 2.44, exceeds the COLREGs group's 2.35; in the decoupled episodes it is nonzero in 43.5 %). Table 11 goes to the additional file; the numbers above stay in the text or the captions.
+
+L2-S. Appendices dissolved. Remove every appendix and every reference to one:
+ - Appendix A (vessel model, placeholder): a placeholder sentence in Section 2.1 and placeholder rows in Table 1 for the identified parameters with their bootstrap spread; the identification procedure and fit statistics go to the additional file as a placeholder.
+ - Appendix B: Table A1 becomes a compact table in Section 3.1, with the settings common to all four learners and, per learner, only its own settings. The run histories, the retraining rule and Figure A1 go to the additional file; Section 3.1 keeps one sentence on the runs (three seeds per learner, all to 3.0 × 10⁶ steps) and one on the learning curves (every SAC and TQC run reaches its best validation score at 2.8 × 10⁶ steps or later).
+ - Appendix C (evaluation sets): Table A2 becomes Section 3.4's table of the validation and test sets, replacing prose that repeats it; Section 3.4 keeps one sentence stating that training, validation and test episodes are drawn from disjoint seed ranges, and the seed ranges themselves go to the additional file.
+ - Appendix D (classical comparators): Section 3.3 describes each comparator in one paragraph, with its citations, candidate set, horizon, cost or objective terms and tuning (coordinate descent on the decoupled validation episodes for the VO comparator; defaults kept for LOS-DWA, with the reason in one sentence), and states that both act on onboard quantities only. Algorithms A1 and A2 in the format of L1-A, their parameter tables, Table A3 and the mechanics paragraph go to the additional file.
+ - Appendix E (full results): Tables A4–A7 go to the additional file. Sentences that point to them keep their conclusion without the pointer (the final models change no conclusion and would also select SAC); the VO per-type figures and its weakest case go with the tables.
+ Number the moved items S8 onward, after the S1–S7 of part L1.
+
+L2-T. Two small fixes. (a) Section 3.1: replace "12 of the 14 encounter features, all but the previous action,, 28 inputs" with "12 of the 14 encounter features (all but the previous action), 28 inputs". (b) Update the header's status line for the condensed paper, with no mention of appendices or of the additional file.
+
+Report in a revision log as for L1, plus the final page count, the main-text word count (Sections 1–7) and the additional file's word count.
+```
+
+Checks to run on return (liaison): numbers before and after (set difference, with the log's list of
+removed numbers, each marked moved or cut, and the additional file searched for the moved ones);
+the three reframing statements; in the main text, every parameter of Tables 1, 2, 4, 5, 6, 7 and
+8 (L1 numbering), the set composition of Table A2, and the common and per-learner settings of
+Table A1; in the additional file, S1–S7, Tables A3–A7 and 11, the comparator algorithms and
+their parameters;
+no "Appendix", "supplementary" or "additional file" left in the paper; the figure numbers of L2-R; after L2,
+claim C-14 and table R7 of `PAPER3_CLAIMS_AND_TABLES.md` point to the reward check figure; reference order and citations; rule mentions and the term list; algorithm format
+and length; comment anchors.
+
+### Text of block N (sent 2026-12-09)
+
+Decision of the author, 2026-12-09: the paper presents the complete vessel model (and, if the
+model is refitted after the calibration sessions, the refitted one) and cites Paper 2 only. It
+gives no history of the identification or the calibration and names no session and no field logs
+by date (February, July or November). Block M (a July 2026 wording) is superseded and was not sent.
+
+Found in the check of block L: 2.1.2 says the model was "identified in that study [13]", and
+Table 1 gives the actuator dynamics "as in Tran et al. [13]". Paper 2's model (its Appendix A:
+mass, added masses, yaw inertia 10.45 kg m², linear damping, rudder arm 1.05 m, 20°/s rate limit)
+lists actuator delay among the unmodeled effects; the training model is a different one. Block N
+presents that model without saying when or from which logs it was identified, and keeps [13] for
+the vessel, its mass and its added masses, which the two models share (64.55, 3.66, 62.74 kg;
+added yaw inertia 0.63 kg m²).
+
+Model facts (checked 2026-12-09 against `bluefin/dynamics.py`, `bluefin/ship_model_v3.py` and
+`bluefin/MODEL_EXPLAINED.md` sections 3, 5, 6, 7 and 9): equations and constants as in N1; the 15
+identified parameters with their 5–95 % run-level bootstrap intervals (28 resamples); sustained
+turns, the square thrust law away from 12 RPM and reverse thrust (efficiency 0.5) are priors, not
+measurements; the yaw inertia m33 = 10.2347 kg m² differs from Paper 2's.
+
+Section 5.2's comparison keeps a model refitted to field data beside the training model (the
+"calibrated twin" of claim C-18) without the session narrative; if the author also drops the
+refitted model, C-18 changes and 5.2 shrinks to the training model only.
+
+Figure files (for the figure build, not this block): the PNGs of Figures 4 and 5 still label the
+time penalty "existence" (4b axis; 5a and 5b rows) and 5a's title spells "realised". Once
+`tools/paper_reward_figures_draft.py` is rerun with "time penalty" and "realized", item N6 swaps
+the images; without new images, N6 is left out.
+
+**Attachments:** `Paper3_condensed_rev08Dec.docx` and `Paper3_Additional_Material_rev08Dec.docx`
+(Revision folder); for N6, the regenerated `fig_r1_reward_design.png` and `fig_r2_reward_check.png`.
+
+```
+BLOCK N — the vessel model in full; no identification or calibration history
+
+Edit the attached Paper3_condensed_rev08Dec.docx as tracked changes dated 9 December 2026 and save it as Paper3_condensed_rev09Dec_tracked.docx; edit the attached Paper3_Additional_Material_rev08Dec.docx as N5 says and save it as Paper3_Additional_Material_rev09Dec.docx. Report the changes in a short addendum to PAPER3_REVISION_LOG_2026-12-08_L2.md.
+
+Rule for this block and from now on: the paper presents the complete vessel model and cites the previous study [13] for the vessel only. It gives no account of when, from which field logs, or in which sessions the model was identified or calibrated, and names no field logs by date. The model was not identified in [13]; do not write that it was.
+
+N1. Section 2.1.2, first paragraph and the placeholder sentence after the second paragraph. Present the model as follows, in the style of the other equations (display equations numbered in sequence; renumber every later equation and every cross-reference to an equation, and give the old-to-new mapping in the addendum):
+ - Opening: the own ship is the model-scale Bluefin ASV of the previous study [13]; it is simulated with a three-degree-of-freedom (surge, sway, yaw) maneuvering model in matrix form with explicit actuator dynamics, with the parameters of Table 1. Its mass and added masses are those of [13].
+ - Kinematics, with the heading ψ measured from the y axis toward the x axis and the sway v positive to starboard: ẋ = u sin ψ + v cos ψ, ẏ = u cos ψ − v sin ψ, ψ̇ = r.
+ - Dynamics: M ν̇ + C(ν)ν + D(ν)ν = τR + τP, with ν = [u, v, r], M = diag(m11, m22, m33), and, written out, with u replaced by max(u, 0) in every speed-scaled term:
+   m11 u̇ = T(n) − Xuu u|u| − Xvv v² − Xrr (L r)² − Xδ |FN| |sin δ| + m22 v r
+   m22 v̇ = −Yv u v − Yvv v|v| − (1 + aH) kR FN cos δ − m11 u r
+   m33 ṙ = −Nr u r − Nrr r|r| − Nuv u v + (m11 − m22) u v − |xR + aH xH| kR FN cos δ
+ - Rudder normal force: FN = ½ ρ AR fα uR² sin αR, with uR = max(0.05 m/s, (1 − wR) max(u, 0) + krace √(n/12)) and αR = δ − atan2(v + lR r, uR).
+ - Thrust: T(n) = T12 (n/12)², with n the propulsion command of Eq. (2).
+ - Actuator, in one sentence: the commanded rudder angle of Eq. (2) passes through a transport delay τd, a rate limit and a first-order servo lag τδ to give δ; thrust follows the command without lag.
+ - One sentence: several hull parameters are weakly identified and correlated (wide intervals in Table 1), which is why the randomization below blends whole bootstrap vectors rather than drawing parameters independently.
+ - Keep the randomization sentence and the second paragraph (the identification data center on about 1.14 m/s at 12 RPM; extrapolation at the operating speed), and add to it, in one sentence: sustained turns, the square thrust law at settings other than 12 RPM, and reverse thrust (efficiency 0.5, used only by the runtime safety layer) are assumed rather than identified.
+ - Delete "[Placeholder] The identified parameters of the vessel model, with their bootstrap spread, are listed in Table 1." Add after the paragraph the marker [PENDING — Table 1 updated if the model is refitted before submission].
+
+N2. Table 1. Row "Dynamics": replace "with actuator dynamics (servo rate limit, first-order lag, transport delay, thrust map), as in Tran et al. [13]; identified from field logs;" with "with actuator dynamics (transport delay, servo rate limit, first-order lag) and a quadratic thrust law (Section 2.1.2);". Replace the two placeholder rows "Identified hydrodynamic parameters" and "Identified actuator parameters" with three rows:
+ - "Inertia": m = 64.55 kg [13]; m11 = 68.21 kg, m22 = 127.29 kg, m33 = 10.23 kg m².
+ - "Fixed rudder and hull constants": ρ = 1000 kg/m³; AR = 0.0091 m²; fα = 2.693; wR = 0.22; lR = −0.777 m; aH = 0.444; xH = −0.776 m; xR = −0.8625 m; L = LOA; rudder angle limit 40°.
+ - "Identified parameters, fit [5 %, 95 % bootstrap interval]": T12 = 16.06 [14.74, 18.61] N; Xuu = 12.89 [11.31, 15.11], Xvv = 50.64 [47.67, 54.78], Xrr = 0.058 [0, 13.38], Yv = 0.924 [0, 5.96] and Yvv = 220.98 [205.67, 236.02] kg/m; Xδ = 0.116 [0, 0.555] and kR = 2.18 [1.14, 2.55] (dimensionless); krace = 0.0135 [0, 0.211] m/s; Nuv = −83.97 [−86.80, −55.34] kg; Nr = 1.04 [0.014, 8.69] kg m; Nrr = 0.017 [0, 5.85] kg m²; τd = 0.730 [0.670, 0.780] s; τδ = 0.895 [0.872, 0.982] s; rate limit 2,985 [2,676, 2,998] °/s (effectively non-binding).
+ Keep the rows "Thrust map" and "Servo rate limit" only where they add something the new rows do not state (the 20°/s command limiter of the vessel's bridge not applied in simulation); otherwise merge them into the new rows.
+
+N3. Section 5.1. Replace "all 19 logs of the July 2026 campaign replay in shadow mode" with "all 19 field logs recorded with the previous study's policy [13] replay in shadow mode", and "on the July logs" with "on those logs".
+
+N4. Section 5.2. Retitle it "Sim-to-field comparison". Delete the paragraph on the two calibration sessions, moving its marker [PENDING — IMU on the vessel and its clock] to the platform description of 5.1. Replace the paragraph "The calibration serves four uses: …" with one sentence: field responses are compared with the plant randomization of Section 2.1.2, so that results outside it are read as out-of-distribution transfer, and the measured reverse response is compared with the weak and strong reverse models of the runtime safety layer (Table 7). In the three-levels paragraph, replace "the training and calibrated models" with "the model of Section 2.1.2 and a model refitted to field data of the platform", and "the calibrated twin" with "the refitted twin"; keep the paragraph otherwise, with its marker.
+
+N5. Additional file: delete Table S21 (calibration sessions) and every mention of it, including in the first line ("S1–S20"). Table S8 stays as a placeholder for the fit statistics only.
+
+N6. Only if the two figure files are attached: replace the images of Figures 4 and 5 with the attached fig_r1_reward_design.png and fig_r2_reward_check.png, keeping the captions.
+
+Change nothing else.
+```
+
+Checks on return: rejecting the 9 December changes gives back `Paper3_condensed_rev08Dec.docx`;
+equations and Table 1 values against `bluefin/dynamics.py` and `ship_model_v3.py`; the equation
+renumbering against every "Eq." in text, tables and algorithms; no "July", "February", "November"
+(as a log date), "calibration session" or "identified in" [13] left; [13] still first cited where
+it was; S21 gone from the additional file.

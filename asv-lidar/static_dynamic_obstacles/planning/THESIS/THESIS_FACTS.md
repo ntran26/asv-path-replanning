@@ -98,7 +98,9 @@ Source: Paper 3 Section 2.3.3 and Appendix C.
 Source: `planning/PAPER3_CLAIMS_AND_TABLES.md`, decision record of 2026-10-08.
 
 **Learners and training.**
-- **Learners:** PPO, RecurrentPPO, SAC and TQC, with Stable-Baselines3 2.3.2.
+- **Learners:** PPO, RecurrentPPO, SAC and TQC: PPO and SAC from Stable-Baselines3 2.3.2,
+  RecurrentPPO (LSTM policy and critic) and TQC from SB3-Contrib 2.3.0
+  (`src/train_formulation.py`; `requirements.txt`).
 - **Training:** 3.0 M steps; 10 parallel simulators; discount 0.951 per step; a seven-stage
   curriculum.
 - **Checkpoint selection:** on the validation set every 200,000 steps, scored as goal rate − 2 ×

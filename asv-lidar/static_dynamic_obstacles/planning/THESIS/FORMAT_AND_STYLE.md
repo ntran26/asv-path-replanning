@@ -1,4 +1,4 @@
-# Format and style (status 2026-11-21)
+# Format and style (status 2026-11-21, revised 2026-12-09)
 
 ## 1. UTAS requirements
 
@@ -31,7 +31,9 @@ and include the disclosure it requires.
 
 ## 2. Pattern of the two AMC theses
 
-The two theses are King (2024) and Goh (2023).
+The two theses are King (2024) and Goh (2023). They set the format and the pace of the thesis:
+front matter, chapter structure, chapter openings and summaries, and the length given to each
+part. The tone and the narrative follow Paper 2 instead (section 3).
 
 **Front matter, in this order:**
 1. title page;
@@ -68,6 +70,16 @@ chapters.
 
 ## 3. Language and voice
 
+- **Tone and narrative:** close to Paper 2 (P2 PDF in the project knowledge; its introduction in
+  `briefs/Ch02_sources/P2_Introduction.md`). In practice:
+  - explanatory prose in full paragraphs; each paragraph moves from the setting to the problem to
+    what was done about it;
+  - the physical reason is stated plainly where it matters (slow yaw response, long stopping
+    distance, rudder and thrust limits);
+  - a cited study is described by what its authors did and what it showed ("Woo and Kim
+    targeted ... proposed ... evaluated ...");
+  - gaps and contributions are stated directly ("Two gaps remain ...", "This work extends ...");
+  - measured claims, no promotional words.
 - **Spelling:** Australian/British (normalise, behaviour, manoeuvre, modelling). Reused P2 and
   P3 text, which follows MDPI's American spelling, is converted.
 - **Voice:** impersonal, using "this thesis", "this chapter" and "the policy", with the passive
@@ -96,10 +108,12 @@ Decision T2 is open.
 **If the thesis is written in LaTeX:** drafts carry BibTeX keys.
 
 **Rules for any style:**
-- Only sources that exist in the P1-P3 reference lists, the reading list or the reference
-  library are cited.
-- A claim that needs a source not yet in hand is marked `[REF NEEDED: what]`. A reference is
-  never constructed from memory.
+- Only sources in `planning/THESIS/REFERENCES.md` are cited: the P1-P3 reference lists, the
+  reading list, and thesis-only sources (topics the papers do not cover), each checked against
+  the publisher before it is added.
+- A drafting chat proposes a new source as `[NEW REF: authors, year, title, venue, DOI]`; the
+  repository session checks and adds it. A claim with no source in hand is marked
+  `[REF NEEDED: what]`. A reference is never constructed from memory.
 - Numeric style (as in King and the papers) or author-year (as in Goh): one style throughout.
 
 ## 5. Figures, tables and equations
