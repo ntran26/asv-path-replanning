@@ -279,7 +279,7 @@ defined in `src/field_test_cases.py`, and load in simulation and in the bridge.
 
 | Item | Record |
 |---|---|
-| Test set versions | v1 to v4. v2 replaced 15 impossible L1 being-overtaken starts. v4 replaced the episodes no controller can solve once the target is first tracked (oracle feasibility check). Earlier figures on v1: SAC 0.857, LOS-DWA 0.804, COLREGs-VO 0.703 |
+| Test set versions | v1 to v4. v2 replaced 15 impossible L1 being-overtaken starts. v4 replaced the episodes that no manoeuvre of the oracle library can solve once the target is first tracked (oracle feasibility check). Earlier figures on v1: SAC 0.857, LOS-DWA 0.804, COLREGs-VO 0.703 |
 | Targeted training, baseline-v4.3 | Blocked-turn flags from the start, a denser conflict curriculum and crossing emphasis. Trained in full and not adopted: 0.833 against 0.865 (`planning_records/BASELINE_V4_PLAN.md`) |
 | COLREGs-VO | Replaced by the encounter-specific VO on 2026-10-20 |
 | RecurrentPPO seed 1 | Collapsed in mid-training, between 1.0 and 2.4 M steps: 258 of 273 updates stopped at the first epoch on the KL limit. Reported, not replaced; seeds 0 and 2 show none of it |

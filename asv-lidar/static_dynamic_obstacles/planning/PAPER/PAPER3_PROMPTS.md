@@ -6,22 +6,33 @@
 > before the next block is sent. Only files outside `planning/` are attached: the .docx draft,
 > kept in `PhD/3 Second Journal Paper - Dynamic Obstacle/Revision/`. Blocks already applied move
 > to the log at the end.
+>
+> **Chat per block (rule of 2026-12-09).** Every block attaches the full .docx, so one long chat
+> holds every earlier version of the paper: each message re-sends them all, and superseded
+> wording can leak into a later block. Each block therefore opens its attachments line with the
+> chat it goes in (continue the current chat, or start a new one in the same Claude project,
+> which keeps the project instructions and knowledge) and the one file to attach. New chats are
+> named "Paper 3 — block X", or "Paper 3 (2)", "(3)" for a chat that covers several blocks. A new
+> chat starts every one or two blocks, always before a block that reworks a section already
+> revised in the current chat, and sooner if the chat quotes superseded wording, slows down, or
+> the app warns about the conversation length. Every block is written to stand alone in a fresh
+> chat: no "as before" or references to an earlier block's text that only the old chat holds.
+> A finished chat is renamed and kept as a record, not deleted.
 
 ## 1. State of the draft
 
-Current files: `Paper3_condensed_rev09Dec_tracked.docx` (block N as tracked changes dated
-9 December 2026 on the clean `Paper3_condensed_rev08Dec.docx`) and
-`Paper3_Additional_Material_rev09Dec.docx` (items S1–S20, not cited by the paper) in
-`PhD/3 Second Journal Paper - Dynamic Obstacle/Revision/`, with the block N addendum at the end of
-`PAPER3_REVISION_LOG_2026-12-08_L2.md`: checked on 2026-12-09 (log, entry 12). The paper has no
-appendices (decision of 2026-12-08).
+Current files: `Paper3_condensed_R_tracked.docx` (blocks N–Q accepted; block R as tracked changes
+dated 9 December 2026) and `Paper3_Additional_Material_rev09Dec.docx` (items S1–S20, not cited by
+the paper) in `PhD/3 Second Journal Paper - Dynamic Obstacle/Revision/`, with the logs of blocks
+N–R: checked on 2026-12-09 (log, entries 12–16). The paper has no appendices (decision of
+2026-12-08).
 
 - **Drafted:** Sections 1–4 (4.4 is the runtime safety layer; the reward check is 2.3.6),
-  5.1–5.2, Discussion 6.2–6.3. Tables 1–13, Algorithms 1–3, Figures 1–7, Eqs. (1)–(34).
+  the opening of 5, 5.1–5.3, Discussion 6.1 (first two answers) and 6.2–6.3. Tables 1–13, Algorithms 1–3, Figures 1–7, Eqs. (1)–(34).
 - **Placeholders:** the opening of Section 5, 5.3, 5.4, 6.1 and 7; the fit statistics in S8;
   Figures 6 and 7 (final images to insert) and Figures 1–3 (drafts); the Data Availability Statement.
-- **Applied and checked:** everything through block G, the clean version, and blocks I, H, K, L and N
-  (log, entries 1–12).
+- **Applied and checked:** everything through block G, the clean version, and blocks I, H, K, L and N–R
+  (log, entries 1–16).
 - **References:** 1–78, first cited in order; 62 is Paper 1 (ICMCR 2026), 68 de Boer et al.
   (2005), 69–72 SAC, PPO, LSTM and TQC; since L2, 74 Schulman et al. 2016, 75 Haarnoja et al.
   2018b, 76 Fossen 2021, 77 Fossen, Breivik and Skjetne, 78 Fiorini and Shiller.
@@ -32,46 +43,23 @@ appendices (decision of 2026-12-08).
   repository and DOI] and [CHECK — identification data] (Data Availability); comments 0, 1 and
   4–7 (comment 4 gives the reference history).
 
-## 2. Next: block O, block N follow-ups and the tone rule (2026-12-09)
+## 2. Next: waiting on inputs (state of 2026-12-09)
 
-Found in the check of block N (log, entry 12):
-- Table 1 keeps the row "Mass / yaw moment of inertia: 64.55 kg / 10.45 kg·m²". 10.45 kg m² is
-  Paper 2's yaw inertia; the training model uses Iz = 9.6038 kg m² plus the added yaw inertia
-  0.6309 kg m² (`bluefin/dynamics.py`, `IZ_JZ = 10.2347`; `MODEL_EXPLAINED.md` section 3), hence
-  m33 = 10.23 kg m². The chat flagged the clash. The row merges into "Inertia", and the unit
-  becomes "kg m²" throughout (the paper had one "kg·m²").
-- 2.1.2 calls lR "the flow-straightening length"; the model has no flow-straightening factor
-  (`MODEL_EXPLAINED.md`, table of departures from MMG: lR is the inflow lever in αR).
-- 5.1 still points to "the dress rehearsal (Section 5.2)", which block N removed, says the bench
-  checks "precede the sessions", and keeps two markers that name calibration sessions.
-- Still open for the author: whether 5.2 keeps the refitted model (claim C-18); kept for now.
+Blocks N–R are applied and checked (log, entries 12–16). Every section that can be written from
+the repository is drafted; the next blocks wait on inputs from outside the paper (list below).
+Carry-overs for the next block sent:
+- Table 10 ("108 on three fixed reference layouts") and the Figure 7 caption ("two of the three
+  fixed reference layouts") use the labels L1–L3, the caption naming the layout of panels (b) and
+  (d); the layouts of those two episodes come from the Figure 7 build, so this goes with the
+  final Figure 7 image.
+- Saving to Revision: in block R the chat's Filesystem tool reached only the asv-lidar folder, and
+  the chat wrote the log with the device file-transfer tool instead. The next block asks it to
+  save the .docx to the Revision folder the same way, with a download only as the fall-back.
 
-**Attachments:** `Paper3_condensed_rev09Dec_tracked.docx` (Revision folder). The chat needs
-Filesystem access to the Revision folder for the log (access prompt of 2026-12-09).
-
-```
-BLOCK O — follow-ups to block N
-
-First: call list_allowed_directories; if C:\Users\hntran\OneDrive - University of Tasmania\Documents\PhD\3 Second Journal Paper - Dynamic Obstacle\Revision is not covered, request it (device_request_folder_access) and wait for approval. In that folder write only Markdown revision logs, with the Filesystem tool; never overwrite or delete another file there.
-
-Edit the attached Paper3_condensed_rev09Dec_tracked.docx. Accept all tracked changes of 9 December 2026 first, then make the changes below as new tracked changes dated 9 December 2026, and save the result as Paper3_condensed_rev09Dec_O_tracked.docx (offer it as a download). Write the report as a new file PAPER3_REVISION_LOG_2026-12-09_O.md in the Revision folder with the Filesystem tool.
-
-Tone, for this block and from now on: keep the narrative tone close to the previous study [13]. Meyer et al. remain the model for density, structure and algorithm format; [13] is the model for tone. Write explanatory prose in full paragraphs, each moving from the setting to the problem to what was done; state the physical reason plainly (slow yaw response, long stopping distance, rudder and thrust limits); describe cited studies by what their authors did and showed; state gaps and contributions directly ("Two gaps remain ...", "This work extends ..."); keep claims measured, with no promotional words.
-
-O1. Table 1. Delete the row "Mass / yaw moment of inertia" (64.55 kg / 10.45 kg·m²); 10.45 kg m² is not the yaw inertia of this model. Make the "Inertia" row read: "m = 64.55 kg [13]; yaw moment of inertia Iz = 9.60 kg m²; m11 = 68.21 kg, m22 = 127.29 kg, m33 = 10.23 kg m², with the added masses of [13]". Write the unit "kg m²" everywhere in the paper.
-
-O2. Section 2.1.2, the sentence after Eq. (7). Replace "lR the flow-straightening length" with "lR the effective longitudinal position of the rudder in the inflow angle".
-
-O3. Section 5.1, bench paragraph. Replace "precede the sessions" with "precede the trials", and "so the trials start only once the dress rehearsal (Section 5.2) shows that the registered map frame removes these tracks" with "so the trials start only once a closed-loop rehearsal of the deployed policy through the bridge shows that the registered map frame removes these tracks".
-
-O4. Section 5.1, markers. "[PENDING — pose reference point, hull or LiDAR, settled in the first calibration session]" becomes "[PENDING — pose reference point, hull or LiDAR]"; "[PENDING — target ground-truth method, fixed after the calibration sessions]" becomes "[PENDING — target ground-truth method]"; "before the first session" becomes "before the first trial".
-
-Change nothing else. The additional file is not changed.
-```
-
-Checks on return: rejecting the new changes gives back the accepted view of
-`Paper3_condensed_rev09Dec_tracked.docx`; O1–O4 exactly; no "10.45", "kg·m²", "calibration
-session", "dress rehearsal" or "flow-straightening" left; the log file written in Revision.
+Decisions of 2026-12-09 that later blocks keep: Section 5.2 compares field and simulation as
+Paper 2 does; the refitted model enters only if the field results need it (claims C-18, C-19
+conditional); Table 1 always shows the model the reported policies were trained on; neither the
+refit nor a retraining is mentioned in the paper; the field starts from rest get no stated reason.
 
 Revision log written in place (decided 2026-12-09): from block O on, the Paper 3 chat has
 Filesystem access to `PhD/3 Second Journal Paper - Dynamic Obstacle/Revision` (requested per
@@ -86,15 +74,14 @@ paste this paragraph at the head of the next block, after its opening paragraph.
 Tone, for this block and from now on: keep the narrative tone close to the previous study [13]. Meyer et al. remain the model for density, structure and algorithm format; [13] is the model for tone. Write explanatory prose in full paragraphs, each moving from the setting to the problem to what was done; state the physical reason plainly (slow yaw response, long stopping distance, rudder and thrust limits); describe cited studies by what their authors did and showed; state gaps and contributions directly ("Two gaps remain ...", "This work extends ..."); keep claims measured, with no promotional words.
 ```
 
-Queued after block O:
+Queued (each waits on the input named):
 - Figures 1–3: the placeholder texts follow the final drawings (Figures 2 and 3 in the Figma file
   "Paper 3 schematics"). Figure 1's dashed outline is the own ship's domain, so "the target's
   asymmetric ship domain" becomes the own ship's; Figure 2 uses "required turn sense", which
   resolves [CHECK — Figure 2 placeholder terminology]; Figure 3 adds the own-ship motion and path
   features.
-- Section 6.1 (block J; writable now for the two simulation questions); 6.2 to state that the
-  water runs use constant-velocity targets only and no channel layout.
-- Section 5.3 from `FIELD_TRIALS_PLAN.md` section 4 (D-1 fixed 2026-11); 5.4 after the trials.
+- Section 6.1, third answer (field trials), after 5.4.
+- Section 5.4 after the trials.
 - The vessel model: fit statistics in S8; Table 1 and 2.1.2 again only if the model is refitted
   before submission (F4).
 - Figures 4 and 5: swap in the regenerated images once `tools/paper_reward_figures_draft.py` says
@@ -280,6 +267,57 @@ Queued after block O:
     - Found: Table 1 keeps Paper 2's yaw inertia 10.45 kg·m² beside m33 = 10.23 kg m² (the model
       has Iz = 9.60 kg m²); lR described as a flow-straightening length; 5.1 points to a dress
       rehearsal in 5.2 and two markers name calibration sessions. Block O corrects these.
+13. **2026-12-09, block O** (tone rule; Table 1 inertia; lR; 5.1 leftovers; 2.1.2 marker; 5.2 as
+    in Paper 2). Output `Paper3_condensed_rev09Dec_O_tracked.docx` (block N accepted, then 15
+    insertions and 28 deletions), log `PAPER3_REVISION_LOG_2026-12-09_O.md` written in Revision by
+    the chat (first block to use the Filesystem extension there; a copy was also downloaded).
+    Checked 2026-12-09:
+    - The reject view equals the accepted view of `Paper3_condensed_rev09Dec_tracked.docx`.
+    - O1–O6 exactly as asked; besides them only the end-of-paper marker list changed (O4 renames,
+      the new 5.2 marker, the IMU entry now Section 5.1 only).
+    - No "10.45", "kg·m²", "calibration session", "dress rehearsal" or "flow-straightening" left;
+      "calibrated" only in "field-calibrated simulator" (future work).
+    - New 5.2 paragraph: setting, problem, what is done, in the Paper 2 manner; 185 words.
+    - Carry-overs to the next block: the O5 marker missing from the Sections 1–2 marker list;
+      "Section 3.4" in 5.2 to read "Section 3.4.3".
+14. **2026-12-09, block P** (Section 6.1, first two answers and a marker for the third; 6.2 sentence
+    on the water runs; marker lists; 5.2 reference to 3.4.3). Output
+    `Paper3_condensed_P_tracked.docx` (block O accepted, then 12 insertions and 11 deletions), log
+    `PAPER3_REVISION_LOG_P.md` written in Revision by the chat. Checked 2026-12-09:
+    - The reject view equals the accepted view of `Paper3_condensed_rev09Dec_O_tracked.docx`; the
+      only changes are P1–P4.
+    - Every number of 6.1 is printed in Section 4 or Tables 11–13 (the chat's ledger, checked
+      against Section 4); "about half" describes 70 of 135.
+    - The chat corrected the brief: Figure 7 has five encounter panels, not six (panel (a) has no
+      target), so 6.1 says "the encounter episodes of Figure 7" without a count.
+    - 6.1 is 447 words against about 400; accepted (the evidence items of the brief).
+    - No "compliant" or "compliance" added.
+    - Carry-overs: the reference layouts in 5.1 and 6.2 (the chat asked); marker-list headings
+      dated 8 December.
+15. **2026-12-09, block Q** (Section 5.3; field-trial-design markers resolved; layouts in 5.1 and
+    6.2; marker-list dates). Output `Paper3_condensed_Q_tracked.docx`, log
+    `PAPER3_REVISION_LOG_Q.md` written in Revision by the chat; the first block sent in a new chat
+    ("Paper 3 — block Q"). Checked 2026-12-09:
+    - The reject view equals the accepted view of `Paper3_condensed_P_tracked.docx`; the only
+      changes are Q1–Q4.
+    - 5.3 carries only the facts of Q1 (15 scenarios, 0.56 m/s, three runs, 0.2 m, 5°, 1 s) and
+      the two new markers; no scenario names, selection rule or simulated success. The chat
+      added one clause, "because the scan then holds only the pipe" (true: D-1).
+    - No [PENDING — field-trial design ...] left; no "compliant" added (seven uses, all in
+      reference titles, "noncompliant" or the Figure 2 [CHECK]).
+    - 5.3 is 339 words against about 300; accepted.
+    - Open points of the chat, taken into block R: 0.56 against 0.558 m/s; L1–L3 named only in
+      5.3; the status line at the top still lists 5.3 and 6.1 as placeholders.
+16. **2026-12-09, block R** (opening of Section 5; 0.558 m/s in 5.3; L1–L3 named in 3.4.1 and 5.1;
+    status line). Output `Paper3_condensed_R_tracked.docx`, log `PAPER3_REVISION_LOG_R.md`
+    (written in Revision with the device file-transfer tool, the Filesystem tool being limited to
+    the asv-lidar folder). Checked 2026-12-09:
+    - The reject view equals the accepted view of `Paper3_condensed_Q_tracked.docx`; the only
+      changes are R1–R4.
+    - R1 adds no number; no "0.56 m/s" left; L1–L3 named in 3.4.1 with [13] (already first cited
+      in Section 1); the [CHECK] entry shortened and its Word comment marked resolved.
+    - Open points of the chat: Table 10 and the Figure 7 caption still give the layouts without
+      labels (carried over to the final Figure 7).
 
 ### Text of block G (sent 2026-11-05)
 
@@ -796,3 +834,211 @@ equations and Table 1 values against `bluefin/dynamics.py` and `ship_model_v3.py
 renumbering against every "Eq." in text, tables and algorithms; no "July", "February", "November"
 (as a log date), "calibration session" or "identified in" [13] left; [13] still first cited where
 it was; S21 gone from the additional file.
+
+### Text of block O (sent 2026-12-09)
+
+Found in the check of block N (log, entry 12):
+- Table 1 keeps the row "Mass / yaw moment of inertia: 64.55 kg / 10.45 kg·m²". 10.45 kg m² is
+  Paper 2's yaw inertia; the training model uses Iz = 9.6038 kg m² plus the added yaw inertia
+  0.6309 kg m² (`bluefin/dynamics.py`, `IZ_JZ = 10.2347`; `MODEL_EXPLAINED.md` section 3), hence
+  m33 = 10.23 kg m². The chat flagged the clash. The row merges into "Inertia", and the unit
+  becomes "kg m²" throughout (the paper had one "kg·m²").
+- 2.1.2 calls lR "the flow-straightening length"; the model has no flow-straightening factor
+  (`MODEL_EXPLAINED.md`, table of departures from MMG: lR is the inflow lever in αR).
+- 5.1 still points to "the dress rehearsal (Section 5.2)", which block N removed, says the bench
+  checks "precede the sessions", and keeps two markers that name calibration sessions.
+- Decided by the author, 2026-12-09: after the calibration the vessel model is refitted and the
+  policies may be retrained on it; the paper mentions neither the refit nor a retraining. 5.2
+  compares field and simulation as Paper 2 does (its Section 3.4.2: overlaid trajectories and a
+  table of trajectory metrics, simulation against field, per scenario). The refitted model enters
+  5.2 only if the field results need it to attribute the gap to dynamics or to perception,
+  localization and disturbance; until the calibration and trial results exist it is a [PENDING]
+  marker. Claims C-18 and C-19 are conditional on that (`PAPER3_CLAIMS_AND_TABLES.md`).
+- Consequence for 2.1.2: Table 1 always shows the model the reported policies were trained on.
+  If the policies are retrained on the refitted model, Table 1 takes the refitted values and every
+  Section 4 result, figure and the deployed-policy rule come from the retrained runs; if not,
+  Table 1 keeps the present values. Block N's marker is reworded to say so (O5).
+
+**Attachments:** `Paper3_condensed_rev09Dec_tracked.docx` (Revision folder). The chat needs
+Filesystem access to the Revision folder for the log (access prompt of 2026-12-09).
+
+```
+BLOCK O — follow-ups to block N
+
+First: call list_allowed_directories; if C:\Users\hntran\OneDrive - University of Tasmania\Documents\PhD\3 Second Journal Paper - Dynamic Obstacle\Revision is not covered, request it (device_request_folder_access) and wait for approval. In that folder write only Markdown revision logs, with the Filesystem tool; never overwrite or delete another file there.
+
+Edit the attached Paper3_condensed_rev09Dec_tracked.docx. Accept all tracked changes of 9 December 2026 first, then make the changes below as new tracked changes dated 9 December 2026, and save the result as Paper3_condensed_rev09Dec_O_tracked.docx (offer it as a download). Write the report as a new file PAPER3_REVISION_LOG_2026-12-09_O.md in the Revision folder with the Filesystem tool.
+
+Tone, for this block and from now on: keep the narrative tone close to the previous study [13]. Meyer et al. remain the model for density, structure and algorithm format; [13] is the model for tone. Write explanatory prose in full paragraphs, each moving from the setting to the problem to what was done; state the physical reason plainly (slow yaw response, long stopping distance, rudder and thrust limits); describe cited studies by what their authors did and showed; state gaps and contributions directly ("Two gaps remain ...", "This work extends ..."); keep claims measured, with no promotional words.
+
+O1. Table 1. Delete the row "Mass / yaw moment of inertia" (64.55 kg / 10.45 kg·m²); 10.45 kg m² is not the yaw inertia of this model. Make the "Inertia" row read: "m = 64.55 kg [13]; yaw moment of inertia Iz = 9.60 kg m²; m11 = 68.21 kg, m22 = 127.29 kg, m33 = 10.23 kg m², with the added masses of [13]". Write the unit "kg m²" everywhere in the paper.
+
+O2. Section 2.1.2, the sentence after Eq. (7). Replace "lR the flow-straightening length" with "lR the effective longitudinal position of the rudder in the inflow angle".
+
+O3. Section 5.1, bench paragraph. Replace "precede the sessions" with "precede the trials", and "so the trials start only once the dress rehearsal (Section 5.2) shows that the registered map frame removes these tracks" with "so the trials start only once a closed-loop rehearsal of the deployed policy through the bridge shows that the registered map frame removes these tracks".
+
+O4. Section 5.1, markers. "[PENDING — pose reference point, hull or LiDAR, settled in the first calibration session]" becomes "[PENDING — pose reference point, hull or LiDAR]"; "[PENDING — target ground-truth method, fixed after the calibration sessions]" becomes "[PENDING — target ground-truth method]"; "before the first session" becomes "before the first trial".
+
+O5. Section 2.1.2, the marker after the second paragraph. "[PENDING — Table 1 updated if the model is refitted before submission]" becomes "[PENDING — Table 1 updated only if the policies are retrained on a refitted model]".
+
+O6. Section 5.2 (title kept). Replace its two paragraphs with one paragraph that compares simulation and field in the manner of the previous study [13]: each field run is set beside its simulated twin in the model of Section 2.1.2, re-simulated from the logged start with the target scripted along its measured track and the same frozen policy; the two are shown as overlaid trajectories and compared in a table of the trajectory metrics of Section 3.4 (simulation and field, per scenario); at the population level, field successes per scenario family and cell are set against the same test-set cells, as counts with the caveat of small samples. Keep the marker [PENDING — analysis definitions, confirmed at pre-registration]. Add at the end: [PENDING — a model refitted to field data, to attribute the gap to dynamics or to perception, localization and disturbance, and the measured responses against the plant randomization and the safety layer's reverse models (Table 7); included only if the field results need it]. Do not describe how a refitted model is obtained.
+
+Change nothing else. The additional file is not changed.
+```
+
+Checks on return: rejecting the new changes gives back the accepted view of
+`Paper3_condensed_rev09Dec_tracked.docx`; O1–O4 exactly; no "10.45", "kg·m²", "calibration
+session", "dress rehearsal" or "flow-straightening" left; the log file written in Revision; 5.2 names no refitted, calibrated or twin model outside the
+O6 marker.
+
+### Text of block P (sent 2026-12-09)
+
+Section 6.1 answers the three central questions of Section 1.3. The first two rest on Section 4
+and can be written now; the third waits for the field results and stays a marker. Every number in
+the block is quoted from `Paper3_condensed_rev09Dec_O_tracked.docx` as printed (Sections 4.1–4.4,
+Tables 11–13, Figure 6 text); 6.1 adds no number that Section 4 does not give. The 6.2 sentence on
+the water runs follows `FIELD_TRIALS_PLAN.md` section 4 (constant-velocity targets only;
+families A–C use layouts L1–L3 and open basin legs, no channel). The block also carries the two
+carry-overs found in the check of block O.
+
+Decisions of 2026-12-09 that later blocks keep: Section 5.2 compares field and simulation as
+Paper 2 does; the refitted model enters only if the field results need it (claims C-18, C-19
+conditional); Table 1 always shows the model the reported policies were trained on; neither the
+refit nor a retraining is mentioned in the paper.
+
+**Attachments:** `Paper3_condensed_rev09Dec_O_tracked.docx` (Revision folder).
+
+```
+BLOCK P — Section 6.1, the answers to the central questions
+
+First: call list_allowed_directories; if C:\Users\hntran\OneDrive - University of Tasmania\Documents\PhD\3 Second Journal Paper - Dynamic Obstacle\Revision is not covered, request it (device_request_folder_access) and wait for approval. In that folder write only Markdown revision logs, with the Filesystem tool; never overwrite or delete another file there.
+
+Edit the attached Paper3_condensed_rev09Dec_O_tracked.docx. Accept all its tracked changes first, then make the changes below as new tracked changes dated the day of the edit, and save the result as Paper3_condensed_P_tracked.docx (offer it as a download). Write the report as a new file PAPER3_REVISION_LOG_P.md in the Revision folder with the Filesystem tool, including a ledger of every number added to the paper with the table, figure or section it comes from.
+
+Tone, for this block and from now on: keep the narrative tone close to the previous study [13]. Meyer et al. remain the model for density, structure and algorithm format; [13] is the model for tone. Write explanatory prose in full paragraphs, each moving from the setting to the problem to what was done; state the physical reason plainly (slow yaw response, long stopping distance, rudder and thrust limits); describe cited studies by what their authors did and showed; state gaps and contributions directly ("Two gaps remain ...", "This work extends ..."); keep claims measured, with no promotional words.
+
+P1. Section 6.1. Replace the placeholder paragraph with three paragraphs, one per central question of Section 1.3, about 400 words in all. Each answer states the answer first, then the evidence, citing the table or figure it rests on; use only numbers that Section 4 prints, as printed, and restate few of them (the reader has Table 11). Do not repeat the limitations of Section 6.2; refer to it where an answer depends on one.
+ (a) Navigation task with encounter-consistent behavior, including where the room is limited. The deployed policy completes 0.865 of the test episodes (Table 11): 0.931 of the decoupled and 0.735 of the coupled ones. In the decoupled episodes, basin and channel encounters differ in success by at most 0.03 for the learned policies (Section 4.1), so the channel itself is not the difficulty. By encounter type (Figure 6), success ranges from 0.735 for crossings from port to 0.943 for being overtaken, and the six episodes of Figure 7 meet the track-based rule conditions of Section 3.4.3 (a selection, not a sample). The limit is where the encounter and the obstacles meet: in the coupled episodes obstacle collisions become the main failure (0.167 of the 336, against 0.077 target collisions), the coupled crossing from port is the weakest case (19 of 51), and a target that changes speed once lowers coupled success to 0.620 (Table 12). State the physical reason in one sentence: when the panels take the room an avoiding turn needs, the vessel's slow yaw response and long stopping distance leave few feasible maneuvers. Close with the runtime safety layer: own-vessel collisions fall from 135 to 70 while goals stay at 865–868 (Table 13), so the layer removes about half of the collisions without the policy's success depending on it.
+ (b) Comparison with the learned and classical baselines on the same episodes. The deployed policy succeeds more often than LOS-DWA (0.770) and the encounter-specific VO (0.675) on the same 1,000 episodes, paired by episode: 176 against 81 episodes completed by only one of the deployed policy and LOS-DWA (p = 3.0 × 10⁻⁹), and 249 against 59 for the encounter-specific VO (Section 4.1); it also collides with the target less often (0.053 against 0.080 and 0.116) and keeps a larger clearance to it (1.69 m against 1.33 m and 0.96 m). LOS-DWA follows the path more closely (RMS cross-track error 0.51 m against 1.42 m) and more slowly, and both classical comparators gain against reactive targets, which also avoid the own ship (Table 12). Among the learners, every off-policy seed succeeds more often than every on-policy seed, the gap lying in target collisions and ship-domain intrusions; SAC and TQC are not ranked, because their seed ranges overlap. The deployed learner was chosen on the test set (Section 6.2), which is why the field trials are its independent evaluation.
+ (c) Physical basin trials: one short paragraph that states what the answer will report and keeps a marker: the field runs per scenario as counts n/N, set beside their simulated twins (Section 5.2), under the conditions of the trials (one basin, calm water, constant-velocity targets). End it with [PENDING — field results, Section 5.4].
+
+P2. Section 6.2, second paragraph. After "the field trials are the independent evaluation of the deployed policy." insert: "The trials use constant-velocity targets only, because reactive, noncompliant, and speed-changing targets cannot be reproduced with the control available on the water, and they use the basin layouts and open legs but no channel; behavior against such targets and in channels therefore rests on simulation alone."
+
+P3. The "Markers remaining in Sections 1–2" list at the end of the paper: add "[PENDING — Table 1 updated only if the policies are retrained on a refitted model] (9 December 2026): Section 2.1.2." The "Open items in Sections 3–7" list: add the new 6.1 marker [PENDING — field results, Section 5.4] with the date of the edit.
+
+P4. Section 5.2: replace "the trajectory metrics of Section 3.4" with "the trajectory metrics of Section 3.4.3".
+
+Change nothing else. The additional file is not changed.
+```
+
+Checks on return: rejecting the new changes gives back the accepted view of
+`Paper3_condensed_rev09Dec_O_tracked.docx`; every number in 6.1 found in Sections 4.1–4.4 as
+printed (number set-difference against Section 4); no "compliant" or "compliance"; P2–P4 exactly;
+the log written in Revision with its number ledger.
+
+### Text of block Q (sent 2026-12-09)
+
+Section 5.3 states the trial design, which is fixed: `FIELD_TRIALS_PLAN.md` sections 4, 8, 9 and
+10 (D-1, D-3, D-5) and `FIELD_SESSIONS_PLAN.md` sections 7–10. Facts used:
+- one target at constant velocity (D-3); five encounter types (head-on, crossing from starboard,
+  crossing from port, overtaking, being overtaken) in three settings: the open basin with no panel
+  near the encounter, reference layout L1, and reference layouts L2 or L3; 15 scenarios
+  (`easy_1`–`easy_5`, `medium_1`–`medium_5`, `hard_1`–`hard_5`; the names stay out of the paper);
+- staged: target alone in the open basin first, then panels on L1, then L2 and L3 (D-5);
+  no-target runs on the open leg and on each layout as a same-day baseline;
+- overtaking needs a target slower than the own ship's 0.56 m/s cruise, being overtaken a faster
+  one (D-1); both ships start from rest at their marks, and the target is released at a set offset
+  from the own ship, chosen by geometry so that the closest approach matches the designed
+  encounter (sessions plan 7.1);
+- 3 runs per scenario, in rounds with the order changed each round; run validity: own start
+  within 0.2 m and 5° of its mark, target released within 1 s of its time, target speed within
+  0.05 m/s and on its line within 0.5 m until the closest approach (the last two proposed, to be
+  confirmed: marker);
+- target platform (D-1): a low twin-hull catamaran whose hulls sit below the LiDAR's scan plane,
+  with a vertical pipe the LiDAR sees; the bridge draws the target's measured outline at the
+  tracked pipe before perception, so the scan the policy receives holds a hull as in simulation;
+  dimensions pending (marker).
+Not in the paper (rule of 2026-11-20): how the 15 scenarios were picked, and any simulated success
+of them; 5.4 reports each field result beside its simulated twin.
+Also not in the paper (author, 2026-12-09): a reason for starting from rest (common practice), the
+training mix of starts from rest and at speed, and any retraining of the deployed policy on a
+refitted model; domain and ship-parameter randomization (2.1.2) is what the paper states.
+
+The block also resolves the [PENDING — field-trial design ...] markers that 5.3 answers and
+carries the three carry-overs found in the check of block P.
+
+Decisions of 2026-12-09 that later blocks keep: Section 5.2 compares field and simulation as
+Paper 2 does; the refitted model enters only if the field results need it (claims C-18, C-19
+conditional); Table 1 always shows the model the reported policies were trained on; neither the
+refit nor a retraining is mentioned in the paper.
+
+**Chat and attachment:** start a new chat in the Paper 3 project, named "Paper 3 — block Q"; attach
+`Paper3_condensed_P_tracked.docx` (Revision folder) and paste the block. The block stands alone.
+
+```
+BLOCK Q — Section 5.3, the encounter trials
+
+First: call list_allowed_directories; if C:\Users\hntran\OneDrive - University of Tasmania\Documents\PhD\3 Second Journal Paper - Dynamic Obstacle\Revision is not covered, request it (device_request_folder_access) and wait for approval. In that folder write only Markdown revision logs, with the Filesystem tool; never overwrite or delete another file there.
+
+Edit the attached Paper3_condensed_P_tracked.docx. Accept all its tracked changes first, then make the changes below as new tracked changes dated the day of the edit, and save the result as Paper3_condensed_Q_tracked.docx (offer it as a download). Write the report as a new file PAPER3_REVISION_LOG_Q.md in the Revision folder with the Filesystem tool, including a ledger of every number added to the paper and the item of this block it comes from.
+
+Tone, for this block and from now on: keep the narrative tone close to the previous study [13]. Meyer et al. remain the model for density, structure and algorithm format; [13] is the model for tone. Write explanatory prose in full paragraphs, each moving from the setting to the problem to what was done; state the physical reason plainly (slow yaw response, long stopping distance, rudder and thrust limits); describe cited studies by what their authors did and showed; state gaps and contributions directly ("Two gaps remain ...", "This work extends ..."); keep claims measured, with no promotional words.
+
+Q1. Section 5.3. Replace the placeholder paragraph with two paragraphs, about 300 words in all, no table. Use only the facts below; add no number of your own.
+ (a) Scenarios. The trials use one target that holds a constant velocity (Section 6.2 gives the reason). Each of five encounter types (head-on, crossing from starboard, crossing from port, overtaking, and being overtaken) is set in three settings of increasing difficulty: the open basin, with no panel near the encounter; reference layout L1; and reference layout L2 or L3, where the panels take more of the room to maneuver. This gives 15 scenarios, each defined by the own ship's start and goal and the target's start, heading, speed, and release time. The trials are staged: the target alone in the open basin first, then the panels of L1, then those of L2 and L3. No-target runs on the open leg and on each layout give a same-day baseline for path keeping and for phantom tracks. Overtaking needs a target slower than the own ship's cruise speed of 0.56 m/s, and being overtaken a faster one. Both ships start from rest at marked positions, and the target is released at a set offset from the own ship, chosen so that the closest approach takes place where the scenario places it.
+ (b) Runs and target. Each scenario is run three times from the same marks, in rounds whose order changes from round to round, so that a lost hour leaves every scenario with runs and slow changes in battery or water do not fall on one scenario. A run counts as valid when the own ship starts within 0.2 m and 5° of its mark and the target is released within 1 s of its time [PENDING — target speed and line tolerances]. The target is a low twin-hull catamaran whose hulls sit below the LiDAR's scan plane, with a vertical pipe that the LiDAR sees; the bridge draws the target's measured outline at the tracked pipe before perception, so that the scan the policy receives holds a hull as in simulation [PENDING — target dimensions and the source of the drawn hull's heading].
+ Do not state how the scenarios were chosen or how they perform in simulation; Section 5.4 reports each field result beside its simulated twin.
+
+Q2. The [PENDING — field-trial design: target vessel, encounter types, layouts, number of runs] markers, now answered by Section 5.3: delete the one at the end of the first paragraph of Section 1.2.3; in Section 1.3, delete the one after the central questions and the one at the end of contribution 5, adding "(Section 5.3)" after "evaluated in encounters with a moving target"; in the opening placeholder of Section 5, replace it with "(Section 5.3)". In the two marker lists at the end of the paper, delete its two entries and add the two new markers of Q1 under "Open items in Sections 3–7", with the date of the edit.
+
+Q3. Section 5.1, last sentence of the first paragraph: replace "The trials use the three fixed reference layouts, the basin layouts of the previous study with 1.0 m panels, and open basin legs (Section 5.3)." with "The trials use the three fixed reference layouts, which are the basin layouts of the previous study with 1.0 m panels, and open basin legs (Section 5.3)." In Section 6.2, replace "they use the basin layouts and open legs but no channel" with "they use the reference layouts and open basin legs but no channel".
+
+Q4. The headings of the two marker lists at the end of the paper: replace "as of 8 December 2026" and "8 December 2026" with the date of the edit.
+
+Change nothing else. The additional file is not changed.
+```
+
+Checks on return: rejecting the new changes gives back the accepted view of
+`Paper3_condensed_P_tracked.docx`; the numbers of 5.3 are those of Q1 only (15, 0.56 m/s, 0.2 m,
+5°, 1 s, three runs); no scenario names, selection rule or simulated success in 5.3; no
+[PENDING — field-trial design ...] left; Q3 and Q4 exactly; the log written in Revision.
+
+### Text of block R (sent 2026-12-09)
+
+The opening of Section 5 is writable now: it introduces 5.1–5.4 and the role of the trials. The
+rest follows the open points of block Q's log (entry 15):
+- 5.3 prints the cruise speed as 0.56 m/s; Table 1, 2.1.2 and 4.1 print 0.558 m/s;
+- the labels L1–L3 appear only in 5.3; the three fixed reference layouts are introduced in 3.4.1
+  (and Table 10) without names or source, and the [CHECK] comment of 22 October 2026 asks for
+  their naming. They are Paper 2's basin layouts (`src/paper2_set.py`; `FIELD_TRIALS_PLAN.md`
+  section 4);
+- the status line at the top of the paper still lists 5.3 and 6.1 as placeholders.
+
+**Chat and attachment:** start a new chat in the Paper 3 project, named "Paper 3 — block R";
+attach `Paper3_condensed_Q_tracked.docx` (Revision folder) and paste the block. The block stands
+alone.
+
+```
+BLOCK R — the opening of Section 5 and three small fixes
+
+First: call list_allowed_directories; if C:\Users\hntran\OneDrive - University of Tasmania\Documents\PhD\3 Second Journal Paper - Dynamic Obstacle\Revision is not covered, request it (device_request_folder_access) and wait for approval. In that folder write only Markdown revision logs, with the Filesystem tool; never overwrite or delete another file there.
+
+Edit the attached Paper3_condensed_Q_tracked.docx. Accept all its tracked changes first, then make the changes below as new tracked changes dated the day of the edit, and save the result as Paper3_condensed_R_tracked.docx (offer it as a download). Write the report as a new file PAPER3_REVISION_LOG_R.md in the Revision folder with the Filesystem tool, including a ledger of every number added to or removed from the paper.
+
+Tone, for this block and from now on: keep the narrative tone close to the previous study [13]. Meyer et al. remain the model for density, structure and algorithm format; [13] is the model for tone. Write explanatory prose in full paragraphs, each moving from the setting to the problem to what was done; state the physical reason plainly (slow yaw response, long stopping distance, rudder and thrust limits); describe cited studies by what their authors did and showed; state gaps and contributions directly ("Two gaps remain ...", "This work extends ..."); keep claims measured, with no promotional words.
+
+R1. Opening of Section 5. Replace the placeholder paragraph with one paragraph of about 100 words and no number: Section 4 evaluates the deployed policy in simulation, on the test set on which its learner was chosen; the basin trials are its independent evaluation (Section 1.2.3) and test whether the behavior survives real perception, localization, vessel response, and disturbance. Their results are reported apart from the simulation results. Then say what each subsection gives: the platform and the bridge that runs the unchanged policy on the vessel (5.1), how field and simulation are compared (5.2), the trial design (5.3), and the results (5.4).
+
+R2. Section 5.3: replace "cruise speed of 0.56 m/s" with "cruise speed of 0.558 m/s".
+
+R3. Name the reference layouts where they are introduced. In Section 3.4.1, replace "108 on three fixed reference layouts" with "108 on three fixed reference layouts, L1–L3, which are the basin layouts of the previous study [13]"; in Section 5.1, replace "The trials use the three fixed reference layouts, which are the basin layouts of the previous study with 1.0 m panels" with "The trials use the reference layouts L1–L3 (Section 3.4.1), with 1.0 m panels". In the open-items list at the end of the paper, remove "naming the three fixed reference layouts (Section 3.4.1)" from the [CHECK] comments of 22 October 2026, keeping the rest of that entry, and resolve the matching Word comment if there is one.
+
+R4. The status line at the top of the paper: make it read "Paper 3 — condensed draft (9 December 2026): Sections 1–4, 5.1–5.3 and 6.2–6.3 complete, and Section 6.1 except its field answer; placeholders for Sections 5.4 and 7 and the Data Availability Statement." (If R1 is made, the opening of Section 5 is no longer a placeholder.)
+
+Change nothing else. The additional file is not changed.
+```
+
+Checks on return: rejecting the new changes gives back the accepted view of
+`Paper3_condensed_Q_tracked.docx`; R1 adds no number; no "0.56 m/s" left; L1–L3 named in 3.4.1
+with [13]; the status line as in R4; reference [13] first cited where it was; the log written in
+Revision.

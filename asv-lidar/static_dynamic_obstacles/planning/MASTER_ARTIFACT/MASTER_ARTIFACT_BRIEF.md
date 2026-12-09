@@ -656,10 +656,10 @@ Wilson interval, stratified bootstrap, RMS (root mean square), selected checkpoi
 seed, the outcome terms (success, collision by type, timeout), and, for 10.12, the weighted
 episode integral and a term's realized per-step magnitude.
 
-### 11. Field trials and the vessel–computer link (rewritten 2026-12-01: plan final, no trial run yet)
+### 11. Field trials and the vessel–computer link (built 2026-12-01; updated 2026-12-10: the relay route, one-hour bookings, gates, no trial run yet)
 
-Subsystem color: testing. Facts: `MASTER_ARTIFACT_FACTS.md` section 7. Detail where needed:
-`FIELD_TRIALS_PLAN.md`, `FIELD_SESSIONS_PLAN.md` and `FIELD_CALIBRATION_PLAN.md`.
+Subsystem color: testing. Facts: `MASTER_ARTIFACT_FACTS.md` section 7 (updated 2026-12-10). Detail
+where needed: `FIELD_TRIALS_PLAN.md`, `FIELD_SESSIONS_PLAN.md` and `FIELD_CALIBRATION_PLAN.md`.
 
 **Rules for the section:**
 - It describes the design, the link and the status. No field result exists, and none is
@@ -671,6 +671,10 @@ Subsystem color: testing. Facts: `MASTER_ARTIFACT_FACTS.md` section 7. Detail wh
 - The safety layer runs in shadow mode only on the water.
 - Ground truth is known to the operators, never to the policy.
 - Open items are marked as open, not resolved.
+- The lab sessions' numbers are about the link and its timing; the policy's commands in the lab
+  are not described as behavior.
+- The sim-to-field comparison is described as planned, with its conditional place in the paper
+  stated (facts 7.8).
 
 "In this section": how the deployed policy is taken from the simulator onto the real vessel, and
 how the basin trials test it / what is fixed, what is still open, and that the results are still
@@ -683,11 +687,14 @@ to come.
   scenario, under one basin, calm water and constant-velocity targets.
 
 **11.2 The vessel–computer link:**
+- Two routes (facts 7.3): the ROS 2 relay, the route for the trials, and Paper 2's direct link,
+  with what D0 found on it.
 - ▶ **System diagram and packet animation:**
-  - the vessel's computer, the shore laptop (the main field computer) and the optional ROS 2
-    relay between them;
+  - the vessel's computer, the shore laptop (the main field computer) and the ROS 2 relay between
+    them; a route control for the relay (default) and the direct link;
   - `START` and `hey`;
-  - a pose line and a LiDAR line arriving every 0.5 s;
+  - the lines arriving: through the relay, poses 50 per second and a LiDAR line every 0.5 s; on
+    the direct link, a pose line and a LiDAR line every 0.5 s;
   - pose sync and frame assembly;
   - the observation, the policy and `$CMD` back, through the relay to the vessel's control node;
   - the shadow safety-layer worker beside the command path;
@@ -699,6 +706,9 @@ to come.
   - stale frames;
   - ego motion over 0.5 s, with the sway sign reversed;
   - the rudder sign −1 and S2 = n/24 × 100.
+- **The lab checks of 2026-12-03** (facts 7.3): the relay against the vessel's recording, the
+  decision timing, the commands followed; the IMU finding; the note that lab behavior is not a
+  result.
 
 **11.3 The same perception on real data:**
 - the bridge is the simulator's environment with only the sensor models replaced (facts 7.4);
@@ -709,12 +719,14 @@ to come.
 - shadow mode only, and why (run time on the main field computer, facts 7.2);
 - what is logged;
 - its would-be interventions reported apart;
-- the operator stop and the radio-control override as the physical safety;
+- the stops in order of use (facts 7.2): the radio-control override, Esc, the goal stop, and the
+  full-astern key only after gate G-5;
 - it is refined after the trials.
 
 **11.5 The target vessel and ground truth:**
 - the catamaran with its vertical pipe, and the virtual hull drawn at the tracked pipe
   (dimensions pending);
+- the target driver and the speed table per throttle setting (pending);
 - operator-estimated ground truth, never reaching the policy.
 
 **11.6 The trial cases:**
@@ -724,28 +736,36 @@ to come.
   - the own ship's leg and start;
   - the target's start and velocity arrow, from `FIELD_SESSIONS_PLAN.md` sections 8–10 (set-up
     columns only);
-  - the encounter name.
+  - the encounter name;
+  - the release offset (facts 7.6), in the readout.
   Labeled as the planned set-up.
 - A 3 × 5 table, layouts against encounters.
 - Constant-velocity targets only, stated as a limitation.
 
-**11.7 Procedure and sessions:**
-- ▶ a timeline: D0, S1a/S1b, S2, then T1, T2, T3;
-- start from rest with a release offset;
-- run validity;
-- 3 runs per case in rounds;
-- the run sheet;
-- invalid runs kept.
+**11.7 Procedure and sessions** (facts 7.7):
+- ▶ a timeline: D0 (done), the lab sessions of 2026-12-01 and 2026-12-03 (done), the next pool
+  session (S1 core, pose source, the policy on a 12 m leg with no target), the rest of S1, S2,
+  then T1, T2, T3 with their numbers of bookings;
+- a booking: about one hour, one round of every case, 6 runs; 3 valid runs per case aimed for, 2
+  the minimum; about 45 case runs and 6 no-target runs over 10–12 bookings;
+- the four roles;
+- one run: start from rest, the release offset counted from the bridge's first decision until a
+  release gate exists, the goal stop, the far wall;
+- abort criteria;
+- run validity, invalid runs kept;
+- the gates G-1 to G-12 before the first trial booking, as a table marked open.
 
 **11.8 Measurement and the sim-to-field comparison:**
 - the logs;
 - the metric axes;
 - trajectory snapshots against the rule conditions;
-- the three levels of comparison (model, closed-loop twin, population);
-- the attribution rule.
+- the three levels of comparison (model, closed-loop twin in the training and the calibrated
+  model, population);
+- the attribution rule;
+- the comparison's conditional place in the paper (facts 7.8).
 
-**11.9 Status and open items (2026-12-01):** the facts 7 status line and section 7.9, as a
-`.planned`-style list.
+**11.9 Status and open items (2026-12-10):** the facts 7 status line and section 7.9, as a
+`.planned`-style list, with the item closed since 2026-12-01 marked done.
 
 **Takeaways:** three bullets on the link, the evaluation design, and the status.
 

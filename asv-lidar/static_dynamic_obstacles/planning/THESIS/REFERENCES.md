@@ -15,6 +15,18 @@ Fossen's handbook appears as the 2011 edition in Paper 2 and the 2021 2nd editio
 the 2021 edition is used. Paper 3 still flags the pages of Fossen et al. (2003) and the publisher
 location of Fossen (2021) for checking.
 
+**Paper 3 numbering.** "Cited in" gives the rev. 23 Nov numbers. The condensed draft of 9 Dec
+(the source file `briefs/Ch03_sources/P3_Sections2-3_and_5_rev09Dec.md`) keeps them for [1]-[73]
+and renumbers the last five (checked 2026-12-09 against its reference list):
+
+| rev. 9 Dec | Key |
+|---|---|
+| [74] | `{Schulman, 2016}` |
+| [75] | `{Haarnoja, 2018}[SAC applications]` |
+| [76] | `{Fossen, 2021}` |
+| [77] | `{Fossen, 2003}` |
+| [78] | `{Fiorini, 1998}` |
+
 ## 1. From Papers 1-3
 
 | Key | Reference | Cited in |
@@ -156,4 +168,5 @@ a draft.
 | `{Zhao, 2024}` | Zhao, Bai and Paik. Optimal coverage path planning for USV-assisted coastal bathymetric survey: models, solutions, and lake trials. *Ocean Engineering* 2024, 296, 116921. https://doi.org/10.1016/j.oceaneng.2024.116921 | 2026-12-09, UCL Discovery record; author initials to complete from the publisher page |
 | `{Khatib, 1986}` | Khatib, O. Real-time obstacle avoidance for manipulators and mobile robots. *The International Journal of Robotics Research* 1986, 5(1), 90–98. https://doi.org/10.1177/027836498600500106 | 2026-12-09, index records; not the 1985 ICRA version or the Springer chapter of the same title |
 | `{Koren, 1991}` | Koren, Y.; Borenstein, J. Potential field methods and their inherent limitations for mobile robot navigation. In *Proceedings of the IEEE International Conference on Robotics and Automation*, Sacramento, CA, USA, 1991; pp. 1398–1404. https://doi.org/10.1109/ROBOT.1991.131810 | 2026-12-09, full text (Univ. Michigan copy): abstract reports experiments on a mobile robot; Section 5 lists four problems (trap situations due to local minima; no passage between closely spaced obstacles; oscillations in the presence of obstacles; oscillations in narrow passages); the introduction describes obstacles as repulsive and the target as attractive |
+| `{Storn, 1997}` | Storn, R.; Price, K. Differential evolution – a simple and efficient heuristic for global optimization over continuous spaces. *Journal of Global Optimization* 1997, 11, 341–359. https://doi.org/10.1023/A:1008202821328 | 2026-12-09 (Chapter 3 corrections R6); the identification fit uses this scheme (`bluefin/fit_model.py`) |
 | `{Lyu, 2019}` | Lyu, H.; Yin, Y. COLREGS-constrained real-time path planning for autonomous ships using modified artificial potential fields. *The Journal of Navigation* 2019, 72(3), 588–608. https://doi.org/10.1017/S0373463318000796 | 2026-12-09, DOI resolves to the Cambridge Core record (authors, volume, issue, pages); online 16 Nov 2018 |
