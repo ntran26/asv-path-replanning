@@ -1,0 +1,13 @@
+Static evaluation set 1.0 (encounter_vo_v2) -- classical: encounter_vo
+800 episodes, digest 71474e9ef74c1366, safety off, 1245 s
+
+                  n  success  coll_obstacle  coll_boundary  timeout
+stratum panels                                                     
+basin   0       100     1.00           0.00           0.00      0.0
+        1       100     1.00           0.00           0.00      0.0
+        2       100     0.89           0.09           0.02      0.0
+        3       100     0.83           0.10           0.07      0.0
+channel 0       100     1.00           0.00           0.00      0.0
+        1       100     0.94           0.06           0.00      0.0
+        2       100     0.83           0.15           0.02      0.0
+        3       100     0.80           0.19           0.01      0.0

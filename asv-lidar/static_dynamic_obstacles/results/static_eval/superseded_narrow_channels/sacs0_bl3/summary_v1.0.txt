@@ -1,0 +1,13 @@
+Static evaluation set 1.0 (sacs0_bl3) -- runs\sac_formulation_seed0_bl3\kept_best_3M\best_model.zip
+800 episodes, digest 71474e9ef74c1366, safety off, 197 s
+
+                  n  success  coll_obstacle  coll_boundary  timeout
+stratum panels                                                     
+basin   0       100     1.00           0.00           0.00      0.0
+        1       100     1.00           0.00           0.00      0.0
+        2       100     0.97           0.02           0.01      0.0
+        3       100     0.97           0.03           0.00      0.0
+channel 0       100     0.99           0.00           0.01      0.0
+        1       100     0.90           0.10           0.00      0.0
+        2       100     0.84           0.16           0.00      0.0
+        3       100     0.74           0.26           0.00      0.0

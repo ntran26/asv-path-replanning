@@ -1,0 +1,19 @@
+cell,stratum,panels_requested,k,generator_seed,episode_seed,reason,nominal_outcome,nominal_clearance_m,best_clearance_m
+channel-2p,channel,2,33,2060033,2560033,oracle: tight (no solution keeps the margin),obstacle,0.0,0.12894234345555927
+channel-3p,channel,3,1,2070001,2570001,oracle: tight (no solution keeps the margin),obstacle,0.0,0.08272117223262894
+channel-3p,channel,3,5,2070005,2570005,oracle: tight (no solution keeps the margin),obstacle,0.0,0.05209379705883865
+channel-3p,channel,3,8,2070008,2570008,oracle: unsolvable,obstacle,0.0,0.0
+channel-3p,channel,3,21,2070021,2570021,oracle: tight (no solution keeps the margin),obstacle,0.0,0.08990552978126587
+channel-3p,channel,3,25,2070025,2570025,oracle: unsolvable,obstacle,0.0,0.0
+channel-3p,channel,3,34,2070034,2570034,oracle: tight (no solution keeps the margin),obstacle,0.0,0.09551913974858267
+channel-3p,channel,3,38,2070038,2570038,oracle: tight (no solution keeps the margin),obstacle,0.0,0.02907031281245131
+channel-3p,channel,3,58,2070058,2570058,oracle: tight (no solution keeps the margin),obstacle,0.0,0.1507009949346214
+channel-3p,channel,3,66,2070066,2570066,oracle: tight (no solution keeps the margin),obstacle,0.0,0.028057262139888316
+channel-3p,channel,3,84,2070084,2570084,oracle: tight (no solution keeps the margin),obstacle,0.0,0.18076764714710292
+channel-3p,channel,3,86,2070086,2570086,oracle: tight (no solution keeps the margin),obstacle,0.0,0.009499321402792667
+channel-3p,channel,3,89,2070089,2570089,oracle: tight (no solution keeps the margin),goal,0.04043843400125121,0.15810483517982377
+channel-3p,channel,3,90,2070090,2570090,oracle: unsolvable,obstacle,0.0,0.0
+channel-3p,channel,3,101,2070101,2570101,oracle: unsolvable,obstacle,0.0,0.0
+channel-3p,channel,3,109,2070109,2570109,oracle: tight (no solution keeps the margin),obstacle,0.0,0.11769481787865806
+channel-3p,channel,3,114,2070114,2570114,oracle: tight (no solution keeps the margin),obstacle,0.0,0.047486968120055824
+channel-3p,channel,3,115,2070115,2570115,oracle: tight (no solution keeps the margin),boundary,0.0,0.18683515202501466

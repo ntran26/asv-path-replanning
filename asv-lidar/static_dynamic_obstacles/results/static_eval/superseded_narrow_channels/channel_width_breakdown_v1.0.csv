@@ -1,0 +1,13 @@
+run,controller,width_m,n,goal,n_with_panels,goal_with_panels,coll_obstacle,coll_boundary
+sacs0_bl3,Deployed policy (SAC seed 0),< 5,88,62,57,31,26,0
+sacs0_bl3,Deployed policy (SAC seed 0),5-7,118,98,95,75,20,0
+sacs0_bl3,Deployed policy (SAC seed 0),7-9,135,129,104,98,6,0
+sacs0_bl3,Deployed policy (SAC seed 0),>= 9,59,58,44,44,0,1
+los_dwa_v2,LOS-PID + DWA,< 5,88,76,57,45,11,1
+los_dwa_v2,LOS-PID + DWA,5-7,118,110,95,87,7,1
+los_dwa_v2,LOS-PID + DWA,7-9,135,122,104,91,4,9
+los_dwa_v2,LOS-PID + DWA,>= 9,59,58,44,43,0,1
+encounter_vo_v2,Encounter-specific VO,< 5,88,70,57,39,18,0
+encounter_vo_v2,Encounter-specific VO,5-7,118,106,95,83,12,0
+encounter_vo_v2,Encounter-specific VO,7-9,135,123,104,92,9,3
+encounter_vo_v2,Encounter-specific VO,>= 9,59,58,44,43,1,0

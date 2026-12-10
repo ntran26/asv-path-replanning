@@ -21,40 +21,55 @@
 
 ## 1. State of the draft
 
-Current files: `Paper3_condensed_R_tracked.docx` (blocks N–Q accepted; block R as tracked changes
-dated 9 December 2026) and `Paper3_Additional_Material_rev09Dec.docx` (items S1–S20, not cited by
+Current files: `Paper3_condensed_S_tracked.docx` (blocks N–R accepted; block S as tracked changes
+dated 10 December 2026) and `Paper3_Additional_Material_rev09Dec.docx` (items S1–S20, not cited by
 the paper) in `PhD/3 Second Journal Paper - Dynamic Obstacle/Revision/`, with the logs of blocks
-N–R: checked on 2026-12-09 (log, entries 12–16). The paper has no appendices (decision of
+N–S: checked on 2026-12-09 and 2026-12-10 (log, entries 12–17). The paper has no appendices (decision of
 2026-12-08).
 
 - **Drafted:** Sections 1–4 (4.4 is the runtime safety layer; the reward check is 2.3.6),
-  the opening of 5, 5.1–5.3, Discussion 6.1 (first two answers) and 6.2–6.3. Tables 1–13, Algorithms 1–3, Figures 1–7, Eqs. (1)–(34).
+  the opening of 5, 5.1–5.3, Discussion 6.1 (first two answers) and 6.2–6.3. Tables 1–13, Algorithms 1–3, Figures 1–6, Eqs. (1)–(34).
 - **Placeholders:** the opening of Section 5, 5.3, 5.4, 6.1 and 7; the fit statistics in S8;
-  Figures 6 and 7 (final images to insert) and Figures 1–3 (drafts); the Data Availability Statement.
-- **Applied and checked:** everything through block G, the clean version, and blocks I, H, K, L and N–R
-  (log, entries 1–16).
-- **References:** 1–78, first cited in order; 62 is Paper 1 (ICMCR 2026), 68 de Boer et al.
-  (2005), 69–72 SAC, PPO, LSTM and TQC; since L2, 74 Schulman et al. 2016, 75 Haarnoja et al.
-  2018b, 76 Fossen 2021, 77 Fossen, Breivik and Skjetne, 78 Fiorini and Shiller.
+  Figures 5 and 6 (final images to insert) and Figures 1–2 (drafts); the Data Availability Statement.
+- **Applied and checked:** everything through block G, the clean version, and blocks I, H, K, L and N–S
+  (log, entries 1–17).
+- **References:** 1–82, first cited in order (block S added 14 IHO S-44, 15 Schmidt 2020, 16 Specht
+  and Sliwinska 2024 and 82 IMO MSC.1/Circ.1638, and moved the old 14–78 to 17–81); 13 is Paper 2,
+  18 Burmeister and Constapel, 65 Paper 1 (ICMCR 2026), 71 de Boer et al. (2005), 72–75 SAC, PPO,
+  LSTM and TQC, 77 Schulman et al. 2016, 78 Haarnoja et al. 2018b, 79 Fossen 2021, 80 Fossen,
+  Breivik and Skjetne, 81 Fiorini and Shiller.
 - **Markers left:** [PENDING — field-trial design] (1.2.3, 1.3, 5, 5.3); eight [PENDING] platform
   markers in 5.1–5.2 (IMU, telemetry, pose reference point, independent stop, reversal test,
   latency of the link to the vessel, target ground truth, analysis definitions); [CHECK — wall-margin
-  convention]; [CHECK — Figure 2 placeholder terminology]; [VERIFY] (1.2.3); two [CITE]; [TBC —
+  convention]; [CHECK — official COLREGs text] (2.2.1); [CHECK — S-44 edition] (status list only);
+  [VERIFY] (1.2.3); two [CITE]; [TBC —
   repository and DOI] and [CHECK — identification data] (Data Availability); comments 0, 1 and
   4–7 (comment 4 gives the reference history).
 
-## 2. Next: waiting on inputs (state of 2026-12-09)
+## 2. Next: waiting on inputs (state of 2026-12-10)
 
-Blocks N–R are applied and checked (log, entries 12–16). Every section that can be written from
+Blocks N–S are applied and checked (log, entries 12–17). Every section that can be written from
 the repository is drafted; the next blocks wait on inputs from outside the paper (list below).
+
+Block S (applied 2026-12-10, entry 17) left out the engagement state machine and renumbered the
+figures; figure numbers in this file follow the new order: Figure 1 workspace, Figure 2 perception
+pipeline, Figures 3–4 reward design and check, Figure 5 success by encounter type, Figure 6
+trajectories. It also added the survey significance of narrow channels and Rule 9 (Sections 1.1,
+2.2.1, 6.2) with four references.
+
 Carry-overs for the next block sent:
-- Table 10 ("108 on three fixed reference layouts") and the Figure 7 caption ("two of the three
-  fixed reference layouts") use the labels L1–L3, the caption naming the layout of panels (b) and
-  (d); the layouts of those two episodes come from the Figure 7 build, so this goes with the
-  final Figure 7 image.
-- Saving to Revision: in block R the chat's Filesystem tool reached only the asv-lidar folder, and
-  the chat wrote the log with the device file-transfer tool instead. The next block asks it to
-  save the .docx to the Revision folder the same way, with a download only as the fall-back.
+- Table 10 ("108 on three fixed reference layouts") and the Figure 6 caption ("two of the three
+  fixed reference layouts") use the labels L1–L3, the caption
+  naming the layout of panels (b) and (d); the layouts of those two episodes come from the
+  trajectory-figure build, so this goes with its final image.
+- Saving to Revision: block S saved both the .docx and the log to the Revision folder with the
+  device file-transfer tool; keep that wording, with a download only as the fall-back.
+- Word comment 4 on the References heading (reference history, 2026-09-28) still says "All 78
+  works cited" and gives the old numbers (31, 62, 63–67, 68, 69–78). Comments cannot be tracked, so
+  the next block asks the chat to rewrite it for 82 entries: +3 on every number from 14, and a line
+  for the four entries of block S (14–16, 82).
+- The status line ("condensed draft (9 December 2026)") and the heading "Markers remaining in
+  Sections 1–2 (as of 9 December 2026)" keep the old date; update both in the next block.
 
 Decisions of 2026-12-09 that later blocks keep: Section 5.2 compares field and simulation as
 Paper 2 does; the refitted model enters only if the field results need it (claims C-18, C-19
@@ -74,19 +89,28 @@ paste this paragraph at the head of the next block, after its opening paragraph.
 Tone, for this block and from now on: keep the narrative tone close to the previous study [13]. Meyer et al. remain the model for density, structure and algorithm format; [13] is the model for tone. Write explanatory prose in full paragraphs, each moving from the setting to the problem to what was done; state the physical reason plainly (slow yaw response, long stopping distance, rudder and thrust limits); describe cited studies by what their authors did and showed; state gaps and contributions directly ("Two gaps remain ...", "This work extends ..."); keep claims measured, with no promotional words.
 ```
 
-Queued (each waits on the input named):
-- Figures 1–3: the placeholder texts follow the final drawings (Figures 2 and 3 in the Figma file
-  "Paper 3 schematics"). Figure 1's dashed outline is the own ship's domain, so "the target's
-  asymmetric ship domain" becomes the own ship's; Figure 2 uses "required turn sense", which
-  resolves [CHECK — Figure 2 placeholder terminology]; Figure 3 adds the own-ship motion and path
-  features.
+Queued (each waits on the input named; figure numbers after block S):
+- Figures 1–2: the placeholder texts and captions follow the final drawings, both redrawn in
+  draw.io (results/paper_figures_draft/Paper3_schematics.drawio, built by
+  tools/paper_schematics_drawio.py; draw.io is the figure tool from 2026-12-10, Figma retired). Figure 1 becomes a line-art schematic, not a
+  simulator plot, so it does not repeat the look of the trajectory figures. Its caption drops the
+  ship-domain sentence and states no scale; the drawing has no domain outline and no LiDAR rays
+  (user, 2026-12-10: the domain is defined only in Section 2.2.2, after Figure 1 is cited). Figure 2
+  (perception pipeline) is redrawn in the column style of Paper 2's Figure 1, with no parameter
+  values in the drawing (they stay in Table 4 and Algorithm 2).
+- Rule 9 significance: applied in block S as S6–S9 (2026-12-10). Rules 3(g) and 8(f) are not
+  cited (decision 2026-12-10: only the embedded rules 8, 9, 13–17). Still open after it: the official
+  COLREGs text (the two 9(b) qualifications) and S-44 Edition 6.2.0, each to clear its [CHECK]; the
+  turning-diameter argument of RULE9_SIGNIFICANCE.md point 4 is not used (the 3.05 L radius is a
+  model prior, not a measurement, and the February radio-control turns were tighter).
 - Section 6.1, third answer (field trials), after 5.4.
 - Section 5.4 after the trials.
 - The vessel model: fit statistics in S8; Table 1 and 2.1.2 again only if the model is refitted
   before submission (F4).
-- Figures 4 and 5: swap in the regenerated images once `tools/paper_reward_figures_draft.py` says
-  "time penalty" and "realized" (item N6, not done).
-- Figures 6 and 7: insert the final images (the placeholders stand in the condensed draft).
+- Figures 3 and 4 (reward design and check): swap in the regenerated images once
+  `tools/paper_reward_figures_draft.py` says "time penalty" and "realized" (item N6, not done).
+- Figures 5 and 6 (success by encounter type, trajectories): insert the final images (the
+  placeholders stand in the condensed draft).
 - Section 7, the abstract and the conclusion, after the field trials.
 
 ## 3. Log of applied blocks
@@ -318,6 +342,26 @@ Queued (each waits on the input named):
       in Section 1); the [CHECK] entry shortened and its Word comment marked resolved.
     - Open points of the chat: Table 10 and the Figure 7 caption still give the layouts without
       labels (carried over to the final Figure 7).
+17. **2026-12-10, block S** (Figure 2 left out, Figures 3–7 renumbered 2–6; survey significance of
+    narrow channels and Rule 9 in 1.1, 2.2.1 and 6.2; four references). Output
+    `Paper3_condensed_S_tracked.docx`, log `PAPER3_REVISION_LOG_2026-12-10_S.md`, both written to
+    Revision by the chat with the device file-transfer tool. Checked 2026-12-10:
+    - The reject view equals the accepted view of `Paper3_condensed_R_tracked.docx` (529 lines, 0
+      differing).
+    - With every citation mapped back (1–13 kept, 17–81 to 14–78), the accepted view differs from
+      R only by S1–S9: "(Algorithm 1, Table 2)", the state-machine placeholder and caption gone,
+      the figure digits, the new paragraphs, the four entries, the two status entries, "reference 80"
+      and "reference 79" in the open-items list, and "Figures 5 and 6" in the status list.
+    - Reference entries 17–81 are word for word the old 14–78; the references are first cited in
+      the order 1–82; the figures are first cited 1–6; no "3(g)" or "8(f)" anywhere; the interval
+      "[2,676, 2,998]" in Table 1 untouched.
+    - S6 is five sentences (Specht cited only for the harbor basin; [18] not repeated); S7 four
+      sentences, no rule number on the two qualifications, the [CHECK — official COLREGs text]
+      marker in the text; S8 two sentences, no rule cited.
+    - One clause beyond the brief, accepted: S6 opens "restricted water carries the strictest
+      survey requirements", which restates the S-44 fact that follows.
+    - Open points of the chat, carried over (section 2): Word comment 4 on the References heading
+      still gives the old numbers; the status-line date and the "as of 9 December 2026" heading.
 
 ### Text of block G (sent 2026-11-05)
 
@@ -1042,3 +1086,66 @@ Checks on return: rejecting the new changes gives back the accepted view of
 `Paper3_condensed_Q_tracked.docx`; R1 adds no number; no "0.56 m/s" left; L1–L3 named in 3.4.1
 with [13]; the status line as in R4; reference [13] first cited where it was; the log written in
 Revision.
+
+### Text of block S (sent 2026-12-10)
+
+Chat: start a new chat named "Paper 3 — block S" in the same project. Attach: `Paper3_condensed_R_tracked.docx` (from the Revision folder).
+
+```
+Block S. Leave out Figure 2 and renumber the figures; state the significance of narrow channels and Rule 9 for a survey mission. Work on the attached Paper3_condensed_R_tracked.docx: first accept all tracked changes of block R, then make the changes below as tracked changes dated 10 December 2026, and change nothing else.
+
+Tone, for this block and from now on: keep the narrative tone close to the previous study [13]. Meyer et al. remain the model for density, structure and algorithm format; [13] is the model for tone. Write explanatory prose in full paragraphs, each moving from the setting to the problem to what was done; state the physical reason plainly (slow yaw response, long stopping distance, rudder and thrust limits); describe cited studies by what their authors did and showed; state gaps and contributions directly ("Two gaps remain ...", "This work extends ..."); keep claims measured, with no promotional words.
+
+S1. Section 2.2.3, first paragraph after Eq. (13): replace "(Fig. 2, Table 2)" with "(Algorithm 1, Table 2)". Algorithm 1 already carries the held state (class, side, σ, ψe, ue, te) and Table 2 every threshold, so the sentence needs no other change.
+
+S2. Delete the paragraph "[Figure 2 placeholder] State machine with three states. ..." and the caption "Figure 2. Engagement state machine and the quantities held from engagement."
+
+S3. Renumber the remaining figures in their captions, placeholders and every citation, including panel references:
+ - Figure 3 becomes Figure 2: the two "(Fig. 3)" in Section 2.3.1, its placeholder and its caption;
+ - Figure 4 becomes Figure 3, with "Figure 4a" and "Figure 4b";
+ - Figure 5 becomes Figure 4, with "Figure 5a" and "Figure 5b";
+ - Figure 6 becomes Figure 5 (Section 4 and Section 6.1);
+ - Figure 7 becomes Figure 6 (Section 4 and Section 6.1).
+
+S4. Status list at the end: delete the entry "[CHECK — Figure 2 placeholder terminology]: ..."; change "Figures 6 and 7 (Section 4) are placeholders for figures to insert" to "Figures 5 and 6 (Section 4) are placeholders for figures to insert".
+
+S5. Check that the figures now run 1–6 in order of first citation, with no number left over from the old order.
+
+S6–S8 state why narrow channels and Rule 9 matter for a survey vessel. They add motivation and limits only; the formulation, results and every number stay as they are. Write them from the facts given here and from the attached text, not from other knowledge of the rules: where a fact carries a [CHECK] marker, keep the marker in the text. Use American spelling in the prose ("harbor"); reference titles keep their own spelling.
+
+S6. Section 1.1: add one paragraph of four or five sentences after the paragraph that ends "... deploys a policy trained in simulation on the model-scale vessel in that basin." Keep that paragraph's clause "such bounds motivate the problem but are not assumed to make the narrow-channel rule legally applicable"; the new paragraph speaks of full-scale survey practice and must not contradict it. Facts, in this order:
+ - The IHO survey standard places harbors, berthing areas, fairways and channels among the areas surveyed to its most demanding orders (Order 1a; Special Order for berthing areas, harbors and critical areas of fairways and shipping channels) [S-44].
+ - Hydrographic offices increasingly use uncrewed surface vessels for systematic seafloor survey, in settings that range to harbor areas where other vessels are sure to be met [Schmidt]; a USV has surveyed a marina harbor basin at the harbor master's request [Specht]. Cite Specht only for USV survey of harbor waters, not for trafficked channels.
+ - A vessel proceeding along a narrow channel or fairway is subject to Rule 9, and a vessel shall not cross such a channel if the crossing impedes a vessel that can navigate safely only within it (Rule 9(d)) [6]. In a trafficked channel the survey lines therefore run along its axis: each survey leg is a reach of the channel and the encounter happens on the leg, so replanning the leg and acting under the channel rule are one problem.
+ - This is the step after the previous study [13]: restricted water without traffic there; restricted water with traffic here, the situation Rule 9 governs.
+ The gap that narrow channels are seldom addressed is already stated in Section 1.2.1 with [15]; do not repeat it here.
+
+S7. Section 2.2.1: add a short paragraph (three or four sentences) after the paragraph that ends "... and independent action by a stand-on vessel are excluded." Facts:
+ - Rule 9(b): a vessel of less than 20 m in length shall not impede the passage of a vessel that can safely navigate only within a narrow channel or fairway [6]. The survey vessel is far below 20 m; this is the basis of the crossing convention of Section 2.2.3 (give way to a crossing target from either side). Refer to that convention; do not restate it.
+ - Two qualifications go with it, with no rule number attached (the paper cites only the rules the formulation embeds: 8, 9, 13–17). First, "not to impede" is a duty to act early and leave sufficient sea room for the other vessel's safe passage [6]; the formulation implements it as giving way. Second, the vessel whose passage is not to be impeded keeps its own duties [6] [CHECK — official COLREGs text]; the formulation simplifies by placing the burden on the own ship.
+ - Rule 9 sets no width. "Narrow" is used in the geometric sense of Section 2.2.4, where the open-water responses stop fitting, not as a legal criterion (one clause; Section 2.2.4 already gives the reference widths).
+
+S8. Section 6.2, first paragraph: after the sentence "Channel width was not varied, so behavior in channels narrower than those of the test set is not established, ..." (keep it), add at most two sentences. Cite no rule outside 8, 9 and 13–17. Facts:
+ - How the COLREGs apply to uncrewed ships is still being settled: the IMO's regulatory scoping exercise keeps the COLREGs in their current form as the reference point and lists gaps that include lights, shapes and sound signals and the role of the master [MSC.1/Circ.1638].
+ - No legal applicability is claimed at model scale (Section 1.1). The behavior is COLREGs-aware, in line with the view that an uncrewed survey vessel can follow the spirit of the rules rather than the letter written for human operators [Schmidt].
+ The next paragraph already states that the field trials run no channel; leave it as it is.
+
+S9. References: add these four entries, number them in order of first citation, and renumber every citation in the text, tables, algorithms and the reference list to match. [6] (COLREGs) and [15] (Burmeister and Constapel) already exist; do not add them again.
+ - International Hydrographic Organization. IHO Standards for Hydrographic Surveys, S-44, Edition 6.0.0; IHO: Monaco, 2020.
+ - Schmidt, V. Hydrographic survey with autonomous surface vehicles. Int. Hydrogr. Rev. 2020, November, 189–201.
+ - Specht, C.; Śliwińska, D. Hydrographic inspection using a USV of a harbour bottom deepened by the periodic actuation of SAR vessel propellers. Remote Sens. 2024, 16, 2522. https://doi.org/10.3390/rs16142522.
+ - International Maritime Organization. Outcome of the Regulatory Scoping Exercise for the Use of Maritime Autonomous Surface Ships (MASS); MSC.1/Circ.1638; IMO: London, UK, 2021.
+ Status list: add "[CHECK — official COLREGs text]: the two qualifications of Rule 9(b) in Section 2.2.1 rest on the IMO summary of the rules; check them against the consolidated text" and "[CHECK — S-44 edition]: the text was checked in Edition 6.0.0 (2020); Edition 6.2.0 (October 2024) is current; cite it once its order-area text is checked".
+
+Save the result as Paper3_condensed_S_tracked.docx in the Revision folder (PhD/3 Second Journal Paper - Dynamic Obstacle/Revision) with the device file-transfer tool; if that tool cannot write there, offer it as a download. Write the log PAPER3_REVISION_LOG_2026-12-10_S.md to the same folder the same way, listing S1–S9, the old-to-new reference numbers, and any citation that could not be matched. The additional file is not changed.
+```
+
+Checks on return: rejecting the new changes gives back the accepted view of
+`Paper3_condensed_R_tracked.docx`; no "Fig. 2" or "Figure 2" for the state machine left; "Fig. 2"
+now only for the perception pipeline; Figures 1–6 in order of first citation; the Figure 2 [CHECK]
+gone from the status list; S6 one paragraph in 1.1 (four or five sentences), S7 one short
+paragraph in 2.2.1, S8 at most two sentences in 6.2, each fact as specified, the two [CHECK]
+markers (official COLREGs text, S-44 edition) in the status list and the first in 2.2.1; no Rule 3(g)
+or 8(f) anywhere; Specht cited only for harbor survey; the four new
+references in order of first citation and every citation renumbered (spot-check [13], [15] and the
+last reference against the log's map); nothing else changed.

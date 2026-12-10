@@ -1,0 +1,7 @@
+run,controller,stratum,n,median_offset_m_iqm,abs_median_offset_m_iqm,share_port,n_port
+sacs0_bl3,Deployed policy (SAC seed 0),basin,100,0.23072495731812723,0.4090875749669789,0.73,73
+sacs0_bl3,Deployed policy (SAC seed 0),channel,100,0.2467285442352295,0.3138361692428589,0.81,81
+los_dwa_v2,LOS-PID + DWA,basin,100,-0.006322765975001139,0.025403005196647586,0.45,45
+los_dwa_v2,LOS-PID + DWA,channel,100,-0.00295717716217041,0.018893179893493654,0.45,45
+encounter_vo_v2,Encounter-specific VO,basin,100,-0.0022939044253455715,0.020120182549286568,0.48,48
+encounter_vo_v2,Encounter-specific VO,channel,100,-0.0025162315368652344,0.01786162853240967,0.47,47

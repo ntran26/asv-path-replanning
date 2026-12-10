@@ -377,7 +377,7 @@ These are facts that earlier drafts or planning files had wrong; the current fil
     smoothness > existence; no term exceeds its weight.
   - 4.5 (runtime safety layer): written (block F, 2026-10-26; Table 13, Algorithm A3).
   - Section 5 waits for the field-trial design.
-- **Explainer artifact** (version checked 2026-12-10: 1796100043-58c9; blocks A–H applied):
+- **Explainer artifact** (version checked 2026-12-10: 1796822666-193c; blocks A–I applied):
   - **Built:** Sections 0–12. Section 11 (field trials and the link) built by block H from the
     facts of 2026-12-01; no field result, no simulated case outcome.
   - **Section 10:** complete, 10.1–10.14, on the results data of 2026-10-26: all twelve runs, the
@@ -385,10 +385,10 @@ These are facts that earlier drafts or planning files had wrong; the current fil
     safety layer on, presenting the reported layer only. Regenerated 2026-12-10: unchanged.
   - **Section 9:** the reported safety layer and the evaluation design. **Section 4:** at
     comparators v2. **Sections 0 and 1:** framed as a formulation and a deployed policy.
-  - **Next:** block I (2026-12-10, ready): Section 11 brought to the lab session of 2026-12-03 and
-    the field plans of 2026-12-08 (the relay route, one-hour bookings, gates G-1 to G-12, the
-    comparison's conditional place in the paper), with `MASTER_ARTIFACT_FACTS.md` section 7
-    updated; also X_δ 0.116 in Section 3. The trials' results stay to come.
+  - **Section 11** brought to the field plans of 2026-12-08 and the lab session of 2026-12-03 by
+    block I (relay route, one-hour bookings, gates G-1 to G-12, the comparison's conditional place
+    in the paper). **Next:** no block pending; a new one after the next pool session's record or a
+    change to the field plans.
 - **Decided 2026-10-24** (skeleton S19):
   - **Multi-axis results:** per-axis tables, the principal metrics in the main-text table and the
     full set in an appendix; no Pareto view and no weighted score.

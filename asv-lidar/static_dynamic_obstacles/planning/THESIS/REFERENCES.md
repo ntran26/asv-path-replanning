@@ -170,3 +170,26 @@ a draft.
 | `{Koren, 1991}` | Koren, Y.; Borenstein, J. Potential field methods and their inherent limitations for mobile robot navigation. In *Proceedings of the IEEE International Conference on Robotics and Automation*, Sacramento, CA, USA, 1991; pp. 1398–1404. https://doi.org/10.1109/ROBOT.1991.131810 | 2026-12-09, full text (Univ. Michigan copy): abstract reports experiments on a mobile robot; Section 5 lists four problems (trap situations due to local minima; no passage between closely spaced obstacles; oscillations in the presence of obstacles; oscillations in narrow passages); the introduction describes obstacles as repulsive and the target as attractive |
 | `{Storn, 1997}` | Storn, R.; Price, K. Differential evolution – a simple and efficient heuristic for global optimization over continuous spaces. *Journal of Global Optimization* 1997, 11, 341–359. https://doi.org/10.1023/A:1008202821328 | 2026-12-09 (Chapter 3 corrections R6); the identification fit uses this scheme (`bluefin/fit_model.py`) |
 | `{Lyu, 2019}` | Lyu, H.; Yin, Y. COLREGS-constrained real-time path planning for autonomous ships using modified artificial potential fields. *The Journal of Navigation* 2019, 72(3), 588–608. https://doi.org/10.1017/S0373463318000796 | 2026-12-09, DOI resolves to the Cambridge Core record (authors, volume, issue, pages); online 16 Nov 2018 |
+| `{International Maritime Organization, 2021}` | International Maritime Organization. *Outcome of the Regulatory Scoping Exercise for the Use of Maritime Autonomous Surface Ships (MASS)*; MSC.1/Circ.1638; IMO: London, UK, 3 June 2021. | 2026-12-10, full text (PDF); COLREG assessment, Annex p. 87 |
+| `{Schmidt, 2020}` | Schmidt, V. Hydrographic survey with autonomous surface vehicles. *International Hydrographic Review* 2020, November, 189–201. | 2026-12-10, full text (PDF); volume number and DOI not shown in the PDF, to complete from the IHR record |
+| `{Specht, 2024}` | Specht, C.; Śliwińska, D. Hydrographic inspection using a USV of a harbour bottom deepened by the periodic actuation of SAR vessel propellers. *Remote Sensing* 2024, 16(14), 2522. https://doi.org/10.3390/rs16142522 | 2026-12-10, full text (PDF); a marina harbour in Gdańsk: cite for USVs in harbour survey only |
+| `{International Hydrographic Organization, 2020}` | International Hydrographic Organization. *S-44, IHO Standards for Hydrographic Surveys*, Edition 6.0.0; IHO: Monaco, September 2020. | 2026-12-10, full text (PDF). **Superseded:** Edition 6.1.0 (2022) and Edition 6.2.0 (October 2024, adoption announced in IHO CL 21/2025). Cite the current edition once its text is checked; until then `[CHECK: S-44 edition]` |
+
+
+**Rule 9 sources (2026-12-10; `planning/RULE9_SIGNIFICANCE.md` section 4).** PDFs in
+`PhD/3 Second Journal Paper - Dynamic Obstacle/Reference/`.
+- `{International Maritime Organization, 1972}`: only the rules embedded in the training
+  baseline are cited (`RULE9_SIGNIFICANCE.md` section 1a); Rules 3(g) and 8(f) are not cited for
+  now (decision 2026-12-10). Rule 9(a), 9(b) and 9(d) wording can be checked against the IMO
+  summary page (`IMO_COLREGs_summary_page.pdf`), which quotes them; any other rule text is quoted
+  only from the official text of the International Rules. The summary page is not itself cited.
+- `{Schmidt, 2020}`: cite for ASV survey settings (harbour areas, where other vessels are sure to
+  be encountered, p. 190) and the "spirit of the COLREGs" (p. 196); its Rule 3 discussion is not
+  used.
+- `{Burmeister, 2021}`: cite the finding only (narrow channels and lane-oriented areas seldom
+  addressed; handling them needed). The review labels traffic separation schemes R9 and narrow
+  channels R10, the reverse of the COLREGs; its Table 1 column 9 shows two approaches addressing
+  and two partly addressing, column 10 one. No count is taken from it.
+- `{International Hydrographic Organization, 2020}`: Edition 6.0.0 lists berthing areas, harbours
+  and critical areas of fairways and shipping channels as examples of Special Order areas
+  (section 1.5); Order 1a names no such examples.

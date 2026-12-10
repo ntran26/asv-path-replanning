@@ -68,7 +68,13 @@ follows each leg.
 Front matter, tables, references and appendices fall outside the UTAS word count.
 
 **Chapter 1, Introduction.**
-1. Motivation: autonomous survey in confined and restricted waters.
+1. Motivation: autonomous survey in confined and restricted waters, and why narrow channels and
+   Rule 9 matter for a survey mission (`planning/RULE9_SIGNIFICANCE.md` points 1, 2 and 5;
+   decision 2026-12-10): surveys are run where channels are; the legs follow the channel, so
+   each leg is a reach of it; Paper 3 adds traffic to the restricted water of Paper 2, and Rule
+   9 governs traffic there; and narrow channels are seldom addressed in collision-avoidance
+   research (point 6, {Burmeister, 2021}, finding only). Sources: {International Hydrographic
+   Organization, 2020} (edition to confirm), {Specht, 2024}, {Schmidt, 2020}. C1 is unchanged.
 2. The survey mission and the two-level architecture. Coverage planning gives straight legs;
    the local layer follows them. This is why the policy is trained on straight legs.
 3. Scope and its evolution since Confirmation of Candidature:
@@ -86,7 +92,11 @@ Front matter, tables, references and appendices fall outside the UTAS word count
 2. Classical guidance and collision avoidance for surface vessels: LOS, APF, DWA, VO, MPC and
    rule-based methods.
 3. Deep reinforcement learning for ASV navigation, including COLREGs-aware learning.
-4. COLREGs in restricted waters: Rule 9, narrow channels, and constrained manoeuvres.
+4. COLREGs in restricted waters: Rule 9, narrow channels, and constrained manoeuvres, with the
+   encounter rules embedded in the formulation (`RULE9_SIGNIFICANCE.md` section 1a; no Rule 3(g)
+   or 8(f)); ASV survey practice; the IMO regulatory scoping exercise for autonomous
+   ships (`RULE9_SIGNIFICANCE.md` sections 1, 2 and 4; added to the complete draft by
+   `corrections/Ch02_v10_corrections.md`, AD1-AD2).
 5. Simulation-to-real transfer for learned marine control: identification, randomisation,
    onboard perception and field validation.
 6. Gap analysis, leading to RQ1-RQ4.
@@ -116,22 +126,24 @@ unchanged components are cited to Paper 2.
    the final version (map-gated input, 27 non-uniform sectors, true beam spacing).
 3. The boundary branch.
 4. Ego and path features.
-5. Static and path-following reward terms, and the bounded-term hierarchy. This covers the
-   failure of the Papers 1-2 reward, where a hidden scale made the obstacle term about 49 times
-   weaker than the path term at contact, and its correction.
+5. Static and path-following reward terms, and the bounded-term hierarchy, as Paper 3's reward
+   only (Paper 2's reward is not shown; decision 2026-12-10).
 6. Terminal conditions.
 7. Results:
    - the deployed policy on the test set's no-target and null-encounter episodes;
    - path-following quality;
    - the static evaluation by obstacle count (section 5, item 1).
-8. Development: the grid observation (Paper 1, open water) to the pooled sectors (Paper 2) to
-   the final observation, with what changed and why.
+8. Development: the raw LiDAR beams with global position and heading (Paper 1, open water) to
+   the pooled sectors and path-relative frame (Paper 2) to the final observation, with what
+   changed and why. (Corrected 2026-12-10: Paper 1 used raw beams, not a grid observation.)
 
 **Chapter 5, COLREGs-aware encounters.**
 1. The two-vessel scope.
 2. The ship domain.
-3. The rules as the reward encodes them: 8(b), (d) and (e), with 8(a) as timing pressure; 9;
-   13; 14; 15 and 16 under the narrow-channel convention; 17(a)(i).
+3. The rules as the reward encodes them (`RULE9_SIGNIFICANCE.md` section 1a): 8(a), (b), (d)
+   and (e); 9(a), (b), (d) and (e); 13; 14; 15 and 16 under the narrow-channel convention;
+   17(a)(i). The convention is anchored in Rule 9(b), with both qualifications, stated without a
+   rule number (point 3).
 4. Encounter classification, engagement and the latched encounter.
 5. The geometric framework for constrained encounter responses (Rule 9 precedence and width
    thresholds, as design reasoning).
@@ -157,8 +169,7 @@ unchanged components are cited to Paper 2.
 4. The permanent emergency stop: first commands and continuations, the two reverse-thrust
    models, the 2.5 s trigger, the commitment.
 5. Stopping profiles and the precomputed table.
-6. Design history: the versions and what each fixed (SAFETY_LAYER_VERSIONS); the reachability
-   approach that was tried and archived.
+6. (Removed 2026-12-10: one (best) layer only, as in Paper 3; no design history.)
 7. Evaluation protocol and scoring: what counts against the layer and what is reported apart.
 8. Results on the test and validation sets, layer off against on (C-7).
 9. Run time and its consequence for active use (T-14).
@@ -196,7 +207,11 @@ unchanged components are cited to Paper 2.
    - why off-policy learners led;
    - what the safety layer can and cannot do;
    - where the gap came from.
-3. Limitations, stated as design consequences.
+3. Limitations, stated as design consequences, including the Rule 9 limits
+   (`RULE9_SIGNIFICANCE.md` section 2): channels tested in simulation only; the
+   the IMO's position
+   on the COLREGs for uncrewed vessels unsettled ({International Maritime Organization, 2021}); no legal applicability of Rule 9 at model scale and no width as a
+   legal criterion; channels narrower than tested.
 4. Implications for confined-water survey.
 5. Future work: multi-vessel encounters; Rule 17(a)(ii); disturbance; the sonar payload and
    survey-quality replanning; fine-tuning from field data.

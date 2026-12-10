@@ -1,0 +1,1 @@
+Set v1.0's channel cells (nominal widths 3.16-10.85 m, stage-5 draw) and the v1.0 set files, superseded 2026-12-10: channels below 5 m are not part of Paper 3, so v1.1 redraws the channels with the test set's 7.5-10 m rule; not to be reported.

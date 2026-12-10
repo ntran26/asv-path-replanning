@@ -1,0 +1,79 @@
+{
+ "name": "static evaluation set",
+ "version": "1.1",
+ "built": "2026-12-10 14:06",
+ "purpose": "thesis plan section 5 item 1 (Run 1): static-only evaluation by panel count, no target",
+ "formulation": "baseline-v3 (formulation digest 03a9c0c22f53ee0b), unchanged",
+ "generator": "scenario.ScenarioGenerator(stage=5), encounter_class no_target, geometry forced per stratum",
+ "stage5": {
+  "width": [
+   3.5,
+   10.0
+  ],
+  "vary": true,
+  "bend": false,
+  "slant_max": null
+ },
+ "channel_width_rule": "nominal width uniform on suite.width_strata()['channel'] = [7.5, 10.0] m, default_rng(generator seed + 7).uniform (test_set._frozen_episode), varying-width profile kept",
+ "supersedes": "1.0 (channels drawn at the stage-5 width 3.5-10 m; results/static_eval/superseded_narrow_channels/)",
+ "cells": [
+  "basin-0p",
+  "basin-1p",
+  "basin-2p",
+  "basin-3p",
+  "channel-0p",
+  "channel-1p",
+  "channel-2p",
+  "channel-3p"
+ ],
+ "per_cell": 100,
+ "episodes": 800,
+ "seed_block": {
+  "basin_generator": "2,000,000 + cell x 10,000 + k",
+  "basin_episode": "2,500,000 + cell x 10,000 + k",
+  "channel_generator": "3,000,000 + cell x 10,000 + k",
+  "channel_episode": "3,500,000 + cell x 10,000 + k",
+  "used": {
+   "basin generator": [
+    2000000,
+    2030099
+   ],
+   "basin episode": [
+    2500000,
+    2530099
+   ],
+   "channel generator": [
+    3040000,
+    3070099
+   ],
+   "channel episode": [
+    3540000,
+    3570099
+   ]
+  },
+  "cell_order": [
+   "basin-0p",
+   "basin-1p",
+   "basin-2p",
+   "basin-3p",
+   "channel-0p",
+   "channel-1p",
+   "channel-2p",
+   "channel-3p"
+  ],
+  "unused_elsewhere": "no training, validation, test or study draw uses 2,000,000 or above"
+ },
+ "acceptance": {
+  "panels_placed": "all requested",
+  "start_gap_m": 0.3,
+  "oracle": "solved_after_track and margin_after_track",
+  "oracle_margin_m": 0.2
+ },
+ "draws": 800,
+ "rejected": 0,
+ "rejected_by_cell_and_reason": {},
+ "manifest_digest_recipe": "sha256 of sorted JSON {test_id: [scenario digest, episode seed, panel polygons]}",
+ "build_s": 1351.0,
+ "manifest_digest": "2bd983449bf184f16d78849135a209d057a471f10174dd545d45512f260dacb0",
+ "basin_check": "identical to v1.0 (400 basin episodes: ids, scenario digests, episode seeds, panel polygons)"
+}

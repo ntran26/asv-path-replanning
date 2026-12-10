@@ -1,0 +1,13 @@
+Static evaluation set 1.1 (los_dwa_v2) -- classical: los_dwa
+800 episodes, digest 2bd983449bf184f1, safety off, 872 s
+
+                  n  success  coll_obstacle  coll_boundary  timeout
+stratum panels                                                     
+basin   0       100     1.00           0.00           0.00      0.0
+        1       100     0.99           0.01           0.00      0.0
+        2       100     0.92           0.03           0.05      0.0
+        3       100     0.88           0.05           0.07      0.0
+channel 0       100     1.00           0.00           0.00      0.0
+        1       100     1.00           0.00           0.00      0.0
+        2       100     0.90           0.03           0.07      0.0
+        3       100     0.82           0.05           0.13      0.0
