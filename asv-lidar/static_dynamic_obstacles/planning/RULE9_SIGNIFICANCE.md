@@ -86,11 +86,11 @@ Not cited for now: Rule 3(g) (restricted in ability to manoeuvre) and Rule 8(f) 
 | Paper 3 | Section 1 (Introduction) | one paragraph: points 1, 2 and 5 |
 | Paper 3 | Section 2.2 (encounter rules) | point 3 with both qualifications; point 4 |
 | Paper 3 | Section 6.2 (limitations) | the limits of section 2, briefly |
-| Thesis | Chapter 1 | points 1, 2 and 5 as motivation; C1 unchanged |
+| Thesis | Chapter 1 | points 1, 2, 5 and 6 as motivation, with the limits of section 2 (Section 1.1); C1 unchanged |
 | Thesis | Chapter 2 (Rule 9 literature section) | Rule 9 and the encounter rules of section 1a; ASV survey practice; IMO scoping; the gap (point 6) |
 | Thesis | Chapter 3 | the turning diameter beside the steady-turn radius (point 4) |
 | Thesis | Chapters 4 and 5 | channel as a reach of the survey leg (4); point 3 where the crossing convention is defined (5) |
-| Thesis | Chapter 9 | the limits of section 2, and channels narrower than tested |
+| Thesis | Chapter 7 (discussion) | the limits of section 2, and channels narrower than tested |
 
 Paper 3 keeps Meyer-level density: the Introduction paragraph is four or five sentences, and
 Section 2.2 adds no more than a short paragraph.

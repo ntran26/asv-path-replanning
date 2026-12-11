@@ -86,7 +86,7 @@ frames during development. Source: Paper 3 Section 2.3.1.
   ±1 marks the navigable edge at any width, so the term keeps the same meaning and range in every
   channel and in the basin. The looser line keeping in wide water (RMS cross-track error 1.42 m
   against 0.51 m for LOS-DWA) is a consequence, not the purpose; room to avoid is an effect, not
-  the recorded motive. Survey-grade line keeping is a Chapter 9 limitation (confirmed from the
+  the recorded motive. Survey-grade line keeping is a Chapter 7 limitation (confirmed from the
   formulation records, 2026-12-10).
 - **The Papers 1-2 reward:** it mixed terms of different natural scale, so its nominal weights
   hid how weak the dense obstacle signal was (P2 Section 2.4.4). The final formulation carries

@@ -1,6 +1,6 @@
 # Paper 3 draft: edit instructions (kept current)
 
-> **Kept current.** Last updated 2026-12-09. This file holds the next edit instructions for the
+> **Kept current.** Last updated 2026-12-11. This file holds the next edit instructions for the
 > Paper 3 draft, each as a block to paste into the chat that writes the paper. The blocks name
 > planning files by path; that chat reads them from the synced project, so each push needs a Sync
 > before the next block is sent. Only files outside `planning/` are attached: the .docx draft,
@@ -21,18 +21,18 @@
 
 ## 1. State of the draft
 
-Current files: `Paper3_condensed_S_tracked.docx` (blocks N–R accepted; block S as tracked changes
-dated 10 December 2026) and `Paper3_Additional_Material_rev09Dec.docx` (items S1–S20, not cited by
+Current files: `Paper3_condensed_T_tracked.docx` (blocks N–S accepted; block T as tracked changes
+dated 11 December 2026) and `Paper3_Additional_Material_rev11Dec.docx` (items S1–S21, not cited by
 the paper) in `PhD/3 Second Journal Paper - Dynamic Obstacle/Revision/`, with the logs of blocks
-N–S: checked on 2026-12-09 and 2026-12-10 (log, entries 12–17). The paper has no appendices (decision of
+N–T: checked on 2026-12-09 to 2026-12-11 (log, entries 12–18). The paper has no appendices (decision of
 2026-12-08).
 
 - **Drafted:** Sections 1–4 (4.4 is the runtime safety layer; the reward check is 2.3.6),
-  the opening of 5, 5.1–5.3, Discussion 6.1 (first two answers) and 6.2–6.3. Tables 1–13, Algorithms 1–3, Figures 1–6, Eqs. (1)–(34).
+  the opening of 5, 5.1–5.3, Discussion 6.1 (first two answers) and 6.2–6.3. Tables 1–10 (1 vessel, 2 encounter classes, 3 responses, 4 safety layer, 5 curriculum, 6 parameters, 7 data sets, 8–10 results), Algorithms 1–3, Figures 1–6, Eqs. (1)–(36). 38 pages in Word with all changes accepted (block T).
 - **Placeholders:** the opening of Section 5, 5.3, 5.4, 6.1 and 7; the fit statistics in S8;
   Figures 5 and 6 (final images to insert) and Figures 1–2 (drafts); the Data Availability Statement.
-- **Applied and checked:** everything through block G, the clean version, and blocks I, H, K, L and N–S
-  (log, entries 1–17).
+- **Applied and checked:** everything through block G, the clean version, and blocks I, H, K, L and N–T
+  (log, entries 1–18).
 - **References:** 1–82, first cited in order (block S added 14 IHO S-44, 15 Schmidt 2020, 16 Specht
   and Sliwinska 2024 and 82 IMO MSC.1/Circ.1638, and moved the old 14–78 to 17–81); 13 is Paper 2,
   18 Burmeister and Constapel, 65 Paper 1 (ICMCR 2026), 71 de Boer et al. (2005), 72–75 SAC, PPO,
@@ -42,11 +42,33 @@ N–S: checked on 2026-12-09 and 2026-12-10 (log, entries 12–17). The paper ha
   markers in 5.1–5.2 (IMU, telemetry, pose reference point, independent stop, reversal test,
   latency of the link to the vessel, target ground truth, analysis definitions); [CHECK — wall-margin
   convention]; [CHECK — official COLREGs text] (2.2.1); [CHECK — S-44 edition] (status list only);
-  [VERIFY] (1.2.3); two [CITE]; [TBC —
-  repository and DOI] and [CHECK — identification data] (Data Availability); comments 0, 1 and
-  4–7 (comment 4 gives the reference history).
+  [VERIFY] (1.2.3); one [CITE] (ship-domain review); [TBC —
+  repository and DOI] and [CHECK — identification data] (Data Availability); comments 0, 1, 4, 5
+  and 7 (comment 4 gives the reference history; the [80] comment deleted in block T).
 
-## 2. Next: waiting on inputs (state of 2026-12-10)
+## 2. Next: block U, then waiting on inputs (state of 2026-12-11)
+
+Block T was applied and checked (log, entry 18): still 38 pages in Word, Section 2 three pages
+shorter but Table 6 (91 rows) two pages long. Block U is ready to send (text at the end of the
+file): the user chose on 2026-12-11 to compact the row spacing of Tables 1 and 6 (option A) and to
+drop the six Table 6 rows that repeat the text (option C), not a side-by-side layout; it also
+closes the open points of entry 18. After block U, the vessel fit statistics are item S1 of the
+additional file (was S8). Background of block T: Section 2 shortened by the user's decisions
+of 2026-12-11 on the trim list (38 pages against the 40-page limit, Section 2 taking pp. 5-23 with
+5,909 text words and 3,328 in tables and algorithms; PAPER3_CONTENTS.md). Decisions: safety layer
+keeps its two paragraphs and Algorithm 3, with a five-row table in the paper and the full parameter
+table in the additional file; Algorithms 1 and 2 shortened without losing steps; observation and
+reward described in text and equations (Tables 5 and 6 deleted, as in Paper 2); parameter tables
+in the Paper 2 Table 2 layout (Parameter | Notation | Value | Unit, category rows), one for the
+vessel in 2.1.2 and one for everything else in Section 3.1 (old Tables 2, 4, 9 numerics merged);
+Section 2.1.5 (Scaling) cut; the generator paragraph stays as prose. Block T also carries every
+carry-over below (comment 4, the [80] comment, status-line dates, the [14], [18] and [61] fixes, the
+5.1 run times) and one notation fix found while specifying Table 1: L meant the length overall in
+Eq. (5a) and the length between perpendiculars in the domain (2L = 3.14 m). After block T, the
+table numbers in this file change: data sets Table 10 -> 7, results 11-13 -> 8-10, curriculum 8 -> 5.
+Still for the user to decide: whether Tables 3 (constrained responses), 7 (data sets) and the new
+Table 4 (safety layer) stay as tables or become prose.
+
 
 Blocks N–S are applied and checked (log, entries 12–17). Every section that can be written from
 the repository is drafted; the next blocks wait on inputs from outside the paper (list below).
@@ -70,6 +92,43 @@ Carry-overs for the next block sent:
   for the four entries of block S (14–16, 82).
 - The status line ("condensed draft (9 December 2026)") and the heading "Markers remaining in
   Sections 1–2 (as of 9 December 2026)" keep the old date; update both in the next block.
+- Two factual fixes found by the reference check of 2026-12-11 (PAPER3_REFERENCES.md):
+  - Section 1.1, S6 paragraph [14]: "its most demanding orders, Order 1a and the Special Order"
+    is wrong. Edition 6.0.0 added the stricter Exclusive Order, and Order 1a ranks below the
+    Special Order. The standard gives "berthing areas, harbours, and critical areas of fairways and
+    shipping channels" as example areas for the Special Order, and the same areas for the Exclusive
+    Order (S-44 Ed. 6.0.0, 1.5 and 1.6). Fact for the fix: S-44 names harbors, berthing areas and
+    critical areas of fairways and channels as the areas for its two most demanding orders, the
+    Special Order and the Exclusive Order; drop Order 1a. The fault was in the block S brief, not
+    the chat.
+  - Section 1.2.2 [18]: "of 48 approaches reviewed ..., only two addressed the narrow-channel rule,
+    even in part" is wrong. The review's Table 1 marks two approaches as addressing Rule 9 and two
+    as addressing it in part, four in all (the review's prose swaps the labels R9 and R10). Fact
+    for the fix: four of the 48 addressed it, two of them only in part.
+  - [80] pages 211–216 confirmed by Crossref: the 22 October comment on its pages can be closed;
+    the publisher location of [79] stays open.
+  - Section 1.2.3 [61] Wang et al. 2025: "a soft actor–critic policy commanding rudder and
+    propeller speed was tested on a model-scale vessel [61]" is wrong. The pool tests ran the
+    rudder-only path-following policy with the propeller at a fixed setting, on a 1:300 VLCC model;
+    the rudder-and-propeller avoidance policy was tested in simulation only. Fact for the fix: a
+    SAC path-following policy commanding the rudder was tested on a 1:300 model-scale tanker in a
+    pool [61] (or drop [61] from the transfer list).
+  - Not a fix, for judgment when the results wording is next touched: [64] Patterson et al. state
+    that five runs are in almost all cases too few for strong claims; the learner comparisons rest
+    on three seeds each, so their wording stays measured.
+- Section 5.1 run-time figures come from the personal laptop (2026-11-14, block K); the shore
+  computer has been the Ubuntu lab laptop since 2026-11-25 (THESIS/briefs/Ch07_sources/
+  Ch07_bridge_record.md, Run time table, p3_timing.py, 61 test-set episodes, 2,590 decisions).
+  Replacements in the accepted text of `Paper3_condensed_S_tracked.docx`:
+  - "the layer's 99th percentile on the shore laptop is 0.89 s per decision, with 5 % of
+    decisions above the interval" -> 0.70 s and 4 % (lab laptop 0.697 s, 3.9 %);
+  - "the 99th percentile of the command path is 0.03 s per decision on test-set streams" ->
+    0.02 s (18.4 ms);
+  - "and 0.09 s from LiDAR frame to command on those logs" -> 0.05 s (lab laptop, July logs over
+    UDP loopback, with the stopping-profile table; the 0.09 s was the personal laptop's 92 ms).
+  The relay runs of 2026-12-03 (LiDAR line to command sent through the ROS 2 relay, p50 132 ms,
+  p95 159 ms, 193 decisions) stay out of Paper 3 (user decision 2026-12-11; the thesis Chapter 7
+  carries them); the [PENDING — latency of the link to the vessel] marker stays.
 
 Decisions of 2026-12-09 that later blocks keep: Section 5.2 compares field and simulation as
 Paper 2 does; the refitted model enters only if the field results need it (claims C-18, C-19
@@ -362,6 +421,32 @@ Queued (each waits on the input named; figure numbers after block S):
       survey requirements", which restates the S-44 fact that follows.
     - Open points of the chat, carried over (section 2): Word comment 4 on the References heading
       still gives the old numbers; the status-line date and the "as of 9 December 2026" heading.
+18. **2026-12-11, block T** (Section 2 shortened; vessel table and one parameter table in the
+    Paper 2 layout; Tables 4–6 dissolved, Table 7 condensed with the full table in the additional
+    file as S9; Section 2.1.5 cut; fixes to [14], [18], [61], 5.1 run times, comments, dates).
+    Output `Paper3_condensed_T_tracked.docx`, `Paper3_Additional_Material_rev11Dec.docx`, log
+    `PAPER3_REVISION_LOG_2026-12-11_T.md`, written to Revision by the chat. Checked 2026-12-11:
+    - The reject view equals the accepted view of `Paper3_condensed_S_tracked.docx` (the only
+      differences are empty paragraphs and one math run that the text extractor shows for
+      paragraph-mark revisions); the additional file's reject view equals rev09Dec.
+    - Every number of the old Tables 1, 2, 4, 5, 6, 7 and 9 and of the old Algorithms 1–2 is in
+      the accepted paper or the additional file (script check).
+    - Tables 1–10 cited in order, Table 6 not cited in Section 2, no "2.1.5", no Froude [CITE];
+      Eqs. 23 (x_TS) and 24 (x_enc) new, old 23–34 now 25–36; Algorithms 1 and 2 keep every step
+      and render cleanly in Word; the five fixes and the 5.1 values as given; comment of 22 October
+      on [80] deleted; dates 11 December 2026.
+    - Pages (Word, all changes accepted): 38, the same as block S. Section 2 runs pp. 5–20 (was
+      5–23), but Table 6 (91 rows, Paper 2 row spacing) takes pp. 21–23, so Section 3 grew by about
+      two pages. References pp. 33–37, status list from p. 37.
+    - Path-following input: the chat flagged that the old Table 6 said "estimated pose and surge"
+      while the text says ground truth. The code reads ground truth (env.py RewardState: u_body,
+      e_y from the true position), so the text is right.
+    - Open points carried to the next block (section 2): merge the two "bounded before weighting"
+      sentences after Eq. (25); define kappa_rel, kappa_eng and T_ext in words where they first
+      appear; collisions checked at every 0.1 s physics step (lost from old Table 1); comma in
+      "of Table 1, and delta the rudder angle"; comment 4 still names the Froude [CITE] and "the
+      learner-settings table"; additional file: stale reference numbers from block S ([35] -> [38],
+      [76,77] -> [79,80], [60] -> [63]) and S8 (supports 2.1.2) out of section order.
 
 ### Text of block G (sent 2026-11-05)
 
@@ -1149,3 +1234,178 @@ markers (official COLREGs text, S-44 edition) in the status list and the first i
 or 8(f) anywhere; Specht cited only for harbor survey; the four new
 references in order of first citation and every citation renumbered (spot-check [13], [15] and the
 last reference against the log's map); nothing else changed.
+
+### Text of block T (to send)
+
+Chat: start a new chat named "Paper 3 — block T" in the same project. Attach: `Paper3_condensed_S_tracked.docx` and `Paper3_Additional_Material_rev09Dec.docx` (both from the Revision folder).
+
+```
+Block T. Shorten Section 2 and gather the parameter values into two tables; make five factual fixes. Work on the attached Paper3_condensed_S_tracked.docx: first accept all tracked changes of block S, then make the changes below as tracked changes dated 11 December 2026, and change nothing else. The paper is about 38 pages against a limit of 40 with the field results still to come, and Section 2 takes 18 of them. The aim is to remove repetition, not content: every value and every step needed to reproduce the formulation stays in the paper or, where stated, moves to the additional file. Equation, table and algorithm numbers below are those of the accepted block S text.
+
+Tone, for this block and from now on: keep the narrative tone close to the previous study [13]. Meyer et al. remain the model for density, structure and algorithm format; [13] is the model for tone. Write explanatory prose in full paragraphs, each moving from the setting to the problem to what was done; state the physical reason plainly (slow yaw response, long stopping distance, rudder and thrust limits); describe cited studies by what their authors did and showed; state gaps and contributions directly ("Two gaps remain ...", "This work extends ..."); keep claims measured, with no promotional words.
+
+Table rule, for this block and from now on. Parameter tables have four columns, Parameter | Notation | Value | Unit, with each category as a full-width row above its parameters (Table 2 of the previous study [13], with its Category column turned into category rows). Notation is the symbol used in the equations and algorithms, left empty where the paper uses none; Unit is left empty for dimensionless values. There are two parameter tables: the vessel in Section 2.1.2 (T2) and everything else in Section 3.1 (T11). Section 2 never cites Table 6 (its opening paragraph points to Section 3.1, T1) and cites Table 1 in Section 2.1.2 as now; each symbol is defined where it first appears. A constant written as a number inside an equation stays there and is not listed; the text keeps a number only where its argument needs it.
+
+T1. Section 2, opening paragraph: add one sentence at its end: "Symbols are defined where they first appear; parameter values that the equations do not show are collected in Section 3.1, and the vessel parameters in Table 1."
+
+T2. Section 2.1.2 and Table 1.
+ - Rebuild Table 1 as "Table 1. Vessel parameters." in the format of the table rule, with three category rows:
+   Principal particulars and inertia: length overall LOA 1.725 m; length between perpendiculars L 1.57 m; breadth B 0.50 m; draft 0.193 m; mass m 64.55 kg [13]; yaw moment of inertia Iz 9.60 kg m²; surge, sway and yaw inertia including added mass m11 68.21 kg, m22 127.29 kg, m33 10.23 kg m².
+   Rudder and hull constants: water density ρ 1000 kg/m³; rudder area AR 0.0091 m²; rudder lift-gradient coefficient fα 2.693; wake fraction at the rudder wR 0.22; effective longitudinal rudder position in the inflow angle lR −0.777 m; rudder–hull interaction factor aH 0.444; longitudinal position of the hull's interaction force xH −0.776 m; longitudinal rudder position xR −0.8625 m; rudder angle limit 40°.
+   Identified parameters, value [5 %, 95 % bootstrap interval]: thrust at 12 RPM T12 16.06 [14.74, 18.61] N; surge resistance Xuu 12.89 [11.31, 15.11] kg/m; sway-induced surge resistance Xvv 50.64 [47.67, 54.78] kg/m; yaw-induced surge resistance Xrr 0.058 [0, 13.38] kg/m; linear sway damping Yv 0.924 [0, 5.96] kg/m; quadratic sway damping Yvv 220.98 [205.67, 236.02] kg/m; rudder drag coefficient Xδ 0.116 [0, 0.555]; rudder force factor kR 2.18 [1.14, 2.55]; propeller-race inflow krace 0.0135 [0, 0.211] m/s; sway–surge yaw coefficient Nuv −83.97 [−86.80, −55.34] kg; linear yaw damping Nr 1.04 [0.014, 8.69] kg m; quadratic yaw damping Nrr 0.017 [0, 5.85] kg m²; rudder transport delay τd 0.730 [0.670, 0.780] s; rudder servo lag τδ 0.895 [0.872, 0.982] s; rudder rate limit 2,985 [2,676, 2,998] °/s (effectively non-binding).
+   The rows Dynamics, Bridge rudder limiter, Integration step, Decision rate, Rudder command, Propulsion, Cruise, Episode cap, Goal, Collision, Discount and Domain randomization leave Table 1: the integration step and the domain randomization go to the table of T11, the goal criterion to Section 2.1.1 (T3), and the rest is already in Eq. (2) and Section 2.1.1.
+ - Notation: L is the length between perpendiculars throughout (the domain semi-axes 2L and L of Section 2.2.2 use it). In Eq. (5a), write LOA in place of L in the term Xrr(Lr)²; in the sentence after Eq. (5c), "with the coefficients and constants of Table 1, δ the rudder angle, and L = LOA", delete ", and L = LOA" and put "and" before "δ".
+ - After the sentence that ends "... and a first-order servo lag τδ to give δ; thrust follows the command without lag.", add: "The vessel's bridge also limits the rudder command to 20°/s, which the simulation does not apply."
+ - In the randomization sentence, replace "and each parameter then receives a small Gaussian jitter (Table 1)" with "and each parameter then receives a Gaussian jitter of 5 % of its bootstrap standard deviation".
+ - "whereas the formulation operates the vessel at 0.558 m/s (Section 2.1.5)" becomes "(Section 2.1.1)".
+
+T3. Section 2.1.1: in "with a static obstacle, the navigable boundary, or the target's hull (Table 1), with the terminal rewards of Section 2.3.3", delete "(Table 1)". After that sentence's clause on the goal, state the goal criterion once: the own ship reaches the goal when it is within 0.5 m of the goal point, or within 1.25 m of the end along the path with |ey| ≤ 1.60 m and no overshoot beyond 1.60 m past the endpoint.
+
+T4. Delete Section 2.1.5 (Scaling) with its [CITE: Froude scaling ...] marker, and delete that marker's entry in the status list. In Section 6.2, replace "It is posed at model scale and read at full scale under Froude similarity, which does not scale viscous effects, sensor range, perception latency, or actuator time constants (Section 2.1.5);" with "It is posed at model scale, and no full-scale equivalence is claimed;". Check that no other "Section 2.1.5" remains.
+
+T5. Table 2 becomes the encounter-classification table, placed where it is first cited in Section 2.2.2. Caption: "Table 2. Encounter classes, tested in the order listed; a geometry that meets an earlier test takes that class. Angles are measured against the path tangent at the own ship. The bands follow Waltz and Okhrin [44], with the head-on band widened from ±5° and 175–185° and the two crossing sides one class, its side kept for the turn sense." Columns: Class | Relative bearing α | Heading-crossing angle c | Speed condition | Required turn sense σ. Rows, in test order:
+   Overtaking | own ship in the target's stern arc, 112.5°–247.5° from the target's bow | [−67.5°, 67.5°] | UOS > UTS + 0.15 Uref | −1 (pass to port of the target)
+   Being overtaken | [112.5°, 247.5°] | [−67.5°, 67.5°] | UTS > UOS + 0.15 Uref | 0 (hold course and speed)
+   Head-on | [−10°, 10°] | [170°, 190°] | — | +1 (starboard)
+   Crossing from starboard | [10°, 112.5°] | [190°, 292.5°] | — | +1
+   Crossing from port | [247.5°, 350°] | [67.5°, 170°] | — | −1 (pass astern of the target, never ahead)
+   None | otherwise | | | 0
+ Every other row of the old Table 2 leaves it: the bearing hysteresis, class persistence, CRI time scale, engagement, clearing and release factors, domain semi-axes, required passing distance, in-extremis horizon, wall clearance, room-test band and stopping-test margin go to the table of T11; the reference direction, the held quantities and the engagement condition are already in the text and Eq. (13).
+ Text references: in Section 2.2.2, keep "The class bands (Table 2)"; change "and b abeam (Table 2)" to "and b = 1.25 m abeam"; change "with the time scale Ts and the bow factor fbow of Table 2." to "with the time scale Ts and the bow factor fbow = 1 + 0.3(1 − φ/45°) when the own ship lies within φ < 45° of the target's bow, φ being its bearing from the target's heading, and fbow = 1 otherwise." In Section 2.2.3, change "(Algorithm 1, Table 2)" to "(Algorithm 1)"; keep "σ ∈ {+1, 0, −1} (Table 2)". In Section 2.2.4, change "Algorithm 1 runs these steps in order at each decision step, with the parameters of Table 2." to "Algorithm 1 runs these steps in order at each decision step." Table 3's "(Table 2)" stays.
+
+T6. Algorithm 1: replace its body with the shorter version below, which keeps every step and condition. Format as now (Require / Ensure / Function, numbered lines, ▷ comments).
+   Require: p̂OS, ψ̂, v̂OS, û: estimated own-ship position, heading, velocity, and surge; ψp, s0: path tangent and along-path position at the own ship; pTS, vTS, ψTS: a confirmed moving track; ℋ: its held state (state, class, side, σ, ψe, ue, te, count n, ρpk), initially idle
+   Ensure: 𝒞, σ, A, Sstop, Scoast, areq, ρ, ρpk, extremis
+   Function: AssessEncounter(p̂OS, ψ̂, v̂OS, û, pTS, vTS, ℋ)
+   1: 𝒞* ← Classify(α, c, UOS, UTS), with the bands of the held class widened by 3°; 𝒞held ← 𝒞* once 𝒞* has held for Nper steps    ▷ Table 2
+   2: (DCPA, TCPA) ← CPA(p, v); compute Δyreq, areq, ρ, and ρpk ← max(ρpk, ρ)    ▷ Eqs. (9), (14), (15), (34a)
+   3: for side ∈ {stbd, port}: Aside ← RoomTest(Rside, Δyreq, Aside)    ▷ Eqs. (16), (17)
+   4: Sstop ← [Dstop ≥ dclr] for the full-astern stop; Scoast ← [Dstop ≥ dclr] for coasting at zero RPM    ▷ Eq. (18)
+   5: if state = idle and Eq. (13) holds for 𝒞held then state ← engaged; hold 𝒞held, side, σ ← Sense(𝒞held, side), ψe ← ψ̂, ue ← û, te ← t
+   6: else if state = engaged and (TCPA < 0 or DCPA > κrel dreq) then state ← clearing; n ← 0
+   7: else if state = clearing then: if TCPA ≥ 0 and DCPA ≤ κrel dreq then state ← engaged; else n ← n + 1 if TCPA < 0 and range > dreq, otherwise n ← 0; state ← idle once n ≥ Nclr
+   8: (𝒞, σ) ← the held values unless state = idle, else (𝒞held, Sense(𝒞held, side))
+   9: A ← Astbd, Aport, or 1 for σ = +1, −1, or 0; extremis ← [DCPA < dreq and 0 ≤ TCPA < Text]
+   10: return 𝒞, σ, A, Sstop, Scoast, areq, ρ, ρpk, extremis
+
+T7. Section 2.2.4: shorten the inline marker after "cwall = 0.65 m is the wall clearance" to "[CHECK — wall-margin convention]"; the status list entry already carries the widths measured from the hull.
+
+T8. Section 2.3.1 and Table 4. Delete Table 4; its values go to the table of T11 (Perception), except the boundary rays (already in Eq. 20) and the update period (the decision period). Change "a 360° two-dimensional LiDAR (Table 4)" to "a 360° two-dimensional LiDAR". Replace Algorithm 2's body with the shorter version below, which keeps every step and condition:
+   Require: 𝐆, 𝐑: gated and raw scan of one revolution; p̂, ψ̂: estimated pose; 𝒯: tracks, each with state [x, y, vx, vy], covariance, hits, misses, motion flag, and window W
+   Ensure: 𝒯m: confirmed moving tracks
+   Function: Track(𝐆, 𝐑, p̂, ψ̂, 𝒯)
+   1: 𝒟 ← centroids of the clusters with at least nmin points of Segment(world positions of the returns of 𝐆 short of Rmax, Δbrk + Δθ · range)
+   2: Predict every τ ∈ 𝒯 by Δt; M ← greedy nearest-neighbor pairs (τ, z) within the gate g
+   3: KalmanUpdate each pair of M, with hits ← hits + 1 and misses ← 0; misses ← misses + 1 for each unmatched track; a new track with zero velocity at each unmatched z
+   4: F ← free-space record of 𝐑
+   5: for each (τ, z) ∈ M do
+   6:   (F0, Z0) ← oldest entry of W(τ); moved ← [Appear(z, F0) + Vacate(Z0, F) ≥ max(nmv, fmv · points compared)]
+   7:   moving ← true after non consecutive moved updates, false after noff without; append (F, z) to W(τ)
+   8: remove the tracks with misses > nmiss
+   9: return the tracks with hits ≥ nhit and moving
+ In the Figure 2 placeholder, leave the parameter values as they are (the figure is redrawn later).
+
+T9. Section 2.3.2 and Table 5. Delete Table 5 and describe the target and encounter features in the text with two equations, in the manner of Eqs. (20)–(22), which stay as they are.
+ - Eq. (19) paragraph: delete "(Table 5)" after "70 values in total".
+ - Range-sensor paragraph: state the sector layout once: 15 sectors of 6° within ±45°, 8 of 11.25° abeam, and 4 of 22.5° on the quarters.
+ - Target features: replace "The target features describe the single tracked vessel (Table 5) and are zero, ..." so that the paragraph opens with the equation
+   xTS = [clip(ddom/16 m, 0, 1), sin α, cos α, sin c, cos c, clip(UTS/Us, 0, 1), clip(vrel/Us, 0, 1), clip(DCPAdom/16 m, 0, 1), clip(TCPA/40 s, −1, 1), CRI, e𝒞, p]
+   with ddom and DCPAdom from Eq. (11), CRI from Eq. (12), vrel = |vTS − vOS| the relative speed, e𝒞 ∈ {0, 1}⁵ the class as five binary indicators (none, head-on, crossing, overtaking, being overtaken), and p the presence bit. The rest of the paragraph stays (zero with p = 0 when no track is held, velocity-blind pooling, the indexed slot).
+ - Encounter features: the paragraph "The encounter features make the reward's judgment ..." gets the equation
+   xenc = [ieng, iclr, σ, wrap(ψ̂ − ψe)/180°, clip((û − ue)/Us, −1, 1), A, Scoast, k, areq, ρ, iext, clip((t − te)Δt/25 s, 0, 1), aδ,t−1, an,t−1]
+   with ieng and iclr the engaged and clearing flags, A the room test of Eq. (17) for the required side, Scoast the coasting test of Eq. (18), k = 1 when the room test was evaluated against a boundary, areq from Eq. (34a), ρ from Eq. (15), iext the in-extremis flag, and at−1 the previous executed action, after any override. The heading change, the speed change and the engagement age are zero when no encounter is held. Keep the paragraph's sentences on the shared encounter object, the coasting versus full-astern exception, and the in-extremis flag.
+ - Renumber the equations from here on.
+
+T10. Section 2.3.3 and Table 6. Delete Table 6; the reward is described by Eq. (23) and the term equations, as in the previous study [13].
+ - After Eq. (23): replace "with the weights, ranges, and constants of Table 6; the time penalty is ..." with "where the time penalty is ...", and add: "Each dense term is bounded before weighting, to [−1, 0], or [−1, 1] for progress, and the terminal reward rterm is +100 at the goal and −300 on collision; a truncated episode receives none." Keep the rest of the paragraph (hierarchy, perceived versus ground-truth inputs).
+ - Check that each term's activity, given only in Table 6, is in its sentence: domain term only with a target present; vport in the give-way classes (σ ≠ 0); vbow in crossing and overtaking; vside in head-on and in overtaking with Aport = 1; vhold when being overtaken, not in extremis; vr8 in the give-way classes. Add a clause only where one is missing.
+ - Replace the paragraph "Figure 3 shows the reward at the deployed weights, ..." with: "Figure 3 shows the reward at the deployed weights, drawn from the reward code with no policy run. At contact, each safety term reaches its weight, below the COLREGs-group bound of −9 and the path-following bound of −3, and each is zero beyond its range (Figure 3a). At cruise speed, path following, progress, and the time penalty sum to +1.25 per step on the path; the sum turns negative beyond 0.48 of the half-width at a course error of 0° and beyond 0.31 at 45°, and it is negative everywhere at 90° (Figure 3b). A collision costs more than the largest COLREGs penalty over an encounter: 300 > 9 × 20 = 180, the group bound over 20 decision steps (10 s)." The caption of Figure 3 is unchanged.
+ - Move the paragraph "The preference that Eqs. (23)–(34) encode was verified directly, ..." (the scripted 30° crossing turn) to the start of Section 2.3.6, unchanged except for its equation numbers, so that 2.3.6 runs from the check before training to the check with the deployed policy.
+
+T11. Section 2.3.4 and Table 7. Keep both paragraphs and Algorithm 3. Replace Table 7 with this table, numbered as it falls (Table 4), titled "Table 4. Runtime safety layer (Algorithm 3)." with two columns, Element | Setting:
+   Hazard in reach | a track or a static return within 7 m, static returns at most 1 m astern; the map boundary within 1.5 m
+   Rollouts | the first command held T1 = 1 s, then a recovery to Th = 8 s, on the identified model with its rudder delay and servo lag; target hulls at constant velocity. First commands 𝒜: the policy's command, rudder {−1, −0.5, 0, 0.5, 1} × propulsion {floor, cruise, ceiling}, a command that rejoins the path, and, with a track within 7 m, full astern at rudder {−1, 0, 1}. Recoveries ℛ: a hard turn, then the rudder centered; the rudder centered at low propulsion; full astern
+   Acceptance | hard gaps of the hull inflated by 0.15 m: 0.05 m to static returns, 0.02 m to the boundary, 0.10 m to target hulls; the policy's command is kept when its clearance is at least ckeep = 0.15 m, otherwise the passing command nearest to it (rudder difference² + 2 × propulsion difference²) whose clearance is at least min(ckeep, best − ctol), ctol = 0.20 m
+   Search | cross-entropy method [71], 3 rounds of 64 sampled sequences, 8 elites
+   Emergency stop | tested only at a decision without a checked plan, over first commands 𝒜′ (the policy's command, the filter's command, the grid of 𝒜, and the full-astern commands) and continuations 𝒦 (hold; stop; turn, then stop; turn, cruise, then stop); committed when every sequence makes contact within Tstop = 2.5 s under both a weak (25 %, 0.75 s delay) and a strong (50 %, no delay) reverse-thrust model; then full astern with the rudder centered to the end of the episode
+ Change "(Algorithm 3, Table 7)" in the first paragraph to "(Algorithm 3, Table 4)" and every "▷ Table 7" in Algorithm 3 to "▷ Table 4". The old Table 7, complete, moves to the additional file (T14). In Section 5.2, the marker "[PENDING — a model refitted to field data, ... the safety layer's reverse models (Table 7); ...]" and its status-list entry change "(Table 7)" to "(Table 4)".
+
+T12. Section 3.1: Table 9 becomes the parameter table of the formulation and the learners. Title: "Table 6. Parameters of the simulation, perception, encounter assessment, reward, and learners." Format of the table rule, category rows in this order, each value as now in the draft:
+   Simulation and episode: physics step 0.1 s, with RK4 sub-steps of at most 0.05 s; decision period Δt 0.5 s; episode cap T 180 decisions (90 s); hull margin for collision 0.15 m; cruise propeller speed 6 RPM and reference speed Uref 0.558 m/s; speed scale Us 1.116 m/s; domain randomization: blend of two of 28 bootstrap parameter sets, weight uniform on [0, 1], Gaussian jitter of 5 % of each parameter's bootstrap standard deviation.
+   Perception: beams per revolution 720 at angular spacing Δθ 0.5°; range 1.0–16 m (Rmax 16 m); pose noise 0.03 m and 0.2°; surge-speed noise 0.05 m/s; yaw-rate noise 1°/s (all standard deviations); pooling swath ±135°; safe width ws 0.80 m (the hull inflated by 0.15 m on each side); segmentation break threshold Δbrk 0.35 m plus Δθ × range, clusters across the ±180° seam merged; minimum cluster size nmin 4 points; association gate g 0.70 m; process noise 0.10 m/s² (piecewise-constant white acceleration); measurement noise 0.05 m; initial velocity variance 0.50 (m/s)²; confirmation nhit 2 hits; deletion nmiss after more than 3 misses (coasting up to 1.5 s); motion window W 4 updates (2 s); motion evidence nmv 3 points and fmv 10 % of the points compared; "saw through" tolerance 0.25 m (the larger of 0.25 m and 5√2 times the pose noise); "near" radius 0.30 m; promote non after 2 updates with motion; demote noff after 4 without.
+   Encounter assessment: bearing hysteresis 3°; class persistence Nper 2 steps; CRI time scale Ts 20 s for TCPA ≥ 0 and 6 s for TCPA < 0; engagement horizon Teng 25 s; engagement factor κeng 1.5; clearing factor κrel 2.5; release Nclr 6 steps (3 s); domain semi-axes af 3.14 m (2L), aa 1.57 m (L), b 1.25 m; required passing distance dreq 2.5 m; in-extremis horizon Text 5 s; wall clearance cwall 0.65 m; room-test band ±0.15 m; stopping-test margin dsafe 0.35 m, clearance dclr 1.76 m.
+   Reward weights: wpf 3.0; wprog 1.5; wtime 0.25; wsmooth 0.5; wobs 11.0; wbnd 15.0; wdom 12.5; wcol 9.0; terminal reward +100 (goal) and −300 (collision).
+   Training, all learners: discount γ 0.951 per decision; reward normalization only (running scale, clipped at 10); parallel simulators 10; environment steps 3.0 × 10⁶; seeds 3; validation-set evaluation every 2 × 10⁵ steps (SAC and TQC also at 2.5 × 10⁶); checkpoint score goal rate − 2 × collision rate; the network of Section 3.1.
+   PPO [73]: learning rate 3 × 10⁻⁴; rollout 512 steps × 10 simulators per update; minibatch 512; epochs 10; generalized advantage estimation [77], smoothing factor 0.95; clipping range 0.2; target Kullback–Leibler divergence 0.03.
+   Recurrent PPO [74]: the PPO settings, with one 256-unit LSTM layer for the actor and a separate one for the critic.
+   SAC [72]: learning rate 3 × 10⁻⁴; replay buffer 10⁶ transitions; batch 256; target smoothing coefficient 0.005; random warm-up 10⁴ steps; automatic entropy temperature, target entropy −2, the negative dimension of the action, as in the library default [78]; one gradient step per environment step.
+   TQC [75]: the SAC settings, with 2 critics × 25 quantiles and the top 2 quantiles of each critic dropped.
+ Below the table, one line: "The PPO rollout length, minibatch size, and Kullback–Leibler limit were set while the formulation was developed with PPO." In the text of Section 3.1, change "except for the settings of Table 9" to "except for the settings of Table 6", and add one sentence where the table is first cited: "Table 6 also collects the parameter values of the formulation of Section 2 that its equations do not show."
+
+T13. Renumbering. Tables now run: 1 vessel (2.1.2), 2 encounter classes (2.2.2), 3 constrained responses (2.2.4), 4 runtime safety layer (2.3.4), 5 curriculum (2.3.5, the old Table 8), 6 parameters (3.1), 7 data sets (3.4.1, the old Table 10), 8–10 the results tables (the old 11–13). Renumber every table and equation citation in the text, captions, algorithms, the status list and Sections 3–7, and check that tables and equations run in order of first citation with no old number left. Section 2 cites Table 6 nowhere (T1 points to Section 3.1).
+
+T14. Additional file (Paper3_Additional_Material_rev09Dec.docx), as tracked changes of the same date: add the old Table 7, complete and unchanged except for its number and caption, as "Parameters of the runtime safety layer (Algorithm 3), in full. Supports Section 2.3.4.", in its place by paper section, and renumber the items S1–S21 in the order of the paper, updating the first line ("items are numbered S1–S21"). Update every paper table and equation number the file cites to the new numbering.
+
+T15. Factual fixes in Sections 1 and 5 (each as a tracked change):
+ - Section 1.1, the survey paragraph: replace "places harbors, berthing areas, fairways, and channels among the areas surveyed to its most demanding orders, Order 1a and the Special Order, the latter for berthing areas, harbors, and critical areas of fairways and shipping channels [14]" with "places harbors, berthing areas, and critical areas of fairways and shipping channels among the areas surveyed to its two most demanding orders, the Exclusive Order and the Special Order [14]".
+ - Section 1.2.2: replace "only two addressed the narrow-channel rule, even in part" with "only four addressed the narrow-channel rule, two of them only in part".
+ - Section 1.2.3: replace "a soft actor–critic policy commanding rudder and propeller speed was tested on a model-scale vessel [61]" with "a soft actor–critic path-following policy commanding the rudder was tested on a 1:300 model-scale tanker in a pool [61]".
+ - Section 5.1: replace "the layer's 99th percentile on the shore laptop is 0.89 s per decision, with 5 % of decisions above the interval" with "the layer's 99th percentile on the shore laptop is 0.70 s per decision, with 4 % of decisions above the interval"; and in "the 99th percentile of the command path is 0.03 s per decision on test-set streams and 0.09 s from LiDAR frame to command on those logs", change 0.03 s to 0.02 s and 0.09 s to 0.05 s.
+
+T16. Comments and status list (comments cannot be tracked; edit them directly and list each edit in the log):
+ - Comment 4 on the References heading (reference history): change "All 78 works cited" to "All 82 works cited", add 3 to every reference number in it that is 14 or higher, and add the line "11 December 2026: 14 (IHO S-44), 15 (Schmidt 2020), 16 (Specht and Śliwińska 2024) and 82 (IMO MSC.1/Circ.1638) added; the former 14–78 are now 17–81."
+ - Delete the comment of 22 October 2026 on the pages of reference 80 (211–216, confirmed); keep the one on the publisher location of reference 79. In the status list, the last entry becomes "[CHECK] comment of 22 October 2026: the publisher location of reference 79 (References)."
+ - Status line: "condensed draft (9 December 2026)" becomes "condensed draft (11 December 2026)"; the headings "Markers remaining in Sections 1–2 (as of 9 December 2026)" and "Open items in Sections 3–7 (9 December 2026)" take 11 December 2026.
+
+Save the results as Paper3_condensed_T_tracked.docx and Paper3_Additional_Material_rev11Dec.docx in the Revision folder (PhD/3 Second Journal Paper - Dynamic Obstacle/Revision) with the device file-transfer tool; if that tool cannot write there, offer them as downloads. Write the log PAPER3_REVISION_LOG_2026-12-11_T.md to the same folder the same way, listing T1–T16, the old-to-new table and equation numbers, every value that moved and where it went, and any value of the old Tables 1, 2, 4, 5, 6, 7 or 9 that is in neither the new tables, the text nor the additional file.
+```
+
+Checks on return: rejecting the new changes gives back the accepted view of
+`Paper3_condensed_S_tracked.docx`; every value of the old Tables 1, 2, 4, 5, 6, 7 and 9 is in
+the new Table 1, 2, 4 or 6, the text, an equation or the additional file (script check against
+`scratchpad/revS/sA.txt`); Tables 1–10 and the equations in order of first citation, no Section 2
+citation of Table 6; Algorithms 1 and 2 keep every condition of the old versions; Section 2.1.5
+and the Froude [CITE] gone, 6.2 reworded; L = LOA only in Eq. (5a); the five fixes worded as
+given; comment 4 says 82; page count with all changes accepted (Word COM) against the 38 pages
+before.
+
+### Text of block U (to send)
+
+Chat: start a new chat named "Paper 3 — block U" in the same project. Attach: `Paper3_condensed_T_tracked.docx` and `Paper3_Additional_Material_rev11Dec.docx` (both from the Revision folder).
+
+```
+Block U. Compact the two parameter tables, drop six rows of Table 6 that repeat the text, and close the open points of block T. Work on the attached Paper3_condensed_T_tracked.docx and Paper3_Additional_Material_rev11Dec.docx: first accept all tracked changes of block T in both, then make the changes below as tracked changes dated 11 December 2026, and change nothing else. Section and equation numbers below are those of the accepted block T text.
+
+Tone, for this block and from now on: keep the narrative tone close to the previous study [13]. Meyer et al. remain the model for density, structure and algorithm format; [13] is the model for tone. Write explanatory prose in full paragraphs, each moving from the setting to the problem to what was done; state the physical reason plainly (slow yaw response, long stopping distance, rudder and thrust limits); describe cited studies by what their authors did and showed; state gaps and contributions directly ("Two gaps remain ...", "This work extends ..."); keep claims measured, with no promotional words.
+
+U1. Row spacing of Tables 1 and 6. In every cell of both tables, including the header and the category rows: single line spacing, 0 pt before and after each paragraph, no minimum or exact row height, and top and bottom cell margins of at most 0.02 in, so that each row is one text line high wherever its text fits on one line. Keep the font, the column widths, the borders and the italic category rows. Apply this as tracked formatting changes; where a property cannot be tracked, apply it directly and list it in the log. Do not change the other tables.
+
+U2. Table 6, category "Training, all learners": delete the six rows that repeat Sections 2.1.1, 3.1 and 3.2: Discount per decision; Seeds; Environment steps; Validation-set evaluation; Checkpoint score; Network. Keep Normalization and Parallel simulators. The only value of these rows not stated in the text is the extra evaluation of SAC and TQC at 2.5 × 10⁶ steps: in Section 3.2, change "Every 2 × 10⁵ steps, each policy is evaluated" to "Every 2 × 10⁵ steps, and for SAC and TQC also at 2.5 × 10⁶ steps, each policy is evaluated".
+
+U3. Section 2.3.3, after Eq. (25): the two sentences "Each dense term is bounded before weighting, to [−1, 0], or [−1, 1] for progress, and the terminal reward rterm is +100 at the goal and −300 on collision; a truncated episode receives none." and "Every dense term is bounded before weighting, so each weight is the term's largest per-step contribution, and the hierarchy ... holds by construction: a rule-consistent collision always scores worse than a near miss that departs from the rules." become: "Each dense term is bounded before weighting, to [−1, 0], or [−1, 1] for progress, so each weight is the term's largest per-step contribution, and the hierarchy collision ≫ boundary ≫ ship domain and obstacle clearance ≫ COLREGs ≫ path following ≫ smoothness holds by construction: a rule-consistent collision always scores worse than a near miss that departs from the rules. The terminal reward rterm is +100 at the goal and −300 on collision; a truncated episode receives none." The sentence on perceived and ground-truth inputs that follows stays.
+
+U4. Define three symbols in words where they first appear in the text:
+ - Section 2.2.3: "The encounter passes to clearing when TCPA < 0 or DCPA > κreldreq" becomes "The encounter passes to clearing when TCPA < 0 or DCPA > κreldreq, with κrel the clearing factor,".
+ - Section 2.2.4, after Eq. (15): "where ρ rises from zero at the engagement distance to one at zero miss distance" becomes "where κeng is the engagement factor of Eq. (13), so that ρ rises from zero at the engagement distance κengdreq to one at zero miss distance". In Eq. (13), write κengdreq in place of 1.5dreq and Teng in place of 25 s, so that the equation and Table 6 use the same symbols; Table 6 keeps both values.
+ - Section 2.2.4: "Algorithm 1 runs these steps in order at each decision step." becomes "Algorithm 1 runs these steps in order at each decision step and flags the encounter as in extremis when DCPA < dreq and 0 ≤ TCPA < Text, the in-extremis horizon."
+
+U5. Section 2.1.1: "or on collision of its hull, enlarged by a 0.15 m margin, with a static obstacle, the navigable boundary, or the target's hull," becomes "or on collision of its hull, enlarged by a 0.15 m margin, with a static obstacle, the navigable boundary, or the target's hull, checked at every physics step,".
+
+U6. Section 2.1.2, the sentence after Eq. (5c): "with the coefficients and constants of Table 1, and δ the rudder angle." becomes "with the coefficients and constants of Table 1 and δ the rudder angle."
+
+U7. Comment 4 on the References heading (edit it directly; comments cannot be tracked): "The two remaining [CITE] markers in Section 2 (Froude scaling; ship-domain review) are not yet references." becomes "The remaining [CITE] marker in Section 2 (ship-domain review) is not yet a reference."; "the learner-settings table of Section 3.1" becomes "the parameter table of Section 3.1 (Table 6)".
+
+U8. Additional file:
+ - References: the renumbering of block S (every reference from 14 on moved up by 3) was never applied to the items that predate it. Change exactly three citations: [35] → [38] (Meyer et al., in the note to the feasibility-pooling algorithm), [76,77] → [79,80] (Fossen; Fossen, Breivik and Skjetne, in the comparator table) and [60] → [63] (Agarwal et al., in the notes to the full-results table). Leave [13] and the [71] of the safety-layer table (added in block T, already in the new numbering) unchanged. Check each against the paper's reference list.
+ - Order: the item "Identification procedure and fit statistics of the vessel model", which supports Section 2.1.2, now S8, moves to the front as S1; the items before it become S2–S8. Renumber its caption and every "S" number the file uses (captions, "▷ Table S…" comments, cross-references between items), keeping the first line ("items are numbered S1–S21").
+
+Save the results as Paper3_condensed_U_tracked.docx and Paper3_Additional_Material_rev11Dec_U.docx in the Revision folder (PhD/3 Second Journal Paper - Dynamic Obstacle/Revision) with the device file-transfer tool; if that tool cannot write there, offer them as downloads. Write the log PAPER3_REVISION_LOG_2026-12-11_U.md to the same folder the same way, listing U1–U8, every formatting property changed in U1 and whether it is tracked, the old-to-new S numbers, and every reference number changed in the additional file.
+```
+
+Checks on return: rejecting the new changes gives back the accepted view of
+`Paper3_condensed_T_tracked.docx` (and of the additional file); Table 6 has 85 rows (91 less the six),
+"Training, all learners" holding Normalization and Parallel simulators only; the 2.5 × 10⁶
+evaluation in 3.2; Eq. (13) with κeng and Teng; the merged reward sentences; comment 4 without
+"Froude"; additional file [38], [79,80] and [63], [71] unchanged, and the identification item first as S1; page
+count with all changes accepted (Word COM) against the 38 pages of block T, with Table 6's
+pages.

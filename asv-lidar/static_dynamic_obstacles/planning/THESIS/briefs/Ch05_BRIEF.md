@@ -1,7 +1,16 @@
 # Chapter 5 brief: COLREGs-aware encounters (2026-12-10)
 
-**Chat:** `Ch05 COLREGs-aware encounters`. **Budget:** 10,000 words. **Draft file:**
-`D\Ch05_colregs-encounters_vK.md`. No earlier draft exists.
+**Chat:** `Ch05 COLREGs-aware encounters`; from draft v6, `Ch05 COLREGs-aware encounters (2)`.
+**Budget:** 12,000 words (10,000 before the merge of 2026-12-11). **Draft file:**
+`D\Ch05_colregs-encounters_vK.md`.
+
+**Change of 2026-12-11 (user decision).** The runtime safety layer, briefed as Chapter 6
+(`Ch06_BRIEF.md`), is now Section 5.9 of this chapter, after the failure analysis. The
+development record becomes Section 5.10. Chapter 5 now answers RQ3 and carries C4 as well. The
+structure, budgets and rules for Section 5.9 are in `corrections/Ch05_v5_corrections.md`
+(AQ1-AQ2) and `Ch06_BRIEF.md` section 2. Where this brief says the safety layer belongs to
+Chapter 6, read Section 5.9. Where it says Chapter 7 (the bridge), read Section 6.1; Chapter 8
+(the trials), read Chapter 6; Chapter 9, read Chapter 7.
 
 The chapter answers the second research question (RQ2): can the same policy resolve two-vessel
 encounters among static obstacles in basins and channels with encounter-consistent,

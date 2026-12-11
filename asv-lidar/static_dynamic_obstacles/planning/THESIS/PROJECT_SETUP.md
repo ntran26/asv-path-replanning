@@ -119,7 +119,7 @@ instead; the two sample theses, summarised in `FORMAT_AND_STYLE.md`.
 | Chat | Use |
 |---|---|
 | `00 Planning and consistency` | Questions across chapters, the abstract, the title, front matter |
-| `Ch01 Introduction` … `Ch09 Discussion and conclusions` | One per chapter. A long chapter may split into a and b, for example `Ch05a Formulation` and `Ch05b Results` |
+| `Ch01 Introduction` … `Ch07 Discussion and conclusions` (seven chapters since 2026-12-11: the safety layer is Section 5.9, the bridge Section 6.1; the field chapter's drafts are `Ch06_field-validation_vK.md`) | One per chapter. A long chapter may split into a and b, for example `Ch05a Formulation` and `Ch05b Results` |
 
 ## 4. Loop for each chapter
 
@@ -140,9 +140,42 @@ instead; the two sample theses, summarised in `FORMAT_AND_STYLE.md`.
    session regenerates `THESIS_FACTS.md`; every chat reads the new version on its next start, or
    when told the file has changed.
 
-Drafts stay in Markdown until typesetting (decision T2). EndNote temporary citations survive the
-conversion to Word, and can be mapped to BibTeX keys if the thesis is set in LaTeX, so T2 does
-not block drafting.
+The thesis is typeset in Word with EndNote (decision T2, 2026-12-11).
+
+**The Word master (from 2026-12-11).** `PhD/0 Thesis/Thesis_master.docx` is the master for
+Chapters 2-7 (user decision, 2026-12-11).
+- The Markdown drafts are frozen as the record of the drafting rounds: Ch02 v12, Ch03 v12,
+  Ch04 v11, Ch05 v7 and Ch06 v4. Their facts lists stay the source record for the text.
+- Fixes and additions to drafted text (wording, renumbering, tables, figures, cross-references)
+  are made by the Claude Code thesis session directly in the master, as Word tracked changes,
+  with `planning/THESIS/build/word_tracked_edit.py`. No correction file goes to a drafting chat.
+- Each edit is logged in `corrections/WORD_MASTER_LOG.md`: identifier, chapter and section, the
+  change, and its source or reason.
+- New text (Chapter 1, Chapter 6 from Section 6.2, Chapter 7, the appendices, the front matter)
+  is still drafted in the chats from the briefs, as Markdown with facts lists. After its check,
+  the Claude Code session inserts it into the master.
+- The candidate accepts or rejects the tracked changes in Word.
+- A backup `Thesis_master.bak.docx` is written before each edit.
+
+**The first build.** `planning/THESIS/build/build_thesis_docx.py` assembled the latest draft of
+each chapter into `PhD/0 Thesis/Thesis_draft_<date>.docx`; the master is the build of
+2026-12-11 with Ch02 v12, Ch03 v12, Ch04 v11, Ch05 v7 and Ch06 v4.
+- It removes each draft's header, word counts, "Facts used" and "Open markers" lists, closing
+  notes and held sections. A section "Held for Appendix X" goes into that appendix.
+- It keeps the [REF NEEDED], [NEW REF], [CHECK] and figure markers, highlighted in yellow.
+- It keeps EndNote temporary citations as typed; in Word, EndNote's Update Citations and
+  Bibliography resolves them.
+- Styles come from `build/thesis_reference.docx`.
+- It is not run over the master: a rebuild would discard every edit made in Word. It can still
+  convert a newly drafted chapter for insertion (`--markdown` shows the cleaned text).
+
+Commands, run from `planning/THESIS/build/` (need `pypandoc_binary`, `python-docx`, `lxml`;
+without `python -I`):
+- `python word_tracked_edit.py EDITS.json [--dry-run]`: tracked edits to the master;
+- `python word_tracked_insert.py SOURCE.md --only HEADING ... [--dry-run]`: tracked insertion of
+  whole sections (paragraphs, tables, equations) in place of a placeholder under a master heading;
+  the Nomenclature and Abbreviations come from `planning/THESIS/NOMENCLATURE.md` this way;
+- `python build_thesis_docx.py`: a fresh build from the drafts, for comparison only.
 
 ## 5. First steps
 

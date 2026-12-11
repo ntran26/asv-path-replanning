@@ -98,9 +98,12 @@ Paper 3 Algorithm 3 and Table 7 give the parameters. Details from the records:
     is issued while it holds.
   - If nothing passes and no plan holds, the policy's command goes through unchecked: the
     branches named "no escape" and "last certificate" in the records.
-- **Where the stop comes in.** Collisions follow runs of decisions at which no plan passes
-  and the policy's command goes through unchecked; the emergency stop is tested at exactly
-  those decisions (section 4).
+- **Where the stop comes in.** On the validation set, most of the contacts that the filter
+  alone failed to prevent ended after runs of decisions at which no plan passed and the
+  policy's command went through unchecked (`SAFETY_V21_PLAN.md` section 3; no count in the
+  chapter). The emergency stop is tested at exactly those decisions (section 4). No breakdown
+  of the reported layer's 70 test-set collisions by what preceded them is recorded; contacts
+  while braking or drifting after a stop also count.
 
 ## 4. The permanent emergency stop
 
@@ -240,8 +243,10 @@ From `SAFETY_LAYER_COMPLETE_SUMMARY.md` sections 11-12 and Paper 3 Section 6.2.
 ## 9. Run time and active use
 
 From `FIELD_CALIBRATION_PLAN.md` (P-10, T-14).
-- **Without the layer.** The command path alone has a p99 of 0.04 s on test-set streams and
-  0.09 s from the LiDAR line to the sent command on the July logs.
+- **Without the layer.** The command path alone has a p99 on test-set streams of 0.038 s on
+  the development laptop, 0.027 s on the personal laptop and 0.018 s on the Ubuntu lab laptop;
+  from the LiDAR line to the sent command on the July logs, 0.09 s (development and personal
+  laptops) and 0.05 s (lab laptop) (`field_deployment/DYNAMIC/README_P3_BRIDGE.md`, Run time).
 - **With the layer in the loop.**
   - p99 0.89 s on test-set streams (personal laptop, 2026-11-14, 5 % of decisions above 0.5 s);
   - 2.06 s on the July logs;

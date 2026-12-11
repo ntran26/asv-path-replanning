@@ -1,5 +1,10 @@
 # Chapter 6 brief: Runtime safety layer (2026-12-10)
 
+**Superseded as a chapter brief on 2026-12-11.** The runtime safety layer is Section 5.9 of
+Chapter 5 (user decision). This brief's section 2, the rules for the layer, still applies to
+Section 5.9. Its structure and budgets are replaced by `corrections/Ch05_v5_corrections.md`
+(AQ1-AQ2). Chapter 6 is now the field chapter (`Ch07_BRIEF.md`).
+
 **Chat:** `Ch06 Runtime safety layer`, a new Claude desktop chat. **Budget:** 6,000 words.
 **Draft file:** `D\Ch06_runtime-safety-layer_vK.md`. No earlier draft exists.
 
@@ -66,7 +71,7 @@ These add to the project instructions.
   section 5. The registered prediction (validation intervention rate of at most 5 %) is stated
   as not met.
 - **Field.** Shadow mode and its run-time reason belong here (Section 6.6). Shadow-mode
-  results (C-20) belong to Chapter 8: one pointer.
+  results (C-20) belong to Chapter 7: one pointer.
 - **Citations.**
   - `{de Boer, 2005}` for the cross-entropy search; `{Fox, 1997}` if the dynamic window is
     mentioned.
@@ -80,7 +85,7 @@ These add to the project instructions.
   The architecture figure is drawn in draw.io (`results/paper_figures_draft/Paper3_schematics.drawio`,
   a new page). The intervention timeline is generated from the decision traces of the final
   run.
-- **Not in this chapter.** The bridge's software (Chapter 7); field results (Chapter 8);
+- **Not in this chapter.** The bridge's software (Section 7.1); field results (Chapter 7);
   learned-policy results beyond the layer-off column (Chapter 5).
 
 ## 3. Structure and budgets

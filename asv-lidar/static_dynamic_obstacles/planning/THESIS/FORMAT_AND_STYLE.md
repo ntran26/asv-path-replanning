@@ -97,15 +97,14 @@ chapters.
 
 ## 4. Citations and references
 
-Decision T2 is open.
+Decision T2, typesetting: Word with EndNote (2026-12-11). The citation style, numeric or
+author-year, is still open.
 
-**If the thesis is written in Word with EndNote** (the P2 library exists):
+**Word with EndNote** (the P2 library exists):
 - Drafts carry EndNote temporary citations, `{FirstAuthor, Year}`, for example
   `{Meyer, 2020}`.
 - Update Citations and Bibliography turns them into the chosen style.
 - An unresolved citation shows up as an EndNote error instead of a silent gap.
-
-**If the thesis is written in LaTeX:** drafts carry BibTeX keys.
 
 **Rules for any style:**
 - Only sources in `planning/THESIS/REFERENCES.md` are cited: the P1-P3 reference lists, the
