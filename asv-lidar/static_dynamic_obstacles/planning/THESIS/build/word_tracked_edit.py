@@ -23,6 +23,8 @@ together, e.g. "af=2L" for a_f = 2L) and must be contained in exactly one of the
 equation is deleted and the new one inserted in its place ("new": "" deletes it only).
 Optional for "math": "exact": true (the equation's text must equal the given text) and
 "in": "paragraph text" (search only the one paragraph containing that text).
+With "all": true and "count": n, every one of exactly n matching equations is replaced.
+"old" and "after" may instead name a table cell: "table": "Table 5.4.", "row": 1, "col": 2.
 "old" and "after" also take "in", with "occurrence": n for the n-th match in that paragraph
 (default the first), e.g. {"old": "	", "new": "", "in": "(3.3a)"} deletes the first tab of the
 paragraph of Eq. (3.3a).
@@ -161,9 +163,30 @@ class Tracker:
         return el
 
 
+def table_cell(paras, caption, row, col):
+    """First paragraph of the cell at row, col (from 1) of the table that follows the one
+    paragraph starting with caption (for example "Table 5.4.")."""
+    caps = [p for p in paras if para_text(p).startswith(caption)]
+    if len(caps) != 1:
+        raise ValueError(f'caption {caption!r} found {len(caps)} times (must be once)')
+    el = caps[0].getnext()
+    while el is not None and el.tag == q('p') and not para_text(el).strip():
+        el = el.getnext()
+    if el is None or el.tag != q('tbl'):
+        raise ValueError(f'no table after {caption!r}')
+    cells = el.findall(q('tr'))[row - 1].findall(q('tc'))
+    return cells[col - 1].find(q('p'))
+
+
 def find_in(paras, e, key):
     """(paragraph, offset) of e[key]: unique in the document, or, with "in", the
     "occurrence"-th (default 1st) in the one paragraph that contains the "in" text."""
+    if 'table' in e:
+        p = table_cell(paras, e['table'], e['row'], e['col'])
+        i = para_text(p).find(e[key])
+        if i == -1:
+            raise ValueError(f'{e[key]!r} not in row {e["row"]}, column {e["col"]} of {e["table"]!r}')
+        return p, i
     if 'in' not in e:
         return find_unique(paras, e[key])
     p, _ = find_unique(paras, e['in'])
@@ -344,20 +367,31 @@ def apply(root, edits, author):
                     if (math_text(om) == e['math'] if e.get('exact') else
                         e['math'] in math_text(om))
                     and next(om.iter(q('del')), None) is None]
-            if len(hits) != 1:
-                raise ValueError(f'equation found {len(hits)} times (must be exactly once): '
+            want = e.get('count', 1) if e.get('all') else 1
+            if len(hits) != want:
+                raise ValueError(f'equation found {len(hits)} times (expected {want}): '
                                  f'{e["math"][:80]!r}')
-            om = hits[0]
-            nom = None
+            new = None
             if e['new']:
                 new = MATH.fullmatch(e['new'].strip())
                 if not new:
                     raise ValueError(f'edit {n}: "new" for "math" must be one $...$ equation')
-                nom = convert_math(new.group(1))
-                size_math(nom, om)
-            mark_math(om, tr, 'del')
-            if nom is not None:
-                place(om, [nom], tr)
+            for om in hits:
+                nom = None
+                if new is not None:
+                    nom = convert_math(new.group(1))
+                    size_math(nom, om)
+                runs = list(om.iter(mq('r')))
+                own = runs and all(r.getparent().tag == q('ins') and
+                                   r.getparent().get(q('author')) == tr.author for r in runs)
+                if own:               # this tool's own unaccepted insertion: replace it outright
+                    if nom is not None:
+                        place(om, [nom], tr)
+                    om.getparent().remove(om)
+                    continue
+                mark_math(om, tr, 'del')
+                if nom is not None:
+                    place(om, [nom], tr)
         else:
             raise ValueError(f'edit {n}: needs "old", "after" or "math"')
         print(f'  edit {n}: applied')

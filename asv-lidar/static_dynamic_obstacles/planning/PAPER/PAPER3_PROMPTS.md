@@ -1,6 +1,6 @@
 # Paper 3 draft: edit instructions (kept current)
 
-> **Kept current.** Last updated 2026-12-11. This file holds the next edit instructions for the
+> **Kept current.** Last updated 2026-12-15. This file holds the next edit instructions for the
 > Paper 3 draft, each as a block to paste into the chat that writes the paper. The blocks name
 > planning files by path; that chat reads them from the synced project, so each push needs a Sync
 > before the next block is sent. Only files outside `planning/` are attached: the .docx draft,
@@ -21,18 +21,19 @@
 
 ## 1. State of the draft
 
-Current files: `Paper3_condensed_T_tracked.docx` (blocks N–S accepted; block T as tracked changes
-dated 11 December 2026) and `Paper3_Additional_Material_rev11Dec.docx` (items S1–S21, not cited by
+Current files: `Paper3_condensed_V_tracked.docx` (blocks N–U accepted; block V as tracked changes
+dated 13 December 2026) and `Paper3_Additional_Material_rev11Dec_U.docx` (items S1–S21, not cited by
 the paper) in `PhD/3 Second Journal Paper - Dynamic Obstacle/Revision/`, with the logs of blocks
-N–T: checked on 2026-12-09 to 2026-12-11 (log, entries 12–18). The paper has no appendices (decision of
+N–V: checked on 2026-12-09 to 2026-12-15 (log, entries 12–20). The paper has no appendices (decision of
 2026-12-08).
 
 - **Drafted:** Sections 1–4 (4.4 is the runtime safety layer; the reward check is 2.3.6),
-  the opening of 5, 5.1–5.3, Discussion 6.1 (first two answers) and 6.2–6.3. Tables 1–10 (1 vessel, 2 encounter classes, 3 responses, 4 safety layer, 5 curriculum, 6 parameters, 7 data sets, 8–10 results), Algorithms 1–3, Figures 1–6, Eqs. (1)–(36). 38 pages in Word with all changes accepted (block T).
-- **Placeholders:** the opening of Section 5, 5.3, 5.4, 6.1 and 7; the fit statistics in S8;
+  the opening of 5, 5.1–5.3, Discussion 6.1 (first two answers) and 6.2–6.3. Tables 1–10 (1 vessel, 2 encounter classes, 3 responses, 4 safety layer, 5 curriculum, 6 parameters, 7 data sets, 8–10 results), Algorithms 1–3, Figures 1–6, Eqs. (1)–(36); Abbreviations (25) and Nomenclature (52 rows) after the Data Availability
+  Statement, from PAPER3_NOMENCLATURE.md. 39 pages in Word with all changes accepted (block V).
+- **Placeholders:** the opening of Section 5, 5.3, 5.4, 6.1 and 7; the fit statistics in S1;
   Figures 5 and 6 (final images to insert) and Figures 1–2 (drafts); the Data Availability Statement.
-- **Applied and checked:** everything through block G, the clean version, and blocks I, H, K, L and N–T
-  (log, entries 1–18).
+- **Applied and checked:** everything through block G, the clean version, and blocks I, H, K, L and N–V
+  (log, entries 1–20).
 - **References:** 1–82, first cited in order (block S added 14 IHO S-44, 15 Schmidt 2020, 16 Specht
   and Sliwinska 2024 and 82 IMO MSC.1/Circ.1638, and moved the old 14–78 to 17–81); 13 is Paper 2,
   18 Burmeister and Constapel, 65 Paper 1 (ICMCR 2026), 71 de Boer et al. (2005), 72–75 SAC, PPO,
@@ -46,14 +47,32 @@ N–T: checked on 2026-12-09 to 2026-12-11 (log, entries 12–18). The paper has
   repository and DOI] and [CHECK — identification data] (Data Availability); comments 0, 1, 4, 5
   and 7 (comment 4 gives the reference history; the [80] comment deleted in block T).
 
-## 2. Next: block U, then waiting on inputs (state of 2026-12-11)
+## 2. Next: block W, then waiting on inputs (state of 2026-12-15)
 
-Block T was applied and checked (log, entry 18): still 38 pages in Word, Section 2 three pages
-shorter but Table 6 (91 rows) two pages long. Block U is ready to send (text at the end of the
-file): the user chose on 2026-12-11 to compact the row spacing of Tables 1 and 6 (option A) and to
-drop the six Table 6 rows that repeat the text (option C), not a side-by-side layout; it also
-closes the open points of entry 18. After block U, the vessel fit statistics are item S1 of the
-additional file (was S8). Background of block T: Section 2 shortened by the user's decisions
+Block V was applied and checked (log, entry 20): 39 pages in Word, the two back-matter lists
+taking pp. 32–34. Block W is ready to send (text at the end of the file), with
+`Paper3_condensed_V_tracked.docx` attached: it closes the mismatches the chat's own check of V10
+found (bold action and observation vectors as in the thesis, Tep for the episode length, words for
+x, y, nu, Teng, kappa_eng, dclr, Rmax and areq, italic LOA in the equations, LOS-DWA and COLREGs
+wording, no n in Table 9) and updates the list rows from the corrected PAPER3_NOMENCLATURE.md.
+Pages: 39 of 40 before the field results, Figures 1–2 and the conclusion; the trim decisions come
+back once the field-trial text is known.
+
+Block U was applied and checked (log, entry 19): 37 pages in Word, Table 6 down to 85 rows but
+still on pp. 21–23. Block V is ready to send (text at the end of the file), with
+`Paper3_condensed_U_tracked.docx` attached. Block U background: the user chose on 2026-12-11 to
+compact the row spacing of Tables 1 and 6 (option A) and to drop the six Table 6 rows that repeat
+the text (option C), not a side-by-side layout; the vessel fit statistics are now item S1 of the
+additional file (was S8). Not done, for a later block if pages are needed: the paragraph marks of
+Tables 1 and 6 are 11 pt against 9 pt cell text, so every row is one 11 pt line high; setting them
+to 9 pt would shorten both tables further (a font change, outside block U).
+
+Block V (text at the end of the file) follows block U: one meaning per symbol, symbols matched to
+the thesis (THESIS/NOMENCLATURE.md, AW4 and AW6), abbreviations at first use, and the Abbreviations
+and Nomenclature back-matter lists from PAPER3_NOMENCLATURE.md (requested by the user through the
+thesis session, 2026-12-13). The user chose the shorter nomenclature on 2026-12-13: 52
+symbol rows (symbols used in more than one place) and 25 abbreviations, about 1.5 pages; the full
+list of about 105 rows stays in the file for checks and the thesis, not in the paper. Background of block T: Section 2 shortened by the user's decisions
 of 2026-12-11 on the trim list (38 pages against the 40-page limit, Section 2 taking pp. 5-23 with
 5,909 text words and 3,328 in tables and algorithms; PAPER3_CONTENTS.md). Decisions: safety layer
 keeps its two paragraphs and Algorithm 3, with a five-row table in the paper and the full parameter
@@ -447,6 +466,47 @@ Queued (each waits on the input named; figure numbers after block S):
       "of Table 1, and delta the rudder angle"; comment 4 still names the Froude [CITE] and "the
       learner-settings table"; additional file: stale reference numbers from block S ([35] -> [38],
       [76,77] -> [79,80], [60] -> [63]) and S8 (supports 2.1.2) out of section order.
+19. **2026-12-13, block U** (Tables 1 and 6 compacted; six Table 6 rows dropped; open points of
+    entry 18 closed). Output `Paper3_condensed_U_tracked.docx`,
+    `Paper3_Additional_Material_rev11Dec_U.docx`, log `PAPER3_REVISION_LOG_2026-12-11_U.md`, written
+    to Revision by the chat. Checked 2026-12-14:
+    - The reject view equals the accepted view of `Paper3_condensed_T_tracked.docx`, except empty
+      paragraphs from paragraph-mark revisions and Eq. (13), whose deleted math runs the text
+      extractor does not read; the XML shows "25 s" and "1.5" as tracked deletions with T_eng and
+      kappa_eng inserted, as specified.
+    - U1: paragraph spacing 0 pt and single line spacing set explicitly, top and bottom cell
+      margins 50 -> 28 dxa (0.019 in), all tracked; no row heights existed. U2: the six rows gone
+      (Normalization and Parallel simulators kept); their facts remain in the text (gamma = 0.951
+      in 2.1.1; three seeds, 3.0 x 10^6 steps and the network in 3.1; score goal rate - 2 x
+      collision rate and the 2.5 x 10^6 evaluation in 3.2). U3–U6 as given. U7: comment 4 names
+      only the ship-domain [CITE] and "the parameter table of Section 3.1 (Table 6)"; the one
+      [CITE] is still in 2.2.2.
+    - U8: [38], [79,80] and [63] in the additional file, [13] and [71] unchanged; identification
+      item now S1, S2–S8 renumbered with their internal cross-references.
+    - Pages (Word, all changes accepted): 37 (block T 38). Table 6 still spans pp. 21–23
+      (Table 7 on p. 24); References from p. 32 (was 33).
+20. **2026-12-15, block V** (one meaning per symbol, symbols matched to the thesis, abbreviations
+    at first use, Abbreviations and Nomenclature in the back matter). Output
+    `Paper3_condensed_V_tracked.docx`, log `PAPER3_REVISION_LOG_2026-12-13_V.md`, written to
+    Revision by the chat; the additional file unchanged. Checked 2026-12-15:
+    - The reject view equals the accepted view of `Paper3_condensed_U_tracked.docx`, except the
+      tracked math deletions in Eqs. (6), (23) and (24), which the text extractor does not read.
+    - V1–V9 as given. Two deviations, accepted: the matched pairs are set as plain script M
+      (U+2133), not the bold script letter of the brief, to match the other set letters; AIS was
+      changed in Section 1.2.2, where its first use is, not 1.2.3. a1 and a2 were set bold, while
+      the text set the other actions italic (closed by block W, which sets them all bold).
+    - V10: 25 abbreviations and 52 symbol rows as in PAPER3_NOMENCLATURE.md, borderless,
+      Times New Roman 10 pt, after the Data Availability Statement. The chat's check found twelve
+      rows that did not match the text (symbols without words at first use: x, y, u, r, Teng,
+      dclr, Rmax, areq; n used before its definition; upright LOA in two equations; italic
+      actions against bold rows; the tau row's meaning), LOS-DWA not defined at first use,
+      "COLREG" in 1.2.1, and two letters with two meanings (T for episode length and thrust; n
+      also the episode count of Table 9). All are closed by block W and the corrected source file.
+      The chat also listed symbols used in an algorithm or equation and again only as a value in
+      Table 6 (the tracker parameters, Nper, Ts, dsafe); the list's opening sentence now says that
+      Table 6 does not count as a second place.
+    - Pages (Word, all changes accepted): 39 (block U 37); Abbreviations from p. 32, Nomenclature
+      p. 33, References from p. 34.
 
 ### Text of block G (sent 2026-11-05)
 
@@ -1369,7 +1429,7 @@ and the Froude [CITE] gone, 6.2 reworded; L = LOA only in Eq. (5a); the five fix
 given; comment 4 says 82; page count with all changes accepted (Word COM) against the 38 pages
 before.
 
-### Text of block U (to send)
+### Text of block U (sent 2026-12-13)
 
 Chat: start a new chat named "Paper 3 — block U" in the same project. Attach: `Paper3_condensed_T_tracked.docx` and `Paper3_Additional_Material_rev11Dec.docx` (both from the Revision folder).
 
@@ -1409,3 +1469,93 @@ evaluation in 3.2; Eq. (13) with κeng and Teng; the merged reward sentences; co
 "Froude"; additional file [38], [79,80] and [63], [71] unchanged, and the identification item first as S1; page
 count with all changes accepted (Word COM) against the 38 pages of block T, with Table 6's
 pages.
+
+### Text of block V (sent 2026-12-15)
+
+Chat: start a new chat named "Paper 3 — block V" in the same project. Attach: `Paper3_condensed_U_tracked.docx` (from the Revision folder). Sync the project first: V10 reads `static_dynamic_obstacles/planning/PAPER/PAPER3_NOMENCLATURE.md`.
+
+```
+Block V. One meaning per symbol, symbols matched to the author's thesis, abbreviations defined at first use, and the Abbreviations and Nomenclature lists of the back matter. Work on the attached Paper3_condensed_U_tracked.docx: first accept all tracked changes of block U, then make the changes below as tracked changes dated 13 December 2026, and change nothing else. Section, equation, table and algorithm numbers are those of the accepted block U text; no equation is renumbered. Set every symbol in the typeface the paper uses for its kind: italic scalars, bold vectors and matrices, calligraphic sets, upright subscripts that are labels.
+
+Tone, for this block and from now on: keep the narrative tone close to the previous study [13]. Meyer et al. remain the model for density, structure and algorithm format; [13] is the model for tone. Write explanatory prose in full paragraphs, each moving from the setting to the problem to what was done; state the physical reason plainly (slow yaw response, long stopping distance, rudder and thrust limits); describe cited studies by what their authors did and showed; state gaps and contributions directly ("Two gaps remain ...", "This work extends ..."); keep claims measured, with no promotional words.
+
+V1. Section 2.1.1: delete the tuple "⟨S, A, P, R, Ω, O, γ⟩ " so that the sentence reads "The task is posed as a partially observable Markov decision process (POMDP) with state, action, transition, reward, observation, and observation-model components and discount factor γ; ...". S and A are the stopping test and the turn feasibility of Section 2.2.4.
+
+V2. Section 2.1.1, first paragraph: "One policy issues continuous rudder and propulsion commands at 2 Hz for the whole task" becomes "One policy issues continuous rudder and propulsion commands at 2 Hz, one per decision interval Δt = 0.5 s, for the whole task". In the goal criterion, "with |ey| ≤ 1.60 m" becomes "with a cross-track error |ey| ≤ 1.60 m". After Eq. (2), "and nc is the propeller speed in revolutions per minute (RPM)" becomes "and nc is the commanded propeller setting in revolutions per minute (RPM), the setting of the vessel's motor controller rather than a measured shaft speed". In Table 6, "Cruise propeller speed" becomes "Cruise propeller setting".
+
+V3. Hull length and water density, as in the thesis:
+ - L, the length between perpendiculars, becomes Lpp: in Table 1 (its Notation cell), in Section 2.2.2 ("with semi-axes af = 2Lpp ahead, aa = Lpp astern, and b = 1.25 m abeam") and in Table 6 ("3.14 (2Lpp)", "1.57 (Lpp)"). LOA stays as it is.
+ - The water density ρ becomes ρw: in Eq. (6), in the where-clause after Eq. (7) ("where ρw is the water density"), and in Table 1. ρ remains only the proximity weight of Eq. (15).
+ - Table 1: fill the Notation cells of "Rudder angle limit" with δmax and of "Rudder rate limit (effectively non-binding)" with δ̇max.
+
+V4. Section 2.2.2: "Collision risk is quantified from the CPA." becomes "Collision risk is quantified from the time to the CPA (TCPA) and the distance at the CPA (DCPA)."
+
+V5. Algorithm 1: the release count n becomes nclr, in the Require line ("count nclr") and in lines 6 and 7 ("nclr ← 0", "nclr ← nclr + 1", "otherwise nclr ← 0", "once nclr ≥ Nclr"). n is the propeller setting.
+
+V6. Algorithm 2: a track τ becomes ξ, the matched pairs M become 𝓜, the free-space records F and F0 become ℱ and ℱ0, the motion window W becomes 𝒲, and the estimated pose p̂ becomes p̂OS, everywhere in the algorithm, including the Require line ("𝒯: tracks, each with ... and window 𝒲") and the Function line. In Table 6, the notation of "Motion window" becomes 𝒲. τ remains the time variable of Eqs. (15) and (18), M the inertia matrix, W the channel width of Section 2.2.4.
+
+V7. Algorithm 3: the recovery r becomes a2 (line 3 "for each first command a1 ∈ 𝒜 and recovery a2 ∈ ℛ do", line 4 "then a2 to Th", line 5 "for some a2"), the continuation k becomes ζ and the reverse-thrust model m becomes μ (line 13 "for each a1 ∈ 𝒜′, continuation ζ ∈ 𝒦, and reverse-thrust model μ do", line 14 "tc(a1, ζ, μ)"). r is the yaw rate, k the sector index, m the mass. Set a1 and a2 in bold, as the action a is.
+
+V8. Observation flags: in Eq. (23), the presence bit p becomes ipres, and its where-clause and the next sentence follow ("and ipres the presence bit", "The target features are zero, with ipres = 0, when no track is held"). In Eq. (24), k becomes iroom, and its where-clause "k = 1 when the room test was evaluated against a boundary" becomes "iroom = 1 when the room test was evaluated against a boundary". Bold p remains the relative position of Eq. (9), and p the p-value of the tests in Sections 4.1 and 6.1; k remains the sector index.
+
+V9. Wording:
+ - Section 6.1: "reported per scenario as counts n/N beside their simulated twins" becomes "reported per scenario as counts of successes over valid runs beside their simulated twins".
+ - Section 1.2.3: "derived from AIS traffic data" becomes "derived from automatic identification system (AIS) traffic data".
+ - Section 3.4.3: "the RMS cross-track error" becomes "the root-mean-square (RMS) cross-track error".
+ - Table 6: "0.1, with RK4 sub-steps of at most 0.05" becomes "0.1, with fourth-order Runge–Kutta (RK4) sub-steps of at most 0.05".
+ - "actor–critic" with an en dash becomes "actor-critic" with a hyphen in the text (Sections 1.2.3, 1.3 and 3.1), as in the thesis and the previous study [13]; reference titles keep their published spelling.
+
+V10. Back matter: after the Data Availability Statement and before the References, add two sections in the format of the previous study [13]: "Abbreviations", opening "The following abbreviations are used in this manuscript:", then a borderless two-column list; and "Nomenclature", opening with the sentence given in the source file, then a borderless three-column list (symbol, meaning, where defined). Take both lists, rows and order unchanged, from the sections "# Abbreviations" and "# Nomenclature" of static_dynamic_obstacles/planning/PAPER/PAPER3_NOMENCLATURE.md (symbols there are in LaTeX notation; set them as in the text). Before inserting, check every row against the text: each symbol and abbreviation must appear in the text with the meaning and at the place the row gives. The Nomenclature is the shorter list: it holds the symbols used in more than one place, and a symbol used only within one equation group, algorithm, or table is defined there and has no row. List in the log any row that does not match, any abbreviation of the text that has no row, any symbol used in more than one section that has no row, and any letter that still has two meanings; do not change the lists to resolve them. The section "# Full symbol list" of the same file is not inserted.
+
+Save the result as Paper3_condensed_V_tracked.docx in the Revision folder (PhD/3 Second Journal Paper - Dynamic Obstacle/Revision) with the device file-transfer tool; if that tool cannot write there, offer it as a download. Write the log PAPER3_REVISION_LOG_2026-12-13_V.md to the same folder the same way, listing V1–V10 and the results of the V10 check. The additional file is not changed.
+```
+
+Checks on return: rejecting the new changes gives back the accepted view of
+`Paper3_condensed_U_tracked.docx`; no tuple in 2.1.1; no bare L, no ρ for the density, no n, τ,
+M, F, W, r, k, m or p left in the algorithms and Eqs. (23)–(24) with their old meanings; TCPA,
+DCPA, AIS, RMS and RK4 expanded at first use; "actor-critic" with a hyphen in the text only; the two
+lists equal the "# Abbreviations" and "# Nomenclature" sections of PAPER3_NOMENCLATURE.md row for row
+(52 symbol rows, 25 abbreviations); page count in Word against block U.
+
+### Text of block W (to send)
+
+Chat: start a new chat named "Paper 3 — block W" in the same project. Attach: `Paper3_condensed_V_tracked.docx` (from the Revision folder). Sync the project first: W12 reads `static_dynamic_obstacles/planning/PAPER/PAPER3_NOMENCLATURE.md`, corrected on 15 December 2026.
+
+```
+Block W. Close the points found by the check of block V, so that every row of the Abbreviations and Nomenclature lists matches the text and no letter has two meanings. Work on the attached Paper3_condensed_V_tracked.docx: first accept all tracked changes of block V, then make the changes below as tracked changes dated 15 December 2026, and change nothing else. Section, equation, table and algorithm numbers are those of the accepted block V text; no equation is renumbered. Set every symbol in the typeface the paper uses for its kind, as in block V.
+
+W1. Actions and observations are vectors and are set bold, as a1 and a2 already are after block V and as in the author's thesis: ot, at, aπ, the executed command a of Algorithm 3, and at−1 become bold (subscripts upright, not bold) everywhere they denote the vector: Section 2.1.1 ("π(at|ot)", "the observation ot", "a continuous action at = [aδ, an]"), the left side of Eq. (19), Algorithm 3 (Require, Ensure and Function lines and lines 2–14) and Section 2.3.4, and the where-clause of Eq. (24) and Section 2.3.4 for at−1. The components aδ, an, aδ,t−1 and an,t−1 stay italic. The semi-axis a of Eq. (10) stays italic.
+
+W2. Episode length: T in Eq. (1) becomes Tep (upright subscript), and its where-clause "where T ≤ 180 is the episode length in decision steps" becomes "where Tep ≤ 180 is the episode length in decision steps". T(n) remains the propeller thrust.
+
+W3. Section 2.1.1, after Eq. (2): "Cruise, n = 6 RPM, gives Uref = 0.558 m/s on the nominal model." becomes "The cruise setting nc = 6 RPM gives Uref = 0.558 m/s on the nominal model." The sentence after Eq. (8), "with n the propulsion command of Eq. (2)", becomes "with n the propeller setting, equal to the command nc of Eq. (2)".
+
+W4. Section 2.1.2, before Eq. (3): "With the heading ψ measured from the y axis toward the x axis and the sway velocity v positive to starboard, the kinematics are" becomes "With the position (x, y) in the basin-fixed frame, x to the east and y to the north, the heading ψ measured from the y axis toward the x axis, and the body-fixed velocity ν = [u, v, r]ᵀ of surge u, sway v, positive to starboard, and yaw rate r, the kinematics are". Set ν bold, as in Eq. (4).
+
+W5. LOA in Eqs. (5a) and (18b) is set as italic L with the upright subscript OA, as in Table 1 (block V left the upright letters "LOA").
+
+W6. Section 2.2.3, before Eq. (13): "the encounter engages when" becomes "the encounter engages, with the engagement horizon Teng and the engagement factor κeng, when". After Eq. (15), "where κeng is the engagement factor of Eq. (13), so that ρ rises" becomes "so that ρ rises".
+
+W7. Section 2.2.3: "the heading ψe = ψ̂, the speed ue = û, and the time te are fixed" becomes "the heading ψe, equal to the estimated heading ψ̂, the speed ue, equal to the estimated surge û, and the time te are fixed".
+
+W8. After Eq. (18b): "where the minimum is taken over the braking maneuver and then over the CPA with the own ship stopped, and dsafe is a safety margin." becomes "where the minimum is taken over the braking maneuver and then over the CPA with the own ship stopped, dclr is the clearance the test requires, and dsafe is a safety margin."
+
+W9. After Eq. (20): "where Rmax = 16 m." becomes "where the maximum range Rmax = 16 m."
+
+W10. After Eq. (36c): "where the speed credit is normalized by Δumin = 0.30 Uref = 0.167 m/s, and the heading change counts" becomes "where areq is the action still required and adone the action taken since engagement; the speed credit is normalized by Δumin = 0.30 Uref = 0.167 m/s, and the heading change counts".
+
+W11. Abbreviations and wording:
+ - Section 1.3: "line-of-sight guidance with a dynamic-window layer [24]" becomes "line-of-sight guidance with a dynamic-window layer (LOS-DWA) [24]".
+ - Section 1.2.1: "constraint programming has verified the COLREG safety of decision logic [33]" becomes "constraint programming has verified the safety of decision logic under the COLREGs [33]". The title of reference 33 keeps "COLREG".
+ - Table 9: the column heading "n" becomes "Episodes", and "n: episodes per run; " is deleted from the note.
+
+W12. Back matter: bring the two lists into line with the corrected source file, static_dynamic_obstacles/planning/PAPER/PAPER3_NOMENCLATURE.md (sections "# Abbreviations" and "# Nomenclature"; corrected 15 December 2026), as tracked changes to the rows and the opening sentence only; keep the layout of block V. The changes are: the opening sentence ("..., apart from its value in Table 6, is defined there"); the rows rt, Tep; δc, nc (motor-controller wording moved here); the row n deleted after δc, nc and inserted before LOA, LPP, B, with "Eqs. (5a), (8)"; x, y, ψ; τ; Δθ, Rmax ("Section 2.3.1, Eq. (20)"). The list keeps 52 symbol rows and 25 abbreviations. Then repeat the check of block V: list in the log any row that still does not match the text, any abbreviation of the text that has no row, any symbol used in more than one section (not counting its value in Table 6) that has no row, and any letter that still has two meanings; do not change the lists to resolve them.
+
+Save the result as Paper3_condensed_W_tracked.docx in the Revision folder (PhD/3 Second Journal Paper - Dynamic Obstacle/Revision) with the device file-transfer tool; if that tool cannot write there, offer it as a download. Write the log PAPER3_REVISION_LOG_2026-12-15_W.md to the same folder the same way, listing W1–W12, the places changed under W1, and the result of the W12 check. The additional file is not changed.
+```
+
+Checks on return: rejecting the new changes gives back the accepted view of
+`Paper3_condensed_V_tracked.docx` (math deletions are not read by the text extractor; check them in
+the XML); bold ot, at, aπ, a, at−1 everywhere in the text and Algorithm 3; Tep in Eq. (1); italic
+LOA in Eqs. (5a) and (18b); the W3–W11 wording; the lists equal PAPER3_NOMENCLATURE.md row for row
+(52 and 25); the W12 check finds nothing new; page count in Word against block V (39).

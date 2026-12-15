@@ -8,7 +8,11 @@
 - Symbols follow the notation of the chapters exactly. A meaning is changed here only when the chapter changes.
 - Insert from `build/` with `python word_tracked_insert.py ../NOMENCLATURE.md --only Nomenclature Abbreviations`. Only those two sections are inserted; this note is not.
 
-**Symbols made distinct in the master (AW4, 2026-12-11):** the hull length is $L_{OA}$ (length overall) in Chapter 3 and $L_{pp}$ (length between perpendiculars) in the ship domain of Chapter 5, where both chapters had used L; the water density is $\rho_w$; Eq. (3.7) uses the integration sub-step $h$ and its index $j$, so that $\Delta t$ is only the decision interval and $k$ only the sector index. One bare symbol still carries two meanings, each defined where it is used: $\rho$, the candidate range of feasibility pooling (Eq. (4.2)) and the proximity weight of an engaged encounter (Eq. (5.7)).
+**Symbols made distinct in the master (AW4, 2026-12-11):** the hull length is $L_{OA}$ (length overall) in Chapter 3 and $L_{pp}$ (length between perpendiculars) in the ship domain of Chapter 5, where both chapters had used L; the water density is $\rho_w$; Eq. (3.7) uses the integration sub-step $h$ and its index $j$, so that $\Delta t$ is only the decision interval and $k$ only the sector index.
+
+**No symbol has two meanings (AW6, 2026-12-13):** the candidate and pooled ranges of feasibility pooling are $d$ and $\bar{d}_k$ in Eqs. (4.2)-(4.3) (they were $\rho$ and $\bar{\rho}_k$), so $\rho$ is only the proximity weight of Eq. (5.7), as in Paper 3; the reference path is $\mathbf{p}_\mathrm{path}(s)$ (it was $\mathbf{p}(s)$), so $\mathbf{p}$ is only the relative position of the target in Eq. (5.1). Letters reused with different subscripts, accents or typefaces (for example $r$ and $r_t$, $v$ and $v_{col}$, $\mathbf{C}$ and $\mathcal{C}$, $T(n)$ and $T_{eng}$) and the indices $i$, $k$ and $t$ are kept, as in the chapters.
+
+**Algorithm symbols as in Paper 3 (AW7, 2026-12-13):** Algorithm 5.1 writes the held state as $\mathcal{H}$ and the release count as $n_{clr}$ (they were H, which Algorithm 5.2 uses for the actuator history, and n, the propeller setting); Algorithm 5.2 writes the recovery as $a_2$, the continuation as $\zeta$ and the reverse-thrust model as $\mu$ (they were r, the yaw rate, k, the sector index, and m, the mass). These follow `PAPER/PAPER3_NOMENCLATURE.md` (block V).
 
 # Nomenclature
 
@@ -61,7 +65,7 @@ The following symbols are used in this thesis, in the order in which they are in
 | $\boldsymbol{\theta}_A$, $\boldsymbol{\theta}_B$, $\boldsymbol{\theta}$ | Two of the bootstrap parameter vectors of the identification; their blend for one episode | Eq. (3.10) |
 | $\lambda$ | Blend weight, uniform on [0, 1] | Eq. (3.10) |
 | $P(\cdot)$ | Rate of episodes reaching the goal or colliding, in the checkpoint score | Eq. (3.11) |
-| $\mathbf{p}(s)$, $s$ | Reference path, parameterised by arc length s | Section 4.1 |
+| $\mathbf{p}_\mathrm{path}(s)$, $s$ | Reference path, parameterised by arc length s | Section 4.1 |
 | $s_c$, $\psi_p$ | Arc length of the path point closest to the vessel; direction of the path tangent there | Section 4.1 |
 | $\hat{\mathbf{p}}$, $\hat{u}$, $\hat{v}$, $\hat{r}$, $\hat{\psi}$ | Estimated position, surge, sway, yaw rate and heading | Sections 4.1, 4.4 |
 | $e_y$, $\sigma_y$ | Signed cross-track error, positive to starboard; its sign | Eq. (4.1) |
@@ -70,8 +74,8 @@ The following symbols are used in this thesis, in the order in which they are in
 | $h_\mathrm{side}$ | Distance from the path to the boundary on the vessel's side | Section 4.1 |
 | $k$, $S_k$ | Sector index; the beams of sector k | Eq. (4.2) |
 | $d_i$, $\Delta\theta$ | Range of beam i; angular beam spacing | Eq. (4.2) |
-| $\rho$ | Candidate range in feasibility pooling (distinct from the proximity weight $\rho$ of Eq. (5.7)) | Eq. (4.2) |
-| $\bar{\rho}_k$ | Pooled range of sector k | Eq. (4.2) |
+| $d$ | Candidate range in feasibility pooling, one of the beam ranges $d_i$ of the sector | Eq. (4.2) |
+| $\bar{d}_k$ | Pooled range of sector k | Eq. (4.2) |
 | $w_s$ | Safe width: the beam B with 0.15 m added on each side | Eq. (4.2) |
 | $c_k$, $R_\mathrm{max}$ | Closeness of sector k; maximum range of the encoding, 16 m | Eq. (4.3) |
 | $\beta_i$, $\ell_i$, $b_i$ | Relative bearing, length and encoded value of boundary ray i | Eq. (4.4) |
@@ -89,7 +93,7 @@ The following symbols are used in this thesis, in the order in which they are in
 | $\eta_t$, $\Delta a_\delta$, $\Delta a_n$ | Smoothness factor, 0.25 for four steps after engagement and otherwise 1; changes of the executed rudder and propulsion commands | Eq. (4.10) |
 | $d_{bnd}$, $d_{obs}$ | Distance from the hull to the boundary; hull-to-hull clearance to the nearest static obstacle | Eqs. (4.11)–(4.12) |
 | $\alpha$ | Relative bearing of the target, 0° ahead and 90° to starboard | Section 5.2 |
-| $\mathbf{p}$, $\mathbf{v}$ | Position and velocity of the target relative to the own vessel | Eq. (5.1) |
+| $\mathbf{p}$, $\mathbf{v}$ | Position and velocity of the target relative to the own vessel, $\mathbf{p}_{TS} - \mathbf{p}_{OS}$ and $\mathbf{v}_{TS} - \mathbf{v}_{OS}$ | Eq. (5.1) |
 | $a_f$, $a_a$, $b$ | Semi-axes of the ship domain ahead ($2L_{pp}$), astern ($L_{pp}$) and abeam | Eq. (5.2) |
 | $R_{dom}(\alpha)$ | Radius of the ship domain at relative bearing α | Eq. (5.2) |
 | $d_{dom}$, $\mathrm{DCPA}_{dom}$ | Distance from the target to the own vessel's domain; DCPA measured to the domain | Eq. (5.3) |
@@ -100,11 +104,12 @@ The following symbols are used in this thesis, in the order in which they are in
 | $T_{eng}$, $\kappa_{eng}$ | Engagement horizon, 25 s; engagement distance factor, 1.5 | Eq. (5.5) |
 | $N_{per}$ | Persistence required before the class changes | Table 5.1 |
 | $\kappa_{rel}$, $N_{clr}$ | Clearing distance factor, 2.5; steps to release, 6 | Table 5.1 |
+| $\mathcal{H}$, $n_{clr}$ | Held encounter state of a track; count of steps towards release | Algorithm 5.1 |
 | $T_{ext}$ | In-extremis horizon, 5 s | Table 5.1 |
 | $\sigma$ | Required turn sense: +1 starboard, −1 port, 0 none | Table 5.1 |
 | $\psi_e$, $u_e$, $t_e$ | Heading, surge speed and time held at engagement | Section 5.3 |
 | $\Delta y_{req}$ | Lateral offset still required | Eq. (5.6) |
-| $\rho$, $\rho_{pk}$ | Proximity weight of the engaged encounter (distinct from the candidate range $\rho$ of Eq. (4.2)); its peak since engagement | Eq. (5.7) |
+| $\rho$, $\rho_{pk}$ | Proximity weight of the engaged encounter; its peak since engagement | Eq. (5.7) |
 | $R_{side}$, $d_{side}(s)$, $c_{wall}$ | Room on the side of the required turn; beam-on map distance to the boundary on that side; wall clearance, 0.65 m | Eq. (5.8) |
 | $\mathcal{P}$, $s_0$ | Passage over which the room is assessed; its start on the path | Eq. (5.8) |
 | $A$, $A_{side}$, $A_{stbd}$, $A_{port}$ | Feasibility of the required turn, overall and by side | Eq. (5.9) |
@@ -121,12 +126,15 @@ The following symbols are used in this thesis, in the order in which they are in
 | $\Delta\psi_c$, $\Delta u$ | Heading turned in the required sense and speed lost since engagement | Eq. (5.17a) |
 | $\mathbf{a}_{t-1}$ | Previous executed rudder and propulsion commands | Section 5.5 |
 | $\mathbf{a}_\pi$ | The policy's command, before the runtime safety layer | Section 5.9.2 |
+| $\mathcal{S}$, $H$, $\Pi$ | Snapshot of the safety layer's perception; actuator history; stored plan | Algorithm 5.2 |
 | $T_1$, $T_h$ | Hold time of a candidate first command, 1 s; rollout horizon, 8 s | Section 5.9.2 |
 | $c_{keep}$ | Clearance at which the policy's command is kept, 0.15 m | Section 5.9.2 |
 | $T_{stop}$ | Contact window that commits the stop, 2.5 s | Section 5.9.3 |
-| $\mathcal{A}$, $\mathcal{R}$ | Candidate first commands and recovery manoeuvres of the filter | Table F.1 |
+| $\mathbf{a}_1$, $\mathcal{A}$ | Candidate first command; the bank of first commands | Algorithm 5.2, Table F.1 |
+| $\mathbf{a}_2$, $\mathcal{R}$ | Recovery manoeuvre; the set of recoveries | Algorithm 5.2, Table F.1 |
 | $c_{tol}$ | Clearance tolerance in the selection of the filter's command | Table F.1 |
-| $\mathcal{A}'$, $\mathcal{K}$ | First commands and continuations of the stopping check | Table F.1 |
+| $\mathcal{A}'$, $\zeta$, $\mathcal{K}$ | First commands of the stopping check; a continuation; the continuations | Algorithm 5.2, Table F.1 |
+| $\mu$, $t_c$ | Reverse-thrust model of the stopping check; time to contact | Algorithm 5.2 |
 
 # Abbreviations
 

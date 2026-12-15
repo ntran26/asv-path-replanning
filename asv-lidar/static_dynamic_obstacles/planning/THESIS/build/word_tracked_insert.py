@@ -6,7 +6,7 @@ holds a placeholder paragraph, such as "[To be compiled from the chapters]".
 
 Usage (from this folder):
     python word_tracked_insert.py SOURCE.md [--only HEADING ...] [--doc PATH] [--author NAME]
-                                  [--dry-run]
+                                  [--dry-run] [--replace-own]
 
 SOURCE.md is split at its level-1 headings ("# Nomenclature"). Text before the first one is
 a note for the reader of the file and is not inserted. For each section, the master must hold
@@ -22,6 +22,10 @@ tables (10 pt, single spacing). An HTML comment directly before a table sets its
 "borderless" drops the rules and the bold header formatting; a header row of empty cells
 ("| | |") is removed in any case. "widths" gives the column widths as percentages of the text
 width. A cell holding only an equation is set left-aligned (Word would centre it).
+
+With --replace-own, a section inserted earlier by this tool and not yet accepted is first
+withdrawn (its blocks removed and the placeholder restored, as rejecting it in Word would) and
+then inserted again from the source. It refuses if anyone else's revision lies in that stretch.
 
 If any section fails, nothing is written. Before writing, the master is copied to
 `<name>.bak.docx` beside it.
@@ -340,7 +344,54 @@ def delete_paragraph(p, tr):
     rpr.insert(0, tr.wrap('del'))
 
 
-def apply(root, sections, author):
+def _mark(el, kind):
+    """The w:ins/w:del mark of a paragraph (in pPr/rPr) or of every row of a table."""
+    if el.tag == q('p'):
+        rpr = el.find(f"{q('pPr')}/{q('rPr')}")
+        return [] if rpr is None else rpr.findall(q(kind))
+    if el.tag == q('tbl'):
+        rows = el.findall(q('tr'))
+        marks = [row.find(f"{q('trPr')}/{q(kind)}") for row in rows]
+        return marks if rows and all(m is not None for m in marks) else []
+    return []
+
+
+def withdraw(heading_p, author):
+    """Undo an earlier, still unaccepted insertion of this tool under a heading: remove the
+    inserted blocks and restore the deleted placeholder, as rejecting them in Word would.
+    Refuses unless every revision in that stretch is this author's."""
+    place = heading_p.getnext()
+    if place is None or place.tag != q('p') or not _mark(place, 'del'):
+        return False
+    blocks = []
+    el = place.getnext()
+    while el is not None and _mark(el, 'ins'):
+        blocks.append(el)
+        el = el.getnext()
+    if not blocks:
+        return False
+    for b in [place] + blocks:
+        for tag in ('ins', 'del', 'moveFrom', 'moveTo', 'rPrChange', 'pPrChange'):
+            for rev in b.iter(q(tag)):
+                if rev.get(q('author')) != author:
+                    raise ValueError(f'the insertion under {para_text(heading_p)!r} holds a '
+                                     f'revision by {rev.get(q("author"))!r}; not withdrawn')
+    for b in blocks:
+        b.getparent().remove(b)
+    for d in list(place.iter(q('del'))):
+        parent = d.getparent()
+        if parent.tag == q('rPr'):
+            parent.remove(d)
+            continue
+        for ch in list(d):
+            for t in ch.iter(q('delText')):
+                t.tag = q('t')
+            d.addprevious(ch)
+        parent.remove(d)
+    return True
+
+
+def apply(root, sections, author, replace_own=False):
     tr = Tracker(root, author)
     body = root.find(q('body'))
     width = text_width(root)
@@ -349,6 +400,8 @@ def apply(root, sections, author):
         hits = [p for p in top if para_text(p).strip() == heading]
         if len(hits) != 1:
             raise ValueError(f'heading {heading!r} found {len(hits)} times (must be once)')
+        if replace_own and withdraw(hits[0], author):
+            print(f'  {heading}: earlier unaccepted insertion withdrawn')
         place = hits[0].getnext()
         if place is None or place.tag != q('p') or not para_text(place).strip().startswith('['):
             raise ValueError(f'no placeholder paragraph after {heading!r}')
@@ -379,6 +432,8 @@ def main():
     ap.add_argument('--doc', type=Path, default=DEFAULT_DOC)
     ap.add_argument('--author', default='Thesis corrections')
     ap.add_argument('--dry-run', action='store_true')
+    ap.add_argument('--replace-own', action='store_true',
+                    help='first withdraw an earlier, unaccepted insertion of this tool under the heading')
     a = ap.parse_args()
     sections = split_sections(a.source.read_text(encoding='utf-8'))
     if a.only:
@@ -390,7 +445,7 @@ def main():
         infos = z.infolist()
     root = etree.fromstring(items['word/document.xml'])
     try:
-        apply(root, sections, a.author)
+        apply(root, sections, a.author, a.replace_own)
     except ValueError as err:
         sys.exit(f'Nothing written: {err}')
     if a.dry_run:
