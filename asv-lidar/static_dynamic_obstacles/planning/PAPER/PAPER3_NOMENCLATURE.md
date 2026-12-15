@@ -1,6 +1,6 @@
 # Paper 3 nomenclature and abbreviations (source of the back-matter lists)
 
-*Compiled 2026-12-13 (shorter Nomenclature for the paper chosen by the user the same day; corrected 2026-12-15 after the check of block V, applied in the draft by block W) from the accepted text of block T with the changes of blocks U and V, at the user's request relayed by the thesis session (13 Dec 2026). Format of Paper 2 (Drones 2026, 10, 680, back matter) and of THESIS/NOMENCLATURE.md: abbreviations in two columns, alphabetical; symbols in three columns (symbol, meaning, where defined), in order of first use. Equation, table and algorithm numbers are those of the draft after block V (no equation is renumbered by U or V).*
+*Compiled 2026-12-13 (shorter Nomenclature for the paper chosen by the user the same day; corrected 2026-12-15 after the check of block V, applied in the draft by block W; tau row 2026-12-16, block X) from the accepted text of block T with the changes of blocks U and V, at the user's request relayed by the thesis session (13 Dec 2026). Format of Paper 2 (Drones 2026, 10, 680, back matter) and of THESIS/NOMENCLATURE.md: abbreviations in two columns, alphabetical; symbols in three columns (symbol, meaning, where defined), in order of first use. Equation, table and algorithm numbers are those of the draft after block V (no equation is renumbered by U or V).*
 
 **How the lists are kept:**
 - Block V inserts both lists into the draft; this file is their source. A later block that adds, renames or removes a symbol or abbreviation updates this file and the draft together.
@@ -69,7 +69,7 @@ The following symbols are used in more than one place in this manuscript and are
 | $\kappa_{rel}$, $N_{clr}$ | Clearing factor; steps to release | Section 2.2.3 |
 | $\Delta y_{req}$ | Lateral offset still required | Eq. (14) |
 | $\rho$, $\rho_{pk}$ | Proximity weight of the engaged encounter; its peak since engagement | Eq. (15) |
-| $\tau$ | Running time: since engagement in Eq. (15), along the braking maneuver in Eq. (18a) | Eqs. (15), (18) |
+| $\tau$ | Time: a step since engagement in Eq. (15); time ahead along the braking maneuver in Eq. (18a) | Eqs. (15), (18) |
 | $R_{side}$, $c_{wall}$ | Room on one side of the own ship; wall clearance | Eq. (16) |
 | $s$, $s_0$ | Along-path position; its value at the own ship | Eq. (16) |
 | $A$, $A_{side}$, $A_{stbd}$, $A_{port}$ | Feasibility of the required turn; by side | Eq. (17) |
@@ -185,7 +185,7 @@ The following symbols are used in this manuscript, in the order in which they ar
 | $\kappa_{rel}$, $N_{clr}$ | Clearing factor; steps to release | Section 2.2.3 |
 | $\Delta y_{req}$ | Lateral offset still required | Eq. (14) |
 | $\rho$, $\rho_{pk}$ | Proximity weight of the engaged encounter; its peak since engagement | Eq. (15) |
-| $\tau$ | Running time: since engagement in Eq. (15), along the braking maneuver in Eq. (18a) | Eqs. (15), (18) |
+| $\tau$ | Time: a step since engagement in Eq. (15); time ahead along the braking maneuver in Eq. (18a) | Eqs. (15), (18) |
 | $R_{side}$, $d_{side}(s)$, $c_{wall}$ | Room on one side; beam-on map distance to the boundary on that side; wall clearance | Eq. (16) |
 | $s$, $s_0$, $\mathcal{P}$ | Along-path position; its value at the own ship; passage over which the room is assessed | Eq. (16) |
 | $A$, $A_{side}$, $A_{stbd}$, $A_{port}$ | Feasibility of the required turn; by side | Eq. (17) |
