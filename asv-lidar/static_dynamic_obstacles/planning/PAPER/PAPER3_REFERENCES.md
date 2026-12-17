@@ -1,9 +1,10 @@
 # Paper 3 references: purpose, full text and checks
 
-**Source of truth.** The accepted view of `Paper3_condensed_S_tracked.docx` (block S, 10 December
+**Source of truth.** The accepted view of `Paper3_condensed_X_tracked.docx` (block X, 16 December
 2026; folder `PhD/3 Second Journal Paper - Dynamic Obstacle/Revision/`): 82 references, numbered
-in order of first citation (MDPI style). Text extracted 11 December 2026 with insertions accepted
-and deletions dropped. Numbers below are the paper's numbers.
+in order of first citation (MDPI style), the same list and order as block S. Text extracted
+16 December 2026 with insertions accepted and deletions dropped. Numbers below are the paper's
+numbers.
 
 **Fields.** Each entry gives the title, authors, venue and year, a link, the purpose (the point the
 paper takes from the source, from the sentences that cite it, with section numbers), whether the
@@ -32,10 +33,11 @@ Each entry's "Full text held" field gives the current file name.
 
 ## Full text needed
 
-References cited for a specific fact, number or wording whose full text is not in the Reference
-folder, most load-bearing first. Group A carries numbers, rule wording or the paper's own
-parameters; group B carries a specific characterization of a method or result. Open-access items
-are marked; nothing is downloaded without approval.
+Every cited reference whose full text is not in the Reference folder, most load-bearing first.
+Group A carries numbers, rule wording or the paper's own parameters; group B carries a specific
+characterization of a method or result; group C is cited for a general statement or a named
+method, and is listed so that every source can be confirmed against its full text. Open-access
+items are marked; nothing is downloaded without approval.
 
 ### Group A: numbers, wording, parameters
 
@@ -127,11 +129,57 @@ are marked; nothing is downloaded without approval.
 37. **[27] Johansen et al. 2016**, **[33] Vain et al. 2025**, **[26] Xu et al. 2024** — method
     descriptions close to their titles (1.2.1); lowest priority in this group.
 
-**Not needed.** [1], [7], [20], [21], [35]–[37], [40], [42], [43], [45], [47], [49], [66], [67],
-[69], [72]–[74], [76], [77]: cited for a general statement or as the source of a named method, which
-the title or abstract establishes. Held already: [2], [4], [10], [15], [16], [18], [34], [38],
-[39], [44], [53], [56], [61], [63], [64], [75], [78], [82]; [6], [14] and [22] are held only in
-another form (see above).
+### Group C: cited for a general statement or a named method
+
+Not load-bearing for a specific fact: each is cited for a general statement or as the source of a
+named method, which the title or abstract establishes. Listed so that every cited work can still be
+confirmed against its full text. "Open access" is marked only where a Creative Commons license is
+on the Crossref record or the venue is open (arXiv, PMLR, JMLR); elsewhere access was not checked.
+
+38. **[1] Negenborn et al. 2023, Nature 615, 30–33.** https://doi.org/10.1038/d41586-023-00557-5.
+    ASVs are approaching routine operation, much of it in restricted waterways (1.1).
+39. **[7] García Maza and Poo Argüelles 2022, Ocean Eng. 261, 112029** (open access, CC BY-NC-ND).
+    https://doi.org/10.1016/j.oceaneng.2022.112029. Interpretive choices in encoding the rules are a
+    recurring source of error (1.1). ScienceDirect refused the automated download
+    (HTTP 403, 2026-12-16); to be downloaded by hand.
+40. **[20] Qiao et al. 2023, IEEE Trans. Intell. Transp. Syst. 24, 3678–3701.**
+    https://doi.org/10.1109/TITS.2023.3235911. Survey coverage of learning-based navigation (1.2.1).
+41. **[35] Woo, Yu and Kim 2019, Ocean Eng. 183, 155–166.** https://doi.org/10.1016/j.oceaneng.2019.04.099.
+    DRL applied to ASV path following (1.2.2).
+42. **[36] Zhao et al. 2021, IEEE Trans. Intell. Transp. Syst. 22, 6208–6220.**
+    https://doi.org/10.1109/TITS.2020.2989352. DRL applied to ASV path following (1.2.2).
+43. **[37] Deraj et al. 2023, Ocean Eng. 273, 113937.** https://doi.org/10.1016/j.oceaneng.2023.113937.
+    DRL applied to ship path following (1.2.2).
+44. **[40] Zhao and Roh 2019, Ocean Eng. 191, 106436.** https://doi.org/10.1016/j.oceaneng.2019.106436.
+    Multiship avoidance with DRL (1.2.2).
+45. **[42] Chun et al. 2024, Int. J. Nav. Archit. Ocean Eng. 16, 100579** (open access, CC BY-NC-ND).
+    https://doi.org/10.1016/j.ijnaoe.2023.100579. Joint path and speed control (1.2.2). ScienceDirect refused the automated download
+    (HTTP 403, 2026-12-16); to be downloaded by hand.
+46. **[43] Heiberg et al. 2022, Neural Netw. 152, 17–33** (open access, CC BY).
+    https://doi.org/10.1016/j.neunet.2022.04.008. A risk-based COLREGs reward (1.2.2). ScienceDirect refused the automated download
+    (HTTP 403, 2026-12-16); to be downloaded by hand.
+47. **[45] Zheng et al. 2023, Ocean Coast. Manag. 242, 106689.** https://doi.org/10.1016/j.ocecoaman.2023.106689.
+    Recurrent learning under partial observability (1.2.2).
+48. **[47] Yang et al. 2024, Expert Syst. Appl. 254, 124388.** https://doi.org/10.1016/j.eswa.2024.124388.
+    DRL combined with velocity obstacles (1.2.2).
+49. **[49] Teitgen et al. 2023, Ocean Eng. 281, 114807.** https://doi.org/10.1016/j.oceaneng.2023.114807.
+    Collision-grid representations for dense traffic (1.2.2). The Crossref record carries an
+    Elsevier open-access user license; free access not confirmed.
+50. **[66] Tobin et al. 2017, Proc. IEEE/RSJ IROS, 23–30.** https://doi.org/10.1109/IROS.2017.8202133;
+    preprint open access at https://doi.org/10.48550/arXiv.1703.06907. Domain randomization of the
+    dynamics in every training episode (2.1.2). The arXiv preprint is held
+    (`[66] (preprint) Domain randomization for transferring deep neural networks from simulation to the
+    real world.pdf`); the IROS version is not. See findings, item 10.
+51. **[67] Hart, Nilsson and Raphael 1968, IEEE Trans. Syst. Sci. Cybern. 4, 100–107.**
+    https://doi.org/10.1109/TSSC.1968.300136. A* search for the static route of every layout (2.1.4).
+52. **[69] Kalman 1960, J. Basic Eng. 82, 35–45.** https://doi.org/10.1115/1.3662552. Kalman filter
+    for the target tracks (2.3.1).
+53. **[74] Hochreiter and Schmidhuber 1997, Neural Comput. 9, 1735–1780.**
+    https://doi.org/10.1162/neco.1997.9.8.1735. LSTM in recurrent PPO (3.1).
+Held already: [2], [4], [10], [15], [16], [18], [21], [34], [38], [39], [44], [53], [56], [61],
+[63], [64], [72], [73], [75], [76], [77], [78], [82]; [6], [14], [22] and [66] are held only in
+another form (see above). Groups A–C
+together with these cover all 82 references.
 
 ---
 
@@ -145,7 +193,9 @@ another form (see above).
    approach (Kufoalor et al. 2020), which matches its statement that only that approach covered
    traffic separation schemes. Under either reading the count "two, even in part" does not match:
    the table supports "two fully and two more in part" (four at least in part). The count 48 is
-   correct (48 publications, including four theses, from about 150 screened).
+   correct (48 publications, including four theses, from about 150 screened). **Resolved in the
+   drafts after block S:** block X reads "only four addressed the narrow-channel rule, two of them
+   only in part", which matches Table 1.
 2. **[14] IHO S-44 Ed. 6.0.0, Section 1.1.** The paper calls Order 1a and the Special Order the
    standard's "most demanding orders". Edition 6.0.0 introduced a more stringent Exclusive Order
    (its section 1.6), an extension of the Special Order restricted to harbors, berthing areas and
@@ -153,7 +203,10 @@ another form (see above).
    statements hold: Order 1a examples are coastal waters, harbors, berthing areas, fairways and
    channels (section 1.4); Special Order examples are berthing areas, harbors and critical areas of
    fairways and shipping channels (section 1.5). The opening clause "restricted water carries the
-   strictest survey requirements" is supported by the Exclusive Order's scope.
+   strictest survey requirements" is supported by the Exclusive Order's scope. **Resolved in the
+   drafts after block S:** block X places "harbors, berthing areas, and critical areas of fairways
+   and shipping channels" among the areas surveyed to "its two most demanding orders, the Exclusive
+   Order and the Special Order", which matches sections 1.5–1.6. The edition marker stays open.
 3. **[6] COLREGs, Section 2.2.1.** Against the IMO summary page: Rule 9(b) wording and the 20 m
    length are supported; "not impeding is a duty to act early, so as to leave sufficient sea room"
    is supported (the page summarizes Rule 8(f) as amended in 1987); "the vessel whose passage is
@@ -168,10 +221,11 @@ another form (see above).
    classification follows Xu et al. (2020). Attribution note only.
 6. **[23] Huang et al. 2019, Section 1.2.1.** Cited both for relaxing the constant-velocity
    assumption and for a guarantee resting on constant target velocity and two-ship encounters.
-   Not checked; the full text is needed (Group A, item 14).
+   Not checked; the full text is needed (Group A, item 11).
 7. **[80] Fossen, Breivik and Skjetne 2003.** The Crossref record (IFAC Proceedings Volumes 36(21))
    gives pages 211–216, as in the entry. This answers the page question of the Word comment of
-   22 October 2026; the publisher-location comment on [79] remains.
+   22 October 2026; the publisher-location comment on [79] remains. Block X's status list keeps
+   only the [79] item.
 8. **[61] Wang et al. 2025, Section 1.2.3.** The paper states that "a soft actor–critic policy
    commanding rudder and propeller speed was tested on a model-scale vessel". In the source the
    pool tests (its Section 5.3.2) used the SAC path-following policy, which commands the rudder
@@ -179,9 +233,22 @@ another form (see above).
    among obstacles marked by guiding points. The collision-avoidance policy, which commands rudder
    and propeller speed, was evaluated in simulation only. The source supports "a SAC path-following
    policy was tested on a model-scale vessel in a pool", not the rudder-and-propeller part.
+   **Resolved in the drafts after block S:** block X reads "a soft actor-critic path-following
+   policy commanding the rudder was tested on a 1:300 model-scale tanker in a pool", which matches.
 9. **[64] Patterson et al. 2024, Sections 1.2.3 and 3.4.3.** Supported as cited. The source also
    states that in almost all cases 5 runs are insufficient for strong claims, which bears on how
    firmly the three-seed learner comparisons are worded.
+
+10. **[66] Tobin et al. 2017, Section 2.1.2.** The paper cites it for "the dynamics are randomized
+    in every training episode". The source randomizes the rendering of simulated camera images
+    (textures, lighting, camera pose, distractor objects) to train an object detector; it does not
+    randomize dynamics, and it credits dynamics ensembles to Mordatch and collaborators. It
+    supports [66] as the origin of the term domain randomization, not of randomized dynamics. A
+    source for dynamics randomization in RL control is Peng, X.B.; Andrychowicz, M.; Zaremba, W.;
+    Abbeel, P. Sim-to-real transfer of robotic control with dynamics randomization. In Proceedings
+    of the IEEE International Conference on Robotics and Automation (ICRA), 2018; pp. 3803–3810,
+    https://doi.org/10.1109/ICRA.2018.8460528 (Crossref record checked; full text not held). [60]
+    already supports the transfer benefit for a model-scale vessel.
 
 ---
 
@@ -300,7 +367,7 @@ another form (see above).
 - **Authors:** Tran, N.H.; Nguyen, H.D.; King, P.; Tran, M.
 - **Venue and year:** Drones 10, 680; 2026
 - **Link:** https://doi.org/10.3390/drones10090680
-- **Purpose:** Section 1.1: the basin of the previous static-obstacle study; this paper is the next step (restricted water without traffic there, with traffic here). Section 1.2.3: LiDAR-based static-obstacle avoidance tested in a basin. Section 1.3: SAC as the learner of the earlier studies (with [65]). Section 2.1.2: the Bluefin ASV; mass 64.55 kg and the added masses (Table 1). Section 2.1.3: the 10 × 25 m basin. Section 2.3.1: feasibility pooling as stated there; inflated hull B + 2 × 0.15 m. Section 2.3.2: the cross-track sign convention, reversed here. Section 3.1: SAC 92.4 % against PPO 90.5 % on 500 episodes, three seeds. Section 3.4.1: layouts L1–L3 are that study's basin layouts. Section 4.1: SAC succeeded more often than PPO (with [65]). Section 5.1: the vessel, its 2D LiDAR and the basin; the 19 field logs replayed in shadow mode. Section 5.2: simulation and field compared in that study's manner.
+- **Purpose:** Section 1.1: the basin of the previous static-obstacle study; this paper is the next step (restricted water without traffic there, with traffic here). Section 1.2.3: LiDAR-based static-obstacle avoidance tested in a basin. Section 1.3: SAC as the learner of the earlier studies (with [65]). Section 2.1.2: the Bluefin ASV; mass 64.55 kg and the added masses (Table 1). Section 2.1.3: the 10 × 25 m basin. Section 2.3.1: feasibility pooling as stated there. Section 2.3.2: the cross-track sign convention, reversed here. Section 3.1: SAC 92.4 % against PPO 90.5 % on 500 episodes, three seeds. Section 3.4.1: layouts L1–L3 are that study's basin layouts. Section 4.1: SAC succeeded more often than PPO (with [65]). Section 5.1: the vessel, its 2D LiDAR and the basin; the 19 field logs replayed in shadow mode. Section 5.2: simulation and field compared in that study's manner.
 - **Full text held:** no (not in the Reference folder)
 - **Claim checked against the full text:** no
 
@@ -309,9 +376,9 @@ another form (see above).
 - **Authors:** International Hydrographic Organization
 - **Venue and year:** IHO, Monaco; 2020
 - **Link:** none found (no DOI); IHO standards page https://iho.int/en/standards-and-specifications
-- **Purpose:** Section 1.1: harbors, berthing areas, fairways and channels are among the areas surveyed to the most demanding orders; Special Order for berthing areas, harbors and critical areas of fairways and shipping channels.
+- **Purpose:** Section 1.1: harbors, berthing areas, and critical areas of fairways and shipping channels are among the areas surveyed to the standard's two most demanding orders, the Exclusive Order and the Special Order.
 - **Full text held:** yes, Edition 6.0.0 (`[14] IHO Standards for Hydrographic Surveys, S-44, Edition 6.0.0.pdf`); Edition 6.2.0 not held
-- **Claim checked against the full text:** partly (Ed. 6.0.0): the areas named for Order 1a and the Special Order match sections 1.4–1.5; "most demanding orders, Order 1a and the Special Order" does not, because the Exclusive Order (section 1.6) is more stringent (findings, item 2). Edition 6.2.0 not checked ([CHECK — S-44 edition]).
+- **Claim checked against the full text:** yes for Ed. 6.0.0 (block X wording; sections 1.5–1.6; findings, item 2); Edition 6.2.0 not checked ([CHECK — S-44 edition]).
 
 ### 15. Schmidt 2020
 - **Title:** Hydrographic survey with autonomous surface vehicles
@@ -345,9 +412,9 @@ another form (see above).
 - **Authors:** Burmeister, H.-C.; Constapel, M.
 - **Venue and year:** Front. Robot. AI 8, 739013; 2021
 - **Link:** https://doi.org/10.3389/frobt.2021.739013
-- **Purpose:** Section 1.2.1: survey coverage; incomplete rule coverage and narrow channels remain open issues. Section 1.2.2: of 48 approaches reviewed, only two addressed the narrow-channel rule, even in part.
+- **Purpose:** Section 1.2.1: survey coverage; incomplete rule coverage and narrow channels remain open issues. Section 1.2.2: of 48 approaches reviewed, only four addressed the narrow-channel rule, two of them only in part.
 - **Full text held:** yes (`[18] Autonomous collision avoidance at sea - A survey.pdf`)
-- **Claim checked against the full text:** partly. The 48 approaches, the lacking Part B coverage and the seldom-addressed narrow channels are supported; the count "only two, even in part" does not match Table 1, where the Rule 9 column marks two addressed and two partly addressed (findings, item 1).
+- **Claim checked against the full text:** yes (block X wording). The 48 approaches, the lacking Part B coverage, the seldom-addressed narrow channels and the count of four, two in part (Table 1, Rule 9 column) are supported (findings, item 1).
 
 ### 19. Öztürk, Akdağ and Ayabakan 2022
 - **Title:** A review of path planning algorithms in maritime autonomous surface ships: Navigation safety perspective
@@ -373,8 +440,8 @@ another form (see above).
 - **Venue and year:** J. Mar. Sci. Eng. 13, 2275; 2025
 - **Link:** https://doi.org/10.3390/jmse13122275
 - **Purpose:** Section 1.2.1: survey coverage of RL-based collision avoidance (with [17]–[20]).
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** yes (`[21] Towards LLM enhanced decision - A survey on reinforcement learning based ship collision avoidance.pdf`; MDPI, downloaded 2026-12-16)
+- **Claim checked against the full text:** yes. A survey of reinforcement-learning-based ship collision avoidance (title and abstract; cited for coverage only).
 
 ### 22. Kuwata et al. 2014
 - **Title:** Safe maritime autonomous navigation with COLREGS, using velocity obstacles
@@ -579,7 +646,7 @@ another form (see above).
 - **Authors:** Waltz, M.; Okhrin, O.
 - **Venue and year:** Neural Netw. 165, 634–653; 2023
 - **Link:** https://doi.org/10.1016/j.neunet.2023.06.015
-- **Purpose:** Section 1.2.2: recurrent learning under partial observability. Section 2.2.2: the encounter class bands (Table 2), with the crossing sides merged, the head-on band widened and a being-overtaken class added; the CRI (Eqs. 12a–12b). Section 2.2.4 (Table 2): the crossing bands, trimmed at the widened head-on band.
+- **Purpose:** Section 1.2.2: recurrent learning under partial observability. Section 2.2.2: the encounter class bands (Table 2), with the crossing sides merged, the head-on band widened and a being-overtaken class added; the CRI (Eqs. 12a–12b); the head-on band widened from ±5° and 175–185°, and the two crossing sides one class with the side kept for the turn sense. Section 2.2.4 (Table 2): the crossing bands, trimmed at the widened head-on band.
 - **Full text held:** yes (`[44] Spatial-temporal recurrent reinforcement learning for autonomous ships.pdf`)
 - **Claim checked against the full text:** yes for the bands and for partial observability (source Table 1; findings, item 5); partly for the CRI: the structure matches (maximum of a CPA term and a Euclidean-distance term, DCPA measured to an asymmetric ship domain, a bow-crossing factor), but the paper's Eqs. 12a–12b were not compared term by term, because the equations are not in the extracted text.
 
@@ -732,9 +799,9 @@ another form (see above).
 - **Authors:** Wang, Y.; Li, Z.; Wang, L.; Wang, X.
 - **Venue and year:** J. Mar. Sci. Eng. 13, 2108; 2025
 - **Link:** https://doi.org/10.3390/jmse13112108
-- **Purpose:** Section 1.2.3: a SAC policy commanding rudder and propeller speed was tested on a model-scale vessel.
+- **Purpose:** Section 1.2.3: a SAC path-following policy commanding the rudder was tested on a 1:300 model-scale tanker in a pool.
 - **Full text held:** yes (`[61] Autonomous navigation control and collision avoidance decision-making of an under-actuated ASV based on deep reinforcement learning.pdf`; downloaded from MDPI 2026-12-11)
-- **Claim checked against the full text:** partly. SAC is the learner and a 1:300 VLCC model was tested in a pool, but the pool tests used the rudder-only path-following policy with a fixed propeller setting; the rudder-and-propeller avoidance policy was tested in simulation only (findings, item 8).
+- **Claim checked against the full text:** yes (block X wording): SAC path-following policy, rudder only with a fixed propeller setting, on a 1:300 VLCC model in a pool (findings, item 8).
 
 ### 62. Larsen et al. 2021
 - **Title:** Comparing deep reinforcement learning algorithms' ability to safely navigate challenging waters
@@ -778,8 +845,8 @@ another form (see above).
 - **Venue and year:** Proc. IEEE/RSJ IROS, 23–30; 2017
 - **Link:** https://doi.org/10.1109/IROS.2017.8202133 (found)
 - **Purpose:** Section 2.1.2: the dynamics are randomized in every training episode (domain randomization).
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** preprint only (`[66] (preprint) Domain randomization for transferring deep neural networks from simulation to the real world.pdf`; arXiv:1703.06907v1, downloaded 2026-12-16); the IROS version not held
+- **Claim checked against the full text:** partly, against the preprint: the source of domain randomization, but it randomizes rendered images, not dynamics (findings, item 10).
 
 ### 67. Hart, Nilsson and Raphael 1968
 - **Title:** A formal basis for the heuristic determination of minimum cost paths
@@ -832,8 +899,8 @@ another form (see above).
 - **Venue and year:** Proc. 35th ICML, PMLR 80, 1861–1870; 2018
 - **Link:** none found for the proceedings; https://proceedings.mlr.press/v80/haarnoja18b.html; arXiv version https://doi.org/10.48550/arXiv.1801.01290 (found)
 - **Purpose:** Section 3.1: the deployed policy is trained with SAC, an off-policy maximum-entropy actor–critic method; SAC row of the learner-settings table.
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** yes (`[72] Soft actor-critic - Off-policy maximum entropy deep reinforcement learning with a stochastic actor.pdf`; PMLR, downloaded 2026-12-16)
+- **Claim checked against the full text:** yes. An off-policy maximum-entropy actor-critic method with a stochastic actor.
 
 ### 73. Schulman et al. 2017 (PPO)
 - **Title:** Proximal policy optimization algorithms
@@ -841,8 +908,8 @@ another form (see above).
 - **Venue and year:** arXiv:1707.06347; 2017
 - **Link:** https://doi.org/10.48550/arXiv.1707.06347 (found; arXiv DOI)
 - **Purpose:** Section 3.1: PPO baseline; PPO row of the learner-settings table.
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** yes (`[73] Proximal policy optimization algorithms.pdf`; arXiv, downloaded 2026-12-16)
+- **Claim checked against the full text:** yes (cited as the source of the method only).
 
 ### 74. Hochreiter and Schmidhuber 1997
 - **Title:** Long short-term memory
@@ -867,25 +934,25 @@ another form (see above).
 - **Authors:** Raffin, A.; Hill, A.; Gleave, A.; Kanervisto, A.; Ernestus, M.; Dormann, N.
 - **Venue and year:** J. Mach. Learn. Res. 22, 1–8; 2021
 - **Link:** none found; https://jmlr.org/papers/v22/20-1364.html
-- **Purpose:** Section 3.1: all learners from Stable-Baselines3 2.3.2 and sb3-contrib 2.3.0, with the library defaults except Table 9 (the version numbers are the paper's own).
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Purpose:** Section 3.1: all learners from Stable-Baselines3 2.3.2 and sb3-contrib 2.3.0, with the library defaults except Table 6 (the version numbers are the paper's own).
+- **Full text held:** yes (`[76] Stable-Baselines3 - Reliable reinforcement learning implementations.pdf`; JMLR, downloaded 2026-12-16)
+- **Claim checked against the full text:** yes (cited as the source of the library; the version numbers 2.3.2 and sb3-contrib 2.3.0 are the paper's own).
 
 ### 77. Schulman et al. 2016 (GAE)
 - **Title:** High-dimensional continuous control using generalized advantage estimation
 - **Authors:** Schulman, J.; Moritz, P.; Levine, S.; Jordan, M.I.; Abbeel, P.
 - **Venue and year:** Proc. 4th ICLR, San Juan; 2016
 - **Link:** none found for the proceedings; arXiv version https://doi.org/10.48550/arXiv.1506.02438 (found)
-- **Purpose:** Section 3.1 (learner-settings table): generalized advantage estimation with a smoothing factor of 0.95 for PPO.
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Purpose:** Section 3.1 (learner-settings table, Table 6): generalized advantage estimation with a smoothing factor of 0.95 for PPO.
+- **Full text held:** yes (`[77] High-dimensional continuous control using generalized advantage estimation.pdf`; arXiv:1506.02438v6, the ICLR 2016 paper, downloaded 2026-12-16)
+- **Claim checked against the full text:** yes. Generalized advantage estimation with its smoothing parameter λ (the paper's 0.95 is its own setting).
 
 ### 78. Haarnoja et al. 2018 (SAC applications)
 - **Title:** Soft actor–critic algorithms and applications
 - **Authors:** Haarnoja, T.; Zhou, A.; Hartikainen, K.; Tucker, G.; Ha, S.; Tan, J.; Kumar, V.; Zhu, H.; Gupta, A.; Abbeel, P.; Levine, S.
 - **Venue and year:** arXiv:1812.05905; 2018
 - **Link:** https://doi.org/10.48550/arXiv.1812.05905 (found; arXiv DOI)
-- **Purpose:** Section 3.1 (learner-settings table): automatic entropy temperature with target entropy −2, the negative dimension of the action, as in the library default.
+- **Purpose:** Section 3.1 (learner-settings table, Table 6): automatic entropy temperature with target entropy −2, the negative dimension of the action, as in the library default.
 - **Full text held:** yes (`[78] Soft actor-critic algorithms and applications.pdf`; downloaded from arXiv 2026-12-11)
 - **Claim checked against the full text:** yes. Hyperparameter table: target entropy −dim(A); the other SAC settings in the paper's table (learning rate 3 × 10⁻⁴, buffer 10⁶, batch 256, target smoothing 0.005) also match it.
 
@@ -960,3 +1027,13 @@ another form (see above).
   `Autonomous collision detection and avoidance for ARAGON USV Development and field tests.pdf`
   [56]; `[TQC Paper] Controlling Overestimation Bias with Truncated Mixture of Continuous
   Distributional Quantile Critics.pdf` [75]; `IMO_2021_MSC.1-Circ.1638_MASS_scoping.pdf` [82].
+- **2026-12-16 (block X).** Source of truth moved to block X; the reference list and its order are
+  unchanged from block S, so no file was renamed. Purposes updated for [13] (the inflated hull no
+  longer cites it), [14], [18], [44], [61], [76]–[78] (the learner-settings table is now Table 6);
+  findings 1, 2 and 8 resolved in the draft; Group C added to "Full text needed" for the 21
+  references cited for a general statement or a named method, with open access marked from the
+  Crossref license records.
+- **2026-12-16 (Group C downloads).** Downloaded and checked by page-1 title: [21] (MDPI), [66]
+  (arXiv preprint), [72] (PMLR), [73] (arXiv), [76] (JMLR), [77] (arXiv). [7], [42] and [43] are
+  open access, but ScienceDirect refused the automated download (HTTP 403); they stay in Group C.
+  New finding 10 ([66] randomizes rendered images, not dynamics).

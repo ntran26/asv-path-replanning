@@ -21,19 +21,19 @@
 
 ## 1. State of the draft
 
-Current files: `Paper3_condensed_W_tracked.docx` (blocks N–V accepted; block W as tracked changes
-dated 15 December 2026) and `Paper3_Additional_Material_rev11Dec_U.docx` (items S1–S21, not cited by
+Current files: `Paper3_condensed_X_tracked.docx` (blocks N–W accepted; block X as tracked changes
+dated 16 December 2026) and `Paper3_Additional_Material_rev11Dec_U.docx` (items S1–S21, not cited by
 the paper) in `PhD/3 Second Journal Paper - Dynamic Obstacle/Revision/`, with the logs of blocks
-N–W: checked on 2026-12-09 to 2026-12-16 (log, entries 12–21). The paper has no appendices (decision of
+N–X: checked on 2026-12-09 to 2026-12-16 (log, entries 12–22). The paper has no appendices (decision of
 2026-12-08).
 
 - **Drafted:** Sections 1–4 (4.4 is the runtime safety layer; the reward check is 2.3.6),
   the opening of 5, 5.1–5.3, Discussion 6.1 (first two answers) and 6.2–6.3. Tables 1–10 (1 vessel, 2 encounter classes, 3 responses, 4 safety layer, 5 curriculum, 6 parameters, 7 data sets, 8–10 results), Algorithms 1–3, Figures 1–6, Eqs. (1)–(36); Abbreviations (25) and Nomenclature (52 rows) after the Data Availability
-  Statement, from PAPER3_NOMENCLATURE.md. 39 pages in Word with all changes accepted (block W).
+  Statement, from PAPER3_NOMENCLATURE.md. 39 pages in Word with all changes accepted (block X).
 - **Placeholders:** the opening of Section 5, 5.3, 5.4, 6.1 and 7; the fit statistics in S1;
   Figures 5 and 6 (final images to insert) and Figures 1–2 (drafts); the Data Availability Statement.
-- **Applied and checked:** everything through block G, the clean version, and blocks I, H, K, L and N–W
-  (log, entries 1–21).
+- **Applied and checked:** everything through block G, the clean version, and blocks I, H, K, L and N–X
+  (log, entries 1–22).
 - **References:** 1–82, first cited in order (block S added 14 IHO S-44, 15 Schmidt 2020, 16 Specht
   and Sliwinska 2024 and 82 IMO MSC.1/Circ.1638, and moved the old 14–78 to 17–81); 13 is Paper 2,
   18 Burmeister and Constapel, 65 Paper 1 (ICMCR 2026), 71 de Boer et al. (2005), 72–75 SAC, PPO,
@@ -47,13 +47,12 @@ N–W: checked on 2026-12-09 to 2026-12-16 (log, entries 12–21). The paper has
   repository and DOI] and [CHECK — identification data] (Data Availability); comments 0, 1, 4, 5
   and 7 (comment 4 gives the reference history; the [80] comment deleted in block T).
 
-## 2. Next: block X, then waiting on inputs (state of 2026-12-16)
+## 2. Waiting on inputs (state of 2026-12-16)
 
-Block W was applied and checked (log, entry 21): still 39 pages. Block X is ready to send (text at
-the end of the file), with `Paper3_condensed_W_tracked.docx` attached: Table 6 notation Tep and
-nc, the Table 9 note's capital, the LOS-DWA wording in 1.3, tau defined in words at Eqs. (15)
-and (18a), and Greek scalar symbols italic in running text. After block X the symbol work is
-closed; the remaining open item is the page budget once the field-trial text is in.
+Blocks W and X were applied and checked (log, entries 21–22): 39 pages, the symbol and
+abbreviation work closed. Small typeface points for the next block that touches Section 2: the
+Latin estimates û, v̂, r̂ and êy are upright in the prose while ψ̂ is now italic (set them italic).
+The remaining open item is the page budget once the field-trial text is in.
 
 Block V was applied and checked (log, entry 20): 39 pages in Word, the two back-matter lists
 taking pp. 32–34. Block W is ready to send (text at the end of the file), with
@@ -528,6 +527,19 @@ Queued (each waits on the input named; figure numbers after block S):
       wording at first use differs from the row; tau has no words at either use. It also noted
       upright Greek letters in the prose (X6). (·)OS, (·)TS and UOS, UTS stay without words, as
       clear from context.
+    - Pages (Word, all changes accepted): 39; Abbreviations p. 32, Nomenclature p. 33, References
+      from p. 34.
+22. **2026-12-16, block X** (last points of the symbol check: Table 6 Tep and nc, Table 9 note,
+    LOS-DWA wording, tau in words, Greek scalars italic). Output `Paper3_condensed_X_tracked.docx`,
+    log `PAPER3_REVISION_LOG_2026-12-16_X.md`. Checked 2026-12-16:
+    - The reject view equals the accepted view of `Paper3_condensed_W_tracked.docx` exactly; the
+      accepted view differs only in the seven paragraphs of X1–X5 (wording as given).
+    - X6: 49 Greek letters set italic, formatting only (sigma 12, rho 7, psi-hat 6, alpha 5, theta 4,
+      phi 3, and others), none in reference titles; Delta as operator, subscripts and bold vectors
+      left as they were. Left upright by the chat, accepted: Delta_brk (reads as a gap) and the
+      stored plan Pi (not a scalar, like the other set letters).
+    - Still open, accepted as clear from context: (·)OS, (·)TS and UOS, UTS without words; IMU and
+      DOI only inside markers. Typeface point carried to section 2: Latin û, v̂, r̂, êy upright.
     - Pages (Word, all changes accepted): 39; Abbreviations p. 32, Nomenclature p. 33, References
       from p. 34.
 
@@ -1583,7 +1595,7 @@ the XML); bold ot, at, aπ, a, at−1 everywhere in the text and Algorithm 3; Te
 LOA in Eqs. (5a) and (18b); the W3–W11 wording; the lists equal PAPER3_NOMENCLATURE.md row for row
 (52 and 25); the W12 check finds nothing new; page count in Word against block V (39).
 
-### Text of block X (to send)
+### Text of block X (sent 2026-12-16)
 
 Chat: start a new chat named "Paper 3 — block X" in the same project. Attach: `Paper3_condensed_W_tracked.docx` (from the Revision folder). Sync the project first: X5 reads `static_dynamic_obstacles/planning/PAPER/PAPER3_NOMENCLATURE.md`, corrected on 16 December 2026.
 
