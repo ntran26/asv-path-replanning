@@ -1,0 +1,90 @@
+{
+ "start": [
+  5.0,
+  2.0
+ ],
+ "goal": [
+  5.0,
+  22.0
+ ],
+ "far_wall_y": 25.0,
+ "elapsed_s": 21,
+ "summary": [
+  {
+   "condition": "nominal",
+   "goal": "10/10",
+   "failures": "",
+   "time_to_goal_s": "40.25 (34.5-48.0)",
+   "max_abs_cte_m": "2.115 (0.96-2.356)",
+   "rms_cte_after_5s_m": "1.3085 (0.626-1.501)",
+   "u_max_mps": "0.784 (0.75-0.831)",
+   "u_at_goal_mps": "0.77 (0.75-0.8)",
+   "t_to_90pct_cruise_s": "8.5 (4.5-11.0)",
+   "rpm_mean": "5.625 (4.58-6.64)",
+   "rudder_abs_mean_pct": "52.45 (43.7-66.1)",
+   "rudder_abs_max_pct": "99.8 (94.1-100.0)",
+   "coast_dist_m": "3.13 (3.0-3.23)",
+   "stop_y_m": "23.945 (23.92-23.97)",
+   "far_wall_margin_m": "1.0550000000000002 (1.03-1.08)",
+   "coast_hits": 10,
+   "u_at_wall_mps": "0.4265 (0.41-0.446)"
+  },
+  {
+   "condition": "randomised",
+   "goal": "30/30",
+   "failures": "",
+   "time_to_goal_s": "41.75 (37.0-49.0)",
+   "max_abs_cte_m": "2.0095 (0.89-2.388)",
+   "rms_cte_after_5s_m": "1.2945 (0.587-1.623)",
+   "u_max_mps": "0.768 (0.74-0.836)",
+   "u_at_goal_mps": "0.7645 (0.74-0.805)",
+   "t_to_90pct_cruise_s": "8.75 (4.5-33.0)",
+   "rpm_mean": "5.539999999999999 (4.38-6.33)",
+   "rudder_abs_mean_pct": "49.2 (41.7-65.8)",
+   "rudder_abs_max_pct": "100.0 (89.1-100.0)",
+   "coast_dist_m": "3.115 (2.97-3.31)",
+   "stop_y_m": "23.96 (23.92-23.99)",
+   "far_wall_margin_m": "1.04 (1.01-1.08)",
+   "coast_hits": 30,
+   "u_at_wall_mps": "0.428 (0.399-0.458)"
+  },
+  {
+   "condition": "lateral",
+   "goal": "6/6",
+   "failures": "",
+   "time_to_goal_s": "36.75 (35.5-40.5)",
+   "max_abs_cte_m": "1.9089999999999998 (0.887-2.429)",
+   "rms_cte_after_5s_m": "1.1455000000000002 (0.454-1.401)",
+   "u_max_mps": "0.7725 (0.743-0.933)",
+   "u_at_goal_mps": "0.771 (0.743-0.803)",
+   "t_to_90pct_cruise_s": "6.75 (3.5-20.0)",
+   "rpm_mean": "6.045 (5.89-6.54)",
+   "rudder_abs_mean_pct": "54.3 (47.6-62.4)",
+   "rudder_abs_max_pct": "99.8 (98.2-100.0)",
+   "coast_dist_m": "2.975 (2.92-3.31)",
+   "stop_y_m": "23.975 (23.93-24.0)",
+   "far_wall_margin_m": "1.025 (1.0-1.07)",
+   "coast_hits": 6,
+   "u_at_wall_mps": "0.443 (0.397-0.456)"
+  },
+  {
+   "condition": "heading",
+   "goal": "6/6",
+   "failures": "",
+   "time_to_goal_s": "35.5 (31.0-40.0)",
+   "max_abs_cte_m": "1.5310000000000001 (0.776-2.568)",
+   "rms_cte_after_5s_m": "0.906 (0.44-1.605)",
+   "u_max_mps": "0.8009999999999999 (0.769-0.96)",
+   "u_at_goal_mps": "0.7715000000000001 (0.754-0.837)",
+   "t_to_90pct_cruise_s": "10.0 (3.0-23.0)",
+   "rpm_mean": "6.59 (6.05-7.4)",
+   "rudder_abs_mean_pct": "43.6 (39.2-51.4)",
+   "rudder_abs_max_pct": "99.35 (91.8-100.0)",
+   "coast_dist_m": "3.05 (3.0-3.28)",
+   "stop_y_m": "23.985 (23.95-24.0)",
+   "far_wall_margin_m": "1.0150000000000001 (1.0-1.05)",
+   "coast_hits": 6,
+   "u_at_wall_mps": "0.437 (0.409-0.453)"
+  }
+ ]
+}

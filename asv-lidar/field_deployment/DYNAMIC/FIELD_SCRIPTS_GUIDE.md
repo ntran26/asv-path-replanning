@@ -825,7 +825,7 @@ shown its format (bench item B-3).
 Added 2026-12-04 for the first path-following runs (`POOL_SESSION_S1.md` block D):
 
 ```bash
-python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5003 --start 5,2 --goal 5,14 --anchor-heading --stop-at-goal --rudder-sign -1 --run-id S1-PF-odom-r1
+python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5003 --start 5,2 --goal 5,22 --anchor-heading --stop-at-goal --rudder-sign -1 --run-id S1-PF-odom-r1
 ```
 
 - **`--anchor-heading`:** the first pose is placed at the path start (as always with

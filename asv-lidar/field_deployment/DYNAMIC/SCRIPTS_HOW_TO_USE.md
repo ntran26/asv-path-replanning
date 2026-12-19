@@ -212,7 +212,7 @@ with the zero command three times.
 A path-following run:
 
 ```bash
-python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5003 --start 5,2 --goal 5,14 --anchor-heading --stop-at-goal --rudder-sign -1 --run-id S1-PF-odom-r1
+python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5003 --start 5,2 --goal 5,22 --anchor-heading --stop-at-goal --rudder-sign -1 --run-id S1-PF-odom-r1
 ```
 
 A trial case:

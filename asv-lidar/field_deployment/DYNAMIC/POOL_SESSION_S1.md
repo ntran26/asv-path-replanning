@@ -20,7 +20,7 @@ booking (section 1).
 | A Start checks | 10 min | relays and loggers up for the whole session; link; clock and IMU push; **radio-control override over `$CMD`** (must pass) |
 | B Odometry reset and command check | 5 min | reset at the start mark S; `hold` and `turn` in the water (rudder sign) |
 | C S1 core | 25 min | S1-B rudder steps (held at the side); S1-D full-rudder circles, RPM 12 and RPM 6, both sides |
-| D Path following | 15 min | the policy on the leg (5, 2) to (5, 14): odom, map, odom, map |
+| D Path following | 15 min | the policy on the leg (5, 2) to (5, 22): odom, map, odom, map |
 | E End | 3 min | clock and IMU push again; everything stopped; the bag copied |
 
 ## 0. Safety for this session
@@ -38,6 +38,8 @@ booking (section 1).
      stop (block D).
 - Without reverse, the vessel stops by coasting: from 1.1 m/s the model needs about 13 m to fall to
   0.1 m/s. The safety person turns the vessel away from a wall rather than waiting for it to slow.
+  Reverse **by radio control** worked at D0 (2026-11-26: from 0.66 m/s, surge 0 about 3 s after full
+  reverse); it is the safety person's stop at the end of block D's leg, where 3 m are left.
 - The operator and the safety person are two people during every commanded run.
 - One program per port: `pgrep` and `ss` before each (`RELAY_LAB_TEST_PLAN.md` section 0).
 - Rudder sign -1 (confirmed on the stand 2026-12-01).
@@ -63,7 +65,7 @@ python udp_raw_logger.py --selftest
 ```
 
 Each prints `PASSED`. Batteries charged (two sets), tape, marks for S (5, 2): on the centreline,
-2 m from the near-end wall.
+2 m from the near-end wall; a mark on both side walls at y = 21 (block D's goal line).
 
 Questions for the operator, answered before the booking:
 
@@ -222,9 +224,12 @@ coast-down from S: `coast --rpm 12 --runup-s 10`, out `$S/S1-C-01.log`.
 ## 6. Block D: path following by the policy (15 min)
 
 The deployed policy (SAC seed 0) sends rudder and propulsion through the relay. The leg runs from
-(5, 2) to (5, 14), straight up the centreline: 12 m, which leaves 11 m to the far wall for the
-coast after the goal stop. No obstacle and no target; the safety layer runs in shadow (it logs
-what it would do and changes nothing).
+(5, 2) to (5, 22), straight up the centreline: 20 m, the length of every training leg, which leaves
+3 m to the far wall. A shorter leg puts the policy outside its training: its look-ahead point is a
+quarter of the path length ahead, and on a 12 m leg a third of the simulated runs missed the goal
+(expected result below). The 3 m are not enough for a coast or a turn: **at `goal reached` the
+safety person stops the vessel by radio control with reverse** (section 0). No obstacle and no
+target; the safety layer runs in shadow (it logs what it would do and changes nothing).
 
 Two options added to the bridge for this block (2026-12-04):
 
@@ -243,13 +248,13 @@ runs, so that every run starts the same way), the safety person ready.
 Odom run (tab 5):
 
 ```bash
-python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5003 --start 5,2 --goal 5,14 --anchor-heading --stop-at-goal --rudder-sign $SIGN --run-id S1-PF-odom-r1
+python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5003 --start 5,2 --goal 5,22 --anchor-heading --stop-at-goal --rudder-sign $SIGN --run-id S1-PF-odom-r1
 ```
 
 Map run:
 
 ```bash
-python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5051 --local-port 5003 --start 5,2 --goal 5,14 --anchor-heading --stop-at-goal --rudder-sign $SIGN --run-id S1-PF-map-r1
+python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5051 --local-port 5003 --start 5,2 --goal 5,22 --anchor-heading --stop-at-goal --rudder-sign $SIGN --run-id S1-PF-map-r1
 ```
 
 | Run | Source | Port |
@@ -259,14 +264,56 @@ python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5051 --local-port 5003
 | S1-PF-odom-r2 | odom | 5052 |
 | S1-PF-map-r2 | map | 5051 |
 
-During the run: the operator watches the panel (track against the green path, the command line);
-the safety person takes over at any sign of the vessel heading for a wall. After `goal reached`
-(or a take-over), **Esc** ends the bridge; the safety person brings the vessel back to S. Each run
+During the run: the operator watches the panel (track against the green path, the command line)
+and calls `goal reached` aloud; the safety person takes over at any sign of the vessel heading for
+a wall, **at the call, and when the bow passes the y = 21 marks without it**, and stops the vessel
+with reverse. Then **Esc** ends the bridge; the safety person brings the vessel back to S. Each run
 records `p3_runs/<run-id>/display.mp4`.
 
 Pass, per run: the bridge logs decisions 0.49 to 0.60 s apart with every pose fresh; the policy
 holds the vessel near the path and the goal stop triggers. Observed: the cross-track error, the
-time to the goal, the speed the policy chooses, and any take-over (with its reason).
+time to the goal, the speed the policy chooses, the distance from the goal stop to the take-over,
+and any take-over before the goal (with its reason).
+
+**Expected result (simulation, 2026-12-19).** `static_dynamic_obstacles/tools/diagnostics/pool_leg_sim.py`
+runs the leg as the bridge builds it (`p3_bridge.field_scenario`), with the bridge's environment
+settings, the deployed policy (deterministic), from rest. After the goal test passes, the plant
+continues with the goal-stop command (rudder 0 %, propulsion 0) for up to 60 s. Conditions:
+identified plant (10 noise seeds), randomised plant (30, scale 1.0 as in training), start 0.3 m to
+either side (3 each), start heading 10 deg to either side (3 each). Results in
+`results/field_suite/pool_leg/goal_y22/` (figure `pool_leg.png`); the legs ending at y = 14 (the
+leg first planned) and y = 18 in `goal_y14/` and `goal_y18/` for comparison.
+
+| Leg | Goal, identified plant | Goal, randomised | Time to goal | Max. cross-track error | Speed at the goal | Coast after the goal stop |
+| --- | --- | --- | --- | --- | --- | --- |
+| (5, 2) to (5, 14) | 9/10 | 20/30 | 31 s (23.5-34) | 0.9 m (0.8-3.8) | 0.47 m/s (0.23-0.79) | 9.7 m in 60 s; 14 of 40 reach the wall line, at 0.08-0.12 m/s |
+| (5, 2) to (5, 18) | 10/10 | 25/30 | 34 s (29.5-48) | 1.4 m (0.9-2.3) | 0.73 m/s | every run reaches the wall line, at 0.11-0.23 m/s |
+| **(5, 2) to (5, 22), this block** | 10/10 | 30/30 | 40 s (34.5-48) | 2.1 m (1.0-2.4) | 0.77 m/s | every run reaches the wall line after 3 m, at 0.40-0.46 m/s |
+
+Medians, with the range in brackets; the wall line is the simulator's navigable boundary, 0.4 m
+inside the far wall. All start offsets reach the goal on the 18 m and 20 m legs; on the 12 m leg
+one of the six heading-offset runs misses it.
+
+What to expect on the water:
+- **A weaving track.** The policy steers hard on an empty leg: mean rudder 50-70 % of full, often
+  at the stops, and the track swings 1-2 m about the line (maximum cross-track error about 2 m on
+  this leg). The same happens when the leg starts at cruise speed instead of from rest, so it is
+  the policy's behaviour on an empty basin leg, not an effect of the start. The speed rises to
+  0.75-0.8 m/s in about 10 s and stays there (mean RPM 5.6).
+- **`goal reached` at y = 20.7-21.0, about 40 s after the start**, by the end-zone part of the goal
+  test (within 1.25 m of the path's end), at 0.74-0.80 m/s. The 20 m leg missed no goal in 52 runs.
+  The shorter legs are outside training: the look-ahead point is a quarter of the path length ahead
+  (`src/path.py`), 3 m on a 12 m leg against 5 m here, and on the 12 m leg the goal was missed in
+  1 of 10 runs on the identified plant and 10 of 30 on randomised plants; the goal test then never
+  passes, the goal stop never fires, and the policy drives on to the far wall.
+- **In the model, nothing but reverse stops the vessel within the 3 m.** The coast meets the wall
+  line 3.1 m after the goal stop at 0.40-0.46 m/s. A full-rudder take-over at `goal reached` meets
+  it too, in all 40 runs: at 0.23-0.45 m/s with propulsion 0, at 0.4-0.9 m/s with RPM 6 or 12; a
+  full-rudder turn starting at y = 16 still meets a wall in 8 of 40 runs (scratch check, not kept).
+  The model's full-rudder turn is about twice as wide as the vessel's at D0 (radius 2.8-3.1 m at
+  0.6 m/s), so the real vessel turns tighter, but the margin is not known before S1-D. Reverse by
+  radio control stopped the vessel from 0.66 m/s in about 3 s at D0, about 1 m at this speed; it is
+  the take-over at `goal reached` (section 0).
 
 ## 7. Block E and what waits
 
