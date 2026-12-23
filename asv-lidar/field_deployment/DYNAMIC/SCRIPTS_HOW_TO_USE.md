@@ -13,6 +13,9 @@ cd ~/asv-path-replanning/asv-lidar/field_deployment/DYNAMIC
 
 Each script prints its full option list with `--help`.
 
+Field programs run in the system's own terminal, never in the Terminal panel of the Claude app: a
+tab closed there kills the program before it can send its zero commands.
+
 ## 0. Overview
 
 | Script | Use | When |
@@ -28,6 +31,9 @@ Each script prints its full option list with `--help`.
 | `p3_parity_replay.py` | the bridge against the simulator, decision by decision | bench, after code changes |
 | `p3_shadow_replay.py` | the bridge with the safety layer on the July logs | bench, after code changes |
 | `p3_timing.py` | the bridge's run time per decision | bench, on a new computer |
+| `p3_closed_loop.py` | the bridge steering the simulated vessel, on the pool leg and the 15 field cases (`--cases`, `--repeats`, `--heading-error`); `--live` runs the whole program over UDP in real time, `--link-down 15 18` cuts the link | bench, after code changes |
+| `p3_disturbance_study.py` | the same rehearsal with pose jumps, a lasting pose shift or false moving tracks (about 10 minutes for the full study) | bench, pose-source and tracking studies |
+| `calibration_report.py` | manoeuvre logs to measured behaviour, a fitted vessel model and the thresholds (`calibration_report.py $S/*.log --out $S/calibration`; `--no-fit` for the measures alone; tests in `calibration_tests.py`) | after a calibration session |
 | `trial_analysis/*.py` | trial logs to the Paper 3 tables and claim verdicts | after the trials |
 | `p3_bridge.py`, `p3_link.py`, `log_parser.py`, `telemetry_view.py` | modules used by the scripts above | not run directly |
 

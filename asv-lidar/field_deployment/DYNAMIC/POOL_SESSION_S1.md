@@ -33,8 +33,8 @@ booking (section 1).
      confirms that it wins over `$CMD` (question Q8 of `LAB_SESSION_2026-12-01.md`), and no
      commanded run starts without that;
   2. **Esc** in the bridge's window or **Ctrl+C** in a tool's terminal: the tool sends
-     `$CMD,0.00,0.00` three times and the vessel coasts (closing a tool's terminal tab does the same
-     on Ubuntu since 2026-12-23, to be confirmed in the dry run). Esc needs the bridge's window in
+     `$CMD,0.00,0.00` three times and the vessel coasts (closing a system terminal does the same
+     on Ubuntu; confirmed for the bridge in the dry run of 2026-12-23). Esc needs the bridge's window in
      front: the panel shows `KEYS OFF` when it is not;
   3. the manoeuvre sender's fence and watchdog (1.5 s without telemetry, or without a pose when a
      fence is given), and the bridge's automatic stops (block D).
@@ -72,9 +72,12 @@ Questions for the operator, answered before the booking:
 | R-1 | How is the odometry reset to zero (the command used on 2026-12-03)? How long does it take? | |
 | R-2 | Will the vessel record a bag of every topic (`ros2 bag record -a`) for the whole session? | |
 | Q8 | Does the radio-control override win over `$CMD` at all times, and how is it engaged? | |
-| Q6 | When `$CMD` stops arriving, does the vessel hold the last command or return to neutral? | |
+| Q6 | When `$CMD` stops arriving, does the vessel hold the last command or return to neutral? If it holds, only the radio control stops it after a lost link (block D, rehearsal) | |
 
 ## 2. Set-up at the pool (inside block A)
+
+**Every program runs in Ubuntu's own terminal, never in the Terminal panel of the Claude app:**
+closing a tab there kills the program with no zero command, and the vessel may keep its last one.
 
 Every tab:
 
@@ -240,6 +243,12 @@ Two options added to the bridge for this block (2026-12-04):
   1.25 m of the path's end and 1.6 m of the path), every later command is `$CMD,0.00,0.00`; the
   bridge prints `goal reached` and `summary.json` keeps the decision (`goal_stop_at_decision`).
 
+**Before the first run, the reverse stop is rehearsed once by radio control** (no program in tab 5):
+from S up the centreline to about 0.8 m/s, full reverse near mid-basin (y about 12), at least 8 m
+from the far wall. Pass: the vessel stops in about 3 s and at most 3 m, on a heading the safety
+person can hold. The time goes on the run sheet; the loggers record the distance. If it does not
+stop within 3 m, block D is not run: nothing else stops the vessel after the goal.
+
 Before each run: the vessel at S, bow up the basin, 10 s still, the odometry reset (both sources'
 runs, so that every run starts the same way), the safety person ready.
 
@@ -319,6 +328,20 @@ What to expect on the water:
   radio control stopped the vessel from 0.66 m/s in about 3 s at D0, about 1 m at this speed; it is
   the take-over at `goal reached` (section 0).
 
+**Rehearsal with the bridge itself (simulation, 2026-12-23).** `p3_closed_loop.py`: the simulated
+vessel answers the bridge's commands (`p3_bench/closed_loop/`).
+
+- **Start heading.** `--anchor-heading` takes the heading at S as the path's, so an error there turns
+  the whole path. With the vessel 3 deg off, the bridge's position is up to 1.15 m out by the end of
+  the leg; with 5 deg, 1.9 m. The bridge still reports `goal reached`. The bow is lined up with the
+  centreline marks before each run.
+- **Lost link.** In real time over UDP, link cut 15 s into the leg. Cut for 3 s: the bridge stops the
+  run and its zeros arrive once the link is back. Cut for good, vessel holding its last command:
+  the zeros cannot arrive and the vessel reaches the wall line at 0.21 m/s. Cut for good, vessel
+  going to neutral after 1 s: it coasts and touches nothing. **On a lost link the safety person takes
+  over at once.**
+- **Decision time** in the same runs: at most 46 ms from the LiDAR line to the command (UTAS laptop).
+
 ## 7. Block E and what waits
 
 **End (3 min):** the clock and IMU push again at S (drift over the session); Ctrl+C in tabs 1 to 4;
@@ -338,11 +361,18 @@ S1-D-01 and -02, and one path run per source.
 From the bag (`ros2_relay.py --bag <folder> --pose-source map|odom --pose-decimals 3 --log ...`)
 and the session logs:
 
+- **All manoeuvre logs together:** `python calibration_report.py $S/S1-[BCD]-*.log --out $S/calibration`
+  (about a minute; run at the pool with `--no-fit`, it shows whether a circle was long enough to
+  count while there is still time to repeat it). `report.md` holds the measures beside the present
+  model, the fitted parameters with intervals, and the thresholds met.
 - **S1:** the circles' steady turn rate, radius and speed loss against the model; the rudder
   steps' delay and lag (S1-B), with the rudder video.
 - **Pose source:** at every return to S (10 s still before each reset), each source's pose against
   the S mark, which gives the drift since the last reset; position jumps per minute; the
   bridge's turn rate against the gyro; each path run replayed offline with the other source.
+  Simulation (2026-12-23, `FIELD_CODE_REVIEW_2026-12-23.md`): jumps of the size seen on 2026-11-26
+  cost the policy little, a lasting 0.9 m error costs much more. So the drift at S over the length
+  of a run counts for more in the choice than the number of small jumps.
 - **Path following:** cross-track error along the leg, time and speed to the goal, the policy's
   rudder and RPM, against the same leg in simulation from rest.
 
@@ -358,6 +388,7 @@ and the session logs:
 | S1-D-02 | odom | | | | |
 | S1-D-03 | odom | | | | |
 | S1-D-04 | odom | | | | |
+| Reverse stop by radio control | — | — | | | stopped in (s, m): |
 | S1-PF-odom-r1 | odom | | | | |
 | S1-PF-map-r1 | map | | | | |
 | S1-PF-odom-r2 | odom | | | | |

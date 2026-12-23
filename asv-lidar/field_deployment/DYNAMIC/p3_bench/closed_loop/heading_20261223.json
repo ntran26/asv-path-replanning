@@ -1,0 +1,62 @@
+[
+ {
+  "case": "leg",
+  "offset_s": 0.0,
+  "heading_error_deg": -5.0,
+  "outcome": "goal",
+  "max_cross_track_m": 2.835,
+  "max_pose_error_m": 1.914,
+  "min_centre_range_m": null,
+  "stop_s": 37.0,
+  "speed_at_stop": 0.93,
+  "goal_distance_at_stop_m": 2.6,
+  "after_stop": "boundary after 4.6 s at 0.51 m/s",
+  "decisions": 84,
+  "bridge_errors": 0
+ },
+ {
+  "case": "leg",
+  "offset_s": 0.0,
+  "heading_error_deg": -3.0,
+  "outcome": "goal",
+  "max_cross_track_m": 2.844,
+  "max_pose_error_m": 1.147,
+  "min_centre_range_m": null,
+  "stop_s": 42.5,
+  "speed_at_stop": 0.78,
+  "goal_distance_at_stop_m": 2.15,
+  "after_stop": "boundary after 5.1 s at 0.44 m/s",
+  "decisions": 96,
+  "bridge_errors": 0
+ },
+ {
+  "case": "leg",
+  "offset_s": 0.0,
+  "heading_error_deg": 3.0,
+  "outcome": "goal",
+  "max_cross_track_m": 1.55,
+  "max_pose_error_m": 1.147,
+  "min_centre_range_m": null,
+  "stop_s": 42.5,
+  "speed_at_stop": 0.78,
+  "goal_distance_at_stop_m": 0.92,
+  "after_stop": "boundary after 5.0 s at 0.44 m/s",
+  "decisions": 96,
+  "bridge_errors": 0
+ },
+ {
+  "case": "leg",
+  "offset_s": 0.0,
+  "heading_error_deg": 5.0,
+  "outcome": "goal",
+  "max_cross_track_m": 1.164,
+  "max_pose_error_m": 1.907,
+  "min_centre_range_m": null,
+  "stop_s": 38.0,
+  "speed_at_stop": 0.79,
+  "goal_distance_at_stop_m": 1.42,
+  "after_stop": "boundary after 5.8 s at 0.42 m/s",
+  "decisions": 88,
+  "bridge_errors": 0
+ }
+]

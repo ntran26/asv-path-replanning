@@ -80,7 +80,7 @@ import emergency_stop as estop_mod
 import log_parser
 import scenario as scn
 import tracking
-from field_common import bind_udp, stop_on_signals
+from field_common import bind_udp, stop_on_signals, uninterrupted
 from log_parser import BluefinStreamDecoder
 from p3_link import POSE_MATCH_S, POSE_WAIT_S, PoseSync, apply_emergency_stop
 
@@ -1002,17 +1002,15 @@ def send_zero_on_exit(sock, server, *, enabled: bool) -> int:
     if not enabled:
         return 0
     sent = 0
-    for i in range(EXIT_ZERO_REPEATS):
-        try:
-            sock.sendto(EXIT_ZERO.encode(), server)
-            sent += 1
-        except OSError as exc:
-            print(f"[UDP] zero command {i + 1} not sent: {exc}")
-        if i < EXIT_ZERO_REPEATS - 1:
+    with uninterrupted():                          # a second Ctrl+C does not skip the zeros
+        for i in range(EXIT_ZERO_REPEATS):
             try:
+                sock.sendto(EXIT_ZERO.encode(), server)
+                sent += 1
+            except OSError as exc:
+                print(f"[UDP] zero command {i + 1} not sent: {exc}")
+            if i < EXIT_ZERO_REPEATS - 1:
                 time.sleep(EXIT_ZERO_GAP_S)
-            except KeyboardInterrupt:              # a second Ctrl+C does not skip the zeros
-                pass
     print(f"[UDP] exit: {EXIT_ZERO} sent {sent} times to {server[0]}:{server[1]}")
     return sent
 

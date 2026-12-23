@@ -1,0 +1,24 @@
+[
+ {
+  "case": "medium_3",
+  "live": true,
+  "link_down": null,
+  "silence": null,
+  "outcome": "goal",
+  "max_cross_track_m": 3.381,
+  "min_centre_range_m": 2.856,
+  "stopped_s": 26.5,
+  "speed_at_stop": 0.62,
+  "goal_distance_at_stop_m": 1.34,
+  "touched": "boundary 8.8 s after the stop, at 0.31 m/s",
+  "vessel_late_max_s": 0.0,
+  "decisions": 71,
+  "bridge_errors": 0,
+  "stale": 0,
+  "backlog_frames": 0,
+  "exit_zero_sent": 3,
+  "shadow_decisions": 71,
+  "decision_ms_median": 22,
+  "decision_ms_max": 37
+ }
+]

@@ -65,7 +65,7 @@ import threading
 import time
 from datetime import datetime, timezone
 
-from field_common import bind_udp, stop_on_signals
+from field_common import bind_udp, stop_on_signals, uninterrupted
 
 HELLO = "START"
 ZERO = (0.0, 0.0)
@@ -468,9 +468,10 @@ class Runner:
         return box[0] <= x <= box[1] and box[2] <= y <= box[3]
 
     def zero(self, reason):
-        for _ in range(3):
-            self.send(0.0, 0.0, "end", reason)
-            time.sleep(0.1)
+        with uninterrupted():
+            for _ in range(3):
+                self.send(0.0, 0.0, "end", reason)
+                time.sleep(0.1)
 
     # -- telemetry -------------------------------------------------------------------------
     def receive(self, timeout):

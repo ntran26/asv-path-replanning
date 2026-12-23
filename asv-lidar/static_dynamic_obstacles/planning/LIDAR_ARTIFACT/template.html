@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LiDAR to observation</title>
+<meta name="claude:search" content="An interactive lecture on how a vessel's LiDAR scan becomes the input of a reinforcement learning policy. Twelve short lessons with equations, Python code, worked numbers and figures to drag, from the raw text line to sectors, clusters, tracks and the observation, then a comparison of the method in two papers and a full script to copy.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap">
+<style>
+:root{color-scheme:light;--bg:#FAFBFC;--card:#fff;--soft:#F2F5F8;--ink:#15232E;--ink2:#46576A;--rule:#D3DCE3;--water:#E2EEF5;--water2:#CFE2EE;--seen:#007F6B;--seenf:#A6E0D4;--tgt:#C4501B;--tgtf:#F6C3A6;--own:#687800;--ownf:#D5E35A;--panel:#4F5B64;--panelf:#A9B4BC;--gone:#8A6D45;--two:#2A55A3;--twof:#CAD8F3;--ask:#FFF4D6}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0F1C26;--card:#142532;--soft:#1A2E3D;--ink:#DCE6EE;--ink2:#A9BBC9;--rule:#2B4152;--water:#15344A;--water2:#1C4460;--seen:#41CDB4;--seenf:#0F4A40;--tgt:#F2A067;--tgtf:#5A2E14;--own:#C8DA56;--ownf:#3F4A12;--panel:#A9B4BC;--panelf:#55636E;--gone:#D2B07A;--two:#86A9F2;--twof:#1D3160;--ask:#3A2F12}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0F1C26;--card:#142532;--soft:#1A2E3D;--ink:#DCE6EE;--ink2:#A9BBC9;--rule:#2B4152;--water:#15344A;--water2:#1C4460;--seen:#41CDB4;--seenf:#0F4A40;--tgt:#F2A067;--tgtf:#5A2E14;--own:#C8DA56;--ownf:#3F4A12;--panel:#A9B4BC;--panelf:#55636E;--gone:#D2B07A;--two:#86A9F2;--twof:#1D3160;--ask:#3A2F12}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Literata,Georgia,serif;overflow-x:clip}
+.in{max-width:1160px;margin:auto;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+h1,h2,h3{line-height:1.12;text-wrap:balance;margin:0}h1{font-size:clamp(34px,4.6vw,50px)}h2{font-size:clamp(27px,3vw,36px);margin-bottom:14px}h3{font-size:20px;margin:30px 0 8px}
+p,ul,ol{margin:0 0 14px;max-width:68ch}li{margin-bottom:6px}
+.ui,label,button,select,table,figcaption,nav,.v,svg text,summary{font-family:"Atkinson Hyperlegible",system-ui,sans-serif}
+header{background:var(--water);padding-block:34px 30px}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:36px;align-items:start}
+nav{position:static;background:var(--ink);color:var(--bg)}nav .in{display:flex;gap:22px;overflow-x:auto;padding-block:0}nav a{color:inherit;text-decoration:none;white-space:nowrap;font-size:15px;line-height:46px;flex:none}nav a:hover{text-decoration:underline}
+section{padding-block:52px 12px}section+section{border-top:1px solid var(--rule)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px;align-items:start}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:5}}
+@media(max-width:860px){.hero,.two{grid-template-columns:minmax(0,1fr);gap:22px}section{padding-block:38px 8px}}
+figure{margin:0 0 18px}figure svg{display:block;width:100%;background:var(--card);border-radius:10px}header figure svg{background:var(--card)}
+figcaption{font-size:14.5px;line-height:1.45;color:var(--ink2);margin-top:8px}
+.scroll,pre,mjx-container{overflow-x:auto;overflow-y:hidden;max-width:100%}
+pre{background:var(--soft);border-radius:10px;padding:14px 16px;font:13.5px/1.5 ui-monospace,Consolas,monospace;margin:0 0 18px}code{font:.86em ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.math mjx-container[display]{margin:.55em 0!important}.math{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:4px 16px;margin:0 0 14px;overflow-x:auto}
+.work{background:var(--seenf);border-radius:10px;padding:14px 18px;margin:0 0 18px}.work p:last-child,.ask p:last-child{margin:0}.work b:first-child,.ask b:first-child{font-family:"Atkinson Hyperlegible",sans-serif}
+.ask{background:var(--ask);border-radius:10px;padding:14px 18px;margin:0 0 18px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+button,select{font-size:16px;min-height:44px;padding:0 14px;border:1px solid var(--rule);border-radius:9px;background:var(--card);color:var(--ink);cursor:pointer}button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--two);outline-offset:2px}
+input[type=range]{width:100%;height:44px;accent-color:var(--seen);margin:0}label{font-size:15px;display:block}label output{font-weight:700}
+.say{font-family:"Atkinson Hyperlegible",sans-serif;font-size:16px;line-height:1.45;min-height:4.4em}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.4;margin-bottom:18px}th,td{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule);vertical-align:top}th{color:var(--ink2);font-weight:700}td.n{font-variant-numeric:tabular-nums}tr.on td{background:var(--seenf)}
+details{border-top:1px solid var(--rule);padding:12px 0;max-width:76ch}summary{cursor:pointer;font-size:17px;font-weight:700}details p{margin:10px 0 0}
+.drag{cursor:grab;touch-action:none}
+@media(max-width:600px){body{font-size:16px}.math{padding:4px 8px;font-size:13.5px}table{font-size:14px}.stack thead{display:none}.stack tr{display:block;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:block;border:0;padding:3px 0}.stack td::before{content:attr(data-l) " ";font-weight:700;color:var(--ink2)}}
+</style>
+<script>window.MathJax={svg:{fontCache:'none'},options:{enableMenu:false}}</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head><body>
+<header><div class="in hero">
+<div>
+<h1>From a LiDAR scan to what the policy sees</h1>
+<p style="margin-top:16px">Twice a second the LiDAR measures 720 distances. The policy never sees them. It sees <b>27 numbers</b> that say how far the hull could go in each direction, and <b>16 numbers</b> that describe one moving vessel.</p>
+<p>This lecture builds both, one step at a time, on the scene in the figure. Pick a step and move through time. Drag the panel or the target vessel, and every step is worked out again.</p>
+<div class="row" id="stages" role="group" aria-label="Step shown in the figure"></div>
+<label for="time">Time <output id="timeo"></output></label><input type="range" id="time" min="0" max="11" value="8">
+<p class="say" id="say" aria-live="polite" style="min-height:3em"></p>
+<button id="reset">Put the scene back</button>
+</div>
+<figure><svg id="map" role="img" aria-label="Map of the example scene seen from above"></svg>
+<figcaption>Seen from above, with the vessel heading up the page. One square is 1 m. The scan is simulated, so the truth is known and every step can be checked.</figcaption></figure>
+</div></header>
+<nav aria-label="Lessons"><div class="in"><a href="#route">Route</a><a href="#raw">Raw scan</a><a href="#points">Points</a><a href="#gate">Gate</a><a href="#pool">Pooling</a><a href="#blind">What it misses</a><a href="#cluster">Clusters</a><a href="#track">Tracks</a><a href="#moving">Moving?</a><a href="#sixteen">16 numbers</a><a href="#obs">Observation</a><a href="#papers">Paper 2 and 3</a><a href="#pond">In the pool</a><a href="#build">Build it</a></div></nav>
+
+<main class="in">
+<section id="route"><h2>The route: one scan, two paths</h2>
+<div class="two"><div>
+<p>Keep this picture in mind for the whole lecture. The scan is cleaned once, then it splits.</p>
+<p><b>The space path</b> asks how far the hull could go in each direction. It treats everything as an obstacle and remembers nothing. This path comes from Paper 2.</p>
+<p><b>The motion path</b> asks whether something is moving, where it is going and how fast. It has to remember earlier scans. This path is new in Paper 3.</p>
+<p>The same target vessel travels down both. It fills some sectors as an obstacle, and it also appears as a track with a speed.</p>
+</div><figure><svg id="flow" role="img" aria-label="Flow of the data from 720 ranges to 27 and 16 numbers"></svg></figure></div>
+</section>
+
+<section id="raw"><h2>What the sensor sends</h2>
+<div class="two"><div>
+<p>The sensor spins once and reports 720 distances, one every half degree. Beam 0 points straight ahead and the count runs clockwise. It reaches the shore computer as one line of text: a time stamp and 720 whole numbers in decimeters.</p>
+<pre>{{real_excerpt}}</pre>
+<div class="math">\[\theta_i = \mathrm{wrap}(0.5^\circ\, i)\]\[\rho_i = \begin{cases}16\ \text{m} & \text{if } n_i = 0\\ 0.1\,n_i & \text{otherwise}\end{cases}\]</div>
+<p>In words: the position in the list gives the direction, and the value gives the distance. \(\mathrm{wrap}\) keeps angles between −180° and 180°, so negative means port.</p>
+<div class="work"><b>By hand.</b> <p>Beam {{b_i}} of this line reads {{b_n}}. Its bearing is 0.5 × {{b_i}} = {{b_th}}°, to starboard, and its distance is {{b_n}} × 0.1 = {{b_r}} m.</p></div>
+<div class="ask"><b>Why does 0 become 16 m, not 0 m?</b><p>A zero means that no light came back. The surface may be too far, too dark, or closer than 1 m, where this sensor reports nothing. The code uses 16 m, the longest range, for “nothing seen”. Read it as 0 m and the vessel would think it was touching something. Remember that “nothing seen” is not the same as “empty”: this returns in the lesson on motion.</p></div>
+</div><div><figure><svg id="real" role="img" aria-label="A real scan from the pool in July 2026"></svg><figcaption>The full line above, drawn. It was recorded in the pool on 3 July 2026: {{real_ret}} of 720 beams came back. Ranges come in steps of 0.1 m.</figcaption></figure>
+{{code:decode,dead_zone}}
+<p>In simulation there is no text line. Rays are cast from the sensor against the outline of every object, and the nearest crossing on each ray is its range. The full script at the end includes that ray cast.</p></div></div>
+</section>
+
+<section id="points"><h2>Distances become points on the map</h2>
+<div class="two"><div>
+<p>A distance and a bearing only make sense from the vessel. To compare with the map, or with an earlier scan, each return must become a point in fixed coordinates.</p>
+<div class="math">\[\mathbf{o} = \begin{bmatrix}x + \ell \sin\psi\\ y + \ell \cos\psi\end{bmatrix}\]\[\mathbf{q}_i = \mathbf{o} + \rho_i\begin{bmatrix}\sin(\psi+\theta_i)\\ \cos(\psi+\theta_i)\end{bmatrix}\]</div>
+<p>In words: walk from the vessel's reference point to the sensor, then walk the measured distance along the beam. Here \((x,y,\psi)\) is the <b>estimated</b> position and heading, and \(\ell = 0.8625\) m because the LiDAR sits at the bow. Sine goes with x because heading 0 points along +y and grows clockwise, as on a compass.</p>
+<div class="work"><b>By hand, at 4.0 s.</b><p>The estimate is x = {{px}}, y = {{py}}, ψ = {{ph}}°, which puts the sensor at ({{ox}}, {{oy}}). Beam 24 points at 12° and reads {{r24}} m. Its point is {{ox}} + {{r24}} sin({{a24}}°) = {{q24x}} and {{oy}} + {{r24}} cos({{a24}}°) = {{q24y}}. That is on the side of the target vessel.</p></div>
+</div><div>
+{{code:sensor_position,to_world}}
+<div class="ask"><b>What if I forget that the sensor is at the bow?</b><p>Every point shifts by 0.86 m along the heading. While the vessel goes straight, nobody notices. When it turns by 10°, a wall appears to jump by 0.86 × 0.175 = 0.15 m, and the tracker starts to see still objects move.</p></div>
+<p>Notice what this step costs. The points are only as good as the estimated position and heading. An error of 0.2° moves a point 10 m away by 3.5 cm; an error of 3° moves it by half a meter.</p>
+</div></div>
+</section>
+
+<section id="gate"><h2>The map gate removes what is not in the water</h2>
+<div class="two"><div>
+<p>The LiDAR looks over the pool edge. It sees the walls of the room and people on the deck, and none of them can be hit. The navigable water is known from a map, so any return that lands outside it, by more than a small margin, is erased.</p>
+<div class="math">\[\tilde\rho_i = \begin{cases}\rho_i & \text{if } \mathbf{q}_i \in \mathcal{M}\ \text{or}\ \mathrm{dist}(\mathbf{q}_i,\partial\mathcal{M}) \le 0.30\ \text{m}\\ 16\ \text{m} & \text{otherwise}\end{cases}\]</div>
+<p>In words: keep the return if its point \(\mathbf{q}_i\) is inside the map \(\mathcal{M}\), or no more than 0.30 m outside its outline \(\partial\mathcal{M}\). Otherwise write “nothing seen”.</p>
+<div class="work"><b>In the example, at 4.0 s.</b><p>{{ret}} beams came back. The gate erases {{rem}}, almost all of them wall and 12 of them a person standing on the deck. It keeps {{kept}}: the panel and the target vessel.</p></div>
+<p>The margin is there because the position estimate is never perfect. Too small, and a real obstacle by the edge is erased. Too large, and the walls come through.</p>
+{{code:inside,gate}}
+</div><div>
+<label for="margin">Margin outside the map <output id="margino"></output></label><input type="range" id="margin" min="0" max="2.4" step="0.1" value="0.3">
+<figure><svg id="gatefig" role="img" aria-label="Kept and erased returns at the chosen margin"></svg><figcaption id="gatecap"></figcaption></figure>
+</div></div>
+</section>
+
+<section id="pool"><h2>Pooling: does the hull fit?</h2>
+<div class="two"><div>
+<p>This is the heart of the space path, and the part both papers share. The gated scan is cut into sectors, and each sector must become one number. Which one?</p>
+<ul><li><b>The shortest range?</b> One thin post then blocks the whole sector, even with a wide gap beside it.</li><li><b>The longest range?</b> One beam through a crack then opens the sector, although the hull would never fit.</li><li><b>Feasibility pooling</b> asks the question that matters: how far can we go before no gap is wide enough for the hull?</li></ul>
+<div class="math">\[\bar\rho = \min\{\,\xi \in \{\rho_1,\dots,\rho_n\} : g(\xi) \le w_s\,\}\]\[\text{arc} = \Delta\theta\,\xi\]</div>
+<p>In words: try each measured range \(\xi\) as a level, from near to far. At that level, a beam that reaches farther is open and any other beam is blocked. Neighboring beams stand one arc apart, \(\Delta\theta\,\xi\) meters, with \(\Delta\theta\) in radians. So \(g(\xi)\), the widest run of open beams, is a width in meters. The first level where \(g\) is no wider than the safe width \(w_s\) is the answer.</p>
+<p>In Paper 3, \(w_s = 0.50 + 2 \times 0.15 = 0.80\) m: the beam of the hull and a margin on each side.</p>
+</div><div class="ui">
+<div class="row"><select id="kind" aria-label="Sector type"><option value="bow">Paper 3, bow sector: 6°, 12 beams</option><option value="mid">Paper 3, abeam sector: 11.25°, 22 beams</option><option value="p2">Paper 2 sector: 10.8°, 9 beams</option></select><select id="preset" aria-label="Example"><option value="post">A post at 9 m, off to one side</option><option value="near">The same post at 5 m</option><option value="crack">A panel with a crack in it</option><option value="edge">The edge of a panel</option></select></div>
+<figure><svg id="lab" class="drag" role="img" aria-label="Ranges of the beams in one sector; drag to change them"></svg><figcaption>Drag any bar to change its range. The line is the level being tried.</figcaption></figure>
+<label for="lev">Level tried <output id="levo"></output></label><input type="range" id="lev" min="0" max="11" value="0">
+<p class="say" id="labsay"></p>
+<div id="labres"></div></div></div>
+<h3>From a pooled range to a feature</h3>
+<div class="two"><div><div class="math">\[c_k = \mathrm{clip}\!\left(1 - \frac{\bar\rho_k}{16},\,0,\,1\right)\]</div>
+<p>In words: 0 means clear to the longest range, and 1 would mean touching. Large numbers now mean danger, and all inputs share one scale.</p>
+<div class="work"><b>By hand, at 4.0 s.</b><p>Sector 7 looks from 39° to 33° to port, straight at the panel. Its pooled range is {{p7}} m, so c = 1 − {{p7}}/16 = {{c7}}. Sector 15, on the target vessel, pools to {{p15}} m, so c = {{c15}}.</p></div>
+<h3>The 27 sectors</h3>
+<p>The sectors are not equal. Ahead, where the vessel is going, they are narrow. The 90° astern is left out and belongs to the tracker alone.</p>
+<div class="scroll"><table><thead><tr><th>Where</th><th>Sectors</th><th>Width</th><th>Beams in each</th></tr></thead><tbody><tr><td>Bow, −45° to 45°</td><td>15</td><td>6°</td><td>12</td></tr><tr><td>Abeam, 45° to 90° each side</td><td>4 + 4</td><td>11.25°</td><td>22 or 23</td></tr><tr><td>Quarter, 90° to 135° each side</td><td>2 + 2</td><td>22.5°</td><td>45</td></tr></tbody></table></div>
+</div><div>{{code:feasible_range,pool}}</div></div>
+<h3>Something worth knowing: up close, it is simply the shortest range</h3>
+<div class="two"><div><p>A whole 6° sector is only as wide as its range allows: 12 × 0.0087 × ξ meters. Until ξ reaches 7.64 m, that is less than 0.80 m, so the hull cannot fit <b>inside one bow sector</b> whatever the beams say. Any return nearer than that sets the sector to the shortest range.</p>
+<p>This is geometry, not a mistake. A gap at close range is wider than one sector, so the policy sees it as neighboring sectors that are clear. But it does mean that feasibility pooling earns its keep at longer range and in the wider sectors.</p></div>
+<div><figure><svg id="thr" role="img" aria-label="Range inside which one blocked beam always blocks the whole sector"></svg><figcaption>Inside this range, one blocked beam at the edge of a sector sets the whole sector. Found with the code itself.</figcaption></figure></div></div>
+<div class="ask"><b>A detail you will meet in the code.</b><p>The sector straight ahead runs from −3° to 3°, so it straddles beam 0. The code takes its beams in list order, 0° to 2.5° and then −3° to −0.5°, not from left to right. For returns nearer than 7.6 m this changes nothing. Beyond that, the pooled value can differ a little. Training, testing and the vessel all use the same code, so the policy has only ever known it this way. If you build a new system, sort the beams by bearing first.</p></div>
+</section>
+
+<section id="blind"><h2>What the 27 numbers cannot tell you</h2>
+<div class="two"><div><p>Look again at the two values above. The panel reads {{c7}} and the target vessel {{c15}}. One of them is hanging still. The other is about to cross the bow. Nothing in the numbers says which.</p>
+<p>For fixed obstacles that is enough, and Paper 2 had only fixed obstacles. For an encounter it is not. Which side to pass and whether to give way depend on where the other vessel is <b>going</b>.</p></div>
+<div><p>There were two ways out. One is to give the policy several scans and let it work out the motion for itself. The other is to work it out first, with a tracker, and give the policy the result.</p><p>Paper 3 takes the second. The numbers have a physical meaning, they can be checked one by one, and the classical methods it is compared with can use the same track.</p></div></div>
+</section>
+
+<section id="cluster"><h2>Points become objects</h2>
+<div class="two"><div>
+<p>The motion path starts from the same gated scan. First, group the returns that belong to one object. The beams are already in order, so one walk along the scan is enough. Neighbors stay together while they are close.</p>
+<div class="math">\[\lVert \mathbf{q}_j - \mathbf{q}_{j-1}\rVert \le \varepsilon + \Delta\theta\,\rho_j,\qquad \varepsilon = 0.35\ \text{m}\]</div>
+<p>In words: start a new cluster when the jump to the next point is larger than 0.35 m plus the natural spacing of the beams at that range. That spacing is 1.7 cm at 2 m but 14 cm at 16 m, which is why the limit has to grow. A missing beam also starts a new cluster. Fewer than four points are thrown away, because a rope or a spark gives one or two.</p>
+<div class="work"><b>In the example, at 4.0 s.</b><p>78 kept returns make two clusters of 39: the target vessel and the panel. Each is reduced to its center, the mean of its points.</p></div>
+<div class="ask"><b>Is that center the center of the object?</b><p>No. It is the center of the <b>side the sensor can see</b>. The panel's true center is (3.30, 11.00), but its cluster center is ({{zpx}}, {{zpy}}). As the vessel passes, it sees a different side and the center slides. This will cause trouble two lessons from now.</p></div>
+</div><div><label for="eps">Allowed jump ε <output id="epso"></output></label><input type="range" id="eps" min="0" max="4" step="0.05" value="0.35">
+<figure><svg id="clufig" role="img" aria-label="Clusters at the chosen jump limit"></svg><figcaption id="clucap"></figcaption></figure>{{code:segment}}</div></div>
+</section>
+
+<section id="track"><h2>Objects become tracks with a speed</h2>
+<div class="two"><div>
+<p>A cluster lives for one scan. A track lives through many. Each scan, the tracker does three things.</p>
+<ol><li><b>Predict.</b> Move every track on by half a second at its present speed.</li><li><b>Match.</b> Pair tracks with clusters, nearest pair first, up to 0.70 m apart. A cluster with no partner starts a new track. A track with no partner carries on alone for up to three scans, and is dropped on the fourth.</li><li><b>Correct.</b> Pull the prediction toward the measured center.</li></ol>
+<div class="math">\[\mathbf{s} = \begin{bmatrix}x & y & v_x & v_y\end{bmatrix}^{\!\top}\]\[\mathbf{s}^- = F\mathbf{s},\quad P^- = FPF^\top + Q\]\[K = P^-H^\top(HP^-H^\top + R)^{-1}\]\[\mathbf{s} = \mathbf{s}^- + K(\mathbf{z} - H\mathbf{s}^-),\quad P = (I - KH)P^-\]</div>
+<p>In words: this is a Kalman filter. \(P\) says how unsure the track is, \(Q\) how hard the vessel may accelerate (0.10 m/s²), and \(R\) how noisy the measured center \(\mathbf{z}\) is (5 cm). \(F\) moves the track on, and \(H\) picks out its position. The gain \(K\) weighs them: 0 trusts the prediction, 1 trusts the measurement.</p>
+<p>The position is measured and the speed never is. The filter infers it from how far the measured center lands from the prediction.</p>
+</div><div>
+<div class="work"><b>By hand, target vessel, 3.5 s to 4.0 s, x only.</b>
+<p>Before: x = {{k_x}} m, v = {{k_v}} m/s.<br>Predict: {{k_x}} + 0.5 × ({{k_v}}) = {{k_xm}} m.<br>Measured center: {{k_z}} m, so the surprise is {{k_in}} m.<br>Gain: {{k_kx}} for position, {{k_kv}} per second for speed.<br>After: x = {{k_xn}} m, v = {{k_vn}} m/s. The true speed is −0.45 m/s.</p></div>
+<figure><svg id="spd" role="img" aria-label="Estimated speed of the target and the panel over time"></svg><figcaption>Estimated speed of each track. The panel never moves, yet its track starts at 0.22 m/s, because the pose is noisy and its center slides.</figcaption></figure>
+{{code:Tracker}}</div></div>
+</section>
+
+<section id="moving"><h2>Is it really moving?</h2>
+<div class="two"><div>
+<p>The obvious test is a speed limit: faster than 0.15 m/s is a vessel. It fails. The chart above shows a still panel at 0.22 m/s, and in development this test called still panels vessels on 28 to 33 % of scans. No limit works, because sliding centers can look as fast as slow vessels.</p>
+<p>So ask a better question. <b>What can a moving object do that a still one never can?</b> It can leave a place, or arrive in one. Compare the track's points now with its points from four scans ago, 2 s earlier.</p>
+<ul><li><b>Vacate:</b> an old point lies where a beam now passes straight through, and nothing is near it now.</li><li><b>Appear:</b> a new point lies where a beam passed straight through 2 s ago, and nothing was near it then.</li></ul>
+<div class="math">\[\text{seen through: } \rho_{\text{beam}} > \lVert\mathbf{q}-\mathbf{o}\rVert + 0.25\ \text{m}\]\[\text{moving: } a + v \ge \max(3,\ 0.10\,n)\]</div>
+<p>In words: a place counts as empty only if the beam toward it, <b>and its neighbors</b>, came back from at least 0.25 m farther away. With \(a\) appearing and \(v\) vacated points out of \(n\) compared, at least three points and a tenth of all points must agree. Two such scans in a row make the track “moving”. Four quiet scans make it still again.</p>
+<p>A panel cannot fake this. A beam cannot pass through a solid, so a sliding center changes nothing. Only an error in the estimated pose can fool it, and the 0.25 m allows for that.</p>
+<div class="ask"><b>Why does “appear” stay at zero for the target here?</b><p>The beams ahead of the target's bow went on past 16 m and came back empty. “Nothing seen” does not prove that a place was empty, so the code refuses to count it. The beams behind its stern now hit the side wall, and those do count. This is also why the test uses the scan <b>before</b> the gate: the walls we erased earlier are what prove that the water in front of them is clear.</p></div>
+</div><div>
+<div class="row" id="who" role="group" aria-label="Object"><button data-w="1" aria-pressed="true">Target vessel</button><button data-w="2" aria-pressed="false">Panel</button></div>
+<label for="evt">Time <output id="evto"></output></label><input type="range" id="evt" min="1" max="11" value="8">
+<figure><svg id="evfig" role="img" aria-label="Old and new points of the chosen object, with the vacated points marked"></svg><figcaption id="evcap"></figcaption></figure>
+{{code:Scan.saw_through,Scan.had_return_near,evidence}}
+</div></div>
+</section>
+
+<section id="sixteen"><h2>A moving track becomes 16 numbers</h2>
+<div class="two"><div>
+<p>The policy steers relative to the other vessel, so everything is now measured from the own vessel. The most useful pair of numbers comes from asking: if both vessels hold course and speed, how close do they get, and when?</p>
+<div class="math">\[\mathbf{p} = \mathbf{p}_T - \mathbf{p}_O,\quad \mathbf{v} = \mathbf{v}_T - \mathbf{v}_O\]\[T = -\frac{\mathbf{p}\cdot\mathbf{v}}{\lVert\mathbf{v}\rVert^2},\quad D = \lVert\mathbf{p} + \mathbf{v}\,T\rVert\]</div>
+<p>In words: \(T\) is the time to the closest point of approach (TCPA) and \(D\) the distance there (DCPA). A negative \(T\) means it has already passed.</p>
+<div class="work"><b>By hand, at 4.0 s.</b><p>p = ({{cp}}) m and v = ({{cv}}) m/s, so p·v = {{cpv}} and |v|² = {{cvv}}.<br>T = {{T}} s and D = {{DD}} m.</p></div>
+<p>\(D\) alone is not danger. The own vessel keeps a private space around it, longer ahead (3.14 m) than to the sides (1.25 m) or astern (1.57 m). At this bearing it reaches {{dom}} m, so {{DD}} m is inside it, and feature 7 reads 0: “on this course, too close”.</p>
+<p>The <b>collision risk index</b> folds distance, \(D\) and \(T\) into one number from 0 to 1. The <b>encounter class</b> names the situation from two angles: where the target is, and how the courses cross. Here the target lies {{al}}° to starboard with its course {{ct}}° clockwise from ours, so it is a crossing.</p>
+<p>While no track is moving, all 16 numbers are zero, and the last one, “present”, tells the policy to ignore the rest.</p>
+</div><div>
+<div class="scroll"><table><thead><tr><th>#</th><th>Feature</th><th>How it is scaled</th><th>At 4.0 s</th></tr></thead><tbody id="feat"></tbody></table></div>
+{{code:target_features}}</div></div>
+<p>The policy reads the class from a small memory that keeps it from flickering. That memory, and the 12 context numbers built on it, belong to the encounter logic and not to the LiDAR, so this lecture stops at the class for a single moment.</p>
+</section>
+
+<section id="obs"><h2>What the policy finally receives</h2>
+<div class="two"><div>
+<p>The observation has 70 numbers in six groups. The LiDAR provides the first two rows directly. The context row leans on it too, because it describes the encounter with the tracked vessel.</p>
+<div class="scroll"><table><thead><tr><th>Group</th><th>Size</th><th>Comes from</th></tr></thead><tbody><tr class="on"><td>Pooled sectors</td><td>27</td><td>LiDAR, gated and pooled</td></tr><tr class="on"><td>Target</td><td>16</td><td>LiDAR track, with the own pose and speed</td></tr><tr><td>Encounter context</td><td>12 + 2</td><td>the encounter with the track, and the last two commands</td></tr><tr><td>Boundary</td><td>7</td><td>the map and the estimated pose, with no LiDAR</td></tr><tr><td>Own motion</td><td>3</td><td>surge, sway and yaw rate</td></tr><tr><td>Path</td><td>3</td><td>distance from the route and two course errors</td></tr></tbody></table></div>
+<p>The seven boundary numbers replace the walls that the gate removed. Seven rays from −90° to 90° are cast on the <b>map</b>, and scaled as 1 − d/16, just like the sectors. In many waterways the edge of safe water is a depth contour that no LiDAR can see, so taking it from the map is the more general choice.</p>
+</div><figure><svg id="vec" role="img" aria-label="The 27 sector values and 16 target values at the chosen time"></svg><figcaption>The two LiDAR groups for the scene at the top of the page. Move the time there, or drag an object, and these bars follow.</figcaption></figure></div>
+</section>
+
+<section id="papers"><h2>Paper 2 and Paper 3, side by side</h2>
+<p>Both charts below read the same moment of the scene at the top of the page. Paper 2's values follow its published method and settings. Paper 3's come from the chain you have just learned.</p>
+<div class="row ui"><label for="vis" style="display:inline">Edges in Paper 2's scan</label><select id="vis"><option value="both">Both sides visible</option><option value="one">Only the starboard side visible</option><option value="none">No edges</option></select></div>
+<div class="two"><figure><svg id="cmp2" role="img" aria-label="Paper 2: 25 sector closeness values"></svg><figcaption id="cap2"></figcaption></figure><figure><svg id="cmp3" role="img" aria-label="Paper 3: 27 sector closeness values"></svg><figcaption id="cap3"></figcaption></figure></div>
+<div class="scroll"><table class="stack" id="cmp"><thead><tr><th>Step</th><th>Paper 2</th><th>Paper 3</th><th>Why it changed</th></tr></thead><tbody>
+<tr><td>Beams</td><td>225 over 270°, 1.205° apart</td><td>720 over 360°, 0.5° apart</td><td>Every beam of the sensor is used, and a vessel overtaking from astern can be seen.</td></tr>
+<tr><td>Decisions</td><td>10 a second</td><td>2 a second, one scan each</td><td>Matches the rate at which scans reach the bridge.</td></tr>
+<tr><td>Edge of the water</td><td>Part of the scan, sometimes one side only</td><td>Removed by the map gate, and given as 7 numbers from the map</td><td>A wall no longer looks like an obstacle, and edges that a LiDAR cannot see are covered.</td></tr>
+<tr><td>Sectors</td><td>25 equal, 10.8°</td><td>27 unequal, 6° ahead to 22.5° on the quarters</td><td>More detail where the vessel is going.</td></tr>
+<tr><td>Beams to sectors</td><td>Adjacent groups of 9</td><td>By bearing</td><td>Unequal sectors need it.</td></tr>
+<tr><td>Safe width</td><td>0.50 m</td><td>0.80 m</td><td>Adds 0.15 m on each side of the hull.</td></tr>
+<tr><td>Pooling rule</td><td>Feasibility pooling</td><td>The same</td><td>Kept.</td></tr>
+<tr><td>Closeness</td><td>1 − range/16</td><td>The same</td><td>Kept.</td></tr>
+<tr><td>Moving vessels</td><td>Not modeled</td><td>Clusters, tracks, the moving test and 16 numbers</td><td>Encounters need a course and a speed.</td></tr>
+<tr><td>Memory</td><td>None, each scan alone</td><td>Tracks over scans, and a 2 s comparison</td><td>Speed cannot be read from one scan.</td></tr>
+<tr><td>Observation</td><td>31 numbers: 25 sectors, 3 motion, 3 path</td><td>70 numbers in 6 groups</td><td>Adds the boundary, the target and the encounter.</td></tr></tbody></table></div>
+<div class="two"><div><h3>What stayed, what was refined, what is new</h3><ul><li><b>Stayed:</b> the pooling rule, the closeness scale, and the 1 to 16 m range of the sensor.</li><li><b>Refined:</b> the beams, the sector layout, the safe width, and how the edge of the water reaches the policy.</li><li><b>New:</b> the gate and the whole motion path.</li></ul></div>
+<div><h3>What Paper 3 pays for it</h3><ul><li>It leans on the map and on the estimated pose. A pose error now shifts the gate, the boundary and the tracks together.</li><li>It can be wrong in a new way: a still object may be called a vessel.</li><li>There are more settings to choose and more code to check.</li></ul></div></div>
+<p>So closeness values from the two papers cannot be compared directly. The rule is the same, but the beams, the sectors and the width that feed it are different.</p>
+</section>
+
+<section id="pond"><h2>In the pool it is less tidy</h2>
+<div class="two"><div><p>The lecture used a simulated scan. A real one is worse in ways that matter.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>What</th><th>Simulation</th><th>Pool</th></tr></thead><tbody><tr><td>Range steps</td><td>exact</td><td>0.1 m</td></tr><tr><td>Beams with no return</td><td>only beyond 16 m or inside 1 m</td><td>about 3 in 10 in the July scans, mostly in long runs</td></tr><tr><td>Pose</td><td>errors of 3 cm and 0.2°, new each scan</td><td>can drift, and can jump</td></tr><tr><td>Still panel called a vessel</td><td>never in this example</td><td>a false moving track on 42 % of decisions in the July logs</td></tr></tbody></table></div></div>
+<div><p>The last row is the one to remember. It is why the field plan includes a run with no target, to count false tracks before any encounter.</p><p>In a simulated study of the 15 field cases, false moving objects at about that rate lowered the runs that reached the goal from 141 to 120 of 150. A lasting sideways pose error of 0.9 m lowered them to 114. Small pose jumps, like those measured in November, made no clear difference: 137.</p>
+<p>The steps themselves do not change. The bridge on the vessel replaces only the ray cast with the measured scan, then runs the same code from the gate onward.</p></div></div>
+</section>
+
+<section id="build"><h2>Build it yourself</h2>
+<div class="two"><div><p>The script below holds every step of this lecture and needs only <code>numpy</code>. It was compared with the project's own code on 960 random scans. Sectors, clusters, tracks and target features all agreed.</p>
+<h3>A good order to build in</h3><ol><li>Decode one line and plot it. Is the wall where you expect it?</li><li>Turn it into map points for two scans taken while turning. Does the wall stay still? If not, check the sensor offset and the sign of the heading.</li><li>Add the gate, and count what it removes.</li><li>Pool one sector by hand, then all of them.</li><li>Cluster, then print the centers over time.</li><li>Track one object whose speed you know.</li><li>Add the moving test last. Try it first on a scene where nothing moves.</li></ol></div>
+<div><h3>Mistakes that are easy to make</h3><ul><li>Reading 0 as touching, when it means nothing came back.</li><li>Pooling before the gate, so that walls fill every sector.</li><li>Writing <code>atan2(y, x)</code>. With compass angles it is <code>atan2(x, y)</code>.</li><li>Counting “nothing seen” as proof of empty water.</li><li>Giving the moving test the gated scan. It needs the walls.</li><li>Cutting a cluster in two at beam 0, straight ahead.</li><li>Using the true pose in simulation. The vessel will never have it.</li><li>Feeding the tracker a new scan with an old pose. The project skips the tracker for that scan.</li></ul></div></div>
+<h3>Where each step lives in the project</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Step</th><th>File, in static_dynamic_obstacles/src</th><th>Function</th></tr></thead><tbody><tr><td>Order of all steps</td><td><code>env.py</code></td><td><code>_perceive</code></td></tr><tr><td>Ray cast, dead zone</td><td><code>asv_lidar.py</code></td><td><code>Lidar.scan</code>, <code>apply_min_range</code></td></tr><tr><td>Gate, boundary rays</td><td><code>boundary_raycast.py</code></td><td><code>gate_beams</code>, <code>boundary_scan</code></td></tr><tr><td>Pooling</td><td><code>lidar_pooling.py</code></td><td><code>pool_to_sectors</code>, <code>feasibility_pool</code></td></tr><tr><td>Clusters, tracks, moving test</td><td><code>tracking.py</code></td><td><code>segment_scan</code>, <code>Tracker</code>, <code>motion_evidence</code></td></tr><tr><td>Closest approach, risk, class</td><td><code>cpa_cri.py</code>, <code>encounter.py</code></td><td><code>cpa</code>, <code>cri</code>, <code>classify</code></td></tr><tr><td>The 70 numbers</td><td><code>observation.py</code></td><td><code>ObservationBuilder.build</code></td></tr><tr><td>All settings</td><td><code>constants.py</code></td><td></td></tr></tbody></table></div>
+<h3>Check yourself</h3>
+<details><summary>A line has 45 at position 700. Where is that return?</summary><p>0.5 × 700 = 350°, which wraps to −10°, so 10° to port. The range is 4.5 m.</p></details>
+<details><summary>A bow sector has eleven beams at 16 m and one at 6 m. What is its pooled range?</summary><p>6 m. At 6 m the whole sector is only 12 × 0.00873 × 6 = 0.63 m wide, less than 0.80 m, so no gap can be wide enough.</p></details>
+<details><summary>Same sector, but the single beam sits at its last position and reads 9 m. Now what?</summary><p>16 m. The arc at 9 m is 0.0785 m. The other eleven beams and the two half arcs at the ends open 12 × 0.0785 = 0.94 m, more than 0.80 m. The hull fits, so the test moves on. At 16 m no beam reaches farther, so the answer is 16 m.</p></details>
+<details><summary>A track's center moves 0.10 m in one scan. Is it a vessel?</summary><p>You cannot tell. That is 0.2 m/s, but a panel's center can slide that fast. Count the points that appeared or were vacated.</p></details>
+<details><summary>Why is the target not removed from the 27 sectors once it is tracked?</summary><p>Because it is still something to avoid. Pooling also runs before clustering, so at that stage nothing is known to be a vessel. The target therefore reaches the policy twice: as space it fills, and as a vessel that moves.</p></details>
+<h3>The whole script</h3>
+<div class="row"><button id="copy">Copy the script</button><span class="ui" id="copied" aria-live="polite"></span></div>
+<p>Save it as <code>lidar_steps.py</code> and run <code>python lidar_steps.py</code>. It should print this:</p>
+<pre>{{output}}</pre>
+<details><summary>Show all {{nlines}} lines</summary><pre id="script" style="margin-top:12px;max-height:70vh;overflow:auto">{{script}}</pre></details>
+</section>
+<p class="ui" style="font-size:14.5px;color:var(--ink2);padding-block:22px 30px;max-width:90ch">Sources. Paper 2: Tran et al., 2026, Drones 10(9), 680, Sections 2.3, 2.4.2 and 3 and Table 2. Paper 3: the project's code and settings. Feasibility pooling follows Meyer et al. (2020); the cluster rule follows Borges and Aldon (2004). The edge choices in the Paper 2 chart are examples, since the paper does not list them. It also does not say how the sensor's beams were reduced to 225, so none is described here.</p>
+</main>
+<script>
+{
+{{core}}
+const D={{data}};
+{{figs}}
+}
+</script></body></html>

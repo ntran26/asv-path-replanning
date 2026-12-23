@@ -146,7 +146,7 @@ def main() -> int:
         writer.writeheader()
         writer.writerows(decisions)
     for t in timing:
-        print({k: (round(v, 1) if isinstance(v, float) else v) for k, v in t.items()})
+        print({k: (round(v, 3 if k.startswith("share") else 1) if isinstance(v, float) else v) for k, v in t.items()})
     return 0
 
 

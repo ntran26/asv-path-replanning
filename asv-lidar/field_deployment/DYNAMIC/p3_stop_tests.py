@@ -290,6 +290,21 @@ def live_tests():
     got, summary, failed = live_run("closed", lambda t: set(), 60, kill_at=2.0)
     check("B6 ended by a signal: three zero commands, and the summary is written", not failed and len(got) < 20
           and [m for _, m in got[-3:]] == [ZERO] * 3 and summary.get("exit_zero_sent") == 3, (failed, got[-4:]))
+    class Again:                            # every zero is followed by another Ctrl+C and `kill`
+        sent = 0
+
+        def sendto(self, data, server):
+            self.sent += 1
+            signal.raise_signal(signal.SIGINT)
+            signal.raise_signal(signal.SIGTERM)
+
+    again = Again()
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            n = live.send_zero_on_exit(again, ("127.0.0.1", 9), enabled=True)
+    except KeyboardInterrupt:
+        n = "interrupted"
+    check("B6 further signals during the zero commands: all three go out", n == 3 and again.sent == 3, (n, again.sent))
     holder = live.bind_udp("127.0.0.1", 0)
     t0, argv, sys.argv = time.monotonic(), sys.argv, ["udp_live_p3.py", "--bind-ip", "127.0.0.1", "--no-send",
                                                       "--local-port", str(holder.getsockname()[1])] + LEG

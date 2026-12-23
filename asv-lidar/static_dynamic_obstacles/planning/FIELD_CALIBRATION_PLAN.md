@@ -191,7 +191,7 @@ it was not fitted on.
 | T-12 | reverse response against the detector | S1-C2 | efficiency and onset inside the weak-strong bracket (0.25-0.5, 0-0.75 s), or recorded as outside with its consequence for the layer |
 | T-13 | drift after a stop from a turn | S1-C2 | heading change and lateral drift to rest measured at helm 50 and 100 %, both signs |
 | T-14 | run time on the shore laptop | P-10 | command path p99 below 0.5 s per decision with communication (required); E1 in the loop p99 below 0.5 s (required only for the optional active block; not met on the development laptop, nor on the personal laptop, p99 0.89 s with 5 % of decisions above 0.5 s, 2026-11-14, nor on the Ubuntu lab laptop, p99 0.70 s with 3.9 %, 2026-11-25) |
-| T-15 | phantom moving tracks | S2-C | on the target-free runs, the share of decisions with a moving track and the shadow layer's stop commitments reported; the trials start only if the registered map frame removes the wall phantoms, or the remaining rate is recorded with its effect on the target branch |
+| T-15 | phantom moving tracks | S2-C | on the target-free runs, the share of decisions with a moving track and the shadow layer's stop commitments reported; the trials start only if the registered map frame removes the wall phantoms, or the remaining rate is recorded with its effect on the target branch. In simulation (2026-12-23) a false track on 45 % of decisions lowers the goals from 141 to 120 of 150 and raises target contacts from 1 to 17 |
 
 ## 8. Contingency ordering
 

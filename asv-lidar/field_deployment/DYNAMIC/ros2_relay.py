@@ -69,7 +69,7 @@ import time
 
 import numpy as np
 
-from field_common import stop_on_signals
+from field_common import stop_on_signals, uninterrupted
 
 SESSION = "lab_2026-12-03"
 LISTEN_PORT = 5051
@@ -217,12 +217,13 @@ class UdpLink:
 
     def close(self) -> None:
         if self.last_cmd not in (None, "$CMD,0.00,0.00"):
-            for _ in range(3):              # the tools' own zero commands can no longer pass
-                try:
-                    self.cmd_sock.sendto(b"$CMD,0.00,0.00", self.vessel)
-                except OSError:
-                    pass
-                time.sleep(0.02)
+            with uninterrupted():
+                for _ in range(3):          # the tools' own zero commands can no longer pass
+                    try:
+                        self.cmd_sock.sendto(b"$CMD,0.00,0.00", self.vessel)
+                    except OSError:
+                        pass
+                    time.sleep(0.02)
             self.last_cmd = None
         if self.log is not None:
             self.log.close()
@@ -341,8 +342,8 @@ def run_live(args) -> None:
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
+        link.close()                        # the zero commands first
         print("[RELAY] stopped: %s" % ", ".join("%s %d" % kv for kv in link.counts.items()))
-        link.close()
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()

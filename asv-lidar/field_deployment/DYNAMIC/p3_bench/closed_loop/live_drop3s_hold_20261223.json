@@ -1,0 +1,26 @@
+[
+ {
+  "case": "leg",
+  "live": true,
+  "link_down": [
+   15.0,
+   18.0
+  ],
+  "silence": "hold",
+  "outcome": "telemetry lost",
+  "max_cross_track_m": 1.141,
+  "min_centre_range_m": null,
+  "stopped_s": 18.0,
+  "speed_at_stop": 0.36,
+  "goal_distance_at_stop_m": 12.97,
+  "vessel_late_max_s": 0.0,
+  "decisions": 71,
+  "bridge_errors": 0,
+  "stale": 0,
+  "backlog_frames": 0,
+  "exit_zero_sent": 3,
+  "shadow_decisions": 71,
+  "decision_ms_median": 23,
+  "decision_ms_max": 46
+ }
+]

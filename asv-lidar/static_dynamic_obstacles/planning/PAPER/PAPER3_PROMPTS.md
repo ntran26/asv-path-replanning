@@ -21,19 +21,20 @@
 
 ## 1. State of the draft
 
-Current files: `Paper3_condensed_X_tracked.docx` (blocks N–W accepted; block X as tracked changes
-dated 16 December 2026) and `Paper3_Additional_Material_rev11Dec_U.docx` (items S1–S21, not cited by
+Current files: `Paper3_condensed_Z_tracked.docx` (blocks N–Y accepted; block Z as tracked changes
+dated 24 December 2026) and `Paper3_Additional_Material_rev11Dec_U.docx` (items S1–S21, not cited by
 the paper) in `PhD/3 Second Journal Paper - Dynamic Obstacle/Revision/`, with the logs of blocks
-N–X: checked on 2026-12-09 to 2026-12-16 (log, entries 12–22). The paper has no appendices (decision of
+N–Z: checked on 2026-12-09 to 2026-12-23 (log, entries 12–24). The paper has no appendices (decision of
 2026-12-08).
 
 - **Drafted:** Sections 1–4 (4.4 is the runtime safety layer; the reward check is 2.3.6),
   the opening of 5, 5.1–5.3, Discussion 6.1 (first two answers) and 6.2–6.3. Tables 1–10 (1 vessel, 2 encounter classes, 3 responses, 4 safety layer, 5 curriculum, 6 parameters, 7 data sets, 8–10 results), Algorithms 1–3, Figures 1–6, Eqs. (1)–(36); Abbreviations (25) and Nomenclature (52 rows) after the Data Availability
-  Statement, from PAPER3_NOMENCLATURE.md. 39 pages in Word with all changes accepted (block X).
+  Statement, from PAPER3_NOMENCLATURE.md. 40 pages in Word with all changes accepted (block Z); the references end on p. 39, and the rest is
+  the internal list of open markers, which leaves before submission.
 - **Placeholders:** the opening of Section 5, 5.3, 5.4, 6.1 and 7; the fit statistics in S1;
   Figures 5 and 6 (final images to insert) and Figures 1–2 (drafts); the Data Availability Statement.
-- **Applied and checked:** everything through block G, the clean version, and blocks I, H, K, L and N–X
-  (log, entries 1–22).
+- **Applied and checked:** everything through block G, the clean version, and blocks I, H, K, L and N–Z
+  (log, entries 1–24).
 - **References:** 1–82, first cited in order (block S added 14 IHO S-44, 15 Schmidt 2020, 16 Specht
   and Sliwinska 2024 and 82 IMO MSC.1/Circ.1638, and moved the old 14–78 to 17–81); 13 is Paper 2,
   18 Burmeister and Constapel, 65 Paper 1 (ICMCR 2026), 71 de Boer et al. (2005), 72–75 SAC, PPO,
@@ -47,17 +48,22 @@ N–X: checked on 2026-12-09 to 2026-12-16 (log, entries 12–22). The paper has
   repository and DOI] and [CHECK — identification data] (Data Availability); comments 0, 1, 4, 5
   and 7 (comment 4 gives the reference history; the [80] comment deleted in block T).
 
-## 2. Next: block Y, then waiting on inputs (state of 2026-12-23)
+## 2. Next: the hard-copy review of block X (state of 2026-12-23)
 
-A mock peer review of the block X text (PAPER3_MOCK_REVIEW_2026-12-23.md, requested by the user
-through the main session) found every recomputed headline number correct and six overstated or
-unsupported claims. The user's decisions of 2026-12-23: keep the encounter snapshots (no rule-
-condition rates; field trajectories compared with their simulated twins, as in Paper 2); reduce
-the head-on, crossing and narrow-channel claims; leave the encounter-feature ablation out, with a
-prepared answer (review file, Part D). Block Y (text at the end of the file) applies the reduced
-claims, with `Paper3_condensed_X_tracked.docx` attached. Waiting: the [66] citation (Tobin et al.
-randomize images, not dynamics; Peng et al. 2018 proposed by the reference session, full text not
-yet checked).
+**Hard-copy baseline.** The author is reviewing a printed copy of block X. That version is frozen in
+`Revision/Baseline_X_hardcopy/` (read-only: the .docx, SHA-256 CC81D8DB..., PDFs with and without
+markup, the accepted text, and a paragraph-to-page list; 39 pages in every view). Notes from the
+hard copy are located by its page and wording, then mapped to the newest version before a block is
+written: a passage already changed by block Y or later is answered against its current wording. The
+comparison is not put into the Word files.
+
+**Small changes.** From 2026-12-23 (author's instruction), small wording and typeface fixes are made
+directly in the newest .docx as tracked changes and added to its log, not sent as a block. Nothing is
+carried over: the four points left by block Z are in `Paper3_condensed_Z_tracked.docx` as Z11–Z14.
+
+The mock peer review of block X (PAPER3_MOCK_REVIEW_2026-12-23.md) and the decisions of 2026-12-23
+(snapshots kept, claims reduced, encounter-feature ablation left out with a prepared answer) are
+applied by block Y; block Z closed the points its log left open.
 
 State before the review (2026-12-16):
 
@@ -554,6 +560,28 @@ Queued (each waits on the input named; figure numbers after block S):
       DOI only inside markers. Typeface point carried to section 2: Latin û, v̂, r̂, êy upright.
     - Pages (Word, all changes accepted): 39; Abbreviations p. 32, Nomenclature p. 33, References
       from p. 34.
+
+23. **2026-12-23, block Y** (claims reduced after the mock review, Y1–Y12). Output
+    `Paper3_condensed_Y_tracked.docx`, log `PAPER3_REVISION_LOG_2026-12-23_Y.md`. Checked 2026-12-23:
+    - The reject view equals the accepted view of `Paper3_condensed_X_tracked.docx` exactly; the
+      accepted view differs only in the 14 paragraphs and cells of Y1–Y12, with the wording as given.
+    - "Narrow-channel convention" was expected to be gone but remains in Sections 3.3 and 6.2: the
+      brief did not name those two places. Closed by block Z (Z4).
+    - Eight further points reported by the chat, all taken into block Z.
+    - Pages (Word, all changes accepted): 39.
+
+24. **2026-12-23, block Z** (points left open by block Y, Z1–Z10; changes dated 24 December). Output
+    `Paper3_condensed_Z_tracked.docx`, log `PAPER3_REVISION_LOG_2026-12-24_Z.md`. Checked 2026-12-23:
+    - The reject view equals the accepted view of `Paper3_condensed_Y_tracked.docx` exactly; the
+      accepted view differs only in the 16 paragraphs and cells of Z1–Z9, with the wording as given.
+    - Z10: û, v̂, r̂ and êy italic at every place named; the bold vectors unchanged.
+    - "Encounter-consistent", "narrow-channel convention", "final policy" and "once per policy" are
+      gone; "held out" remains only where the text denies it (Sections 4.4 and 6.2).
+    - Pages (Word, all changes accepted): 40, one more than block Y. The references end on p. 39; the
+      overflow is 11 lines of the internal list of open markers. LibreOffice gives 39.
+    - Z11–Z14 added directly in the .docx on 2026-12-23 (the off-policy advantage in 4.1, "for the
+      headline evaluation" in 3.4.1, the operating convention stated in 2.2.1, the pooled range
+      italic). The reject view still equals the accepted block Y text.
 
 ### Text of block G (sent 2026-11-05)
 
@@ -1635,7 +1663,7 @@ Checks on return: rejecting the new changes gives back the accepted view of
 `Paper3_condensed_W_tracked.docx`; Tep and nc in Table 6; the X2–X5 wording; X6 formatting only
 (no text change), no Greek in reference titles touched; page count in Word against block W (39).
 
-### Text of block Y (to send)
+### Text of block Y (sent 2026-12-23)
 
 Chat: start a new chat named "Paper 3 — block Y" in the same project. Attach: `Paper3_condensed_X_tracked.docx` (from the Revision folder).
 
@@ -1684,3 +1712,49 @@ Checks on return: rejecting the new changes gives back the accepted view of
 "encounter-consistent behavior in most", "the channel itself is not the difficulty", "held-out
 episodes", "removing about half", "without alteration", "narrow-channel convention" or "574" left; page
 count in Word against block X (39).
+
+### Text of block Z (sent 2026-12-23)
+
+Chat: start a new chat named "Paper 3 — block Z" in the same project. Attach: `Paper3_condensed_Y_tracked.docx` (from the Revision folder).
+
+```
+Block Z. Close the points left open by block Y: one name for the crossing convention, one description of the test set, one source for the supplied rule regime, the citation of [66], and one missing fact about recurrent PPO. Work on the attached Paper3_condensed_Y_tracked.docx: first accept all tracked changes of block Y, then make the changes below as tracked changes dated 24 December 2026, and change nothing else. Numbers are those of the accepted block Y text; no equation, table or reference is renumbered.
+
+Z1. Test set, no longer called held-out:
+ - Section 1.2.3: "checkpoint selection is separated from held-out evaluation" becomes "checkpoint selection is separated from the test-set evaluation".
+ - Section 1.3, contribution 3: "is benchmarked on a held-out test set against" becomes "is benchmarked on a test set of 1,000 episodes against".
+ - Section 6.3: "a second held-out set for choosing" becomes "a separate set for choosing".
+
+Z2. Section 1.3, first central question: "completes the navigation task with encounter-consistent behavior, including in channels" becomes "completes the navigation task and how it behaves in each type of encounter, including in channels".
+
+Z3. Section 2.1.2: "The dynamics are randomized in every training episode [66], which has improved the transfer of learned path following to a model-scale vessel [60]:" becomes "The dynamics are randomized in every training episode, a use of domain randomization [66] that has improved the transfer of learned path following to a model-scale vessel [60]:".
+
+Z4. One name for the convention:
+ - Section 2.2.3: "Under this operating convention, the own ship" becomes "Under the operating convention of Section 2.2.1, the own ship".
+ - Section 3.3: "follows its narrow-channel convention:" becomes "follows the same operating convention:".
+ - Section 6.2: "the effect of the narrow-channel convention is not measured" becomes "the effect of the operating convention is not measured".
+
+Z5. Section 3.1: "gated by the presence bit" becomes "its inputs and output multiplied by the presence bit".
+
+Z6. Number of test runs:
+ - Section 3.4.1: "and is run once per final policy;" becomes "and is run once per tested checkpoint or comparator;".
+ - Table 7, both test-set rows: "Headline evaluation, once per policy" becomes "Headline evaluation, once per tested checkpoint or comparator".
+
+Z7. Channel widths:
+ - Section 4.1: "whose channels are 6.9–10.6 m wide on average," becomes "whose channels have mean widths of 6.9–10.6 m,".
+ - Section 6.1: "for the learned policies (Section 4.1), so channels of the tested widths, 6.9–10.6 m on average, add" becomes "for the three-seed means of the learners (Section 4.1), so channels of the tested mean widths, 6.9–10.6 m, add".
+ - Section 6.2: "Channel width was not varied, so" becomes "Channel width was not varied systematically, so".
+
+Z8. Section 4.1, after "whereas the obstacle collisions are similar for all four (0.065–0.082)." insert "One recurrent PPO seed, 0.638, lies well below the other two: the Kullback–Leibler limit stopped most of its updates at the first epoch between about 0.8 and 2.3 × 10⁶ steps. No fault was found in the run, so it is reported with the others."
+
+Z9. Section 6.2: "the classifier supplies the rule regime" becomes "the encounter module supplies the rule regime".
+
+Z10. Formatting only: set the scalar estimates û, v̂, r̂ and êy italic where they are still upright in the text, as ψ̂ already is: û in Section 2.2.3 ("equal to the estimated surge û"), û in the sentence after Eq. (16) ("s0 + max(TCPA, 0) û"), and û, v̂, r̂ (twice) and êy in the sentence after Eq. (22). Subscripts keep their typeface, and the bold vectors (position and velocity estimates) are not changed.
+
+Save the result as Paper3_condensed_Z_tracked.docx in the Revision folder (PhD/3 Second Journal Paper - Dynamic Obstacle/Revision) with the device file-transfer tool; if that tool cannot write there, offer it as a download. Write the log PAPER3_REVISION_LOG_2026-12-24_Z.md to the same folder the same way, listing Z1–Z10. The additional file is not changed.
+```
+
+Checks on return: rejecting the new changes gives back the accepted view of
+`Paper3_condensed_Y_tracked.docx`; each Z1–Z9 wording found in the accepted text; no
+"encounter-consistent", "held-out test set", "narrow-channel convention", "final policy" or "once
+per policy" left; Z10 changes formatting only; page count in Word against block Y (39).

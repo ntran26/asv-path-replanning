@@ -16,6 +16,7 @@ import datetime
 import io
 import math
 import os
+import signal
 import socket
 import tempfile
 import threading
@@ -23,6 +24,7 @@ import time
 
 import numpy as np
 
+import field_common
 import log_parser
 import ros2_relay as relay
 import udp_manoeuvre as man
@@ -37,6 +39,55 @@ class Quiet:
 
     def flush(self):
         pass
+
+
+class Interrupted:
+    """A socket on which every send is followed by another Ctrl+C, `kill` and closed terminal."""
+
+    def __init__(self, sock):
+        self.sock, self.sent = sock, []
+
+    def sendto(self, data, addr):
+        self.sent.append(data)
+        for name in ("SIGINT", "SIGTERM", "SIGHUP"):
+            if hasattr(signal, name):
+                signal.raise_signal(getattr(signal, name))
+        return self.sock.sendto(data, addr)
+
+    def close(self):
+        self.sock.close()
+
+
+def second_signal() -> list:
+    """A closed terminal sends SIGHUP twice: only the first may end the program (2026-12-23)."""
+    names = [n for n in ("SIGINT", "SIGTERM", "SIGHUP") if hasattr(signal, n)]
+    before, problems = {n: signal.getsignal(getattr(signal, n)) for n in names}, []
+    try:
+        for name in names[1:]:
+            field_common.stop_on_signals()
+            ends = 0
+            for _ in range(2):
+                try:
+                    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                        signal.raise_signal(getattr(signal, name))
+                        time.sleep(0.01)
+                except KeyboardInterrupt:
+                    ends += 1
+            if ends != 1:
+                problems.append("%s twice ended the program %d times" % (name, ends))
+        field_common.stop_on_signals()
+        link = relay.UdpLink("127.0.0.1", 0, ("127.0.0.1", 9), hey_hz=0, say=lambda s: None)
+        link.cmd_sock, link.last_cmd = Interrupted(link.cmd_sock), "$CMD,0.00,25.00"
+        try:
+            link.close()
+        except KeyboardInterrupt:
+            problems.append("the relay's zero commands were interrupted")
+        if link.cmd_sock.sent != [b"$CMD,0.00,0.00"] * 3:
+            problems.append("signals during the relay's exit: %r" % link.cmd_sock.sent)
+    finally:
+        for name, handler in before.items():
+            signal.signal(getattr(signal, name), handler)
+    return problems
 
 
 # ---------------------------------------------------------------------------
@@ -150,6 +201,7 @@ def test_relay() -> int:
         pass
     if left != [b"$CMD,0.00,25.00"] + [b"$CMD,0.00,0.00"] * 3:
         problems.append("on exit the vessel got %r" % left)
+    problems += second_signal()
     vessel.close()
     for s in tools:
         s.close()
@@ -158,7 +210,8 @@ def test_relay() -> int:
         return 1
     print("[TEST] PASSED: pose, LiDAR and IMU lines as the vessel's log writes them (and the July "
           "layout), log_parser reads them, LiDAR rate gate, handshake and streaming to two tools, "
-          "command forwarding, also after a network drop; zero commands on exit")
+          "command forwarding, also after a network drop; zero commands on exit, also "
+          "with further signals during them")
     return 0
 
 

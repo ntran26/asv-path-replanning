@@ -124,7 +124,7 @@ the radio-control override) when:
 | P-1 | Telemetry at 10 Hz or more, pose finer than 0.1 m and 0.1 deg | S1b | D0 shows the present setting (O-1) |
 | P-3 | Rudder angle measured independently (feedback, or the camera on a protractor) | S1-B | open (O-4) |
 | P-5 | One clock for IMU, LiDAR and commands | S1 | D0 measures the offset |
-| P-6 | Fit script reading the new log format; thresholds fixed | S1b | after D0 |
+| P-6 | Fit script reading the new log format; thresholds fixed | S1b | first version built 2026-12-23: `field_deployment/DYNAMIC/calibration_report.py` (measures, fit of the present structure, thresholds), tested on made-up logs of a vessel with known parameters; open: the alternative structures M1-M4, the astern response, the check on the July and February logs, and the confirmation of its definitions |
 | P-7 | Landmark survey and the registered map frame | S1-A, S2-C, trials | open |
 | P-8 | ESC reverse on the bench | S1-C2 | open; without it S1-C2 is void and the safety layer's stop does not exist on the water |
 | P-12 | Operator stop independent of the shore computer | every autonomous run | **the radio-control override** (2026-11-24): the manual safety layer for every run, beside the bridge's stop key; tried at the start of each session (section 2.4) |

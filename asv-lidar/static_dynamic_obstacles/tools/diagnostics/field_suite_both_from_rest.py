@@ -176,11 +176,13 @@ def main():
                 jobs.append((n, s, "rest", d, False))
     rows = list(pool.imap_unordered(episode, jobs))
     print(f"sweep: {len(rows)} episodes, {time.time() - t0:.0f} s", flush=True)
+    # merged before the file is opened for writing, which empties it
+    table = merged_csv("sweep.csv", rows, lambda r: (allnames.index(r["case"]), r["mode"],
+                                                     float(r["offset_s"]), int(r["seed"])))
     with open(OUT / "sweep.csv", "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()
-        w.writerows(merged_csv("sweep.csv", rows, lambda r: (allnames.index(r["case"]), r["mode"],
-                                                             float(r["offset_s"]), int(r["seed"]))))
+        w.writerows(table)
 
     def median(xs):
         xs = sorted(xs)
@@ -219,10 +221,11 @@ def main():
         if "trajectory" in r:
             trajs.setdefault(r["case"], {})[r["mode"]] = {"offset_s": r["offset_s"], "outcome": r["outcome"],
                                                           "trajectory": r.pop("trajectory")}
+    table = merged_csv("final.csv", final, lambda r: (allnames.index(r["case"]), r["mode"], int(r["seed"])))
     with open(OUT / "final.csv", "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=[k for k in final[0] if k != "trajectory"])
         w.writeheader()
-        w.writerows(merged_csv("final.csv", final, lambda r: (allnames.index(r["case"]), r["mode"], int(r["seed"]))))
+        w.writerows(table)
     if args.merge and (OUT / "trajectories.json").exists():
         trajs = {**json.loads((OUT / "trajectories.json").read_text(encoding="utf-8")), **trajs}
     json.dump(trajs, open(OUT / "trajectories.json", "w", encoding="utf-8"))

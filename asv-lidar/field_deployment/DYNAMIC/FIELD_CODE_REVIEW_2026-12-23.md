@@ -97,14 +97,15 @@ be checked for the same package.
 | B5 | `SO_REUSEADDR` removed (`field_common.bind_udp`): a second program on a port is refused, and the bridge says so before its start-up |
 | B6 | A closed terminal tab or `kill` ends the bridge, the manoeuvre sender, the logger and the relay as Ctrl+C does, zero commands included. Not on Windows for a closed console |
 | B6 | The relay itself sends three zero commands to the vessel when it ends while a tool commands propulsion: the tools' own zeros can no longer pass then |
+| B6 | Added 2026-12-24: a closed terminal sends its signal twice, and the second one could cut the zero commands short. Only the first now counts, and nothing interrupts the zeros (`field_common.uninterrupted`: relay, bridge, manoeuvre sender) |
 | B7 | The panel shows `KEYS OFF` while its window is not in front |
 | B8 | The shadow worker ignores Ctrl+C and ends when the bridge does |
 
 No automatic stop commands astern: the vessel coasts, and the radio-control override stops it. A
 stopped run stays stopped; it is started again as a new run.
 
-**Tests.** `python p3_stop_tests.py`: 20 checks pass (the A7 check fails on the code before the
-fix), the last six on the whole live program against a stand-in vessel on loopback. The self-tests
+**Tests.** `python p3_stop_tests.py`: 21 checks pass (the A7 check fails on the code before the
+fix), the last seven on the live program against a stand-in vessel on loopback. The self-tests
 of the relay (network drop, zeros on exit) and of the manoeuvre sender (fence with the pose lost)
 were extended. Recorded runs replayed: 11 runs, 2,170 decisions, no false stop; the longest interval
 between LiDAR frames is 0.61 s in the lab runs. Old and new code give the same decisions on the
@@ -120,6 +121,68 @@ bridge's bench-only shadow class is in `p3_shadow_replay.py`. The manoeuvre send
 now need `field_common.py` beside them. All 22 July replays were run again after the move: every
 decision equal.
 
-**Still to do on the shore computer (Ubuntu):** `field_script_tests.py` and `p3_stop_tests.py`; a dry run of block D through the
-relay on bench ports, ended once by closing the terminal tab (B6); and, in the lab with the vessel at
-rest, a real network drop.
+**Closed-loop rehearsal** (`p3_closed_loop.py`, `p3_bench/closed_loop/`): the bridge steers the
+simulated vessel.
+- The whole program over UDP in real time, shadow layer on: the pool leg, `easy_1` and `medium_3`,
+  one run each, reach the goal with no bridge error. After the goal stop the vessel coasts to the
+  wall line in 5.6 to 8.8 s. The lost-link runs are in `POOL_SESSION_S1.md`, block D.
+- The 15 field cases in simulated time, 10 runs each with the training's pose noise: 141 of 150
+  reach the goal. Not reached: `medium_3` 6 and `medium_1` 2 (obstacle), `easy_5` 1 (target).
+- Own-motion input. Runs reaching the goal with the 0.5 s pose difference (the bridge): 141 of 150;
+  with the gyro's turn rate 142; with that and the speeds resolved at mid-interval 141; with the
+  simulator's own values 142. The totals do not differ, so the bridge keeps the 0.5 s difference.
+  Single cases do shift: `medium_3` 4, 7, 7 and 9 of 10; `easy_5` 9, 8, 4 and 9 of 10.
+
+**Pose jumps and false moving tracks** (`p3_disturbance_study.py`, `p3_bench/disturbance/`): the same
+15 cases and 10 noise draws, with what the bridge receives disturbed and the vessel, target and
+collisions left true. p: exact McNemar test against the undisturbed runs.
+
+| Disturbance | Goal, of 150 | p | Decisions with a false track |
+| --- | --- | --- | --- |
+| none | 141 | - | 0 % |
+| pose jumps as on 2026-11-26 (23 a minute, median 0.13 m, 0.77 deg) | 137 | 0.42 | 1 % |
+| the same, with `--ego-jump-m 0.15` | 136 | 0.30 | 1 % |
+| jumps three times as large | 113 | < 0.001 | 23 % |
+| one lasting sideways shift of 0.9 m | 114 | < 0.001 | 1 % |
+| the same, with `--ego-jump-m 0.15` | 117 | < 0.001 | 1 % |
+| a false moving object near the map's side edge | 120 | 0.001 | 45 % |
+
+- **B3 decided: `--ego-jump-m` stays off.** It changes nothing measurable in either case (1 run lost
+  and none gained with the jumps; 7 lost and 10 gained with the shift).
+- **A lasting position error is the larger risk.** The odometry's median drift after a minute of
+  driving on 2026-11-26 was of this size (0.9 m). Half of the 36 failures touch the navigable
+  boundary (18, against none undisturbed); `medium_1` fails in all 10 runs.
+- **False tracks matter at the July rate** (42 % of decisions). Target contacts rise from 1 to 17 of
+  150, 9 of them in `hard_2`. The check T-15 is therefore a real condition for the trials.
+- Limits: the jump model draws independent errors with the measured median step (the bag's largest
+  step was 2.5 m); the false object is a simple stand-in; the simulated walls stand 1.5 m outside
+  the map, so their returns stay behind the map gate unless the pose is far off.
+
+**Shore computer (Ubuntu), commit cddad696f, 2026-12-23:** protobuf 3.19.6; `field_script_tests.py`
+and all 20 checks of `p3_stop_tests.py` pass (port refused, B5; ended by a signal, B6); parity 32 of
+32 runs, 1,497 decisions; the July logs 19 of 19 in process and 3 of 3 over UDP; command path p99
+19 ms, at most 21 ms (`p3_bench/*/ubuntu_20261223/`).
+
+**Dry run of block D there, 2026-12-23,** through the relay on bench ports with a stand-in vessel
+(`p3_runs/dry-D-*`, commit cddad696f):
+
+| Check | Result |
+| --- | --- |
+| Run ended with Esc in the bridge's window (`dry-D-6`) | three zeros, 50 ms apart |
+| Bridge's terminal closed (a system terminal, emulated) | three zeros and `summary.json`, 9 of 9 |
+| Bridge's tab closed in the Terminal panel of the Claude app | **no zero, no summary, video unreadable:** the program is killed outright, which no program can catch |
+| Recording stopped | first zero 1.54 s after the last command, then every 0.76 s or so; the run stays on zeros when the lines return |
+| Relay's terminal closed while a tool commands propulsion | at least one zero every time, but only one of three in 3 of 12 repeats: corrected as below |
+| Second bridge on the same port | refused, exit 1, no run folder |
+| `KEYS OFF` when another window is in front | shown |
+| Warning bell | to be confirmed by ear |
+
+In one run three commands left within 110 ms at the start, from frames that queued during the
+start-up (`backlog_max` 3).
+
+**Zeros cut short, corrected 2026-12-24.** A closed terminal sends SIGHUP twice, about 1.5 ms apart,
+and the second one interrupted the relay's exit. Reproduced under Linux (WSL) on the relay's UDP
+link, 60 double signals 0 to 30 ms apart: all three zeros in 4 of 60 before the correction, 60 of 60
+after it.
+
+**Still to do there:** the 12 closes repeated on the corrected relay; the bell confirmed; and, in the lab with the vessel at rest, a real network drop.
