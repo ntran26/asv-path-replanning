@@ -12,7 +12,9 @@ For runs that do start from rest at the origin (the calibration sessions) the tw
 
 Sources:
 * a trial session folder (`trial_io` layout): each valid run up to its first command not
-  from the policy (an operator stop, astern, which the identified dynamics do not carry);
+  from the policy (an operator stop, astern, which the identified dynamics do not carry, or
+  the bridge's automatic stop), with the commands the vessel received; a --no-send run is
+  skipped;
 * `--bluefin-data DIR --sessions S1,S2`: logs in the July format, read by
   `bluefin/build_dataset.load_all` (the calibration sessions; C-18's registered test is on
   the session-2 holdout).
@@ -47,21 +49,26 @@ HORIZONS = (1.0, 2.0, 3.0, 5.0, 10.0, None)       # None: free run
 
 def bluefin_run(inp: tio.TrialInputs, session: str = "trial") -> Optional[bd.Run]:
     run = inp.run
+    if run.no_send:
+        return None                              # no command reached the vessel
     span = run.policy_span()
-    if span < 4:
+    first = int(np.argmax(np.isfinite(run.tx_rpm)))
+    if span - first < 4:
         return None
-    t_end = float(run.t[span - 1])
+    t0, t_end = float(run.t[first]), float(run.t[span - 1])
     if inp.own_gt is not None:
         g = inp.own_gt
-        keep = (g.t >= 0.0) & (g.t <= t_end)
+        keep = (g.t >= t0) & (g.t <= t_end)
         t, x, y, yaw = g.t[keep], g.x[keep], g.y[keep], g.heading_unwrapped[keep]
     else:
-        t, x, y = run.t[:span], run.pose[:span, 0], run.pose[:span, 1]
-        yaw = np.degrees(np.unwrap(np.radians(run.pose[:span, 2])))
-    return bd.Run(name=run.run_id, session=session, t=np.asarray(t, float) - float(t[0]),
+        t, x, y = run.t[first:span], run.pose[first:span, 0], run.pose[first:span, 1]
+        yaw = np.degrees(np.unwrap(np.radians(run.pose[first:span, 2])))
+    # The commands the vessel received (`sent_message`, held over a failed send), which equal the
+    # policy's within the span; times on the same base as the track.
+    return bd.Run(name=run.run_id, session=session, t=np.asarray(t, float) - t0,
                   x=np.asarray(x, float) - float(x[0]), y=np.asarray(y, float) - float(y[0]),
-                  yaw=np.asarray(yaw, float), tc=run.t[:span].copy(),
-                  rudder_cmd=run.vessel_rudder[:span].copy(), rpm_cmd=run.rpm[:span].copy(),
+                  yaw=np.asarray(yaw, float), tc=run.t[first:span] - t0,
+                  rudder_cmd=run.tx_vessel_rudder[first:span].copy(), rpm_cmd=run.tx_rpm[first:span].copy(),
                   meta={"source": "bridge log"})
 
 

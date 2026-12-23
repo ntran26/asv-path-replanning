@@ -1,0 +1,13 @@
+{
+  "runs": 4,
+  "met": false,
+  "horizons_not_better": [
+    "1 s",
+    "2 s",
+    "3 s",
+    "5 s",
+    "10 s",
+    "free"
+  ],
+  "rule": "calibrated below training in heading and position at every horizon, free run included"
+}

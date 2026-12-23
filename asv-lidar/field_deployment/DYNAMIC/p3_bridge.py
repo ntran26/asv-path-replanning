@@ -49,7 +49,10 @@ import dataclasses
 import hashlib
 import json
 import math
+import multiprocessing
 import pickle
+import queue
+import signal
 import subprocess
 import sys
 import time
@@ -708,8 +711,12 @@ def shadow_worker(inbox, path: str, built, seed: Optional[int], header: Dict, ou
 
     `inbox` carries one dict per decision (`shadow_item`) and None to finish; `outbox`, if
     given, receives "ready" once loaded and a short summary per decision for the display.
-    `t_queued` is `time.time()`, comparable across processes.
+    `t_queued` is `time.time()`, comparable across processes.  Ctrl+C or a closed terminal reaches
+    this process too: it is left to the bridge, which ends the worker once its queue is empty.
     """
+    for name in ("SIGINT", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), signal.SIG_IGN)
     table = use_stopping_table()
     runner = ShadowRunner(built, seed=seed)
     if outbox is not None:
@@ -717,7 +724,13 @@ def shadow_worker(inbox, path: str, built, seed: Optional[int], header: Dict, ou
     with open(path, "a", encoding="utf-8", buffering=1) as out:
         out.write(json.dumps(jsonable(dict(header, type="shadow_header")), allow_nan=False) + "\n")
         while True:
-            item = inbox.get()
+            try:
+                item = inbox.get(timeout=5.0)
+            except queue.Empty:
+                parent = multiprocessing.parent_process()
+                if parent is not None and not parent.is_alive():
+                    break                           # the bridge was killed: do not stay behind
+                continue
             if item is None:
                 break
             received = time.time()

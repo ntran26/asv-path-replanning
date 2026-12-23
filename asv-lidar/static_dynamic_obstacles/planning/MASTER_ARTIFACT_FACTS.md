@@ -672,9 +672,9 @@ Selection score: goal rate − 2 × collision rate on the whole validation set
 (both parts, 270 episodes), safety layer off, every 200,000 steps.
 
 **6.5 Fairness check on the test set (oracle feasibility).** For each test episode, a library of
-up to 574 manoeuvres is rolled out with perfect knowledge of the target's future motion, the
+82 manoeuvres, each tried from several start times, is rolled out with perfect knowledge of the target's future motion, the
 true vessel model and the policy's own action space: follow an A\* route around the panels,
-then hold a course alteration (−70° to +70°) or a speed change (throttle −1 to +1) for 4, 8 or
+then combine a course alteration (−70° to +70°, or none) with a throttle setting (−1 to +1) for 4, 8 or
 14 s and until the target has passed, then return to the route. The check also finds when the
 onboard perception first tracks the target (about 2 s in). An episode stays in the test set
 only if some manoeuvre that starts at or after that moment reaches the goal with 0.2 m
@@ -894,7 +894,7 @@ The cycle:
     - the core of calibration session S1: rudder steps and full-rudder turning circles at two
       propeller settings;
     - the comparison of the two pose sources;
-    - the deployed policy following a 12 m straight leg, (5, 2) to (5, 14), with no obstacle and
+    - the deployed policy following a 20 m straight leg, (5, 2) to (5, 22), with no obstacle and
       no target, with commands sent and the safety layer in shadow;
   - the rest of S1 at a following booking;
   - S2: validation of the identified model on holdout runs, a closed-loop rehearsal with no

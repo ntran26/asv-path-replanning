@@ -10,7 +10,6 @@ identification blocks: every command is known, timed and repeatable, and the log
     python udp_manoeuvre.py --server-ip 192.168.8.198 --out S1b-D-01.log turn --rpm 12 --rudder 100 --heading-change 720
     python udp_manoeuvre.py --server-ip 192.168.8.198 --out S1b-E-01.log zigzag --rpm 12 --delta 20 --psi 20
     python udp_manoeuvre.py --server-ip 192.168.8.198 --out S1b-C2-01.log stop --rpm 12 --allow-astern
-    python udp_manoeuvre.py --selftest
 
 Manoeuvres (each starts when Enter is pressed, after the telemetry is flowing):
   hold      a constant command for a time (straight runs, speed points, steady turns)
@@ -43,7 +42,7 @@ Files (an existing name is never overwritten: _2, _3, ... is added):
   <out>.mp4            the window as shown, in real time (by default; --no-record-video turns it
                        off; needs numpy and opencv-python, and is skipped with a message without)
 
-Needs only Python 3.6 or later and no other file of this repository.
+Needs only Python 3.6 or later and `field_common.py` beside it.  Tests: field_script_tests.py.
 
 Display (on by default; --no-render turns it off): a window with the manoeuvre, its phase, the
 last command, the heading change, the speed and the fence, beside a map of the track, the heading,
@@ -65,6 +64,8 @@ import sys
 import threading
 import time
 from datetime import datetime, timezone
+
+from field_common import bind_udp, stop_on_signals
 
 HELLO = "START"
 ZERO = (0.0, 0.0)
@@ -565,18 +566,16 @@ class Runner:
 
     def run(self, start_event=None):
         a = self.a
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
-            self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 * 1024 * 1024)
-        except OSError:
-            pass
-        try:
-            self.sock.bind((a.bind_ip, a.local_port))
+            self.sock = bind_udp(a.bind_ip, a.local_port)
         except OSError as exc:
             self.say("[MAN] cannot listen on %s:%d (%s): close the other program or give --local-port"
                      % (a.bind_ip, a.local_port, exc))
             return None
+        try:
+            self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 * 1024 * 1024)
+        except OSError:
+            pass
         self.local_port = self.sock.getsockname()[1]
         self.open_files()
         meta = {"program": "udp_manoeuvre.py", "log": os.path.abspath(self.path), "started_utc": utc_now(),
@@ -616,13 +615,16 @@ class Runner:
                 self.receive(0.2)
             self.say("[MAN] telemetry flowing")
             # 2. Wait for the start (Enter), logging all the while.
-            needs_pose = a.manoeuvre in ("turn", "zigzag", "stop")
+            # A fence is only as good as the pose: with one, every manoeuvre needs fresh poses.
+            fenced = getattr(a, "fence_box", None) is not None
+            needs_pose = fenced or a.manoeuvre in ("turn", "zigzag", "stop")
             t_wait = time.monotonic()
             while time.monotonic() - t_wait < 2.0:
                 self.receive(0.05)
             if needs_pose and self.track.count == 0:
-                self.say("[MAN] no pose line recognised in 2 s: this manoeuvre needs the heading or speed. "
-                         "Check the telemetry (udp_raw_logger.py --check), or use hold / steps / sequence.")
+                self.say("[MAN] no pose line recognised in 2 s: %s. Check the telemetry (udp_raw_logger.py --check)%s"
+                         % (("the fence cannot be checked", ".") if fenced else
+                            ("this manoeuvre needs the heading or speed", ", or use hold / steps / sequence.")))
                 self.ended = "no pose"
                 return self.finish(meta)
             if start_event is None:
@@ -713,6 +715,7 @@ class Runner:
             self.zero("abort: %s" % exc)
             self.ended = "abort: %s" % exc
             self.event("abort", reason=str(exc))
+            self.say("[MAN] *** %s: propulsion cut; the vessel coasts. TAKE OVER BY RADIO CONTROL ***" % exc)
         except KeyboardInterrupt:
             self.zero("abort: Ctrl+C")
             self.ended = "abort: Ctrl+C"
@@ -775,155 +778,6 @@ def describe(a):
 
 
 # ---------------------------------------------------------------------------
-# --selftest: a stand-in vessel on this machine
-# ---------------------------------------------------------------------------
-class ToyVessel(threading.Thread):
-    """Answers START, streams pose (10 Hz) and LiDAR (2 Hz) lines in the vessel's format, obeys $CMD.
-
-    Fast kinematics, so a whole manoeuvre takes seconds: speed tends to 0.2 m/s per rpm unit
-    (time constant 0.5 s), yaw rate to 3 deg/s per rudder percent at 1 m/s, astern brakes."""
-
-    def __init__(self, silent_after_s=None):
-        super().__init__(daemon=True)
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.sock.bind(("127.0.0.1", 0))
-        self.port = self.sock.getsockname()[1]
-        self.received = []
-        self.stop_flag = threading.Event()
-        self.silent_after_s = silent_after_s
-
-    def run(self):
-        self.sock.settimeout(10.0)
-        data, client = self.sock.recvfrom(4096)
-        self.sock.settimeout(0.0)
-        x = y = hdg = u = 0.0
-        rud_vessel, s2 = 0.0, 0.0
-        t0 = time.monotonic()
-        last, k = t0, 0
-        while not self.stop_flag.is_set():
-            try:
-                while True:
-                    d, _ = self.sock.recvfrom(4096)
-                    text = d.decode()
-                    self.received.append((time.monotonic() - t0, text))
-                    if text.startswith("$CMD,"):
-                        _, r, s = text.strip().split(",")
-                        rud_vessel, s2 = float(r), float(s)
-                        self.sock.sendto(b"hey\n", client)
-            except (BlockingIOError, socket.timeout):
-                pass
-            except OSError:
-                pass
-            now = time.monotonic()
-            dt = now - last
-            last = now
-            target = 0.2 * (s2 / 100.0 * 24.0) if s2 >= 0 else 0.0
-            if s2 < 0:
-                u = max(0.0, u - 2.0 * dt)
-            else:
-                u += (target - u) * min(1.0, dt / 0.5)
-            hdg += 3.0 * (-rud_vessel) * u * dt          # vessel rudder = -simulator rudder
-            x += u * math.sin(math.radians(hdg)) * dt
-            y += u * math.cos(math.radians(hdg)) * dt
-            if self.silent_after_s is None or now - t0 < self.silent_after_s:
-                ts = time.strftime("%H:%M:%S", time.localtime()) + ".%06d" % int((time.time() % 1) * 1e6)
-                yaw_field = wrap180(-hdg)
-                self.sock.sendto(("[%s]%+06.1f,%+06.1f,%+06.1f\n" % (ts, -y, x, yaw_field)).encode(), client)
-                if k % 5 == 0:
-                    self.sock.sendto(("[%s][%s]\n" % (ts, ",".join(["100"] * 720))).encode(), client)
-            k += 1
-            time.sleep(0.1)
-
-
-def selftest():
-    import tempfile
-    problems = []
-    folder = tempfile.mkdtemp(prefix="udp_manoeuvre_selftest_")
-
-    class Quiet:
-        def write(self, _):
-            pass
-
-        def flush(self):
-            pass
-
-    def run_case(argv, silent_after_s=None, name=None):
-        vessel = ToyVessel(silent_after_s)
-        vessel.start()
-        args = build_parser().parse_args(["--server-ip", "127.0.0.1", "--server-port", str(vessel.port), "--no-render",
-                                          "--local-port", "0", "--out", os.path.join(folder, (name or argv[0]) + ".log")] + argv)
-        finalise(args)
-        go = threading.Event()
-        go.set()
-        meta = Runner(args, out=Quiet()).run(start_event=go)
-        vessel.stop_flag.set()
-        vessel.join(2.0)
-        return meta, vessel
-
-    # steps: every command reaches the vessel and is logged
-    meta, vessel = run_case(["steps", "--rpm", "0", "--rudder", "25", "50", "--repeats", "1", "--hold-s", "0.3"])
-    sent = [t for _, t in vessel.received if t.startswith("$CMD")]
-    with open(meta["log"] + ".commands.csv", encoding="utf-8") as fh:
-        logged = [row["message"] for row in csv.DictReader(fh)]
-    if meta["ended"] != "complete" or sent != logged:
-        problems.append("steps: ended %s, %d sent, %d logged" % (meta["ended"], len(sent), len(logged)))
-    if "$CMD,-25.00,0.00" not in sent or "$CMD,25.00,0.00" not in sent:
-        problems.append("steps: rudder sign or format wrong: %s" % sent[:4])
-
-    # zigzag: switches alternate and overshoots are reported
-    meta, _ = run_case(["zigzag", "--rpm", "5", "--delta", "20", "--psi", "20", "--switches", "4",
-                        "--runup-s", "1.0", "--after-s", "1.5"])
-    sw = [e for e in meta["events"] if e["kind"] == "switch"]
-    over = [e for e in meta["events"] if e["kind"] == "overshoots"]
-    if meta["ended"] != "complete" or len(sw) != 4 or [e["rudder"] for e in sw] != [-50.0, 50.0, -50.0, 50.0] or not over:
-        problems.append("zigzag: ended %s, switches %s" % (meta["ended"], [(e["rudder"], e["heading_change"]) for e in sw]))
-
-    # stop without --allow-astern is refused; with it, astern until stopped
-    try:
-        args = build_parser().parse_args(["--server-ip", "127.0.0.1", "--no-render", "stop", "--rpm", "6"])
-        finalise(args)
-        problems.append("stop: accepted without --allow-astern")
-    except SystemExit:
-        pass
-    meta, vessel = run_case(["stop", "--rpm", "5", "--runup-s", "1.5", "--allow-astern", "--after-s", "0.5",
-                             "--min-astern-s", "0.3"])
-    kinds = [e["kind"] for e in meta["events"]]
-    sent = [t for _, t in vessel.received if t.startswith("$CMD")]
-    if meta["ended"] != "complete" or "stopped" not in kinds or "$CMD,0.00,-100.00" not in sent:
-        problems.append("stop: ended %s, events %s" % (meta["ended"], kinds))
-
-    # watchdog: telemetry stops, zero commands go out
-    meta, vessel = run_case(["hold", "--rpm", "6", "--duration-s", "10", "--watchdog-s", "0.8"], silent_after_s=3.0)
-    sent = [t for _, t in vessel.received if t.startswith("$CMD")]
-    if not str(meta["ended"]).startswith("abort: telemetry lost") or sent[-1] != "$CMD,0.00,0.00":
-        problems.append("watchdog: ended %s, last command %s" % (meta["ended"], sent[-1:]))
-
-    # fence: the vessel runs north out of a 3 m box (1 m margin), zero commands go out
-    meta, vessel = run_case(["--fence=-5,5,-5,3", "--fence-margin-m", "1", "hold", "--rpm", "6",
-                             "--duration-s", "20"], name="fence")
-    sent = [t for _, t in vessel.received if t.startswith("$CMD")]
-    if not str(meta["ended"]).startswith("abort: fence") or sent[-1] != "$CMD,0.00,0.00":
-        problems.append("fence: ended %s, last command %s" % (meta["ended"], sent[-1:]))
-
-    # sequence from a file
-    seq = os.path.join(folder, "seq.csv")
-    with open(seq, "w", encoding="utf-8") as fh:
-        fh.write("t_s,rudder_pct,rpm\n0,0,6\n0.5,30,6\n1.0,-30,6\n1.5,0,0\n")
-    meta, vessel = run_case(["sequence", "--file", seq, "--after-s", "0.3"])
-    sent = [t for _, t in vessel.received if t.startswith("$CMD") and not t.startswith("$CMD,0.00,0.00")]
-    if meta["ended"] != "complete" or "$CMD,-30.00,25.00" not in sent or "$CMD,30.00,25.00" not in sent:
-        problems.append("sequence: ended %s, sent %s" % (meta["ended"], sent[:6]))
-
-    print("[SELFTEST] files in %s" % folder)
-    if problems:
-        print("[SELFTEST] FAILED:\n  " + "\n  ".join(problems))
-        return 1
-    print("[SELFTEST] PASSED: steps (sign and format), zig-zag switching on the heading, stop with astern "
-          "and its refusal without --allow-astern, telemetry watchdog, basin fence, sequence file")
-    return 0
-
-
-# ---------------------------------------------------------------------------
 def common_args(p, suppress):
     """The link and safety options, accepted before or after the manoeuvre name."""
     def d(value):
@@ -971,7 +825,6 @@ def build_parser():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
                                  allow_abbrev=False)
     common_args(ap, suppress=False)
-    ap.add_argument("--selftest", action="store_true", help="loopback test with a stand-in vessel, then exit")
     shared = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     common_args(shared, suppress=True)
     sub = ap.add_subparsers(dest="manoeuvre")
@@ -1079,9 +932,8 @@ def finalise(args):
 
 
 def main():
+    stop_on_signals()
     args = build_parser().parse_args()
-    if args.selftest:
-        return selftest()
     finalise(args)
     meta = Runner(args).run()
     if meta is None:

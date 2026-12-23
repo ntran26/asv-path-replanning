@@ -1,6 +1,6 @@
 # Paper 3 draft: edit instructions (kept current)
 
-> **Kept current.** Last updated 2026-12-16. This file holds the next edit instructions for the
+> **Kept current.** Last updated 2026-12-23. This file holds the next edit instructions for the
 > Paper 3 draft, each as a block to paste into the chat that writes the paper. The blocks name
 > planning files by path; that chat reads them from the synced project, so each push needs a Sync
 > before the next block is sent. Only files outside `planning/` are attached: the .docx draft,
@@ -47,7 +47,19 @@ N–X: checked on 2026-12-09 to 2026-12-16 (log, entries 12–22). The paper has
   repository and DOI] and [CHECK — identification data] (Data Availability); comments 0, 1, 4, 5
   and 7 (comment 4 gives the reference history; the [80] comment deleted in block T).
 
-## 2. Waiting on inputs (state of 2026-12-16)
+## 2. Next: block Y, then waiting on inputs (state of 2026-12-23)
+
+A mock peer review of the block X text (PAPER3_MOCK_REVIEW_2026-12-23.md, requested by the user
+through the main session) found every recomputed headline number correct and six overstated or
+unsupported claims. The user's decisions of 2026-12-23: keep the encounter snapshots (no rule-
+condition rates; field trajectories compared with their simulated twins, as in Paper 2); reduce
+the head-on, crossing and narrow-channel claims; leave the encounter-feature ablation out, with a
+prepared answer (review file, Part D). Block Y (text at the end of the file) applies the reduced
+claims, with `Paper3_condensed_X_tracked.docx` attached. Waiting: the [66] citation (Tobin et al.
+randomize images, not dynamics; Peng et al. 2018 proposed by the reference session, full text not
+yet checked).
+
+State before the review (2026-12-16):
 
 Blocks W and X were applied and checked (log, entries 21–22): 39 pages, the symbol and
 abbreviation work closed. Small typeface points for the next block that touches Section 2: the
@@ -1622,3 +1634,53 @@ Save the result as Paper3_condensed_X_tracked.docx in the Revision folder (PhD/3
 Checks on return: rejecting the new changes gives back the accepted view of
 `Paper3_condensed_W_tracked.docx`; Tep and nc in Table 6; the X2–X5 wording; X6 formatting only
 (no text change), no Greek in reference titles touched; page count in Word against block W (39).
+
+### Text of block Y (to send)
+
+Chat: start a new chat named "Paper 3 — block Y" in the same project. Attach: `Paper3_condensed_X_tracked.docx` (from the Revision folder).
+
+```
+Block Y. Reduce the claims on head-on, crossing and narrow-channel behavior, and the results statements, to what the evidence supports. Work on the attached Paper3_condensed_X_tracked.docx: first accept all tracked changes of block X, then make the changes below as tracked changes dated 23 December 2026, and change nothing else. Numbers are those of the accepted block X text; no equation, table or reference is renumbered. Keep the tone of the previous study [13]: measured claims, no promotional words.
+
+Y1. Section 1.3, contribution 1: "the classifier supplies the encounter class and the policy learns the response, and reward shaping is not treated as a safety guarantee." becomes "the encounter module supplies the class, the required turn sense, and the feasibility tests, the policy learns how and when to act on them together with path following and obstacle avoidance, and reward shaping is not treated as a safety guarantee."
+
+Y2. Section 1.3, contribution 2: "and reference widths state in ship breadths where each open-water maneuver stops fitting, without inferring legal precedence from width." becomes "and reference widths state in ship breadths where each open-water maneuver stops fitting, as design reasoning rather than a tested prediction and without inferring legal precedence from width."
+
+Y3. Crossing convention, stated as an operating convention:
+ - Section 2.2.1: "the own ship is far below that length, and this is the basis of the crossing convention of Section 2.2.3." becomes "the own ship is far below that length. The crossing convention of Section 2.2.3 extends this duty, as an operating convention of the survey vessel, to every crossing target, including small vessels that Rule 9(b) does not protect."
+ - Section 2.2.3: "Under an adopted narrow-channel convention, the own ship gives way to a crossing target from either side, passing astern of it, because it should not impede a vessel that can navigate safely only within the channel; under the open-water roles, it would stand on for a target from port." becomes "Under this operating convention, the own ship gives way to a crossing target from either side, passing astern of it, in the basin as in channels; under the open-water roles, it would stand on for a target from port."
+
+Y4. Head-on in a narrow channel:
+ - Section 2.2.4, before Table 3: "in a narrow channel, vessels that keep to their starboard sides pass head-on port to port without altering course" becomes "in a narrow channel, vessels that keep to their starboard sides pass head-on port to port with little or no alteration".
+ - Table 3, Head-on, Narrow channel: "Hold the starboard side; keeping to it satisfies the head-on rule without alteration" becomes "Keep to the starboard side and pass port to port, altering to starboard where the room allows".
+
+Y5. Section 3.4.1: "The test set has 1,000 held-out episodes and is run once per policy;" becomes "The test set has 1,000 episodes from seed ranges disjoint from those of training and validation and is run once per final policy;".
+
+Y6. Section 4.1, channel widths: "In the decoupled episodes, success in basin and channel encounters differs by at most 0.03 for every method except the encounter-specific VO (0.800 in the basin and 0.729 in channels);" becomes "In the decoupled episodes, whose channels are 6.9–10.6 m wide on average, success in basin and channel encounters differs by at most 0.03 for the three-seed means of the learners and for LOS-DWA, but not for the encounter-specific VO (0.800 in the basin and 0.729 in channels);".
+
+Y7. Section 4.1, after "The deployed policy also collides with the target less often, enters its domain less often, and keeps a larger clearance." insert "The three-seed SAC mean, 0.846, also exceeds the success of both comparators (Table 8), so the comparison does not rest on the deployed seed."
+
+Y8. Section 4.1: "The gap lies in the target collisions and the ship-domain intrusions, which roughly double from the off-policy to the on-policy learners," becomes "The gap lies in the target collisions, which more than double from the off-policy to the on-policy learners, and the ship-domain intrusions, which roughly double,".
+
+Y9. Section 6.1:
+ - "The deployed policy completes the task with encounter-consistent behavior in most test episodes; its limit lies where the encounter and the static obstacles meet." becomes "The deployed policy completes most test episodes; its limit lies where the encounter and the static obstacles meet."
+ - "In the decoupled episodes, basin and channel encounters differ in success by at most 0.03 for the learned policies (Section 4.1), so the channel itself is not the difficulty." becomes "In the decoupled episodes, basin and channel encounters differ in success by at most 0.03 for the learned policies (Section 4.1), so channels of the tested widths, 6.9–10.6 m on average, add no difficulty over the basin; narrower channels were not tested (Section 6.2)."
+ - "When the panels take the room an avoiding turn needs, the vessel's slow yaw response and long stopping distance leave few feasible maneuvers." becomes "When the panels take the room an avoiding turn needs, the vessel's slow yaw response and long stopping distance leave few feasible maneuvers, which the policy finds less often than in the decoupled episodes."
+ - "The runtime safety layer lowers own-vessel collisions from 135 to 70 while goals stay at 865–868 (Table 10), removing about half of the collisions without the policy's success depending on it." becomes "The runtime safety layer lowers own-vessel collisions from 135 to 70 while goals stay at 865–868 (Table 10), with 52 episodes ending stopped and 9 target strikes on the stopped own ship."
+
+Y10. Section 6.2, second paragraph:
+ - "The deployed learner family was chosen on the test set, so its test-set figures include that choice; the field trials are the independent evaluation of the deployed policy." becomes "The deployed learner family was chosen on the test set, so its test-set figures include that choice, and earlier versions of the set were evaluated while the formulation and the runtime safety layer were developed; the field trials are the independent evaluation of the deployed policy."
+ - After "behavior against such targets and in channels therefore rests on simulation alone." insert "In coupled layouts, a single speed change of the target lowers the deployed policy's success from 0.808 to 0.620, against little change for the classical comparators (Table 9), although such changes occur in training."
+
+Y11. Table 1: "Rudder rate limit (effectively non-binding)" becomes "Rudder rate limit (fitted; effectively non-binding)". The value is unchanged; the 20°/s limit of the bridge is already stated in Section 2.1.2.
+
+Y12. Section 3.4.1, feasibility check: "some maneuver of a library of up to 574 within the policy's action space" becomes "some maneuver of a library of 82 within the policy's action space", and "started once the onboard perception first tracks the target, about 2 s into the episode," becomes "started at one of several times from when the onboard perception first tracks the target, about 2 s into the episode,", and "between −70° and +70° or a throttle command between −1 and +1" becomes "between −70° and +70° and a throttle command between −1 and +1". The rest of the sentence is unchanged.
+
+Save the result as Paper3_condensed_Y_tracked.docx in the Revision folder (PhD/3 Second Journal Paper - Dynamic Obstacle/Revision) with the device file-transfer tool; if that tool cannot write there, offer it as a download. Write the log PAPER3_REVISION_LOG_2026-12-23_Y.md to the same folder the same way, listing Y1–Y12. The additional file is not changed.
+```
+
+Checks on return: rejecting the new changes gives back the accepted view of
+`Paper3_condensed_X_tracked.docx`; each Y1–Y12 wording found once in the accepted text; no
+"encounter-consistent behavior in most", "the channel itself is not the difficulty", "held-out
+episodes", "removing about half", "without alteration", "narrow-channel convention" or "574" left; page
+count in Word against block X (39).

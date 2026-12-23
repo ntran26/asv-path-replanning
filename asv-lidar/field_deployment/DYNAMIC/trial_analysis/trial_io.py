@@ -122,8 +122,13 @@ class FieldRun:
     vessel_rudder: np.ndarray   # issued rudder, the vessel's convention (`$CMD` field)
     rpm: np.ndarray             # issued propulsion, rpm-units
     s2: np.ndarray
-    source: List[str]           # "policy", "layer" (active mode) or the operator's stop
+    source: List[str]           # "policy", "layer" (active mode), the operator's stop, or "auto stop: <kind>"
     operator_stop: List[str]
+    sent: np.ndarray            # bool: the command left the bridge (False in --no-send runs and on a send error)
+    tx_vessel_rudder: np.ndarray  # the command the vessel last received, `$CMD` fields: rudder (vessel convention)
+    tx_rpm: np.ndarray            # and propulsion in rpm-units (S2 / 100 x 24); NaN before the first one
+    auto_stop: Optional[Dict]     # the bridge's automatic stop: kind, reason, after_decision (None: no stop)
+    auto_stop_k: Optional[int]    # index of the first decision whose zero command replaced the policy's
     tracks: List[List[Dict]]
     contexts: List[Dict[str, Dict]]
     shadow: List[Optional[Dict]]  # the layer's record per decision, None where absent
@@ -138,12 +143,40 @@ class FieldRun:
     def safety_mode(self) -> str:
         return str((self.header.get("safety") or {}).get("mode", ""))
 
+    @property
+    def no_send(self) -> bool:
+        """Nothing reached the vessel: a --no-send run (or every send failed)."""
+        return bool((self.header.get("args") or {}).get("no_send")) or not bool(np.any(self.sent))
+
+    @property
+    def stop_kind(self) -> str:
+        """How the bridge ended the policy's control: an automatic stop's kind ("goal", "path end",
+        "pose lost", "telemetry lost"), "operator", or "" (the log ends under the policy)."""
+        if any(src == "operator" for src in self.source[:self.policy_span() + 1]):
+            return "operator"
+        return str(self.auto_stop["kind"]) if self.auto_stop else ""
+
     def policy_span(self) -> int:
-        """Decisions before the first command not from the policy (an operator stop)."""
+        """Decisions before the first command not from the policy (an operator stop, or the
+        bridge's automatic stop, which sends zeros in place of the policy's command)."""
         for k, src in enumerate(self.source):
             if src not in ("policy", "layer"):
                 return k
         return self.n
+
+
+S2_FULL_RPM = 24.0          # the vessel's S2 field: percent of 24 rpm-units (`p3_bridge.resolve_command`)
+
+
+def parse_cmd(message: Optional[str]) -> tuple:
+    """`$CMD,<rudder>,<S2>` -> (rudder in the vessel's convention, propulsion in rpm-units)."""
+    try:
+        head, rudder, s2 = str(message).strip().split(",")[:3]
+        if head != "$CMD":
+            raise ValueError(message)
+        return float(rudder), float(s2) / 100.0 * S2_FULL_RPM
+    except (ValueError, TypeError):
+        return np.nan, np.nan
 
 
 def load_run(folder: Path) -> FieldRun:
@@ -176,6 +209,37 @@ def load_run(folder: Path) -> FieldRun:
         e = (r.get("perception") or {}).get("measured_ego")
         return e if e is not None else r["sensor"]["ego"]
 
+    # The bridge's automatic stops (2026-12-23): a {"type": "stop"} record, and in each decision
+    # from the stop on `auto_stop` (its kind) and `sent_message` (the zero command sent in place of
+    # the policy's, whose own command is still logged under "command").  Older logs carry neither.
+    auto_stop = next((r for r in rows if r.get("type") == "stop"), None)
+    if auto_stop is None and (folder / "summary.json").exists():
+        try:
+            auto_stop = json.loads((folder / "summary.json").read_text(encoding="utf-8")).get("auto_stop")
+        except (ValueError, OSError):
+            auto_stop = None
+    if auto_stop is not None:
+        auto_stop = {k: auto_stop.get(k) for k in ("kind", "reason", "after_decision")}
+
+    def message_of(r):
+        return r.get("sent_message") or r["command"].get("message")
+
+    def source_of(r):
+        src = str(r["command"].get("source", "policy"))
+        if r.get("auto_stop") and src in ("policy", "layer") and message_of(r) != r["command"].get("message"):
+            return f"auto stop: {r['auto_stop']}"
+        return src
+
+    sent = np.array([bool(r.get("sent", True)) for r in dec])
+    tx_rudder, tx_rpm = np.full(len(dec), np.nan), np.full(len(dec), np.nan)
+    held = (np.nan, np.nan)
+    for k, r in enumerate(dec):
+        if sent[k]:
+            held = parse_cmd(message_of(r))
+        tx_rudder[k], tx_rpm[k] = held
+    sources = [source_of(r) for r in dec]
+    auto_k = next((k for k, s in enumerate(sources) if s.startswith("auto stop")), None)
+
     return FieldRun(
         run_id=str(header.get("run_id", folder.name)), folder=folder, header=header,
         path=np.asarray(geo["path"], dtype=float), boundary=np.asarray(geo["boundary_polygon"], dtype=float),
@@ -189,8 +253,9 @@ def load_run(folder: Path) -> FieldRun:
         vessel_rudder=np.array([r["command"]["vessel_rudder"] for r in dec], dtype=float),
         rpm=np.array([r["command"]["rpm"] for r in dec], dtype=float),
         s2=np.array([r["command"]["s2"] for r in dec], dtype=float),
-        source=[str(r["command"].get("source", "policy")) for r in dec],
+        source=sources,
         operator_stop=[str((r.get("operator_stop") or {}).get("state", "")) for r in dec],
+        sent=sent, tx_vessel_rudder=tx_rudder, tx_rpm=tx_rpm, auto_stop=auto_stop, auto_stop_k=auto_k,
         tracks=[list((r.get("perception") or {}).get("tracks") or []) for r in dec],
         contexts=[dict((r.get("perception") or {}).get("contexts") or {}) for r in dec],
         shadow=[r.get("safety") if r.get("safety") is not None else shadow_by_k.get(int(r["k"])) for r in dec],

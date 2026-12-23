@@ -1,0 +1,5 @@
+case,mode,outcome,passed,decisions,obs,action,command,layer,layer_worker,worker_obs,layer_changed,layer_stop_at,trace_passed,trace_mismatches,elapsed_s,first_mismatch
+TS4:BAS-HO-NC-071,shadow,goal,True,50,0,0,0,0,0,0,26,24,,,64.39425019989721,{}
+TS4:BAS-HO-NC-071,active,collision:by_target,True,40,0,0,0,0,0,0,16,24,True,0,28.38338280003518,{}
+TS4:FS-NT-023,shadow,collision:obstacle,True,34,0,0,0,0,0,0,7,,,,153.20703809999395,{}
+TS4:FS-NT-023,active,goal,True,60,0,0,0,0,0,0,3,,True,0,119.94591569993645,{}

@@ -1,0 +1,239 @@
+{
+ "tag": "a7_20261223_p2",
+ "model_sha256": "993db1568929639903547a70087e5e913954318b9111f5a28413423a27c2bdc8",
+ "stopping_table": {
+  "installed": true,
+  "path": "C:\\Users\\hntran\\OneDrive - University of Tasmania\\Documents\\PhD\\asv-path-replanning\\asv-lidar\\field_deployment\\DYNAMIC\\p3_stopping_profiles.pkl",
+  "entries": 602,
+  "max_cmps": 300
+ },
+ "cases": 2,
+ "runs": 4,
+ "passed": 4,
+ "trace_checked": 2,
+ "trace_passed": 2,
+ "decisions": 222,
+ "elapsed_s": 554.0926387000363,
+ "results": [
+  {
+   "case": "TS4:CH-HO-CV-088",
+   "mode": "shadow",
+   "outcome": "goal",
+   "passed": true,
+   "decisions": 52,
+   "obs": 0,
+   "action": 0,
+   "command": 0,
+   "layer": 0,
+   "layer_worker": 0,
+   "worker_obs": 0,
+   "layer_changed": 32,
+   "layer_stop_at": 26,
+   "first_mismatch": {},
+   "stale_frames": 0,
+   "elapsed_s": 252.81060540000908
+  },
+  {
+   "case": "TS4:CH-HO-CV-088",
+   "mode": "active",
+   "outcome": "stopped",
+   "passed": true,
+   "decisions": 70,
+   "obs": 0,
+   "action": 0,
+   "command": 0,
+   "layer": 0,
+   "layer_worker": 0,
+   "worker_obs": 0,
+   "layer_changed": 51,
+   "layer_stop_at": 27,
+   "first_mismatch": {},
+   "stale_frames": 0,
+   "trace_decisions": 70,
+   "trace_mismatches": 0,
+   "trace_first": null,
+   "trace_length_equal": true,
+   "trace_passed": true,
+   "elapsed_s": 204.9172002999112
+  },
+  {
+   "case": "TS4:P2-L3-HO-FIX-05",
+   "mode": "shadow",
+   "outcome": "goal",
+   "passed": true,
+   "decisions": 50,
+   "obs": 0,
+   "action": 0,
+   "command": 0,
+   "layer": 0,
+   "layer_worker": 0,
+   "worker_obs": 0,
+   "layer_changed": 0,
+   "layer_stop_at": null,
+   "first_mismatch": {},
+   "stale_frames": 0,
+   "elapsed_s": 53.10712739999872
+  },
+  {
+   "case": "TS4:P2-L3-HO-FIX-05",
+   "mode": "active",
+   "outcome": "goal",
+   "passed": true,
+   "decisions": 50,
+   "obs": 0,
+   "action": 0,
+   "command": 0,
+   "layer": 0,
+   "layer_worker": 0,
+   "worker_obs": 0,
+   "layer_changed": 0,
+   "layer_stop_at": null,
+   "first_mismatch": {},
+   "stale_frames": 0,
+   "trace_decisions": 50,
+   "trace_mismatches": 0,
+   "trace_first": null,
+   "trace_length_equal": true,
+   "trace_passed": true,
+   "elapsed_s": 38.4472858000081
+  }
+ ],
+ "telemetry": [
+  {
+   "case": "TS4:CH-HO-CV-088",
+   "range_max_error_m": 0.04999978599026034,
+   "pose_max_error_m": 39.73150997791193,
+   "heading_max_error_deg": 4.967095605934446e-07,
+   "ego_fit": {
+    "u": {
+     "slope": -0.9949313626750049,
+     "mean_abs_error": 1.5217940121076066,
+     "true_spread": 0.14266866914224724
+    },
+    "v": {
+     "slope": -1.1667666724704224,
+     "mean_abs_error": 0.14101058338140668,
+     "true_spread": 0.07592981027567182
+    },
+    "r": {
+     "slope": 0.9653189380853957,
+     "mean_abs_error": 1.339082367658265,
+     "true_spread": 7.1588380265503355
+    }
+   },
+   "sensor_point": {
+    "pose_max_error_m": 41.44600228914226,
+    "v_fit": {
+     "slope": 0.5664072574034887,
+     "mean_abs_error": 0.1275680394632456
+    }
+   },
+   "field_resolution_obs_max_abs_diff": {
+    "lidar": 0.9374486207962036,
+    "boundary": 0.9182617664337158,
+    "ego": 1.9437286853790283,
+    "path": 1.6705362796783447,
+    "target": 1.0,
+    "context": 1.0
+   },
+   "field_resolution_obs_mean_abs_diff": {
+    "lidar": 0.7552626538276672,
+    "boundary": 0.8281882810592651,
+    "ego": 1.3731199038028716,
+    "path": 1.3383252644538879,
+    "target": 0.88,
+    "context": 0.88
+   }
+  },
+  {
+   "case": "TS4:P2-L3-HO-FIX-05",
+   "range_max_error_m": 0.04999546357780371,
+   "pose_max_error_m": 42.705384188798504,
+   "heading_max_error_deg": 4.928271550852514e-07,
+   "ego_fit": {
+    "u": {
+     "slope": -1.0048925116619625,
+     "mean_abs_error": 1.6766066333370082,
+     "true_spread": 0.1327425388408633
+    },
+    "v": {
+     "slope": -1.1570363275462112,
+     "mean_abs_error": 0.17018812151521975,
+     "true_spread": 0.08776463769938062
+    },
+    "r": {
+     "slope": 0.931244962989918,
+     "mean_abs_error": 2.5913333879882043,
+     "true_spread": 10.454994471114171
+    }
+   },
+   "sensor_point": {
+    "pose_max_error_m": 43.96012187308875,
+    "v_fit": {
+     "slope": 0.6432865300447547,
+     "mean_abs_error": 0.2099501414551599
+    }
+   },
+   "field_resolution_obs_max_abs_diff": {
+    "lidar": 0.9374727606773376,
+    "boundary": 0.8919085264205933,
+    "ego": 1.9555599689483643,
+    "path": 1.6813268661499023,
+    "target": 1.0,
+    "context": 1.0
+   },
+   "field_resolution_obs_mean_abs_diff": {
+    "lidar": 0.7310733248790106,
+    "boundary": 0.8169601435462633,
+    "ego": 1.488576094309489,
+    "path": 1.4529559388756752,
+    "target": 0.6875,
+    "context": 0.6875
+   }
+  }
+ ],
+ "timing": [
+  {
+   "component": "observation",
+   "n": 222,
+   "p50_ms": 66.91115000285208,
+   "p95_ms": 124.6543950459454,
+   "p99_ms": 219.64732696884263,
+   "max_ms": 246.8656999990344,
+   "mean_ms": 67.16192657335635
+  },
+  {
+   "component": "policy",
+   "n": 222,
+   "p50_ms": 3.7899500457569957,
+   "p95_ms": 10.10499001131393,
+   "p99_ms": 14.491653998848042,
+   "max_ms": 18.12460005749017,
+   "mean_ms": 4.829336492122394
+  },
+  {
+   "component": "layer",
+   "n": 102,
+   "p50_ms": 132.40374997258186,
+   "p95_ms": 6117.721124988735,
+   "p99_ms": 7638.131874090758,
+   "max_ms": 7915.889999945648,
+   "mean_ms": 761.900395102452
+  },
+  {
+   "component": "layer_active",
+   "n": 120,
+   "p50_ms": 98.5431500012055,
+   "p95_ms": 5107.544220000268,
+   "p99_ms": 9330.984912975695,
+   "max_ms": 9612.257200060412,
+   "mean_ms": 773.9095933327917
+  }
+ ],
+ "git_head": "53136921f80de80ebf98211924a0215585521afe",
+ "machine": {
+  "platform": "win32",
+  "cpu": 12,
+  "processor": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel"
+ }
+}

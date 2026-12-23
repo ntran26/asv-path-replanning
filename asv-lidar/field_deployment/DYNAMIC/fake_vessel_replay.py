@@ -7,6 +7,8 @@ import time
 import re
 import argparse
 
+from field_common import bind_udp
+
 # Timestamp
 TS_RE = re.compile(r"^\[(\d{2}):(\d{2}):(\d{2})\.(\d{6})\]")
 
@@ -35,9 +37,7 @@ def main():
     ap.add_argument("--loop", action="store_true")  # loop log forever
     args = ap.parse_args()
 
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    sock.bind((args.bind_ip, args.port))
+    sock = bind_udp(args.bind_ip, args.port)
 
     print("[FAKE VESSEL] Listening on {}:{}", args.bind_ip, args.port)
     print("[FAKE VESSEL] Waiting for START...")

@@ -1,0 +1,3 @@
+run_id,encounter,valid,outcome,bridge_stop,reached_cpa_without_stop,first_manoeuvre,max_lateral_m,max_course_alteration_deg,first_alteration_after_engagement_s,target_side_at_cpa,crossed_ahead,cpa_m,speed_reduction_mps,rule,rule_compliant
+lab-C6,head_on,True,timeout,,True,none,0.20000000000000018,180.0,,port,1.0,0.0,0.0,Rule 14,1.0
+fx-goal,crossing_starboard,True,goal,goal,True,none,0.0,0.0,,starboard,1.0,1.7575622321841124,1.7763568394002505e-15,Rules 15-16,0.0

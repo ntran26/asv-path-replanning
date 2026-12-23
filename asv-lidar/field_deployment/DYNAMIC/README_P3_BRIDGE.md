@@ -17,7 +17,9 @@ its parts in `p3_link.py` and reads `../STATIC/test_run.py` only for `--test-cas
 | `p3_timing.py` | Run time per decision on this computer (P-10, T-14) |
 | `p3_stopping_profiles.pkl` | Precomputed stopping profiles (built by `python p3_bridge.py --build-stopping-table`) |
 | `udp_raw_logger.py` | Handshake and raw log only, no decoder, no command; standard library only (data-collection sessions, a new line type such as the IMU's) |
-| `udp_manoeuvre.py` | Scripted calibration manoeuvres over the same link (hold, coast, rudder steps, ramp, turn, zig-zag on the measured heading, crash stop with `--allow-astern`, a command sequence from a file); raw telemetry with every `#CMD` on one clock; Ctrl+C, a telemetry watchdog and a time limit send zero commands; standard library only; `--selftest` (`planning/FIELD_SESSIONS_PLAN.md`, B-2) |
+| `field_common.py` | Shared by the field scripts: port binding, and a clean stop when a terminal closes |
+| `field_script_tests.py`, `p3_stop_tests.py` | Tests, apart from the field scripts: the relay, the manoeuvre sender and the logger; the bridge's automatic stops |
+| `udp_manoeuvre.py` | Scripted calibration manoeuvres over the same link (hold, coast, rudder steps, ramp, turn, zig-zag on the measured heading, crash stop with `--allow-astern`, a command sequence from a file); raw telemetry with every `#CMD` on one clock; Ctrl+C, a telemetry watchdog and a time limit send zero commands; standard library only; tests in `field_script_tests.py` (`planning/FIELD_SESSIONS_PLAN.md`, B-2) |
 | `p3_bench/` | Bench outputs |
 
 ## What the bridge runs
@@ -189,8 +191,8 @@ count of pose, LiDAR and other lines received while it waits. The July bridge
 `udp_raw_logger.py` records a session with no decoder at all: the handshake, then every datagram
 as received, written to disk before anything reads it, with its arrival time in a CSV beside it.
 It prints each new line kind with an example and with what the decoder would do with it (read,
-ignored, taken as a scan, decoder error). It needs only Python 3.6 or later and no other file, so
-it can be copied on its own to any machine. `--selftest` runs a loopback test with a stand-in
+ignored, taken as a scan, decoder error). It needs only Python 3.6 or later and
+`field_common.py` beside it. `python field_script_tests.py logger` runs a loopback test with a stand-in
 vessel, and `--check <log>` gives the line kinds of a saved log.
 
 ```bash

@@ -1,0 +1,116 @@
+{
+ "tag": "split_20261223_udp3",
+ "inproc": [],
+ "udp": [
+  {
+   "run_dir": "C:\\Users\\hntran\\OneDrive - University of Tasmania\\Documents\\PhD\\asv-path-replanning\\asv-lidar\\field_deployment\\DYNAMIC\\p3_bench\\shadow_replay\\split_20261223_udp3\\udp\\july-2026-07-03-3",
+   "decisions": 41,
+   "shadow_decisions": 41,
+   "phantom": {
+    "decisions_with_dynamic_track": 0,
+    "decisions_with_context": 0,
+    "decisions_engaged": 0,
+    "decisions_target_branch_nonzero": 0
+   },
+   "would_change": 0,
+   "first_would_change": null,
+   "would_stop_at": null,
+   "why_counts": {
+    "no escape": 18,
+    "nominal": 15,
+    "searched policy": 3,
+    "policy prefix repaired": 1,
+    "idle": 4
+   },
+   "pose_stale": 0,
+   "backlog_frames": 0,
+   "passed": true,
+   "problems": [],
+   "bridge_exit": 0,
+   "elapsed_s": 74.54599999997299,
+   "console": "C:\\Users\\hntran\\OneDrive - University of Tasmania\\Documents\\PhD\\asv-path-replanning\\asv-lidar\\field_deployment\\DYNAMIC\\p3_bench\\shadow_replay\\split_20261223_udp3\\udp\\july-2026-07-03-3.console.txt",
+   "log": "2026-07-03/3.log",
+   "offline": {
+    "reproduced": true,
+    "compared": 41,
+    "first_difference": null
+   }
+  }
+ ],
+ "git_head": "53136921f80de80ebf98211924a0215585521afe",
+ "timing_udp": [
+  {
+   "component": "observation",
+   "n": 40,
+   "p50_ms": 29.219049960374832,
+   "p95_ms": 72.57795503246595,
+   "p99_ms": 87.9244469862897,
+   "max_ms": 91.06889995746315
+  },
+  {
+   "component": "policy",
+   "n": 40,
+   "p50_ms": 2.97510001109913,
+   "p95_ms": 7.344114949228238,
+   "p99_ms": 9.567966005997732,
+   "max_ms": 9.903599973767996
+  },
+  {
+   "component": "command",
+   "n": 40,
+   "p50_ms": 0.1351999817416072,
+   "p95_ms": 0.5371950101107359,
+   "p99_ms": 0.5893430125433952,
+   "max_ms": 0.6191000575199723
+  },
+  {
+   "component": "release_to_sent",
+   "n": 40,
+   "p50_ms": 33.17599993897602,
+   "p95_ms": 76.60762498271647,
+   "p99_ms": 96.85825195512733,
+   "max_ms": 102.39749995525926
+  },
+  {
+   "component": "lidar_line_to_sent",
+   "n": 40,
+   "p50_ms": 36.65370005182922,
+   "p95_ms": 76.95272998535069,
+   "p99_ms": 99.55007097567432,
+   "max_ms": 102.39749995525926
+  },
+  {
+   "component": "shadow_handoff",
+   "n": 40,
+   "p50_ms": 0.036400044336915016,
+   "p95_ms": 0.10246996534988283,
+   "p99_ms": 0.1194250234402716,
+   "max_ms": 0.12820004485547543
+  },
+  {
+   "component": "pose_wait",
+   "n": 40,
+   "p50_ms": 2.1249999990686774,
+   "p95_ms": 6.9130050542298696,
+   "p99_ms": 7.189740044996142,
+   "max_ms": 7.2342000203207135
+  },
+  {
+   "component": "shadow_layer",
+   "n": 40,
+   "p50_ms": 679.167700058315,
+   "p95_ms": 1424.8072449176107,
+   "p99_ms": 1523.5128939535934,
+   "max_ms": 1556.622099946253
+  },
+  {
+   "component": "shadow_behind_frame",
+   "n": 40,
+   "p50_ms": 5713.342905044556,
+   "p95_ms": 11499.84678030014,
+   "p99_ms": 11822.612226009369,
+   "max_ms": 11999.138593673706
+  }
+ ],
+ "passed": true
+}

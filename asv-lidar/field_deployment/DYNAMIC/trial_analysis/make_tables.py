@@ -95,10 +95,9 @@ def c20(rows: List[Dict]) -> Dict:
 # ---------------------------------------------------------------------------
 # Tables
 # ---------------------------------------------------------------------------
-def f1(rows: List[Dict], results_csv: Path) -> pd.DataFrame:
+def f1(rows: List[Dict], results_csv: Path, variants=("FIX", "VAR")) -> pd.DataFrame:
     e = pd.read_csv(results_csv)
-    if "safety" in e:
-        e = e[e.safety == "off"]
+    e = e[(e.safety == "off") & e.variant.isin(variants)] if "safety" in e else e[e.variant.isin(variants)]
     out = []
     for sid in sorted({r["scenario_id"] for r in rows}):
         g = [r for r in rows if r["scenario_id"] == sid]
@@ -113,6 +112,8 @@ def f1(rows: List[Dict], results_csv: Path) -> pd.DataFrame:
                     "contact boundary": sum(r["outcome"] == "contact_boundary" for r in v),
                     "contact target": sum(r["outcome"] == "contact_target" for r in v),
                     "operator stops": sum(r["outcome"] == "operator_stop" for r in v),
+                    "bridge goal stops": sum(r["bridge_stop"] == "goal" for r in v),
+                    "bridge fault stops": sum(r["bridge_stop"] in tm.BRIDGE_FAULT_STOPS for r in v),
                     "would-be layer stops": sum(bool(r["shadow_stop_committed"]) for r in v),
                     "min target range m (median, range)": (f"{np.median(ranges):.2f} ({min(ranges):.2f}-{max(ranges):.2f})"
                                                           if ranges else ""),
@@ -120,7 +121,7 @@ def f1(rows: List[Dict], results_csv: Path) -> pd.DataFrame:
     return pd.DataFrame(out)
 
 
-F2_COLUMNS = ("run_id", "encounter", "valid", "outcome", "reached_cpa_without_stop", "first_manoeuvre",
+F2_COLUMNS = ("run_id", "encounter", "valid", "outcome", "bridge_stop", "reached_cpa_without_stop", "first_manoeuvre",
               "max_lateral_m", "max_course_alteration_deg", "first_alteration_after_engagement_s",
               "target_side_at_cpa", "crossed_ahead", "cpa_m", "speed_reduction_mps", "rule", "rule_compliant")
 
@@ -203,7 +204,7 @@ def main() -> int:
     if len(agreement):
         verdicts["C-18 closed loop"] = {"outcome_agreement": agreement.to_dict("records"), "descriptive": True}
 
-    tables = {"f1_runs_by_scenario": f1(rows, args.results),
+    tables = {"f1_runs_by_scenario": f1(rows, args.results, variants),
               "f2_family_b": pd.DataFrame([{k: b.get(k) for k in F2_COLUMNS} for b in behaviour if b["family"] == "B"]),
               "f3_sim_to_field": t3, "f3_outcome_agreement": agreement, "f5_perception": f5(perc),
               "per_run_metrics": pd.DataFrame(rows)}

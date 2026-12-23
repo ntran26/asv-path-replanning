@@ -63,11 +63,11 @@ bridge on 15001. The bag is `~/rosbag2_2026_11_26-11_08_31`.
 ### A1. Self-tests
 
 ```bash
-python ros2_relay.py --selftest
+python field_script_tests.py relay
 ```
 
 ```bash
-python udp_raw_logger.py --selftest
+python field_script_tests.py logger
 ```
 
 Pass: both print `PASSED`.

@@ -110,7 +110,7 @@ python ros2_relay.py --bag ~/rosbag2_2026_11_26-11_08_31 --pose-source map --pos
 A bag folder (with `metadata.yaml`) or a bare `.mcap` file. Self-test, no ROS needed:
 
 ```bash
-python ros2_relay.py --selftest
+python field_script_tests.py relay
 ```
 
 ### 1.2 `udp_raw_logger.py`: the raw logger
@@ -150,7 +150,7 @@ python udp_raw_logger.py --check pool/R1.log
 ```
 
 ```bash
-python udp_raw_logger.py --selftest
+python field_script_tests.py logger
 ```
 
 ### 1.3 `udp_manoeuvre.py`: scripted manoeuvres
@@ -193,7 +193,7 @@ Writes `<out>` (telemetry with `#CMD` and `#MAN` lines), `<out>.arrivals.csv`,
 `<out>.commands.csv`, `<out>.meta.json` and `<out>.mp4`. Self-test:
 
 ```bash
-python udp_manoeuvre.py --selftest
+python field_script_tests.py manoeuvre
 ```
 
 The zero command, when a vessel is left on a command (port 5000 free):
@@ -225,7 +225,7 @@ python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5003
 | --- | --- |
 | geometry, one of | `--scenario easy_1` (a field case by name), `--layout L1`, `--start x,y --goal x,y`, `--case <test set ID>`, `--test-case N` (July) |
 | `--anchor-heading` | the first heading becomes the path's (vessel placed at the start pointing along the path) |
-| `--stop-at-goal` | zero commands once the goal is reached |
+| `--stop-at-goal` | zero commands once the goal is reached, or once the vessel is past the end of the path |
 | `--origin map --map-rotation --map-offset` | a registered frame instead of anchoring at the start |
 | `--no-send` (alias `--shadow`) | decide and log, send nothing |
 | `--safety shadow` / `off` / `active` | the safety layer (shadow on the water) |

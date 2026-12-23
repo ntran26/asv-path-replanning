@@ -38,6 +38,14 @@ the measured surge reads stopped, then zero propulsion; R hands control back aft
 hold.  The latch is `static_dynamic_obstacles/src/emergency_stop.py`, through the July bridge's
 `apply_emergency_stop`.  The key acts only while this program runs and has its window.
 
+Automatic stops.  Each sends `$CMD,0.00,0.00` for the rest of the run, with a banner on the panel
+and a bell in the terminal; none commands astern, so the vessel coasts and the radio-control
+override stops it.  The operator's E takes precedence over all but lost telemetry.
+- telemetry lost: no decision for --watchdog-s (1.5 s) after the first one (LiDAR or link lost,
+  repeated errors, a clock stepped back);
+- pose lost: --max-stale-frames (3) decisions in a row without a fresh pose;
+- with --stop-at-goal: the goal reached, or the vessel past the end of the path without it.
+
 Exit: unless --no-send, the program sends `$CMD,0.00,0.00` (rudder centred, zero propulsion)
 three times as it stops, however it stops (Ctrl+C, Escape, --max-frames, --idle-exit-s or an
 error), so the vessel is not left on the last command.  The count is in summary.json
@@ -72,6 +80,7 @@ import emergency_stop as estop_mod
 import log_parser
 import scenario as scn
 import tracking
+from field_common import bind_udp, stop_on_signals
 from log_parser import BluefinStreamDecoder
 from p3_link import POSE_MATCH_S, POSE_WAIT_S, PoseSync, apply_emergency_stop
 
@@ -166,6 +175,16 @@ def goal_reached(env) -> bool:
     return remaining <= cfg.GOAL_ALONG_DIST and abs(state.cross_track_error) <= cfg.GOAL_CTE_RADIUS
 
 
+def past_path_end(env) -> bool:
+    """The vessel is beyond the end of the path, at any cross-track distance.  Tested after
+    `goal_reached`, which leaves the case where it passes the end too wide for the goal."""
+    x, y, heading = env.estimated_pose()
+    if env.path.project(x, y, heading).closest_idx != len(env.path) - 1:
+        return False                        # a bent path: the end's tangent says nothing earlier on
+    end = env.path.points[-1]
+    return float(np.array([x - end[0], y - end[1]]) @ env.path.tangent(len(env.path) - 1)) > 0.0
+
+
 def path_heading(built) -> float:
     """The path's heading at the own ship's start, deg clockwise from +y (the bridge's convention)."""
     points = built.channel.reference_path_points(start_s=scn.own_start_s(built.encounter_class, built.channel))
@@ -215,33 +234,6 @@ class InlineShadow:
         self.out.close()
         return {"decisions": self.layer.decisions, "changes": self.layer.changes,
                 "first_change": self.layer.first_change, "committed": self.layer.filter.estop_committed_decision}
-
-
-class RunnerShadow(InlineShadow):
-    """The worker's code path (`ShadowRunner`, its own environment) in this process: the bench replay."""
-
-    def __init__(self, built, seed, path: str, run_id: str, compact: bool) -> None:
-        self.runner = pb.ShadowRunner(built, seed=seed)
-        self.layer = self.runner.layer
-        self.run_id, self.compact = run_id, compact
-        self.out = open(path, "a", encoding="utf-8", buffering=1)
-        self.last = {}
-        self.mismatches = 0
-
-    def __call__(self, decision: pb.Decision) -> None:
-        c = decision.command
-        sd, same, perceive = self.runner.process(decision.sensor, decision.executed_prev, decision.action,
-                                                 c.rudder_pct, c.rpm, obs=decision.obs)
-        self.mismatches += int(not same)
-        record = {"type": "shadow", "run_id": self.run_id, "k": decision.k, "t_frame": decision.sensor.t,
-                  "obs_matches_bridge": bool(same), "seconds": {"perception": perceive, "layer": sd.seconds},
-                  "safety": pb.safety_record(sd, compact=self.compact)}
-        self.out.write(json.dumps(pb.jsonable(record), allow_nan=False) + "\n")
-        self.last = {"k": decision.k, "why": sd.why, "changed": sd.changed, "committed": sd.committed,
-                     "t_star": sd.details.get("estop_t_star"), "seconds": sd.seconds}
-
-    def close(self) -> Dict:
-        return dict(super().close(), obs_mismatches=self.mismatches)
 
 
 class WorkerShadow:
@@ -309,9 +301,19 @@ class EgoWindow:
     is the decoder's.  `window_s = 0` gives the decoder's consecutive differences at any rate.
     The yaw rate comes from the pose heading; the separate `HDG` readings are not used (their
     offset from the pose heading drifts within a run).
+
+    A jump of the position estimate (a step between consecutive pose lines that the vessel cannot
+    have made: more than `JUMP_M` beyond `JUMP_SPEED`) is counted.  It enters the speed for one
+    window: 0.13 m, the median on the bag of 2026-11-26, reads as 0.26 m/s.  With `jump_m` > 0,
+    steps above that size are taken out of the speed: the older poses are moved by the step.
     """
 
-    def __init__(self, window_s: float, *, keep_s: float = 5.0, pose_map: str = "nov2026") -> None:
+    JUMP_M, JUMP_SPEED = 0.15, 1.5          # m (above the 0.1 m pose step) and m/s
+
+    def __init__(self, window_s: float, *, keep_s: float = 5.0, pose_map: str = "nov2026",
+                 jump_m: float = 0.0) -> None:
+        self.jump_m = float(jump_m)
+        self.jumps, self.jump_max_m = 0, 0.0
         self.window_s = max(0.0, float(window_s))
         self._pose_fn = log_parser.POSE_MAPS[pose_map]      # the decoder's layouts, one definition
         self.keep_s = max(float(keep_s), 2.0 * self.window_s)
@@ -336,6 +338,7 @@ class EgoWindow:
         if m:
             t = self._time(m.group("ts"))
             x, y, yaw_deg = self._pose_fn(float(m.group("y")), float(m.group("x")), float(m.group("yaw")))
+            self._jump(t, x, y, yaw_deg)
             self._update(t, x, y, yaw_deg)
             self._poses.append((t, x, y, yaw_deg))
             while len(self._poses) > 2 and t - self._poses[0][0] > self.keep_s:
@@ -344,6 +347,23 @@ class EgoWindow:
         m = BluefinStreamDecoder._re_lidar.match(line)
         if m:
             self._time(m.group("ts"))
+
+    def _jump(self, t: float, x: float, y: float, yaw_deg: float) -> None:
+        if not self._poses:
+            return
+        t_prev, x_prev, y_prev, yaw_prev = self._poses[-1]
+        dt = t - t_prev
+        if dt <= 1e-6:
+            return
+        dx, dy = x - x_prev - self._vel[0] * dt, y - y_prev - self._vel[1] * dt
+        step = math.hypot(dx, dy)
+        if step <= (self.jump_m or self.JUMP_M) + self.JUMP_SPEED * dt:
+            return
+        self.jumps += 1
+        self.jump_max_m = max(self.jump_max_m, step)
+        if self.jump_m > 0.0:
+            dyaw = log_parser._wrap_180(yaw_deg - yaw_prev) - self._vel[5] * dt
+            self._poses = collections.deque((a, b + dx, c + dy, d + dyaw) for a, b, c, d in self._poses)
 
     def _update(self, t: float, x: float, y: float, yaw_deg: float) -> None:
         best = None
@@ -385,20 +405,25 @@ class FrameHandler:
                  transform: Optional[pb.PoseTransform], map_rotation: float, lidar_index0_deg: float,
                  latch: estop_mod.EmergencyStop, safety_mode: str, compact: bool, config: Dict,
                  shadow=None, pose_point: str = "origin", min_interval_s: float = 0.4,
-                 ego_window_s: float = cfg.UPDATE_RATE, lidar_raw_beams: int = LIDAR_RAW_BEAMS,
+                 ego_window_s: float = cfg.UPDATE_RATE, ego_jump_m: float = 0.0, lidar_raw_beams: int = LIDAR_RAW_BEAMS,
                  pose_map: str = "nov2026", start_heading: Optional[float] = None,
-                 stop_at_goal: bool = False) -> None:
+                 stop_at_goal: bool = False, max_stale_frames: int = 0) -> None:
         self.bridge, self.policy, self.run_id = bridge, policy, run_id
         self.start_xy, self.transform, self.map_rotation = start_xy, transform, map_rotation
         self.start_heading = start_heading          # --anchor-heading: the path's heading at its start
         self.anchor_rotation: Optional[float] = None
         self.stop_at_goal = stop_at_goal            # --stop-at-goal: zero commands once the goal is reached
         self.goal_k: Optional[int] = None
+        self.max_stale_frames = int(max_stale_frames)   # 0: off
+        self.stale_run = 0                          # decisions in a row without a fresh pose
+        self.stopped: Optional[Dict] = None         # the first automatic stop: zero commands from then on
+        self.lost = False                           # stopped by the watchdog: overrides the operator's latch
+        self.last_message: Optional[str] = None
         self.lidar_index0_deg = lidar_index0_deg
         self.latch, self.safety_mode, self.compact, self.config = latch, safety_mode, compact, config
         self.shadow = shadow
         self.pose_point, self.min_interval_s = pose_point, float(min_interval_s)
-        self.ego = EgoWindow(ego_window_s, pose_map=pose_map)
+        self.ego = EgoWindow(ego_window_s, pose_map=pose_map, jump_m=ego_jump_m)
         self.skipped = 0
         self.decisions = open(os.path.join(run_dir, "decisions.jsonl"), "a", encoding="utf-8", buffering=1)
         self.raw = open(os.path.join(run_dir, "telemetry.log"), "a", encoding="utf-8", buffering=1)
@@ -418,6 +443,16 @@ class FrameHandler:
         self.decode_errors = 0              # lines the decoder raised on
         self.other_dropped = 0
         self._noticed: set = set()
+
+    def stop(self, kind: str, reason: str) -> None:
+        """Zero rudder and propulsion for the rest of the run.  The first stop is the one kept."""
+        if self.stopped is not None:
+            return
+        k = None if self.last is None else self.last.k
+        self.stopped = {"kind": kind, "reason": reason, "after_decision": k}
+        print(f"\a[P3] *** {reason.upper()}: rudder and propulsion zero from now on; "
+              "the vessel coasts, stop it by radio control ***")
+        self.decisions.write(json.dumps({"type": "stop", "run_id": self.run_id, **self.stopped}) + "\n")
 
     def _keep_other(self, item: Dict) -> None:
         if len(self.other_lines) < OTHER_LINES_MAX:
@@ -458,7 +493,9 @@ class FrameHandler:
         if self.note_line(line, now) is not None:
             line = ""
         try:
-            return pose_sync.push(line, now)
+            frame = pose_sync.push(line, now)
+            # Here, not in `handle`: newer pose lines may be read before the frame is handled.
+            return None if frame is None else self.ego.apply(frame)
         except Exception as exc:
             self.decode_errors += 1
             why = f"decoder error, {type(exc).__name__}"
@@ -483,7 +520,6 @@ class FrameHandler:
         if self.t_prev is not None and frame.t_sec - self.t_prev < self.min_interval_s:
             self.skipped += 1
             return None
-        frame = self.ego.apply(frame)
         if self.transform is None:
             rotation = self.map_rotation
             if self.start_heading is not None:      # the first heading becomes the path's heading
@@ -509,12 +545,18 @@ class FrameHandler:
 
         decision = self.bridge.decide(sensor, override_s2=override)
         c = decision.command
-        message = c.message()
-        if self.stop_at_goal and (self.goal_k is not None or goal_reached(self.bridge.env)):
-            if self.goal_k is None:                 # the simulator's goal test, on this frame's pose
+        self.stale_run = 0 if fresh else self.stale_run + 1
+        if self.stop_at_goal and self.stopped is None:
+            if goal_reached(self.bridge.env):       # the simulator's goal test, on this frame's pose
                 self.goal_k = decision.k
-                print(f"[P3] goal reached at decision {decision.k}: rudder and propulsion zero from now on")
-            message = EXIT_ZERO
+                self.stop("goal", f"goal reached at decision {decision.k}")
+            elif past_path_end(self.bridge.env):
+                self.stop("path end", "past the end of the path, goal missed")
+        if self.max_stale_frames and self.stale_run >= self.max_stale_frames:
+            self.stop("pose lost", f"no fresh pose for {self.stale_run} decisions")
+        # The operator's latch comes before an automatic stop (its astern would be lost otherwise).
+        message = EXIT_ZERO if self.stopped is not None and (self.lost or not self.latch.active) else c.message()
+        self.last_message = message
         sent = send(message)
         t_sent = time.perf_counter()
         if not self.header_written:
@@ -543,6 +585,7 @@ class FrameHandler:
         record["sent"] = bool(sent)
         record["sent_message"] = message
         record["goal_stop"] = self.goal_k is not None
+        record["auto_stop"] = None if self.stopped is None else self.stopped["kind"]
         record["clock"] = {"t_wall_released": t_release, "t_wall_sent": t_sent}
         record["seconds"].update(release_to_sent=t_sent - t_release,
                                  lidar_line_to_sent=(t_sent - t_release) + float(pose_wait_s),
@@ -550,7 +593,8 @@ class FrameHandler:
         self.decisions.write(json.dumps(pb.jsonable(record), allow_nan=False) + "\n")
         self.raw.write(f"#P3,k={decision.k},ts={frame.ts_str},a0={decision.action[0]:+.6f},"
                        f"a1={decision.action[1]:+.6f},cmd='{message}',sent={int(bool(sent))},"
-                       f"source={'goal' if self.goal_k is not None else c.source},estop={self.latch.state}\n")
+                       f"source={self.stopped['kind'] if message == EXIT_ZERO and self.stopped else c.source},"
+                       f"estop={self.latch.state}\n")
         x, y, _ = self.bridge.env.estimated_pose()
         self.trail.append((x, y))
         self.frames += 1
@@ -641,6 +685,7 @@ class Display:
         pygame.display.set_caption(title)
         self.screen = pygame.display.set_mode((1280, 720))
         self.font = pygame.font.SysFont("consolas", 17) or pygame.font.Font(None, 17)
+        self.big = pygame.font.SysFont("consolas", 40, bold=True) or pygame.font.Font(None, 40)
         self.clock = pygame.time.Clock()
         self.recorder: Optional[VideoRecorder] = None
 
@@ -658,11 +703,15 @@ class Display:
         screen.fill((20, 20, 25))
         y = 10
         if banner is not None:
-            screen.blit(self.font.render(banner[0], True, banner[1]), (10, y))
-            y += 26
+            for text in banner[0].split("\n"):
+                screen.blit(self.big.render(text, True, banner[1]), (10, y))
+                y += 46
+            pg.draw.rect(screen, banner[1], screen.get_rect(), 8)
         for s in lines:
             screen.blit(self.font.render(s, True, (235, 235, 245)), (10, y))
             y += 21
+        if not pg.key.get_focused():                # Esc, E and R reach the window in front only
+            screen.blit(self.font.render("KEYS OFF: click this window for Esc, E and R", True, (255, 200, 60)), (10, y))
         if env is not None:
             rect = pg.Rect(840, 0, 440, 720)
             scale = min(rect.width / (cfg.MAP_WIDTH + 1.0), rect.height / (cfg.MAP_HEIGHT + 1.0))
@@ -718,7 +767,9 @@ def status_lines(handler: FrameHandler, *, run_id, geometry, safety, send, stats
               f"ego u={s.ego[0]:+.2f} v={s.ego[1]:+.2f} r={s.ego[2]:+.1f}",
               f"action a0={d.action[0]:+.3f} a1={d.action[1]:+.3f}",
               f"command rudder={c.rudder_pct:+.1f}% (vessel {c.vessel_rudder:+.1f}) rpm={c.rpm:.2f} "
-              f"S2={c.s2:.1f} [{c.source}]",
+              f"S2={c.s2:.1f} [{c.source}]" + (" NOT SENT" if handler.last_message != c.message() else ""),
+              f"last sent {handler.last_message}" + ("" if send else " (--no-send)")
+              + (f"  [{handler.stopped['kind']} stop]" if handler.stopped else ""),
               f"tracks={len(env.tracker.tracks)} dynamic={len(env.tracks)} "
               f"contexts={[(k, v.cls, v.state) for k, v in env.encounter_contexts.items()]}",
               f"timing obs={1e3 * d.seconds['observation']:.0f} ms policy={1e3 * d.seconds['policy']:.1f} ms",
@@ -735,6 +786,59 @@ def status_lines(handler: FrameHandler, *, run_id, geometry, safety, send, stats
 
 
 # ---------------------------------------------------------------------------
+STOP_BANNERS = {"goal": ("GOAL REACHED\nSTOP THE VESSEL", (80, 230, 120)),
+                "path end": ("PAST THE PATH END\nSTOP THE VESSEL", (255, 80, 80)),
+                "pose lost": ("POSE LOST\nTAKE OVER BY RADIO", (255, 80, 80)),
+                "telemetry lost": ("TELEMETRY LOST\nTAKE OVER BY RADIO", (255, 80, 80))}
+
+
+def panel_banner(handler: FrameHandler, quiet_s: Optional[float]):
+    """The banner to show: an automatic stop first (the operator has to act on it), then the latch."""
+    if handler.stopped is not None:
+        return STOP_BANNERS[handler.stopped["kind"]]
+    if handler.latch.active:
+        return "OPERATOR STOP ENGAGED", (255, 80, 80)
+    if quiet_s is not None and quiet_s > 1.5:
+        return "NO TELEMETRY FOR > 1.5 s", (255, 200, 60)
+    return None
+
+
+class Watchdog:
+    """The live loop's check between frames, when the frame handler is not running.
+
+    `decided` after each decision, `sent` after each command, `check` once per loop pass.  No
+    decision for `limit_s` after the first one stops the run; while a run is stopped the zero
+    command is repeated, so one lost datagram or a short network drop does not matter.
+    """
+
+    REPEAT_S = 0.75                 # longer than a decision interval: never between two frames' commands
+
+    def __init__(self, handler: FrameHandler, limit_s: float) -> None:
+        self.handler, self.limit_s = handler, float(limit_s)
+        self.t_decided: Optional[float] = None
+        self.t_sent: Optional[float] = None
+
+    def decided(self, now: float) -> None:
+        self.t_decided = now
+        self.handler.lost = False           # telemetry is back: the run stays stopped, but E works again
+
+    def sent(self, now: float) -> None:
+        self.t_sent = now
+
+    def check(self, now: float, send: Callable[[str], bool]) -> None:
+        h = self.handler
+        if self.limit_s > 0 and not h.lost and self.t_decided is not None and now - self.t_decided > self.limit_s:
+            h.lost = True
+            h.stop("telemetry lost", f"no decision for {now - self.t_decided:.1f} s")
+            self.t_sent = None
+        if h.stopped is None or (h.latch.active and not h.lost):
+            return
+        if self.t_sent is None or now - self.t_sent >= self.REPEAT_S:
+            h.last_message = EXIT_ZERO
+            send(EXIT_ZERO)
+            self.t_sent = now
+
+
 def build_parser() -> argparse.ArgumentParser:
     # Network options, their defaults and the shared flags keep the July bridge's (../STATIC/udp_live_rl.py)
     # names.  No abbreviations: a July option this bridge lacks must fail, not match a longer one.
@@ -761,7 +865,8 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--map-rotation", type=float, default=0.0, help="deg, clockwise, telemetry -> map")
     g.add_argument("--stop-at-goal", action="store_true",
                    help="once the simulator's goal test passes (within 0.5 m of the goal, or at its end of the path), "
-                        "send $CMD,0.00,0.00 for every later decision (rudder centred, propulsion off)")
+                        "or the vessel passes the end of the path without it, send $CMD,0.00,0.00 for every "
+                        "later decision (rudder centred, propulsion off)")
     g.add_argument("--anchor-heading", action="store_true",
                    help="with --origin start: rotate the frame so that the first heading received is the path's "
                         "heading (the vessel placed at the start, pointing along the path); replaces --map-rotation")
@@ -791,6 +896,15 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--no-send", "--shadow", dest="no_send", action="store_true",
                     help="compute and log, but send no $CMD (--shadow: the July bridge's name)")
     ap.add_argument("--rudder-sign", type=float, default=pb.RUDDER_SIGN)
+    ap.add_argument("--ego-jump-m", type=float, default=0.0,
+                    help="take position steps above this size (m) out of the speed estimate; 0: only count them "
+                         "(pose_jumps in summary.json)")
+    ap.add_argument("--watchdog-s", type=float, default=1.5,
+                    help="s without a decision, after the first one, before zero commands are sent for the rest "
+                         "of the run; 0: off")
+    ap.add_argument("--max-stale-frames", type=int, default=3,
+                    help="decisions in a row without a fresh pose before zero commands are sent for the rest of "
+                         "the run; 0: off")
     ap.add_argument("--no-pose-sync", action="store_true")
     ap.add_argument("--pose-wait-s", type=float, default=POSE_WAIT_S)
     ap.add_argument("--estop-stop-speed", type=float, default=0.05)
@@ -812,8 +926,8 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
-def setup(args, *, shadow_kind: Optional[str] = None):
-    """Everything but the socket and the window: shared with the bench replay."""
+def setup(args, *, make_shadow=None):
+    """Everything but the socket and the window.  `make_shadow` replaces the shadow layer's process."""
     pb.RUDDER_SIGN = float(args.rudder_sign)
     table = pb.use_stopping_table()
     if not table["installed"]:
@@ -828,12 +942,11 @@ def setup(args, *, shadow_kind: Optional[str] = None):
                        layer=pb.SafetyLayer("active") if args.safety == "active" else None)
     compact = not args.full_filter_trace
     shadow_path = os.path.join(run_dir, "shadow.jsonl")
-    kind = shadow_kind or ("inline" if args.shadow_inline else "worker")
+    kind = "runner" if make_shadow else "inline" if args.shadow_inline else "worker"
     shadow = None
     if args.safety == "shadow":
         shadow = (InlineShadow(bridge, shadow_path, run_id, compact) if kind == "inline"
-                  else RunnerShadow(built, seed, shadow_path, run_id, compact) if kind == "runner"
-                  else WorkerShadow(built, seed, shadow_path, run_id, compact))
+                  else (make_shadow or WorkerShadow)(built, seed, shadow_path, run_id, compact))
     transform = None
     if args.origin == "map":
         dx, dy = _xy(args.map_offset)
@@ -849,10 +962,10 @@ def setup(args, *, shadow_kind: Optional[str] = None):
                            lidar_index0_deg=args.lidar_index0_deg, latch=make_latch(args),
                            safety_mode=args.safety, compact=compact, config=config, shadow=shadow,
                            pose_point=args.pose_point, min_interval_s=args.min_decision_interval,
-                           ego_window_s=args.ego_window_s, lidar_raw_beams=args.lidar_raw_beams,
+                           ego_window_s=args.ego_window_s, ego_jump_m=args.ego_jump_m, lidar_raw_beams=args.lidar_raw_beams,
                            pose_map=args.pose_map,
                            start_heading=path_heading(built) if args.anchor_heading else None,
-                           stop_at_goal=args.stop_at_goal)
+                           stop_at_goal=args.stop_at_goal, max_stale_frames=args.max_stale_frames)
     return handler, run_dir, geometry
 
 
@@ -861,7 +974,8 @@ def finish(handler: FrameHandler, run_dir: str, *, args, geometry: str, stats: D
     layer = handler.bridge.layer
     summary = {"run_id": handler.run_id, "geometry": geometry, "safety": args.safety,
                "pose_map": args.pose_map, "anchor_rotation_deg": handler.anchor_rotation,
-               "goal_stop_at_decision": handler.goal_k, **stats,
+               "pose_jumps": handler.ego.jumps, "pose_jump_max_m": round(handler.ego.jump_max_m, 3),
+               "goal_stop_at_decision": handler.goal_k, "auto_stop": handler.stopped, **stats,
                "decisions": handler.frames, "frames_skipped": handler.skipped, "errors": handler.errors,
                "line_kinds": dict(handler.line_kinds), "lines_not_decoded": handler.not_decoded,
                "decode_errors": handler.decode_errors,
@@ -904,6 +1018,7 @@ def send_zero_on_exit(sock, server, *, enabled: bool) -> int:
 
 
 def main() -> int:
+    stop_on_signals()
     ap = build_parser()
     args = ap.parse_args()
     if args.record_video and args.headless:
@@ -914,14 +1029,17 @@ def main() -> int:
         args.record_video = not args.headless
     if args.record_video and args.video_fps <= 0:
         ap.error("--video-fps must be positive")
+    try:
+        bind_udp(args.bind_ip, args.local_port).close()     # known before the long start-up, not after it
+    except OSError as exc:
+        raise SystemExit(f"[UDP] cannot listen on {args.bind_ip}:{args.local_port} ({exc}): "
+                         "another program holds the port; close it or give --local-port")
     handler, run_dir, geometry = setup(args)
     print(f"[P3] run {handler.run_id}: {geometry}, safety={args.safety}, send={'no' if args.no_send else 'yes'}")
     if args.safety == "active":
         print("[P3] WARNING: E1 is in the command path; its stop commands full astern.")
 
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    sock.bind((args.bind_ip, args.local_port))
+    sock = bind_udp(args.bind_ip, args.local_port)
     server = (args.server_ip, args.server_port)
     sock.sendto(b"START\n", server)
     print(f"[UDP] START sent to {server[0]}:{server[1]}; listening on {args.bind_ip}:{args.local_port}")
@@ -929,13 +1047,21 @@ def main() -> int:
     def send(message: str) -> bool:
         if args.no_send:
             return False
-        sock.sendto(message.encode(), server)
+        try:
+            sock.sendto(message.encode(), server)
+        except OSError as exc:                      # a network drop must not end the bridge
+            stats["send_errors"] += 1
+            if stats["send_errors"] == 1:
+                print(f"[UDP] a command could not be sent ({exc}); still trying")
+            return False
+        watchdog.sent(time.perf_counter())
         return True
 
     decoder = BluefinStreamDecoder(lidar_out_beams=cfg.LIDAR_BEAMS, pose_map=args.pose_map)
     pose_sync = PoseSync(decoder, enabled=not args.no_pose_sync, wait_s=args.pose_wait_s)
     display = None if args.headless else Display(f"Paper 3 bridge [{handler.run_id}] safety={args.safety}")
-    stats = {"lines": 0, "backlog_frames": 0, "backlog_max": 0}
+    stats = {"lines": 0, "backlog_frames": 0, "backlog_max": 0, "send_errors": 0}
+    watchdog = Watchdog(handler, args.watchdog_s)
     if display is not None and args.record_video:
         out_video = args.out_video or os.path.join(run_dir, "display.mp4")
         try:
@@ -982,15 +1108,14 @@ def main() -> int:
                 stats["backlog_frames"] += len(released_frames) - 1
                 stats["backlog_max"] = max(stats["backlog_max"], len(released_frames))
             for frame, t_release, fresh, age, wait in released_frames:
-                handler.handle(frame, fresh=fresh, pose_age_s=age, pose_wait_s=wait, t_release=t_release, send=send)
+                if handler.handle(frame, fresh=fresh, pose_age_s=age, pose_wait_s=wait, t_release=t_release,
+                                  send=send) is not None:
+                    watchdog.decided(time.perf_counter())
+            watchdog.check(time.perf_counter(), send)
             if handler.shadow is not None:
                 handler.shadow.poll()
             if display is not None:
-                banner = None
-                if handler.latch.active:
-                    banner = ("OPERATOR STOP ENGAGED", (255, 80, 80))
-                elif last_line is not None and time.perf_counter() - last_line > 1.5:
-                    banner = ("NO TELEMETRY FOR > 1.5 s", (255, 200, 60))
+                banner = panel_banner(handler, None if last_line is None else time.perf_counter() - last_line)
                 display.draw(status_lines(handler, run_id=handler.run_id, geometry=geometry, safety=args.safety,
                                           send=not args.no_send, stats=stats, pose_sync=pose_sync),
                              handler.bridge.env if handler.frames else None, handler.trail, banner)

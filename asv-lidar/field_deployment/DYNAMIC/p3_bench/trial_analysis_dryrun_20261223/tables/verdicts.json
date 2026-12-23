@@ -1,0 +1,97 @@
+{
+  "C-16": {
+    "per_type": {
+      "head_on": {
+        "runs": 1,
+        "eligible": 1,
+        "pass": 1,
+        "met": false
+      },
+      "crossing_starboard": {
+        "runs": 1,
+        "eligible": 1,
+        "pass": 0,
+        "met": false
+      },
+      "crossing_port": {
+        "runs": 0,
+        "eligible": 0,
+        "pass": 0,
+        "met": false
+      },
+      "overtaking": {
+        "runs": 0,
+        "eligible": 0,
+        "pass": 0,
+        "met": false
+      }
+    },
+    "met": false,
+    "rule": "at least 2 eligible runs pass in each of the four core types"
+  },
+  "C-17": {
+    "field_goals": 0,
+    "field_runs": 1,
+    "pooled_sim_rate": 0.18181818181818182,
+    "lower_bound": 0,
+    "met": true,
+    "variants": [
+      "FIX",
+      "VAR"
+    ],
+    "results": "C:\\Users\\hntran\\OneDrive - University of Tasmania\\Documents\\PhD\\asv-path-replanning\\asv-lidar\\static_dynamic_obstacles\\results\\test_set\\v4\\sacs0_bl3_metrics\\episodes.csv",
+    "run_weighted_sim_rate": 0.18181818181818182,
+    "per_cell": [
+      {
+        "cell": "L1-CRP",
+        "field_goals": 0,
+        "field_runs": 1,
+        "sim_goals": 2,
+        "sim_episodes": 11
+      }
+    ],
+    "rule": "field goals >= binom.ppf(0.05, runs, pooled simulated rate)"
+  },
+  "C-20": {
+    "runs": 8,
+    "would_change_rate_median": 0.8756476683937824,
+    "runs_with_stop_commitment": 4,
+    "descriptive": true
+  },
+  "C-15 water": {
+    "decisions": 1088,
+    "observations_outside_space": 0,
+    "first_outside": [],
+    "command_path_p99_s": 568975.163560194,
+    "met": false
+  },
+  "C-18 closed loop": {
+    "outcome_agreement": [
+      {
+        "model": "calibrated",
+        "field_success": false,
+        "twin_success": true,
+        "runs": 6
+      },
+      {
+        "model": "calibrated",
+        "field_success": true,
+        "twin_success": true,
+        "runs": 2
+      },
+      {
+        "model": "training",
+        "field_success": false,
+        "twin_success": true,
+        "runs": 6
+      },
+      {
+        "model": "training",
+        "field_success": true,
+        "twin_success": true,
+        "runs": 2
+      }
+    ],
+    "descriptive": true
+  }
+}

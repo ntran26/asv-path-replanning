@@ -34,7 +34,7 @@ Repository paths are relative to `asv-lidar/static_dynamic_obstacles/` unless th
 | Model | 3-DOF manoeuvring model in the form of Fossen, with MMG-style hydrodynamic and rudder terms; identified parameters | `MASTER_ARTIFACT_FACTS.md`, section 1; Paper 3, Appendix A |
 | Target vessel | Same class and hull outline as the own ship | `MASTER_ARTIFACT_FACTS.md`, section 1 |
 | Decision interval | 0.5 s (2 Hz) | Paper 3, Section 2.1.1 |
-| Cruise reference | 6 RPM, U_ref = 0.558 m/s on the nominal model; the deployed policy travels faster in simulation, mean speed 0.749 m/s on the test set (LOS-DWA 0.495 m/s) | Paper 3, Table 1 and Section 4.1 (checked 2026-12-10; `README_P3_BRIDGE.md` says "the deployed policy's 0.56 m/s", which is the reference, not the policy's speed) |
+| Cruise reference | 6 RPM, U_ref = 0.558 m/s on the nominal model; the deployed policy travels faster in simulation, mean speed 0.743 m/s on the test set (0.749 m/s pooled over the three SAC seeds; LOS-DWA 0.495 m/s) | Paper 3, Table 1 and Section 4.1 (checked 2026-12-10; `README_P3_BRIDGE.md` says "the deployed policy's 0.56 m/s", which is the reference, not the policy's speed) |
 | Field site | Indoor basin, 25 m × 10 m, calm water | Paper 2 |
 
 ## 3. The final formulation (baseline-v3, digest 03a9c0c22f53ee0b)
@@ -291,11 +291,12 @@ section 7 is out of date for the bridge.
 | Session | Content |
 |---|---|
 | S1 | Calibration, 290 min |
-| S2 | Calibration and dress rehearsal, 210 min |
-| T1 | Trials, 24 runs |
-| T2 | Trials, 11 runs plus up to 7 |
+| S2 | Calibration and dress rehearsal, about 4 h |
+| T1 | Trials: target only, open basin, `easy_1` to `easy_5`, 3 rounds (15 runs) |
+| T2 | Trials: target and layout L1, `medium_1` to `medium_5`, 3 rounds (15 runs) |
+| T3 | Trials: target and layouts L3 then L2, `hard_1` to `hard_5`, 3 rounds (15 runs); further sessions add repeats |
 
-Source: `planning/FIELD_CALIBRATION_PLAN.md`; `planning/FIELD_TRIALS_PLAN.md`.
+Source: `planning/FIELD_CALIBRATION_PLAN.md`; `planning/FIELD_TRIALS_PLAN.md`; trial sessions T1-T3 by the decision of 2026-11-24 in `planning/FIELD_SESSIONS_PLAN.md` section 1 (replacing the mixed tiers of the trials plan, section 9).
 
 **Scenario families.**
 - **A:** no target.

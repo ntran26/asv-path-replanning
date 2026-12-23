@@ -4,8 +4,8 @@ Each field run is re-simulated in the simulator that evaluated the policy:
 
 * the scenario the bridge ran (its header's `--case`, `--layout`, `--test-case` or start and
   goal), checked against the logged path and boundary;
-* the own ship placed at the logged start pose and speed (its ground truth if given, else the
-  registered pose of the first decision);
+* the own ship placed at the start pose and speed of its track (its ground truth if given, else
+  the registered pose of the first decision, the speed from position differences);
 * the target moved along its measured track (`ScriptedTarget`), not by a behaviour model;
 * the same frozen policy, the layer off (as in every learned-behaviour result), the
   simulator's own sensor models with `--seeds` noise seeds;
@@ -132,9 +132,10 @@ def bridge_scenario(header: Dict):
 def twin_spec(inp: tio.TrialInputs) -> Dict:
     run = inp.run
     own = tio.own_track(run, inp.own_gt)
+    # The start speed is the own track's ground speed (trial_io.ground_speed), not the bridge's
+    # logged estimate: that is zero at the first decision (no window yet), and before 2026-12-23
+    # it was at times a 20 ms pose difference (FIELD_CODE_REVIEW_2026-12-23.md, A7).
     x, y, h, u = (float(v[0]) for v in own.at([0.0]))
-    if inp.own_gt is None:
-        u = float(run.ego[0, 0])                 # the measured surge of the first decision
     cls = tio.ENCOUNTER_CLASS[inp.sheet["encounter"]][0]
     return {"run_id": run.run_id, "header": run.header, "start": (x, y, h, u), "class": cls,
             "target": None if inp.target is None else inp.target, "path": run.path, "boundary": run.boundary}

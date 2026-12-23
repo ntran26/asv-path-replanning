@@ -1,0 +1,89 @@
+{
+ "tag": "split_20261223_in3",
+ "inproc": [
+  {
+   "run_dir": "C:\\Users\\hntran\\OneDrive - University of Tasmania\\Documents\\PhD\\asv-path-replanning\\asv-lidar\\field_deployment\\DYNAMIC\\p3_bench\\shadow_replay\\split_20261223_in3\\inproc\\july-2026-07-02-7",
+   "decisions": 47,
+   "shadow_decisions": 47,
+   "phantom": {
+    "decisions_with_dynamic_track": 16,
+    "decisions_with_context": 16,
+    "decisions_engaged": 0,
+    "decisions_target_branch_nonzero": 16
+   },
+   "would_change": 6,
+   "first_would_change": 41,
+   "would_stop_at": null,
+   "why_counts": {
+    "no escape": 9,
+    "nominal": 31,
+    "policy prefix searched": 1,
+    "continue": 2,
+    "last certificate": 4
+   },
+   "pose_stale": 0,
+   "backlog_frames": 0,
+   "passed": true,
+   "problems": [],
+   "log": "2026-07-02\\7.log"
+  },
+  {
+   "run_dir": "C:\\Users\\hntran\\OneDrive - University of Tasmania\\Documents\\PhD\\asv-path-replanning\\asv-lidar\\field_deployment\\DYNAMIC\\p3_bench\\shadow_replay\\split_20261223_in3\\inproc\\july-2026-07-02-8",
+   "decisions": 43,
+   "shadow_decisions": 43,
+   "phantom": {
+    "decisions_with_dynamic_track": 31,
+    "decisions_with_context": 31,
+    "decisions_engaged": 23,
+    "decisions_target_branch_nonzero": 31
+   },
+   "would_change": 1,
+   "first_would_change": 36,
+   "would_stop_at": null,
+   "why_counts": {
+    "no escape": 5,
+    "nominal": 33,
+    "searched escape": 1,
+    "turn": 3,
+    "handback": 1
+   },
+   "pose_stale": 0,
+   "backlog_frames": 0,
+   "passed": true,
+   "problems": [],
+   "log": "2026-07-02\\8.log"
+  },
+  {
+   "run_dir": "C:\\Users\\hntran\\OneDrive - University of Tasmania\\Documents\\PhD\\asv-path-replanning\\asv-lidar\\field_deployment\\DYNAMIC\\p3_bench\\shadow_replay\\split_20261223_in3\\inproc\\july-2026-07-02-9",
+   "decisions": 46,
+   "shadow_decisions": 46,
+   "phantom": {
+    "decisions_with_dynamic_track": 18,
+    "decisions_with_context": 18,
+    "decisions_engaged": 0,
+    "decisions_target_branch_nonzero": 18
+   },
+   "would_change": 19,
+   "first_would_change": 24,
+   "would_stop_at": 28,
+   "why_counts": {
+    "no escape": 4,
+    "nominal": 19,
+    "policy prefix searched": 1,
+    "last certificate": 1,
+    "turn": 2,
+    "policy prefix repaired": 1,
+    "emergency stop": 18
+   },
+   "pose_stale": 0,
+   "backlog_frames": 0,
+   "passed": true,
+   "problems": [],
+   "log": "2026-07-02\\9.log"
+  }
+ ],
+ "udp": [],
+ "git_head": "53136921f80de80ebf98211924a0215585521afe",
+ "timing_udp": [],
+ "passed": true
+}

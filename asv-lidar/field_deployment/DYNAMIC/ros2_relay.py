@@ -56,8 +56,7 @@ A recorded bag becomes a raw log, with the bag's arrival times as stamps (no net
 
     python ros2_relay.py --bag ~/rosbag2_2026_11_26-11_08_31 --log relay_from_bag.log --lidar-hz 0
 
---selftest checks the line formats and the UDP link (handshake, streaming to two tools, command
-forwarding) on loopback ports, without ROS.
+Tests, without ROS: field_script_tests.py.
 """
 
 import argparse
@@ -69,6 +68,8 @@ import sys
 import time
 
 import numpy as np
+
+from field_common import stop_on_signals
 
 SESSION = "lab_2026-12-03"
 LISTEN_PORT = 5051
@@ -153,6 +154,7 @@ class UdpLink:
         self.sock.setblocking(False)
         self.port = self.sock.getsockname()[1]
         self.vessel = vessel
+        self.last_cmd = None                # the last command passed on: not left standing on exit
         self.cmd_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM) if vessel else None
         self.clients = []
         self.hey_period = 1.0 / hey_hz if hey_hz > 0 else 0.0
@@ -160,7 +162,7 @@ class UdpLink:
         self.say = say
         self.log = open(log_path, "a", buffering=1) if log_path else None
         self.counts = {"pose": 0, "LiDAR": 0, "IMU": 0, "sent": 0, "cmd_forwarded": 0, "cmd_dropped": 0,
-                       "send_errors": 0}
+                       "cmd_errors": 0, "send_errors": 0}
 
     def poll(self) -> None:
         """Handshakes and commands from the tools; the periodic "hey"."""
@@ -174,8 +176,15 @@ class UdpLink:
             text = data.decode("utf-8", errors="replace").strip()
             if text.startswith("$"):
                 if self.cmd_sock is not None:
-                    self.cmd_sock.sendto(data, self.vessel)
-                    self.counts["cmd_forwarded"] += 1
+                    try:                    # a network drop must not end the relay (this runs in a ROS timer)
+                        self.cmd_sock.sendto(data, self.vessel)
+                        self.counts["cmd_forwarded"] += 1
+                        if text.startswith("$CMD"):
+                            self.last_cmd = text
+                    except OSError as exc:
+                        self.counts["cmd_errors"] += 1
+                        if self.counts["cmd_errors"] == 1:
+                            self.say("[RELAY] a command could not be sent to the vessel (%s); still trying" % exc)
                 else:
                     self.counts["cmd_dropped"] += 1
                     if self.counts["cmd_dropped"] == 1:
@@ -207,6 +216,14 @@ class UdpLink:
             self._send(line, addr)
 
     def close(self) -> None:
+        if self.last_cmd not in (None, "$CMD,0.00,0.00"):
+            for _ in range(3):              # the tools' own zero commands can no longer pass
+                try:
+                    self.cmd_sock.sendto(b"$CMD,0.00,0.00", self.vessel)
+                except OSError:
+                    pass
+                time.sleep(0.02)
+            self.last_cmd = None
         if self.log is not None:
             self.log.close()
         self.sock.close()
@@ -303,8 +320,8 @@ def run_live(args) -> None:
         now, c = time.monotonic(), dict(link.counts)
         dt = now - last["t"]
         rates = ", ".join("%s %.1f/s" % (k, (c[k] - last["c"][k]) / dt) for k in ("pose", "LiDAR", "IMU"))
-        print("[RELAY] %s; %d listening; commands forwarded %d, dropped %d" % (rates, len(link.clients),
-                                                                          c["cmd_forwarded"], c["cmd_dropped"]))
+        print("[RELAY] %s; %d listening; commands forwarded %d, dropped %d, FAILED %d" % (
+            rates, len(link.clients), c["cmd_forwarded"], c["cmd_dropped"], c["cmd_errors"]))
         if c["pose"] == last["c"]["pose"]:
             print("[RELAY] no %s message in the last %.0f s: check ROS_DOMAIN_ID (%s), the network and "
                   "`ros2 topic list`" % (args.pose_topic, dt, os.environ.get("ROS_DOMAIN_ID", "0, not set")))
@@ -369,96 +386,6 @@ def run_bag(args) -> None:
     print("[RELAY] %s -> %s: %s" % (args.bag, args.log, ", ".join("%s %d" % kv for kv in counts.items())))
 
 
-# ----------------------------------------------------------------------------- self-test (no ROS)
-def selftest() -> int:
-    from types import SimpleNamespace as NS
-    problems = []
-    t = datetime.datetime(2026, 11, 26, 11, 8, 36, 543843).timestamp()
-    # Formats, against lines of the vessel's own log
-    if pose_line(t, -0.04, 0.0, -5.6) != "[11:08:36.543843]-000.0,+000.0,-005.6":
-        problems.append("pose line: %s" % pose_line(t, -0.04, 0.0, -5.6))
-    if pose_line(t, 8.94, -3.81, 21.94, "july") != "[11:08:36.543843]-008.9,+003.8,+021.9":
-        problems.append("pose line, July layout")
-    v = lidar_values([float("inf"), 0.99, 1.0, 1.0005, 9.57, 15.29, float("nan"), 0.3])
-    if v.tolist() != [0, 0, 0, 10, 95, 152, 0, 0]:
-        problems.append("LiDAR values %s" % v.tolist())
-    if not lidar_line(t, [9.5, 0.2, 10.0]).endswith("[ 95,  0,100]"):
-        problems.append("LiDAR line %s" % lidar_line(t, [9.5, 0.2, 10.0]))
-    g = imu_lines(t, 6685.016, (0.0, 0.0, math.radians(-0.0625)), (0.03, 0.03, -0.01), (-0.037537, -0.017395, 0.737122, 0.674438))
-    want = ["[11:08:36.543843]006685016,GYRO,+000.000000,+000.000000,-000.062500",
-            "[11:08:36.543843]006685016,ACCEL,+000.030000,+000.030000,-000.010000",
-            "[11:08:36.543843]006685016,QUAT,-000.037537,-000.017395,+000.737122,+000.674438"]
-    if g != want:
-        problems.append("IMU lines %s" % g)
-    gate = RateGate(2.0)
-    passed = [round(k * 0.0977, 4) for k in range(60) if gate(k * 0.0977)]
-    if len(passed) != 12 or max(np.diff(passed)) > 0.6 or min(np.diff(passed)) < 0.425:
-        problems.append("LiDAR gate %s" % passed)
-    # The parser reads every kind
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import io, contextlib
-    import log_parser
-    dec = log_parser.BluefinStreamDecoder.raw_format()
-    lines = [pose_line(t, 1.0, 2.0, 30.0)] + g + [lidar_line(t + 0.05, [5.0] * 720)]
-    frames = []
-    with contextlib.redirect_stdout(io.StringIO()):
-        for line in lines:
-            fr = dec.feed(line)
-            if fr is not None:
-                frames.append(fr)
-    if len(frames) != 1 or frames[0].gyro_dps is None or abs(frames[0].gyro_dps[2] + 0.0625) > 1e-9:
-        problems.append("log_parser did not read the relay's lines as expected")
-    else:
-        x, y, h = frames[0].x_m, frames[0].y_m, frames[0].yaw_deg
-        if (round(x, 3), round(y, 3), round(h % 360, 3)) != (-2.0, 1.0, 330.0):
-            problems.append("log_parser nov2026 reading of the pose: %s" % ((x, y, h),))
-    # UDP: two tools, handshake, streaming, command forwarding
-    vessel = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    vessel.bind(("127.0.0.1", 0))
-    vessel.settimeout(1.0)
-    link = UdpLink("127.0.0.1", 0, vessel.getsockname(), hey_hz=0, say=lambda s: None)
-    tools = []
-    for _ in range(2):
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.bind(("127.0.0.1", 0))
-        s.settimeout(1.0)
-        s.sendto(b"START\n", ("127.0.0.1", link.port))
-        tools.append(s)
-    time.sleep(0.05)
-    link.poll()
-    for line in lines:
-        link.emit("pose", line)
-    for k, s in enumerate(tools):
-        got = []
-        try:
-            while len(got) < 1 + len(lines):
-                got.append(s.recvfrom(65535)[0].decode().rstrip("\n"))
-        except socket.timeout:
-            pass
-        if got != ["hey"] + lines:
-            problems.append("tool %d received %d of %d lines" % (k, len(got), 1 + len(lines)))
-    tools[0].sendto(b"$CMD,-0.10,50", ("127.0.0.1", link.port))
-    time.sleep(0.05)
-    link.poll()
-    try:
-        fwd = vessel.recvfrom(65535)[0]
-    except socket.timeout:
-        fwd = b""
-    if fwd != b"$CMD,-0.10,50":
-        problems.append("command forwarded as %r" % fwd)
-    link.close()
-    vessel.close()
-    for s in tools:
-        s.close()
-    if problems:
-        print("[SELFTEST] FAILED:\n  " + "\n  ".join(problems))
-        return 1
-    print("[SELFTEST] PASSED: pose, LiDAR and IMU lines as the vessel's log writes them (and the July "
-          "layout), log_parser reads them, LiDAR rate gate, handshake and streaming to two tools, "
-          "command forwarding")
-    return 0
-
-
 # ----------------------------------------------------------------------------- arguments
 def parse_addr(text: str):
     host, _, port = text.rpartition(":")
@@ -472,6 +399,7 @@ def rate_text(hz: float) -> str:
 
 
 def main() -> None:
+    stop_on_signals()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
                                  allow_abbrev=False)
     ap.add_argument("--listen-ip", default="127.0.0.1", help="where the tools send START (0.0.0.0: other computers too)")
@@ -493,10 +421,7 @@ def main() -> None:
     ap.add_argument("--imu-topic", default="/imu/data_raw")
     ap.add_argument("--report-s", type=float, default=10.0, help="seconds between rate reports")
     ap.add_argument("--bag", default=None, help="write this recorded bag as a raw log (--log) and exit")
-    ap.add_argument("--selftest", action="store_true", help="check formats and the UDP link without ROS, then exit")
     args = ap.parse_args()
-    if args.selftest:
-        sys.exit(selftest())
     if args.listen_port in (5000, 5050):
         ap.error("--listen-port %d is a field tool's or the vessel's port; use another (default %d)"
                  % (args.listen_port, LISTEN_PORT))

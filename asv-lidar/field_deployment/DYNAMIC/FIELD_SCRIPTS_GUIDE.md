@@ -221,7 +221,7 @@ Self-test (no ROS needed): formats, the parser, the LiDAR gate, handshake, two t
 forwarding:
 
 ```bash
-python ros2_relay.py --selftest
+python field_script_tests.py relay
 ```
 
 On the day. Terminal 1, the relay (`VESSEL_DOMAIN` from the operator; `IP` as in section 12):
@@ -283,20 +283,20 @@ ros2 bag play ~/rosbag2_2026_11_26-11_08_31 --start-offset 900 --playback-durati
 Sends `START` (repeated every `--hello-every-s` until data arrives) and writes every datagram,
 unchanged, to a file. Nothing is decoded on the way to the file and no command is ever sent, so a
 new line type (an IMU line, a longer pose line, binary data) cannot stop the recording. Standard
-library only; the file can be copied on its own to any computer.
+library only; copied to another computer, the file needs `field_common.py` beside it.
 
 ### 3.1 Self-test (loopback, no vessel)
 
 ```bash
-python udp_raw_logger.py --selftest
+python field_script_tests.py logger
 ```
 
 Output on 2026-11-25:
 
 ```
-[SELFTEST] formats equal to log_parser's
-[SELFTEST] files in /tmp/udp_raw_logger_selftest_kowztunz
-[SELFTEST] PASSED: handshake, 14 datagrams logged byte for byte (LiDAR, pose, IMU variants, binary, two lines in one datagram), line kinds as expected
+[TEST] formats equal to log_parser's
+[TEST] files in /tmp/udp_raw_logger_test_kowztunz
+[TEST] PASSED: handshake, 14 datagrams logged byte for byte (LiDAR, pose, IMU variants, binary, two lines in one datagram), line kinds as expected
 ```
 
 ### 3.2 Live recording (on the day)
@@ -431,14 +431,14 @@ after the telemetry is flowing. Standard library only.
 ### 4.1 Self-test (loopback, no vessel)
 
 ```bash
-python udp_manoeuvre.py --selftest
+python field_script_tests.py manoeuvre
 ```
 
 Output on 2026-11-25:
 
 ```
-[SELFTEST] files in /tmp/udp_manoeuvre_selftest_co5y389r
-[SELFTEST] PASSED: steps (sign and format), zig-zag switching on the heading, stop with astern and its refusal without --allow-astern, telemetry watchdog, basin fence, sequence file
+[TEST] files in /tmp/udp_manoeuvre_test_co5y389r
+[TEST] PASSED: steps (sign and format), zig-zag switching on the heading, stop with astern and its refusal without --allow-astern, telemetry watchdog, basin fence, sequence file
 ```
 
 ### 4.2 Common options (before the subcommand)
@@ -570,7 +570,8 @@ commands.
   If telemetry is lost, the program can no longer see the vessel. Zero commands are sent, but the
   radio-control override stays the physical stop.
 - **Time limit** (`--max-s`, 180 s): the same zero commands.
-- **Fence**: when the pose comes within `--fence-margin-m` of the box.
+- **Fence**: when the pose comes within `--fence-margin-m` of the box. With a fence, every manoeuvre
+  also needs fresh poses: it does not start without one and ends when they stop (2026-12-23).
   - With `--allow-astern`: full astern (S2 = -100), rudder centred, until the speed reads stopped
     (at most 8 s), then zero.
   - Without it (the case until P-8 passes): propulsion is cut at once and the vessel coasts (about
@@ -647,7 +648,7 @@ the mock vessel streaming the July log.*
   times either way. For the rudder steps of S1-B, where the transport delay is resolved to
   +/-0.1 s (T-2), `--no-render` removes that extra delay.
 - **Optional, as the logger's:** without pygame, a screen or `telemetry_view.py`, one warning is
-  printed and the manoeuvre runs unchanged. The self-test (`--selftest`) runs without a window.
+  printed and the manoeuvre runs unchanged. The tests (`field_script_tests.py`) run without a window.
 - **Window video (on by default since 2026-12-03):** as the logger's (section 3.4): `<out>.mp4`,
   `--no-record-video`, `--out-video`, `--video-fps`. The window is copied after a redraw (about
   5-10 ms) and encoded in a writer thread. Measured on 2026-12-03 with the same `steps` run (dry
@@ -838,8 +839,15 @@ python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5003
   of the goal, or within 1.25 m of the path's end and 1.6 m of the path), every later command is
   `$CMD,0.00,0.00`. The bridge prints `[P3] goal reached at decision k`; each decision record
   keeps `sent_message` and `goal_stop`, and `summary.json` keeps `goal_stop_at_decision`. Without
-  astern the vessel coasts from there, so the goal leaves room to the wall (the leg above ends
-  11 m short of it).
+  astern the vessel coasts from there; the leg above ends 3 m short of the wall, so the safety
+  person stops the vessel by radio control (`POOL_SESSION_S1.md` block D). Since 2026-12-23 it
+  also stops once the vessel is past the end of the path without the goal.
+- **Automatic stops (2026-12-23):** zeros for the rest of the run, with a banner and a bell, when
+  no decision was made for `--watchdog-s` (1.5 s) or `--max-stale-frames` (3) decisions in a row
+  had no fresh pose; 0 turns either off. `summary.json` keeps `auto_stop`. Tests:
+  `python p3_stop_tests.py`.
+- **`--ego-jump-m M` (2026-12-23, default 0: off):** takes position steps above M metres out of the
+  speed estimate. Jumps are counted in `summary.json` (`pose_jumps`) either way.
 - **Checked 2026-12-04** offline on the lab bag of 2026-12-03 (in process, both pose sources):
   the first simulated pose (5.0, 2.0, heading 0) with rotations -7.1 deg (map) and -16.9 deg
   (odom); on a leg that the carried vessel crossed, the goal stop at decision 250, every later
@@ -1168,8 +1176,8 @@ same handshake, ports and `$CMD` format.
 
 ## 11. Testing the UDP connection, in order
 
-1. **Self-tests on loopback** (any time, no vessel): `python udp_raw_logger.py --selftest` and
-   `python udp_manoeuvre.py --selftest`. Both passed on this laptop on 2026-11-25.
+1. **Self-tests on loopback** (any time, no vessel): `python field_script_tests.py logger` and
+   `python field_script_tests.py manoeuvre`. Both passed on this laptop on 2026-11-25.
 2. **Mock vessel to the bridge over loopback** (no vessel): section 6.1. Passed on 2026-11-25 (49
    decisions, 0 errors); the bench version is `p3_shadow_replay.py` part B (section 7.1).
 3. **On the day, the raw logger's handshake with the vessel-control laptop:**
@@ -1196,10 +1204,10 @@ FENCE=1.0,11.0,0.5,25.5
 Then, from `field_deployment/DYNAMIC/`:
 
 ```bash
-python udp_raw_logger.py --selftest
+python field_script_tests.py logger
 python udp_raw_logger.py --server-ip $IP --out 2026-11-26/D0-1.log --duration-s 120
 python udp_raw_logger.py --check 2026-11-26/D0-1.log
-python udp_manoeuvre.py --selftest
+python field_script_tests.py manoeuvre
 python udp_manoeuvre.py --server-ip $IP --fence=${FENCE:?set FENCE first} --rudder-sign $SIGN --out 2026-11-26/S1a-CHK-01.log hold --rpm 6 --duration-s 10
 python udp_manoeuvre.py --server-ip $IP --fence=${FENCE:?set FENCE first} --rudder-sign $SIGN --out 2026-11-26/S1a-CHK-02.log turn --rpm 6 --rudder 50 --duration-s 5
 python fake_vessel_replay.py --log 2026-07-03/1.log --port 15050
@@ -1208,7 +1216,7 @@ python udp_live_p3.py --server-ip $IP --layout L1 --run-id link-2026-11-26 --no-
 python udp_live_p3.py --server-ip $IP --scenario easy_1 --run-id T1-easy_1-r1
 python log_replay_view.py 2026-11-26/D0-5.log --full-track
 python fake_vessel_replay.py --log 2026-11-26/D0-4-RAW.log --port 15050
-python ros2_relay.py --selftest
+python field_script_tests.py relay
 python ros2_relay.py --vessel $IP:5050 --log $(date +%F)/relay-01.log
 python udp_raw_logger.py --server-ip 127.0.0.1 --server-port 5051 --out $(date +%F)/R-01.log --duration-s 120
 ```

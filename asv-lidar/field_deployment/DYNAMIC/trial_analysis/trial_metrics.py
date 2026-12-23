@@ -29,7 +29,8 @@ Field-only choices (registered with the trial pre-registration):
 * the target is in the scan when its true position is inside the map boundary and within the
   LiDAR range of the own ship;
 * the closest approach is reached when the true range has a minimum before the end of the
-  log and before any operator stop.
+  log and before any stop: the operator's, or the bridge's automatic one (goal, path end,
+  pose lost), which sends zeros in place of the policy's command from that decision on.
 """
 
 from __future__ import annotations
@@ -124,7 +125,10 @@ def scored_window(run, goal_flags: np.ndarray) -> tuple:
     """States the simulator scores (after the start, to the goal capture or the last decision
     under the policy) and the decisions whose actions led there."""
     span = run.policy_span()
-    k_goal = int(np.argmax(goal_flags[:span])) if goal_flags[:span].any() else None
+    # The state at the first decision not from the policy was still reached under it: the
+    # bridge's goal stop is taken on that very state (its zero command is that decision's).
+    reach = min(span + 1, run.n)
+    k_goal = int(np.argmax(goal_flags[:reach])) if goal_flags[:reach].any() else None
     end = k_goal if k_goal is not None else span - 1
     states = np.arange(1, end + 1) if end >= 1 else np.array([0])
     actions = np.arange(0, end if k_goal is not None else span)
@@ -155,7 +159,12 @@ def run_metrics(inp: TrialInputs) -> Dict:
         "run_id": run.run_id, "scenario_id": sheet.get("scenario_id", ""), "family": sheet["family"],
         "encounter": sheet["encounter"], "layout": sheet["layout"], "repeat": sheet.get("repeat", ""),
         "valid": bool(sheet["valid"]), "outcome": sheet["outcome"], "decisions": run.n,
-        "policy_decisions": span, "operator_stop": span < run.n, "scored_states": len(states),
+        "policy_decisions": span, "operator_stop": run.stop_kind == "operator",
+        "bridge_stop": run.stop_kind,
+        "auto_stop_reason": str((run.auto_stop or {}).get("reason") or ""),
+        "auto_stop_decision": run.auto_stop_k if run.auto_stop_k is not None else -1,
+        "commands_sent": int(np.sum(run.sent)), "no_send": run.no_send,
+        "scored_states": len(states),
         "duration_s": float(times[-1]),
         "goal_geometric": k_goal is not None,
         "completion_time_s": float(times[k_goal]) if k_goal is not None else float("nan"),
@@ -176,8 +185,35 @@ def run_metrics(inp: TrialInputs) -> Dict:
     row["contact_panel_geometric"] = bool(obs_clear) and row["min_obstacle_clearance"] <= 0.0
     row["contact_boundary_geometric"] = row["min_boundary_clearance"] <= 0.0
     row.update(target_metrics(inp, ox, oy, oh, states))
+    contacts = [kind for kind in ("panel", "boundary", "target") if row[f"contact_{kind}_geometric"]]
+    row["log_check"] = log_check(sheet["outcome"], run.stop_kind, k_goal is not None, run.no_send, contacts)
     row.update(shadow_metrics(inp))
     return row
+
+
+BRIDGE_FAULT_STOPS = ("pose lost", "telemetry lost", "path end")
+
+
+def log_check(outcome: str, stop_kind: str, goal_geometric: bool, no_send: bool,
+              contacts: List[str] = ()) -> str:
+    """Where the run sheet's outcome and the bridge log disagree ("" when they do not).  The
+    sheet's outcome stays the reported one; this flags the run for the operator's notes.
+    `contacts`: the geometric contacts of the scored states ("panel", "boundary", "target")."""
+    notes = []
+    if no_send:
+        notes.append("no command reached the vessel (--no-send)")
+    if stop_kind == "goal" and outcome != "goal":
+        notes.append(f"the bridge stopped at the goal, the sheet says {outcome}")
+    if outcome == "goal" and stop_kind in BRIDGE_FAULT_STOPS:
+        notes.append(f"the sheet says goal, the bridge stopped on '{stop_kind}'")
+    if outcome == "goal" and not goal_geometric:
+        notes.append("the sheet says goal, the logged pose never passes the goal test")
+    if outcome in ("timeout", "operator_stop") and goal_geometric:
+        notes.append(f"the logged pose passes the goal test, the sheet says {outcome}")
+    for kind in contacts:
+        if outcome != f"contact_{kind}":
+            notes.append(f"geometric {kind} contact on the scored states, the sheet says {outcome}")
+    return "; ".join(notes)
 
 
 def target_metrics(inp: TrialInputs, ox, oy, oh, states) -> Dict:
@@ -248,8 +284,9 @@ def encounter_behaviour(inp: TrialInputs) -> Optional[Dict]:
         dx, dy = ox[k] - ox[k - cc.COG_STEPS], oy[k] - oy[k - cc.COG_STEPS]
         if math.hypot(dx, dy) > 0.05:
             cog_dev.append(abs(float(tio.wrap180(math.degrees(math.atan2(dx, dy)) - bear[k]))))
-    # Reached without an operator stop: the minimum over the whole logged run (target truth
-    # after a stop included) lies inside the policy's span and before the end of the log.
+    # Reached without a stop (the operator's or the bridge's automatic one): the minimum over the
+    # whole logged run (target truth after a stop included) lies inside the policy's span and
+    # before the end of the log.
     full = tio.own_track(run, inp.own_gt)
     gx, gy, _, _ = full.at(run.t)
     fx, fy, _, _ = inp.target.at(run.t)
@@ -260,14 +297,15 @@ def encounter_behaviour(inp: TrialInputs) -> Optional[Dict]:
                max_course_alteration_deg=float(max(cog_dev)) if cog_dev else float("nan"),
                speed_at_engagement=float(ou[k0]),
                speed_reduction_mps=float(ou[k0] - np.min(ou[k0:k_cpa + 1])),
-               reached_cpa_without_stop=bool(reached), encounter=sheet["encounter"], family=sheet["family"],
+               reached_cpa_without_stop=bool(reached), bridge_stop=run.stop_kind,
+               encounter=sheet["encounter"], family=sheet["family"],
                layout=sheet["layout"], valid=bool(sheet["valid"]), outcome=sheet["outcome"])
     return out
 
 
 def c16_verdict(behaviour_rows: List[Dict]) -> Dict:
     """C-16: in each core encounter type of family B, at least 2 of the runs that reach the
-    closest approach without an operator stop pass the rule conditions (registered with 3 runs
+    closest approach without a stop pass the rule conditions (registered with 3 runs
     per type)."""
     per = {}
     for enc_type in tio.CORE_ENCOUNTERS:

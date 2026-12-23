@@ -1,0 +1,5 @@
+case,mode,outcome,passed,decisions,obs,action,command,layer,layer_worker,worker_obs,layer_changed,layer_stop_at,trace_passed,trace_mismatches,elapsed_s,first_mismatch
+TS4:CH-HO-CV-088,shadow,goal,True,52,0,0,0,0,0,0,32,26,,,441.2885401000967,{}
+TS4:CH-HO-CV-088,active,stopped,True,70,0,0,0,0,0,0,51,27,True,0,312.1833821000764,{}
+TS4:P2-L3-HO-FIX-05,shadow,goal,True,50,0,0,0,0,0,0,0,,,,68.65454270003829,{}
+TS4:P2-L3-HO-FIX-05,active,goal,True,50,0,0,0,0,0,0,0,,True,0,76.83827449998353,{}

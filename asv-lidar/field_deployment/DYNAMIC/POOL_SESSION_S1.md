@@ -33,9 +33,11 @@ booking (section 1).
      confirms that it wins over `$CMD` (question Q8 of `LAB_SESSION_2026-12-01.md`), and no
      commanded run starts without that;
   2. **Esc** in the bridge's window or **Ctrl+C** in a tool's terminal: the tool sends
-     `$CMD,0.00,0.00` three times and the vessel coasts;
-  3. the manoeuvre sender's fence and watchdog (1.5 s without telemetry), and the bridge's goal
-     stop (block D).
+     `$CMD,0.00,0.00` three times and the vessel coasts (closing a tool's terminal tab does the same
+     on Ubuntu since 2026-12-23, to be confirmed in the dry run). Esc needs the bridge's window in
+     front: the panel shows `KEYS OFF` when it is not;
+  3. the manoeuvre sender's fence and watchdog (1.5 s without telemetry, or without a pose when a
+     fence is given), and the bridge's automatic stops (block D).
 - Without reverse, the vessel stops by coasting: from 1.1 m/s the model needs about 13 m to fall to
   0.1 m/s. The safety person turns the vessel away from a wall rather than waiting for it to slow.
   Reverse **by radio control** worked at D0 (2026-11-26: from 0.66 m/s, surge 0 about 3 s after full
@@ -53,18 +55,14 @@ cd ~/asv-path-replanning/asv-lidar/field_deployment/DYNAMIC
 ```
 
 ```bash
-python ros2_relay.py --selftest
+python field_script_tests.py
 ```
 
 ```bash
-python udp_manoeuvre.py --selftest
+python p3_stop_tests.py
 ```
 
-```bash
-python udp_raw_logger.py --selftest
-```
-
-Each prints `PASSED`. Batteries charged (two sets), tape, marks for S (5, 2): on the centreline,
+The first prints `PASSED` three times (relay, manoeuvre sender, logger), the second once. Batteries charged (two sets), tape, marks for S (5, 2): on the centreline,
 2 m from the near-end wall; a mark on both side walls at y = 21 (block D's goal line).
 
 Questions for the operator, answered before the booking:
@@ -263,6 +261,12 @@ python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5051 --local-port 5003
 | S1-PF-map-r1 | map | 5051 |
 | S1-PF-odom-r2 | odom | 5052 |
 | S1-PF-map-r2 | map | 5051 |
+
+Since 2026-12-23 the bridge also sends zeros for the rest of the run, with a large banner and a
+bell, when telemetry or the pose is lost for 1.5 s, or when the vessel passes the end of the path
+without the goal (`FIELD_CODE_REVIEW_2026-12-23.md`). It only cuts propulsion: the take-over by
+radio control is the same as at `goal reached`. **After any take-over, Esc before the transmitter
+is released.**
 
 During the run: the operator watches the panel (track against the green path, the command line)
 and calls `goal reached` aloud; the safety person takes over at any sign of the vessel heading for

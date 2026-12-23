@@ -1,0 +1,116 @@
+{
+ "tag": "split_20261223_in4",
+ "inproc": [
+  {
+   "run_dir": "C:\\Users\\hntran\\OneDrive - University of Tasmania\\Documents\\PhD\\asv-path-replanning\\asv-lidar\\field_deployment\\DYNAMIC\\p3_bench\\shadow_replay\\split_20261223_in4\\inproc\\july-2026-07-02-calibration",
+   "decisions": 227,
+   "shadow_decisions": 227,
+   "phantom": {
+    "decisions_with_dynamic_track": 54,
+    "decisions_with_context": 54,
+    "decisions_engaged": 29,
+    "decisions_target_branch_nonzero": 54
+   },
+   "would_change": 67,
+   "first_would_change": 25,
+   "would_stop_at": 166,
+   "why_counts": {
+    "nominal": 30,
+    "no escape": 124,
+    "searched policy": 3,
+    "policy prefix searched": 1,
+    "continue": 1,
+    "last certificate": 4,
+    "turn": 2,
+    "policy prefix repaired": 1,
+    "emergency stop": 61
+   },
+   "pose_stale": 0,
+   "backlog_frames": 0,
+   "passed": true,
+   "problems": [],
+   "log": "2026-07-02\\calibration.log"
+  },
+  {
+   "run_dir": "C:\\Users\\hntran\\OneDrive - University of Tasmania\\Documents\\PhD\\asv-path-replanning\\asv-lidar\\field_deployment\\DYNAMIC\\p3_bench\\shadow_replay\\split_20261223_in4\\inproc\\july-2026-07-02-trial",
+   "decisions": 50,
+   "shadow_decisions": 50,
+   "phantom": {
+    "decisions_with_dynamic_track": 33,
+    "decisions_with_context": 33,
+    "decisions_engaged": 10,
+    "decisions_target_branch_nonzero": 33
+   },
+   "would_change": 48,
+   "first_would_change": 2,
+   "would_stop_at": 2,
+   "why_counts": {
+    "no escape": 2,
+    "emergency stop": 48
+   },
+   "pose_stale": 0,
+   "backlog_frames": 0,
+   "passed": true,
+   "problems": [],
+   "log": "2026-07-02\\trial.log"
+  },
+  {
+   "run_dir": "C:\\Users\\hntran\\OneDrive - University of Tasmania\\Documents\\PhD\\asv-path-replanning\\asv-lidar\\field_deployment\\DYNAMIC\\p3_bench\\shadow_replay\\split_20261223_in4\\inproc\\july-2026-07-02-trial_2",
+   "decisions": 55,
+   "shadow_decisions": 55,
+   "phantom": {
+    "decisions_with_dynamic_track": 10,
+    "decisions_with_context": 10,
+    "decisions_engaged": 0,
+    "decisions_target_branch_nonzero": 10
+   },
+   "would_change": 30,
+   "first_would_change": 25,
+   "would_stop_at": 29,
+   "why_counts": {
+    "nominal": 21,
+    "searched policy": 3,
+    "policy prefix repaired": 1,
+    "last certificate": 4,
+    "emergency stop": 26
+   },
+   "pose_stale": 0,
+   "backlog_frames": 0,
+   "passed": true,
+   "problems": [],
+   "log": "2026-07-02\\trial_2.log"
+  },
+  {
+   "run_dir": "C:\\Users\\hntran\\OneDrive - University of Tasmania\\Documents\\PhD\\asv-path-replanning\\asv-lidar\\field_deployment\\DYNAMIC\\p3_bench\\shadow_replay\\split_20261223_in4\\inproc\\july-2026-07-02-trial_7",
+   "decisions": 41,
+   "shadow_decisions": 41,
+   "phantom": {
+    "decisions_with_dynamic_track": 25,
+    "decisions_with_context": 25,
+    "decisions_engaged": 12,
+    "decisions_target_branch_nonzero": 25
+   },
+   "would_change": 9,
+   "first_would_change": 17,
+   "would_stop_at": 37,
+   "why_counts": {
+    "no escape": 9,
+    "nominal": 21,
+    "searched policy": 1,
+    "brake": 1,
+    "last certificate": 4,
+    "policy prefix repaired": 1,
+    "emergency stop": 4
+   },
+   "pose_stale": 0,
+   "backlog_frames": 0,
+   "passed": true,
+   "problems": [],
+   "log": "2026-07-02\\trial_7.log"
+  }
+ ],
+ "udp": [],
+ "git_head": "53136921f80de80ebf98211924a0215585521afe",
+ "timing_udp": [],
+ "passed": true
+}

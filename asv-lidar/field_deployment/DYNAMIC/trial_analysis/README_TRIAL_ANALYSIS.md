@@ -71,6 +71,10 @@ as stated, and a change is a change of the pre-registration.
 | Field speed | ground speed of the own track by centred differences over 1 s |
 | Scored states | as the simulator: own ship as the environment's metric hull (length and beam plus the hull margin), states from the first after the start to the goal capture, or to the last decision under the policy |
 | Rudder reversal | sign change of the issued rudder between consecutive decisions, both at least 5 % |
+| Bridge stops | an automatic stop of the bridge (goal and path end with `--stop-at-goal`, pose lost with `--max-stale-frames`) ends the policy's span like an operator stop: the first decision whose sent command (`sent_message`, zeros) replaced the policy's is the first not under the policy, and its state is still scored, so a goal stop's state is the goal capture. A watchdog stop (telemetry lost) comes after the last decision and leaves the span as it is. A run stopped before its closest approach is not eligible for C-16. Reported per run (`bridge_stop`) and in F1 and F2 |
+| Sheet against log | `log_check` flags a run whose sheet outcome the log contradicts (goal on the sheet with a fault stop or no goal test passed; a goal stop or a passed goal test with another outcome; a geometric panel, boundary or target contact the sheet does not record; a `--no-send` run). The sheet's outcome stays the reported one |
+| Commands in the open loop | those the vessel received: `sent_message` (from 2026-12-23; before that the logged command's message), held over a failed send; a `--no-send` run is skipped |
+| Twin start speed | the own track's ground speed at the first decision, not the bridge's logged estimate (zero at the first decision, and before 2026-12-23 at times a 20 ms pose difference; `FIELD_CODE_REVIEW_2026-12-23.md`, A7). Nothing in the analysis recomputes the speed from `telemetry.log` |
 
 ## Self-test (2026-11-11)
 
@@ -91,3 +95,12 @@ compares the analysis with the simulator. Outputs under `p3_bench/trial_analysis
 
 One simulator finding from the self-test: in `P2-L1-CRP-FIX-05` the target, moving at 0.42 m/s,
 is never classified as moving by the tracker, and the policy collides with it.
+
+## Dry run on bridge logs (2026-12-23)
+
+The chain ran on the recorded bridge runs (`p3_runs/`, two July replays over UDP loopback, one of
+them in the log format of 2026-12-23) and on three bridge runs ended by each automatic stop (goal,
+pose lost, path end), with stand-in target tracks. Every step ran; five faults were fixed, among
+them that a run ended by the bridge's automatic stop was read as under the policy to its end, and
+the self-test was rerun (unchanged but for one open-loop figure in the third decimal). Record and
+outputs: `p3_bench/trial_analysis_dryrun_20261223/DRYRUN.md`.

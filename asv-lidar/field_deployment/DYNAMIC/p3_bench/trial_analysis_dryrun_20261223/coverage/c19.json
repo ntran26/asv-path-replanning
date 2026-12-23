@@ -1,0 +1,12 @@
+{
+  "envelope_pct": 95.0,
+  "draws": 2000,
+  "per_group": {
+    "turn rate": true,
+    "turning radius": true,
+    "thrust curve": true,
+    "actuator lag": true
+  },
+  "met": true,
+  "rule": "every quantity of turn rate, turning radius, thrust curve and actuator lag inside the envelope"
+}

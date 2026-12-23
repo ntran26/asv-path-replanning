@@ -21,7 +21,7 @@ w with a subscript a reward weight).
 | Algorithm A3 | Runtime safety layer: predictive filter and permanent emergency stop (decided 2026-10-25) | Appendix, referenced from 2.3.4 and 4.5 |
 
 Not boxed: the test-set fairness check (oracle feasibility) stays a paragraph of the evaluation
-design with its numbers (up to 574 manoeuvres per episode, 0.2 m clearance, 67 of 1,000 episodes
+design with its numbers (a library of 82 manoeuvres tried from several start times, 0.2 m clearance, 67 of 1,000 episodes
 replaced); the reward (Eqs. 13–24), the curriculum (stage table), the training and
 checkpoint-selection loop (one paragraph) and the seed ranges and set sizes (table).
 

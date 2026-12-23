@@ -1,0 +1,10 @@
+scenario,family,encounter,layout,valid / runs,goals,contact panel,contact boundary,contact target,operator stops,bridge goal stops,bridge fault stops,would-be layer stops,"min target range m (median, range)",simulated twin cell
+FEB-T3,A,none,open,1 / 1,0,0,0,0,0,0,0,1,,
+FX-END,A,none,open,1 / 1,0,0,0,0,0,0,1,0,,
+FX-GOAL,B,crossing_starboard,open,1 / 1,1,0,0,0,0,1,0,0,1.76 (1.76-1.76),
+FX-POSE,A,none,open,1 / 1,1,0,0,0,0,0,1,0,,
+JULY-1,C,crossing_port,L1,1 / 1,0,0,0,0,0,0,1,0,,L1-CRP: 2 / 11
+JULY-2,A,none,L1,1 / 1,0,0,0,0,0,0,0,1,,
+LAB-L1-C6,B,head_on,L1,1 / 1,0,0,0,0,0,0,0,1,0.02 (0.02-0.02),
+LAB-L1-C6R,A,none,L1,0 / 1,0,0,0,0,0,0,0,0,,
+LAB-L1-R2,A,none,L1,1 / 1,0,0,0,0,0,0,0,1,,

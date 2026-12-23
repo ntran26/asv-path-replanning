@@ -1,0 +1,413 @@
+{
+ "tag": "stops_20261223_p3",
+ "model_sha256": "993db1568929639903547a70087e5e913954318b9111f5a28413423a27c2bdc8",
+ "stopping_table": {
+  "installed": true,
+  "path": "C:\\Users\\hntran\\OneDrive - University of Tasmania\\Documents\\PhD\\asv-path-replanning\\asv-lidar\\field_deployment\\DYNAMIC\\p3_stopping_profiles.pkl",
+  "entries": 602,
+  "max_cmps": 300
+ },
+ "cases": 4,
+ "runs": 8,
+ "passed": 8,
+ "trace_checked": 4,
+ "trace_passed": 4,
+ "decisions": 492,
+ "elapsed_s": 675.8032723000506,
+ "results": [
+  {
+   "case": "TS4:P2-L1-CRP-FIX-05",
+   "mode": "shadow",
+   "outcome": "collision:target",
+   "passed": true,
+   "decisions": 18,
+   "obs": 0,
+   "action": 0,
+   "command": 0,
+   "layer": 0,
+   "layer_worker": 0,
+   "worker_obs": 0,
+   "layer_changed": 6,
+   "layer_stop_at": 15,
+   "first_mismatch": {},
+   "stale_frames": 0,
+   "elapsed_s": 40.82254050008487
+  },
+  {
+   "case": "TS4:P2-L1-CRP-FIX-05",
+   "mode": "active",
+   "outcome": "stopped",
+   "passed": true,
+   "decisions": 83,
+   "obs": 0,
+   "action": 0,
+   "command": 0,
+   "layer": 0,
+   "layer_worker": 0,
+   "worker_obs": 0,
+   "layer_changed": 60,
+   "layer_stop_at": 29,
+   "first_mismatch": {},
+   "stale_frames": 0,
+   "trace_decisions": 83,
+   "trace_mismatches": 0,
+   "trace_first": null,
+   "trace_length_equal": true,
+   "trace_passed": true,
+   "elapsed_s": 77.31107090006117
+  },
+  {
+   "case": "TS4:BAS-CR-CV-051",
+   "mode": "shadow",
+   "outcome": "goal",
+   "passed": true,
+   "decisions": 52,
+   "obs": 0,
+   "action": 0,
+   "command": 0,
+   "layer": 0,
+   "layer_worker": 0,
+   "worker_obs": 0,
+   "layer_changed": 5,
+   "layer_stop_at": null,
+   "first_mismatch": {},
+   "stale_frames": 0,
+   "elapsed_s": 108.24580769997556
+  },
+  {
+   "case": "TS4:BAS-CR-CV-051",
+   "mode": "active",
+   "outcome": "goal",
+   "passed": true,
+   "decisions": 77,
+   "obs": 0,
+   "action": 0,
+   "command": 0,
+   "layer": 0,
+   "layer_worker": 0,
+   "worker_obs": 0,
+   "layer_changed": 11,
+   "layer_stop_at": null,
+   "first_mismatch": {},
+   "stale_frames": 0,
+   "trace_decisions": 77,
+   "trace_mismatches": 0,
+   "trace_first": null,
+   "trace_length_equal": true,
+   "trace_passed": true,
+   "elapsed_s": 158.21361600002274
+  },
+  {
+   "case": "TS4:BAS-OT-RE-022",
+   "mode": "shadow",
+   "outcome": "goal",
+   "passed": true,
+   "decisions": 49,
+   "obs": 0,
+   "action": 0,
+   "command": 0,
+   "layer": 0,
+   "layer_worker": 0,
+   "worker_obs": 0,
+   "layer_changed": 35,
+   "layer_stop_at": 18,
+   "first_mismatch": {},
+   "stale_frames": 0,
+   "elapsed_s": 76.73596159997396
+  },
+  {
+   "case": "TS4:BAS-OT-RE-022",
+   "mode": "active",
+   "outcome": "collision:boundary",
+   "passed": true,
+   "decisions": 97,
+   "obs": 0,
+   "action": 0,
+   "command": 0,
+   "layer": 0,
+   "layer_worker": 0,
+   "worker_obs": 0,
+   "layer_changed": 23,
+   "layer_stop_at": 81,
+   "first_mismatch": {},
+   "stale_frames": 0,
+   "trace_decisions": 97,
+   "trace_mismatches": 0,
+   "trace_first": null,
+   "trace_length_equal": true,
+   "trace_passed": true,
+   "elapsed_s": 112.67058619996533
+  },
+  {
+   "case": "TS4:CH-HO-NC-005",
+   "mode": "shadow",
+   "outcome": "goal",
+   "passed": true,
+   "decisions": 58,
+   "obs": 0,
+   "action": 0,
+   "command": 0,
+   "layer": 0,
+   "layer_worker": 0,
+   "worker_obs": 0,
+   "layer_changed": 0,
+   "layer_stop_at": null,
+   "first_mismatch": {},
+   "stale_frames": 0,
+   "elapsed_s": 63.163556699990295
+  },
+  {
+   "case": "TS4:CH-HO-NC-005",
+   "mode": "active",
+   "outcome": "goal",
+   "passed": true,
+   "decisions": 58,
+   "obs": 0,
+   "action": 0,
+   "command": 0,
+   "layer": 0,
+   "layer_worker": 0,
+   "worker_obs": 0,
+   "layer_changed": 0,
+   "layer_stop_at": null,
+   "first_mismatch": {},
+   "stale_frames": 0,
+   "trace_decisions": 58,
+   "trace_mismatches": 0,
+   "trace_first": null,
+   "trace_length_equal": true,
+   "trace_passed": true,
+   "elapsed_s": 31.730801899917424
+  }
+ ],
+ "telemetry": [
+  {
+   "case": "TS4:P2-L1-CRP-FIX-05",
+   "range_max_error_m": 0.04999952158868304,
+   "pose_max_error_m": 16.284047500677673,
+   "heading_max_error_deg": 4.911960331810405e-07,
+   "ego_fit": {
+    "u": {
+     "slope": -0.9807633661510923,
+     "mean_abs_error": 1.554951265288012,
+     "true_spread": 0.10592538691748167
+    },
+    "v": {
+     "slope": -1.0647131218641128,
+     "mean_abs_error": 0.1450605689373154,
+     "true_spread": 0.06202957995605059
+    },
+    "r": {
+     "slope": 0.9304487028373616,
+     "mean_abs_error": 2.4870801759878116,
+     "true_spread": 9.66427121334891
+    }
+   },
+   "sensor_point": {
+    "pose_max_error_m": 17.75187618069562,
+    "v_fit": {
+     "slope": 0.4997681258233286,
+     "mean_abs_error": 0.22007654769355753
+    }
+   },
+   "field_resolution_obs_max_abs_diff": {
+    "lidar": 0.935640275478363,
+    "boundary": 0.8366257548332214,
+    "ego": 1.7072513103485107,
+    "path": 1.4320577383041382,
+    "target": 1.0,
+    "context": 1.0
+   },
+   "field_resolution_obs_mean_abs_diff": {
+    "lidar": 0.8673677928745747,
+    "boundary": 0.7618210092186928,
+    "ego": 1.3743954002857208,
+    "path": 1.181701511144638,
+    "target": 0.4375,
+    "context": 0.4375
+   }
+  },
+  {
+   "case": "TS4:BAS-CR-CV-051",
+   "range_max_error_m": 0.04999989910227853,
+   "pose_max_error_m": 41.31194011822772,
+   "heading_max_error_deg": 4.902480839064083e-07,
+   "ego_fit": {
+    "u": {
+     "slope": -0.9918049833300508,
+     "mean_abs_error": 1.53735066188436,
+     "true_spread": 0.13185328195911206
+    },
+    "v": {
+     "slope": -1.1500480765540468,
+     "mean_abs_error": 0.14883236601935862,
+     "true_spread": 0.08449939690846658
+    },
+    "r": {
+     "slope": 0.9509114725759602,
+     "mean_abs_error": 1.9163559141432984,
+     "true_spread": 8.906919742825199
+    }
+   },
+   "sensor_point": {
+    "pose_max_error_m": 42.97700154647032,
+    "v_fit": {
+     "slope": 0.3611790894817772,
+     "mean_abs_error": 0.17623360143690348
+    }
+   },
+   "field_resolution_obs_max_abs_diff": {
+    "lidar": 0.9136788249015808,
+    "boundary": 0.8126827478408813,
+    "ego": 1.7975094318389893,
+    "path": 1.5525212287902832,
+    "target": 1.8133907318115234,
+    "context": 2.0
+   },
+   "field_resolution_obs_mean_abs_diff": {
+    "lidar": 0.6396190059185028,
+    "boundary": 0.7507278847694397,
+    "ego": 1.3656254029273986,
+    "path": 1.2503776109218598,
+    "target": 0.7051211333274842,
+    "context": 0.8
+   }
+  },
+  {
+   "case": "TS4:BAS-OT-RE-022",
+   "range_max_error_m": 0.049999578330758965,
+   "pose_max_error_m": 41.11458443467654,
+   "heading_max_error_deg": 4.982525751984213e-07,
+   "ego_fit": {
+    "u": {
+     "slope": -0.9931361177496222,
+     "mean_abs_error": 1.674211905877729,
+     "true_spread": 0.1389182038430422
+    },
+    "v": {
+     "slope": -1.1711458633064076,
+     "mean_abs_error": 0.21248139410882136,
+     "true_spread": 0.11066828745255795
+    },
+    "r": {
+     "slope": 0.9581160734573573,
+     "mean_abs_error": 2.0226951166752074,
+     "true_spread": 10.083252772068722
+    }
+   },
+   "sensor_point": {
+    "pose_max_error_m": 42.83538762106382,
+    "v_fit": {
+     "slope": 0.4639376371768425,
+     "mean_abs_error": 0.18382252396978102
+    }
+   },
+   "field_resolution_obs_max_abs_diff": {
+    "lidar": 0.9374483823776245,
+    "boundary": 0.8557738065719604,
+    "ego": 1.9467753171920776,
+    "path": 1.6738158464431763,
+    "target": 1.816263198852539,
+    "context": 2.0
+   },
+   "field_resolution_obs_mean_abs_diff": {
+    "lidar": 0.5881023762073923,
+    "boundary": 0.7630650642070365,
+    "ego": 1.4956702589988708,
+    "path": 1.333825815231242,
+    "target": 1.1709827489041267,
+    "context": 1.297872340425532
+   }
+  },
+  {
+   "case": "TS4:CH-HO-NC-005",
+   "range_max_error_m": 0.04999819394552585,
+   "pose_max_error_m": 40.1578301702218,
+   "heading_max_error_deg": 4.999357656743086e-07,
+   "ego_fit": {
+    "u": {
+     "slope": -0.9757059964616598,
+     "mean_abs_error": 1.3702579996753737,
+     "true_spread": 0.1222610063433794
+    },
+    "v": {
+     "slope": -1.140650486433005,
+     "mean_abs_error": 0.14359948116820856,
+     "true_spread": 0.08165786508300474
+    },
+    "r": {
+     "slope": 0.9575544714391726,
+     "mean_abs_error": 1.784479387920364,
+     "true_spread": 9.020649313281826
+    }
+   },
+   "sensor_point": {
+    "pose_max_error_m": 41.831568373264915,
+    "v_fit": {
+     "slope": 0.3673154135128793,
+     "mean_abs_error": 0.19329200242340067
+    }
+   },
+   "field_resolution_obs_max_abs_diff": {
+    "lidar": 0.7531500458717346,
+    "boundary": 0.8785637021064758,
+    "ego": 1.8682600259780884,
+    "path": 1.2667772769927979,
+    "target": 1.7753162384033203,
+    "context": 1.0
+   },
+   "field_resolution_obs_mean_abs_diff": {
+    "lidar": 0.2998260408639908,
+    "boundary": 0.7707439128841672,
+    "ego": 1.213316234094756,
+    "path": 1.0476933707083975,
+    "target": 0.8596130966075829,
+    "context": 0.7321428571428571
+   }
+  }
+ ],
+ "timing": [
+  {
+   "component": "observation",
+   "n": 492,
+   "p50_ms": 39.946299977600574,
+   "p95_ms": 73.32308003678916,
+   "p99_ms": 103.92328697023908,
+   "max_ms": 135.40110003668815,
+   "mean_ms": 42.61046789001628
+  },
+  {
+   "component": "policy",
+   "n": 492,
+   "p50_ms": 3.3848999883048236,
+   "p95_ms": 8.705164992716163,
+   "p99_ms": 10.166227921145033,
+   "max_ms": 12.618899927474558,
+   "mean_ms": 4.148951014437584
+  },
+  {
+   "component": "layer",
+   "n": 177,
+   "p50_ms": 186.15560000762343,
+   "p95_ms": 2421.567780035547,
+   "p99_ms": 3280.057392022576,
+   "max_ms": 3698.4129000920802,
+   "mean_ms": 384.6935079127845
+  },
+  {
+   "component": "layer_active",
+   "n": 315,
+   "p50_ms": 214.91159999277443,
+   "p95_ms": 2277.722199994605,
+   "p99_ms": 2778.4569999948158,
+   "max_ms": 3288.879100000486,
+   "mean_ms": 475.7867647619504
+  }
+ ],
+ "git_head": "53136921f80de80ebf98211924a0215585521afe",
+ "machine": {
+  "platform": "win32",
+  "cpu": 12,
+  "processor": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel"
+ }
+}

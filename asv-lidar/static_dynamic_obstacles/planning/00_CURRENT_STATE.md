@@ -1,9 +1,22 @@
 # Paper 3: current state (read first)
 
-> **Kept current.** Last updated 2026-10-24, 09:30. Where another file in this folder disagrees with
+> **Status block below updated 2026-12-23; the rest of this file dates from 2026-10-24, 09:30.** Where another file in this folder disagrees with
 > this one, this file is right, and the file it names as current comes next. Every result number
 > comes from `MASTER_ARTIFACT_RESULTS.md` / `master_artifact_results.json`; the few numbers quoted
 > below are copies of them with their date.
+
+## 0. Status on 2026-12-23
+
+- **Paper 3:** the current draft and the pending change block are named at the head of
+  `PAPER/PAPER3_PROMPTS.md`; the mock review with prepared answers is
+  `PAPER/PAPER3_MOCK_REVIEW_2026-12-23.md`. The deployed policy is SAC seed 0 (decided 2026-10-25).
+- **Thesis:** seven chapters; the Word master is edited through tracked changes logged in
+  `THESIS/corrections/WORD_MASTER_LOG.md`; open findings in
+  `THESIS/corrections/Master_audit_2026-12-23.md`.
+- **Field work:** data collection (2026-11-26) and two lab sessions (2026-12-01 and 2026-12-03) are
+  done. Next is the pool session of `field_deployment/DYNAMIC/POOL_SESSION_S1.md`, then the rest of
+  the calibration and the trials (`FIELD_SESSIONS_PLAN.md`). The bridge was reviewed and corrected on
+  2026-12-23 (`field_deployment/DYNAMIC/FIELD_CODE_REVIEW_2026-12-23.md`).
 
 ## 1. The paper in brief
 

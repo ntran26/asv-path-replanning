@@ -1,0 +1,10 @@
+run_id,session,scenario_id,family,encounter,layout,repeat,valid,outcome,notes
+lab-R2,dryrun,LAB-L1-R2,A,none,L1,1,1,timeout,lab 2026-12-03 carried by hand; --no-send; A7-affected surge (up to 7.3 m/s)
+lab-C6,dryrun,LAB-L1-C6,B,head_on,L1,1,1,timeout,lab 2026-12-03 carried by hand; stand-in head-on target track (not measured)
+replay-lab-C6,dryrun,LAB-L1-C6R,A,none,L1,1,0,timeout,replay of lab-C6 through the bridge; --no-send
+mock-feb-test3,dryrun,FEB-T3,A,none,open,1,1,timeout,February log replayed; test_run case 0
+july-2026-07-03-1,dryrun,JULY-1,C,crossing_port,L1,1,1,timeout,July log over UDP loopback 2026-12-23 (new fields; watchdog stop at end of stream); labelled L1-CRP without target truth to exercise C-17
+july-2026-07-03-2,dryrun,JULY-2,A,none,L1,1,1,timeout,July log over UDP loopback 2026-12-01 (old fields)
+fx-goal,dryrun,FX-GOAL,B,crossing_starboard,open,1,1,goal,synthetic telemetry through the bridge; --stop-at-goal; stand-in crossing target
+fx-pose-lost,dryrun,FX-POSE,A,none,open,2,1,goal,synthetic telemetry; pose lines stop after 5 s (sheet deliberately says goal)
+fx-path-end,dryrun,FX-END,A,none,open,3,1,timeout,synthetic telemetry; passes the path end 1.9 m wide

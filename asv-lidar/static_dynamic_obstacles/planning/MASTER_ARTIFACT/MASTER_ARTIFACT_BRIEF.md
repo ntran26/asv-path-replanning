@@ -744,7 +744,7 @@ to come.
 
 **11.7 Procedure and sessions** (facts 7.7):
 - ▶ a timeline: D0 (done), the lab sessions of 2026-12-01 and 2026-12-03 (done), the next pool
-  session (S1 core, pose source, the policy on a 12 m leg with no target), the rest of S1, S2,
+  session (S1 core, pose source, the policy on a 20 m leg with no target), the rest of S1, S2,
   then T1, T2, T3 with their numbers of bookings;
 - a booking: about one hour, one round of every case, 6 runs; 3 valid runs per case aimed for, 2
   the minimum; about 45 case runs and 6 no-target runs over 10–12 bookings;

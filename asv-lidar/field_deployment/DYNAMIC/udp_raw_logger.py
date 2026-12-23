@@ -9,10 +9,9 @@ data) cannot stop the recording.
     python udp_raw_logger.py --server-ip 10.201.205.110 --out imu_test_1.log
     python udp_raw_logger.py --server-ip 10.201.205.110 --out imu_test_1.log --no-summary
     python udp_raw_logger.py --check imu_test_1.log        (line kinds of a saved log; no network)
-    python udp_raw_logger.py --selftest                    (loopback test of this machine; no vessel)
 
-Needs only Python 3.6 or later: no numpy, model or simulator, and no other file of this repository,
-so the file can be copied on its own to any machine.
+Needs only Python 3.6 or later: no numpy, model or simulator.  The file can be copied to any machine
+with `field_common.py` beside it.  Tests: field_script_tests.py.
 
 Display (on by default; --no-render turns it off): a window with the status, the track, the
 heading and the latest LiDAR returns in the pose frame, drawn by telemetry_view.py (pygame) at
@@ -51,16 +50,17 @@ import os
 import re
 import socket
 import sys
-import threading
 import time
 from datetime import datetime, timezone
+
+from field_common import bind_udp, stop_on_signals
 
 HELLO = "START"
 LIDAR_RAW_BEAMS = 720
 
 # The decoder's four line formats, as in log_parser.BluefinStreamDecoder (copied so that this
-# program needs nothing outside the standard library; --selftest checks they are still equal
-# when log_parser can be imported).
+# program needs nothing outside the standard library; field_script_tests.py checks they
+# are still equal).
 RE_HDG = re.compile(
     r"^\[(?P<ts>\d{2}:\d{2}:\d{2}\.\d{6})\]\[(?P<seq>\d+)\]\s*HDG:(?P<hdg>[-+]?\d+(?:\.\d+)?)\s*$")
 RE_POSE = re.compile(
@@ -222,14 +222,8 @@ def record(args, *, on_bound=None, stop_event=None, out=sys.stdout):
         if view_box[0] is not None:
             view_box[0].note(text)
 
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    try:                                    # room for bursts (the system may cap it)
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 * 1024 * 1024)
-    except OSError:
-        pass
     try:
-        sock.bind((args.bind_ip, args.local_port))
+        sock = bind_udp(args.bind_ip, args.local_port)
     except OSError as exc:
         say("[RAW] cannot listen on %s:%d (%s).  Another program holds the port: close the other bridge "
             "or viewer, or give --local-port." % (args.bind_ip, args.local_port, exc))
@@ -442,117 +436,6 @@ def check_file(path):
 
 
 # ---------------------------------------------------------------------------
-# --selftest: loopback, with a stand-in vessel on this machine
-# ---------------------------------------------------------------------------
-SAMPLE_LINES = [
-    "hey",
-    "[10:00:00.000000]-000.0,+000.1,-007.6",
-    "[10:00:00.010000][" + ",".join(["%3d" % (100 + i % 50) for i in range(LIDAR_RAW_BEAMS)]) + "]",
-    "[10:00:00.020000][00123] IMU:0.012,-0.034,9.810,0.10,-0.20,0.30",
-    "[10:00:00.030000][0.012,-0.034,9.810,0.10,-0.20,0.30]",
-    "[10:00:00.040000][12,-3,981,1,2,3]",
-    "[10:00:00.050000][00124] IMU:[0.012,-0.034]",
-    "[10:00:00.060000]-000.0,+000.1,-007.6,+0.012,-0.034",
-    "[10:00:00.070000][]",
-    "IMU,0.012,-0.034,9.810",
-    "[10:00:00.080000][01935] HDG:350.75",
-    "[10:00:00.090000][01936] S1:1500 S2:1500 RC",
-    "[10:00:00.095000]006685016,GYRO,+000.250000,+000.062500,-000.062500",
-]
-SAMPLE_VERDICTS = ["ignored", "read", "read", "ignored", "decoder error", "taken as a scan", "decoder error",
-                   "ignored", "decoder error", "ignored", "read", "read", "read"]
-
-
-def selftest():
-    import tempfile
-    problems = []
-
-    # 1. The copied formats against log_parser's, where it can be imported.
-    try:
-        here = os.path.dirname(os.path.abspath(__file__))
-        sys.path.insert(0, here)
-        from log_parser import BluefinStreamDecoder as D
-        for name, mine in (("_re_hdg", RE_HDG), ("_re_pose", RE_POSE), ("_re_rc", RE_RC), ("_re_lidar", RE_LIDAR),
-                           ("_re_vessel", RE_VESSEL)):
-            if getattr(D, name).pattern != mine.pattern:
-                problems.append("format %s differs from log_parser's" % name)
-        print("[SELFTEST] formats equal to log_parser's" if not problems else "[SELFTEST] " + "; ".join(problems))
-    except Exception as exc:
-        print("[SELFTEST] log_parser not importable here (%s): format comparison skipped" % type(exc).__name__)
-
-    # 2. The verdicts on the sample lines.
-    for line, want in zip(SAMPLE_LINES, SAMPLE_VERDICTS):
-        kind, got = classify(line)
-        if got != want:
-            problems.append("classify(%r) -> %s, expected %s" % (line[:40], got, want))
-
-    # 3. Loopback: a stand-in vessel answers the handshake and streams the samples, a binary
-    #    datagram and a two-line datagram; the log must hold every byte sent.
-    vessel = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    vessel.bind(("127.0.0.1", 0))
-    vessel.settimeout(10.0)
-    sent = []
-    stop = threading.Event()
-
-    def run_vessel():
-        try:
-            data, client = vessel.recvfrom(4096)
-            if data.strip() != HELLO.encode():
-                problems.append("vessel got %r, not the handshake" % data)
-            payloads = [(line + "\n").encode() for line in SAMPLE_LINES]
-            payloads += [b"\x00\xff\xfe binary \x81\n", b"[10:00:00.100000][00125] IMU:1,2,3\n[10:00:00.100100]-000.0,+000.1,-007.6\n"]
-            for p in payloads:
-                vessel.sendto(p, client)
-                sent.append(p)
-                time.sleep(0.01)
-            time.sleep(0.3)
-        except Exception as exc:
-            problems.append("vessel: %r" % (exc,))
-        finally:
-            stop.set()
-
-    folder = tempfile.mkdtemp(prefix="udp_raw_logger_selftest_")
-    args = argparse.Namespace(bind_ip="127.0.0.1", local_port=0, server_ip="127.0.0.1",
-                              server_port=vessel.getsockname()[1], hello=HELLO,
-                              out=os.path.join(folder, "selftest.log"), hello_every_s=1.0, duration_s=15.0,
-                              no_summary=False, status_s=60.0, table_s=0.0)
-    thread = threading.Thread(target=run_vessel, daemon=True)
-    thread.start()
-
-    class Quiet:
-        def write(self, _):
-            pass
-
-        def flush(self):
-            pass
-
-    meta = record(args, stop_event=stop, out=Quiet())
-    thread.join(5.0)
-    vessel.close()
-    if meta is None:
-        problems.append("the logger could not listen on a loopback port")
-    else:
-        with open(meta["log"], "rb") as fh:
-            got = fh.read()
-        if got != b"".join(sent):
-            problems.append("the log differs from the bytes sent")
-        if meta["datagrams"] != len(sent):
-            problems.append("%d datagrams logged, %d sent" % (meta["datagrams"], len(sent)))
-        if not meta["vessel_answered_hey"]:
-            problems.append("the 'hey' answer was not noticed")
-        with open(meta["log"] + ".arrivals.csv", encoding="utf-8") as fh:
-            if len(fh.read().splitlines()) != len(sent) + 1:
-                problems.append("arrivals.csv has the wrong number of rows")
-    print("[SELFTEST] files in %s" % folder)
-    if problems:
-        print("[SELFTEST] FAILED:\n  " + "\n  ".join(problems))
-        return 1
-    print("[SELFTEST] PASSED: handshake, %d datagrams logged byte for byte (LiDAR, pose, IMU variants, "
-          "binary, two lines in one datagram), line kinds as expected" % len(sent))
-    return 0
-
-
-# ---------------------------------------------------------------------------
 def build_parser():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
                                  allow_abbrev=False)
@@ -581,14 +464,12 @@ def build_parser():
                          "vessel since November 2026); july x=B, y=-A, heading=-C (July and February logs). "
                          "The recording is raw either way")
     ap.add_argument("--check", metavar="LOG", default=None, help="print the line kinds of a saved log and exit")
-    ap.add_argument("--selftest", action="store_true", help="loopback test with a stand-in vessel, then exit")
     return ap
 
 
 def main():
+    stop_on_signals()
     args = build_parser().parse_args()
-    if args.selftest:
-        return selftest()
     if args.check:
         return check_file(args.check)
     if args.out is None:

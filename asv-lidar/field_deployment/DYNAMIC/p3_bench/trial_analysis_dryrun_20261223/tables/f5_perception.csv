@@ -1,0 +1,10 @@
+run_id,family,encounter,layout,valid,target_entered_scan_s,track_confirmation_delay_s,target_tracked_share,track_position_error_median_m,track_position_error_p90_m,track_heading_error_median_deg,classification_agreement,classification_decisions,engaged_truth_none_decisions,phantom_eligible_decisions,phantom_share,decisions_with_moving_track
+lab-R2,A,none,L1,True,,,,,,,,0,0,316,0.6740506329113924,0.6740506329113924
+lab-C6,B,head_on,L1,True,13.490008000000671,32.485397999997076,0.28205128205128205,1.5008031482876265,1.6879746706957564,88.1847971079537,0.0,3,1,27,0.1111111111111111,0.6683937823834197
+replay-lab-C6,A,none,L1,False,,,,,,,,0,0,193,0.6683937823834197,0.6683937823834197
+mock-feb-test3,A,none,open,True,,,,,,,,0,0,156,0.19230769230769232,0.19230769230769232
+july-2026-07-03-1,C,crossing_port,L1,True,,,,,,,,0,0,49,0.6530612244897959,0.6530612244897959
+july-2026-07-03-2,A,none,L1,True,,,,,,,,0,0,43,0.6511627906976745,0.6511627906976745
+fx-goal,B,crossing_starboard,open,True,7.0,,0.0,,,,,0,0,14,0.8571428571428571,0.9649122807017544
+fx-pose-lost,A,none,open,True,,,,,,,,0,0,16,0.875,0.875
+fx-path-end,A,none,open,True,,,,,,,,0,0,65,0.9692307692307692,0.9692307692307692

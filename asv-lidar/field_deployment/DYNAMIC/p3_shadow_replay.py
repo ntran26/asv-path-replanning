@@ -90,12 +90,39 @@ def args_for(path: str, out_dir: str, extra: List[str] = ()) -> argparse.Namespa
          "--pose-map", POSE_MAP, "--safety", "shadow", "--no-send", "--headless", *extra])
 
 
+class RunnerShadow(bridge_cli.InlineShadow):
+    """The worker's code path (`ShadowRunner`, its own environment) in this process."""
+
+    def __init__(self, built, seed, path: str, run_id: str, compact: bool) -> None:
+        self.runner = pb.ShadowRunner(built, seed=seed)
+        self.layer = self.runner.layer
+        self.run_id, self.compact = run_id, compact
+        self.out = open(path, "a", encoding="utf-8", buffering=1)
+        self.last = {}
+        self.mismatches = 0
+
+    def __call__(self, decision: pb.Decision) -> None:
+        c = decision.command
+        sd, same, perceive = self.runner.process(decision.sensor, decision.executed_prev, decision.action,
+                                                 c.rudder_pct, c.rpm, obs=decision.obs)
+        self.mismatches += int(not same)
+        record = {"type": "shadow", "run_id": self.run_id, "k": decision.k, "t_frame": decision.sensor.t,
+                  "obs_matches_bridge": bool(same), "seconds": {"perception": perceive, "layer": sd.seconds},
+                  "safety": pb.safety_record(sd, compact=self.compact)}
+        self.out.write(json.dumps(pb.jsonable(record), allow_nan=False) + "\n")
+        self.last = {"k": decision.k, "why": sd.why, "changed": sd.changed, "committed": sd.committed,
+                     "t_star": sd.details.get("estop_t_star"), "seconds": sd.seconds}
+
+    def close(self) -> Dict:
+        return dict(super().close(), obs_mismatches=self.mismatches)
+
+
 # ---------------------------------------------------------------------------
 # Part A
 # ---------------------------------------------------------------------------
 def replay_inproc(path: str, out_dir: str) -> Dict:
     args = args_for(path, out_dir)
-    handler, run_dir, geometry = bridge_cli.setup(args, shadow_kind="runner")
+    handler, run_dir, geometry = bridge_cli.setup(args, make_shadow=RunnerShadow)
     decoder = BluefinStreamDecoder(lidar_out_beams=cfg.LIDAR_BEAMS, pose_map=args.pose_map)
     sync = bridge_cli.PoseSync(decoder, enabled=True, wait_s=args.pose_wait_s)
     stats = {"lines": 0, "backlog_frames": 0, "backlog_max": 0}

@@ -1,0 +1,9 @@
+case,mode,outcome,passed,decisions,obs,action,command,layer,layer_worker,worker_obs,layer_changed,layer_stop_at,trace_passed,trace_mismatches,elapsed_s,first_mismatch
+TS4:BAS-CR-CV-037,shadow,collision:target,True,15,0,0,0,0,0,0,9,10,,,53.07325820007827,{}
+TS4:BAS-CR-CV-037,active,stopped,True,21,0,0,0,0,0,0,10,16,True,0,41.383878399967216,{}
+TS4:BAS-BO-CV-061,shadow,goal,True,29,0,0,0,0,0,0,3,,,,101.38675799989142,{}
+TS4:BAS-BO-CV-061,active,collision:by_target,True,29,0,0,0,0,0,0,18,17,True,0,66.47612530004699,{}
+TS4:P2-L2-CRP-VAR-14,shadow,collision:obstacle,True,22,0,0,0,0,0,0,6,,,,73.83955859998241,{}
+TS4:P2-L2-CRP-VAR-14,active,collision:boundary,True,36,0,0,0,0,0,0,13,,True,0,132.12156859994866,{}
+TS4:BAS-NU-CV-004,shadow,goal,True,67,0,0,0,0,0,0,0,,,,50.472791800042614,{}
+TS4:BAS-NU-CV-004,active,goal,True,67,0,0,0,0,0,0,0,,True,0,31.899808699963614,{}
