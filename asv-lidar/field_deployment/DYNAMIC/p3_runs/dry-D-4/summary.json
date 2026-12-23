@@ -1,0 +1,53 @@
+{
+ "run_id": "dry-D-4",
+ "geometry": "leg",
+ "safety": "shadow",
+ "pose_map": "nov2026",
+ "anchor_rotation_deg": -161.193,
+ "pose_jumps": 8,
+ "pose_jump_max_m": 0.324,
+ "goal_stop_at_decision": null,
+ "auto_stop": {
+  "kind": "telemetry lost",
+  "reason": "no decision for 1.5 s",
+  "after_decision": 5
+ },
+ "lines": 1051,
+ "backlog_frames": 0,
+ "backlog_max": 0,
+ "send_errors": 0,
+ "exit_zero_sent": 3,
+ "video": {
+  "path": "/home/nam/asv-path-replanning/asv-lidar/field_deployment/DYNAMIC/p3_runs/dry-D-4/display.mp4",
+  "fps": 10.0,
+  "frames": 262,
+  "dropped": 0,
+  "video_s": 26.2,
+  "wall_s": 26.21
+ },
+ "decisions": 16,
+ "frames_skipped": 0,
+ "errors": 0,
+ "line_kinds": {
+  "pose": 744,
+  "other": 290,
+  "lidar": 17
+ },
+ "lines_not_decoded": 0,
+ "decode_errors": 0,
+ "pose_sync": {
+  "released": 17,
+  "stale": 0,
+  "superseded": 0
+ },
+ "shadow": {
+  "type": "done",
+  "decisions": 16,
+  "changes": 10,
+  "first_change": 6,
+  "committed": 7,
+  "obs_mismatches": 0
+ },
+ "active_layer": null,
+ "operator_stops": []
+}

@@ -1,0 +1,49 @@
+{
+ "run_id": "dry-D-rep6",
+ "geometry": "leg",
+ "safety": "shadow",
+ "pose_map": "nov2026",
+ "anchor_rotation_deg": -101.433,
+ "pose_jumps": 0,
+ "pose_jump_max_m": 0.0,
+ "goal_stop_at_decision": null,
+ "auto_stop": null,
+ "lines": 301,
+ "backlog_frames": 0,
+ "backlog_max": 0,
+ "send_errors": 0,
+ "exit_zero_sent": 3,
+ "video": {
+  "path": "/home/nam/asv-path-replanning/asv-lidar/field_deployment/DYNAMIC/p3_runs/dry-D-rep6/display.mp4",
+  "fps": 10.0,
+  "frames": 25,
+  "dropped": 0,
+  "video_s": 2.5,
+  "wall_s": 2.51
+ },
+ "decisions": 5,
+ "frames_skipped": 0,
+ "errors": 0,
+ "line_kinds": {
+  "other": 87,
+  "pose": 209,
+  "lidar": 5
+ },
+ "lines_not_decoded": 0,
+ "decode_errors": 0,
+ "pose_sync": {
+  "released": 5,
+  "stale": 0,
+  "superseded": 0
+ },
+ "shadow": {
+  "type": "done",
+  "decisions": 5,
+  "changes": 0,
+  "first_change": null,
+  "committed": null,
+  "obs_mismatches": 0
+ },
+ "active_layer": null,
+ "operator_stops": []
+}
