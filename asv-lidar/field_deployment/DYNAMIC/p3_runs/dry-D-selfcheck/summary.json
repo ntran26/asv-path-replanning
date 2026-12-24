@@ -1,0 +1,49 @@
+{
+ "run_id": "dry-D-selfcheck",
+ "geometry": "leg",
+ "safety": "shadow",
+ "pose_map": "nov2026",
+ "anchor_rotation_deg": 175.473,
+ "pose_jumps": 6,
+ "pose_jump_max_m": 0.238,
+ "goal_stop_at_decision": null,
+ "auto_stop": null,
+ "lines": 1005,
+ "backlog_frames": 0,
+ "backlog_max": 0,
+ "send_errors": 0,
+ "exit_zero_sent": 3,
+ "video": {
+  "path": "/home/nam/asv-path-replanning/asv-lidar/field_deployment/DYNAMIC/p3_runs/dry-D-selfcheck/display.mp4",
+  "fps": 10.0,
+  "frames": 86,
+  "dropped": 0,
+  "video_s": 8.6,
+  "wall_s": 8.61
+ },
+ "decisions": 17,
+ "frames_skipped": 0,
+ "errors": 0,
+ "line_kinds": {
+  "other": 283,
+  "pose": 704,
+  "lidar": 18
+ },
+ "lines_not_decoded": 0,
+ "decode_errors": 0,
+ "pose_sync": {
+  "released": 18,
+  "stale": 0,
+  "superseded": 0
+ },
+ "shadow": {
+  "type": "done",
+  "decisions": 17,
+  "changes": 0,
+  "first_change": null,
+  "committed": null,
+  "obs_mismatches": 0
+ },
+ "active_layer": null,
+ "operator_stops": []
+}
