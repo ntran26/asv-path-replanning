@@ -28,11 +28,11 @@ N–Z: checked on 2026-12-09 to 2026-12-23 (log, entries 12–24). The paper has
 2026-12-08).
 
 - **Drafted:** Sections 1–4 (4.4 is the runtime safety layer; the reward check is 2.3.6),
-  the opening of 5, 5.1–5.3, Discussion 6.1 (first two answers) and 6.2–6.3. Tables 1–10 (1 vessel, 2 encounter classes, 3 responses, 4 safety layer, 5 curriculum, 6 parameters, 7 data sets, 8–10 results), Algorithms 1–3, Figures 1–6, Eqs. (1)–(36); Abbreviations (25) and Nomenclature (52 rows) after the Data Availability
-  Statement, from PAPER3_NOMENCLATURE.md. 40 pages in Word with all changes accepted (block Z); the references end on p. 39, and the rest is
+  the opening of 5, 5.1–5.3, Discussion 6.1 (first two answers) and 6.2–6.3. Tables 1–10 (1 vessel, 2 encounter classes, 3 responses, 4 safety layer, 5 curriculum, 6 parameters, 7 data sets, 8–10 results), Algorithms 1–3, Figures 1–6, Eqs. (1)–(36); Abbreviations (25) and Nomenclature (53 rows) after the Data Availability
+  Statement, from PAPER3_NOMENCLATURE.md. 40 pages in Word with all changes accepted (Z23); the references end on p. 39, and the rest is
   the internal list of open markers, which leaves before submission.
 - **Placeholders:** the opening of Section 5, 5.3, 5.4, 6.1 and 7; the fit statistics in S1;
-  Figures 5 and 6 (final images to insert) and Figures 1–2 (drafts); the Data Availability Statement.
+  Figures 5 and 6 (final images to insert) and Figures 1–2 (drafts).
 - **Applied and checked:** everything through block G, the clean version, and blocks I, H, K, L and N–Z
   (log, entries 1–24).
 - **References:** 1–82, first cited in order (block S added 14 IHO S-44, 15 Schmidt 2020, 16 Specht
@@ -42,10 +42,9 @@ N–Z: checked on 2026-12-09 to 2026-12-23 (log, entries 12–24). The paper has
   Breivik and Skjetne, 81 Fiorini and Shiller.
 - **Markers left:** [PENDING — field-trial design] (1.2.3, 1.3, 5, 5.3); eight [PENDING] platform
   markers in 5.1–5.2 (IMU, telemetry, pose reference point, independent stop, reversal test,
-  latency of the link to the vessel, target ground truth, analysis definitions); [CHECK — wall-margin
-  convention]; [CHECK — official COLREGs text] (2.2.1); [CHECK — S-44 edition] (status list only);
-  [VERIFY] (1.2.3); one [CITE] (ship-domain review); [TBC —
-  repository and DOI] and [CHECK — identification data] (Data Availability); comments 0, 1, 4, 5
+  latency of the link to the vessel, target ground truth, analysis definitions);
+  [CHECK — official COLREGs text] (2.2.1); [CHECK — S-44 edition] (status list only);
+  [VERIFY] (1.2.3); one [CITE] (ship-domain review); comments 0, 1, 4, 5
   and 7 (comment 4 gives the reference history; the [80] comment deleted in block T).
 
 ## 2. Next: the hard-copy review of block X (state of 2026-12-23)
@@ -60,6 +59,23 @@ comparison is not put into the Word files.
 **Small changes.** From 2026-12-23 (author's instruction), small wording and typeface fixes are made
 directly in the newest .docx as tracked changes and added to its log, not sent as a block. Nothing is
 carried over: the four points left by block Z are in `Paper3_condensed_Z_tracked.docx` as Z11–Z14.
+
+**Decisions of 2026-12-24, applied in the same file as Z15–Z17.** The pooling differs from Paper 2 in
+four ways, the fourth being the safe width (0.80 m against 0.50 m, published Table 2); the Data
+Availability Statement takes the form of Paper 2's and names no repository (the generator, test sets
+and policies are released only if the publisher asks); the policies are not retrained after the
+calibration, so the marker on Table 1 is gone. The paper is submitted after the field trials; the
+journal is chosen then with the supervisors, and formatting and reference style follow it.
+
+**Second pass of 2026-12-24 (Z18–Z23, same file).** The reference widths of Section 2.2.4 are measured
+from the hull side (4.30, 6.80 and 8.60 m, as formulas; overtaking has no value); one sentence
+explains pooling where a sector is narrower than the safe width. Standing rules from now on (author):
+the paper is a publication, not a documentation, with the published Paper 2 as the measure of detail;
+a value the reader does not need is cut, a needed one is a symbol in the text and a number in a table,
+and one that must stay in the text gets its reason. Stated limitations are never cut. These rules
+replace the table rule of block T where they differ. The values cut are in the log (Z23); those left
+without a recorded reason and the constants inside equations are in
+`PAPER3_VALUES_LIST_2026-12-24.md`.
 
 The mock peer review of block X (PAPER3_MOCK_REVIEW_2026-12-23.md) and the decisions of 2026-12-23
 (snapshots kept, claims reduced, encounter-feature ablation left out with a prepared answer) are
@@ -206,8 +222,8 @@ Queued (each waits on the input named; figure numbers after block S):
   model prior, not a measurement, and the February radio-control turns were tighter).
 - Section 6.1, third answer (field trials), after 5.4.
 - Section 5.4 after the trials.
-- The vessel model: fit statistics in S8; Table 1 and 2.1.2 again only if the model is refitted
-  before submission (F4).
+- The vessel model: fit statistics in S8. Table 1 and 2.1.2 stay as they are: the policies are not
+  retrained after the calibration (2026-12-24).
 - Figures 3 and 4 (reward design and check): swap in the regenerated images once
   `tools/paper_reward_figures_draft.py` says "time penalty" and "realized" (item N6, not done).
 - Figures 5 and 6 (success by encounter type, trajectories): insert the final images (the
@@ -582,6 +598,11 @@ Queued (each waits on the input named; figure numbers after block S):
     - Z11–Z14 added directly in the .docx on 2026-12-23 (the off-policy advantage in 4.1, "for the
       headline evaluation" in 3.4.1, the operating convention stated in 2.2.1, the pooled range
       italic). The reject view still equals the accepted block Y text.
+    - Z15–Z17 added directly in the .docx on 2026-12-24 (four pooling changes in 2.3.1; the Data
+      Availability Statement; the Table 1 marker of 2.1.2 and two status-list entries deleted). The
+      reject view still equals the accepted block Y text; 40 pages, the references end on p. 39.
+    - Z18–Z23 added the same day (reference widths, pooling sentence, values cut or moved).
+      The reject view still equals the accepted block Y text; 40 pages, the references end on p. 39.
 
 ### Text of block G (sent 2026-11-05)
 

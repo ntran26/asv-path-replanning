@@ -1,0 +1,77 @@
+state : the own ship and the scene in this step (`RewardState`)
+cfg : the reward's coefficients (`RewardConfig`)
+ctx : the encounter with one target (`EncounterContext`)
+
+[RewardState]
+perceived_heading_deg : heading as perceived [deg], for comparison with the heading at engagement; None uses the true one
+perceived_u : surge speed as perceived [m/s]; None uses the true one
+dom_intrusion : deepest intrusion of a true target into the ship domain: 0 clear, 1 at the centre
+step_index : number of the step in the episode
+open_water : there is no channel
+estop_active : the emergency stop holds the vessel in this step
+
+[effective_speed_reference]
+-> `u_ref_eff` [m/s], `w_exist_scale`, `reason` and `rule`
+
+[overspeed_gate]
+u : surge speed [m/s]
+u_ref : speed reference [m/s]
+-> factor from 0 to 1
+
+[r_pf]
+. Path-following term, from -1 (far from the path, off course or slow) to 0.
+u_ref_eff : speed reference of this step [m/s]
+
+[domain_intrusion]
+-> 0 clear, 1 at the centre of the domain
+
+[smoothness_scale]
+-> factor on the cost of changing the action
+
+[r8_parts]
+-> `value` and the quantities it is made of
+
+[explain_colregs]
+-> one sentence per term
+
+[colregs_group]
+. The COLREGs terms combined into one value.
+-> `v_col`, its value before clipping, the terms, and the target they belong to
+
+[RewardBreakdown]
+total : reward of the step
+dense : weighted sum of the terms that act in every step
+terminal : reward for the end of the episode
+colregs_pre_clip : sum of the COLREGs terms before it is limited to 1
+colregs_track : track that the COLREGs terms belong to
+u_ref_eff : speed reference of this step [m/s]
+u_ref_rule : rule that changed the speed reference, or empty
+u_ref_reason : why, in words
+w_exist_scale : factor on the time cost
+sigma_smooth : factor on the cost of changing the action
+dominant : name of the term with the largest weighted value
+
+[RewardFunction.__call__]
+. Compute the reward of one step.
+estop_triggered : an emergency stop began in this step
+record : add the step to the episode totals
+-> the reward with all its parts
+
+[TermStats]
+name : name of the term
+total_weighted : sum of the weighted values
+total_raw : sum of the values before weighting
+lo, hi : smallest and largest value before weighting
+steps : number of steps counted
+history : the latest values
+
+[TermAudit]
+keep : number of latest values kept per term
+
+[compliance_cost_ratio]
+violation_return : reward lost by breaking the rules in one encounter
+compliance_cost : reward lost by following them
+-> ratio; infinite when following the rules costs nothing
+
+[r_smooth]
+. Smoothness term, from -1 (large change of the action) to 0.

@@ -1,15 +1,7 @@
-"""Per-term accumulators and the Table R7 generator (02a section 8).
+"""Running totals of each reward term, for the scale audit.
 
-`02 section 6` makes the scale audit mandatory and `02a section 8` pre-commits the numbers, so
-that a mismatch is diagnostic rather than something to explain away afterwards.
-This module is what makes that cheap: the accumulators run during every episode,
-so the audit is a read of state that already exists.
-
-**The range column is the point.**  A term whose episode range is `[-0.44,
--0.41]` varies by less than 10% of its own value: it is a constant offset
-wearing a shaping term's costume, it carries no gradient, and it is invisible in
-the instantaneous, weighted and integrated columns alike.  That is the exact
-failure that cost Paper 2 the most, and `flat` below is the detector for it.
+The realised range matters as much as the size: a term that hardly varies is a constant offset
+and gives the learner no gradient.
 """
 
 from __future__ import annotations
@@ -21,9 +13,7 @@ from typing import Dict, List, Optional
 import constants as cfg_mod
 from reward.terms import TERM_RANGE
 
-# A term is "flat" when its realised episode range spans less than this fraction
-# of its declared span.  5% is 02a section 8's figure, and it is deliberately generous:
-# a term at 6% is not healthy either, but at 5% it is certainly broken.
+# A term is flat when its range in the episode is below this share of its declared range.
 FLAT_FRACTION = 0.05
 
 # Minimum steps before `flat` means anything.  A term cannot have shown its
@@ -31,11 +21,7 @@ FLAT_FRACTION = 0.05
 # permanent red marker on the panel for the first second of every run.
 FLAT_MIN_STEPS = cfg_mod.steps_for(3.0)
 
-# A term contributing less than this per step on average is inactive, not
-# out of order.  Without the floor the check fires on every clean run --
-# `r_exist` is a constant 0.05 and `r_smooth` is near zero whenever the helm is
-# steady, so "exist outweighs smooth" would be permanently on screen.  A warning
-# that is always showing is a warning nobody reads.
+# Terms with a smaller mean contribution per step are inactive and left out of the order check.
 HIERARCHY_FLOOR = 0.01
 
 
@@ -67,18 +53,10 @@ class TermStats:
 
     @property
     def flat(self) -> bool:
-        """Realised range under 5% of the declared span (02a section 8.1).
+        """Range below `FLAT_FRACTION` of the declared one.
 
-        **A term that is identically zero is inactive, not flat.**  `r_bnd` on
-        an episode that never approached a wall should read `0.000` with no
-        flag; flagging it would put a permanent warning on three terms in every
-        clean run and train the reader to ignore the column that matters.  What
-        `flat` is for is a term sitting at a *non-zero* constant -- the offset
-        wearing a shaping term's costume.
-
-        `r_exist` is the deliberate exception and reads `[flat]` always, which
-        is correct: it is a constant by construction, and the panel mockup in
-        `RENDER_PANEL_SPEC` shows it flagged.
+        A term that is always zero is inactive, not flat.  `r_exist` is constant by design and is
+        always flat.
         """
         if self.steps < FLAT_MIN_STEPS:
             return False
@@ -96,10 +74,9 @@ class TermStats:
 
 
 class TermAudit:
-    """Episode accumulators for every term, plus the live hierarchy check.
+    """Totals of every term over an episode, and the check on their order.
 
-    `keep` bounds the per-term history so a long run cannot grow without limit;
-    100 steps is what the panel's sparklines need and nothing reads further back.
+    `keep` limits the history of each term.
     """
 
     def __init__(self, cfg, *, keep: int = 100) -> None:
@@ -115,7 +92,6 @@ class TermAudit:
         self.colregs_steps = 0
         self.engaged_steps = 0
 
-    # ------------------------------------------------------------------
     def record(self, breakdown) -> None:
         self.steps += 1
         self.episode_total += float(breakdown.total)
@@ -126,7 +102,6 @@ class TermAudit:
             stat = self.stats.setdefault(name, TermStats(name))
             stat.update(raw, breakdown.weighted.get(name, 0.0), self.keep)
 
-    # ------------------------------------------------------------------
     def episode_dominant(self) -> str:
         """The term with the largest absolute episode integral."""
         if not self.stats:
@@ -134,16 +109,10 @@ class TermAudit:
         return max(self.stats, key=lambda n: abs(self.stats[n].total_weighted))
 
     def hierarchy_violations(self) -> List[str]:
-        """Where the *realised* per-step magnitudes invert the section 7 ordering.
+        """Where the realised contributions per step invert the order of the weights.
 
-        **This is allowed to fire, and that is the point.**  `02 section 5` and `02 section 6`
-        ask for different things and can conflict, because terms have very
-        different natural durations -- a boundary excursion lasts seconds, a
-        COLREGs violation lasts a whole encounter.  A rarely-active term
-        *should* integrate small.  What this catches is a term running 10x off
-        its intended share, which is a coefficient error rather than a duty
-        cycle.  Cheap insurance that the hierarchy survives contact; not a test
-        to make green.
+        This can happen in a sound reward, because terms act for different times; a large factor
+        points to a wrong coefficient.
         """
         order = ["bnd", "dom", "obs", "col", "pf", "prog", "smooth", "exist"]
         present = [n for n in order
@@ -157,9 +126,8 @@ class TermAudit:
                 problems.append(f"{lo} ({b:.3f}) outweighs {hi} ({a:.3f})")
         return problems
 
-    # ------------------------------------------------------------------
     def rows(self) -> List[dict]:
-        """One row per term: the four columns the panel and Table R7 both use."""
+        """One row per term: the four columns of the panel and of the audit table."""
         out = []
         for name in ("pf", "prog", "exist", "smooth", "obs", "bnd", "dom", "col"):
             stat = self.stats.get(name)
@@ -178,7 +146,7 @@ class TermAudit:
         return out
 
     def summary(self) -> dict:
-        """The episode record `metrics.py` writes and Table R7 aggregates."""
+        """The episode record `metrics.py` writes."""
         return {
             "steps": self.steps,
             "episode_return": self.episode_total,
@@ -191,13 +159,8 @@ class TermAudit:
         }
 
 
-# ---------------------------------------------------------------------------
-# Table R7
-# ---------------------------------------------------------------------------
-# 02a section 8.1's pre-committed episode-integrated contributions, at the nominal
-# success design point.  `prog` is +52.6 rather than the tabulated +75: see
-# `constants.py` section 13.4 (F22), where `N_ref` had to be derived from the measured
-# cruise speed rather than fixed at 250.
+# --- Table R7 --------------------------------------------------------------------------------
+# Predicted totals of a successful episode without an encounter
 PREDICTED_NOMINAL = {
     # Derived, not written down: `W_PROG * N_REF_PROG`, and `N_REF_PROG` moves
     # with `U_REF`.  It read +52.6 while `U_REF` was the 1.14 m/s log median and
@@ -212,47 +175,35 @@ PREDICTED_NOMINAL = {
     "col": 0.0,
 }
 
-# Outside a factor of 3 means the coefficient is wrong regardless of what the
-# ratios say on paper (02a section 8.2 step 3).
+# Accepted factor between the realised and the predicted total
 AUDIT_TOLERANCE = 3.0
 
 
 def check_against_prediction(sums: Dict[str, float],
                              predicted: Dict[str, float] = None,
                              tolerance: float = AUDIT_TOLERANCE) -> List[str]:
-    """Compare realised episode integrals against `02a section 8.1`.
-
-    Terms predicted to be exactly zero are skipped rather than compared: a
-    factor-of-3 band around zero is empty, and `bnd`, `dom` and `col` are all
-    predicted zero on a nominal success by construction -- a compliant episode
-    that never approaches anything.  Their being non-zero is informative, but it
-    is the *orderings* below, not this band, that judge them.
-    """
+    """Compare realised totals with the prediction; terms predicted to be zero are skipped."""
     predicted = PREDICTED_NOMINAL if predicted is None else predicted
     problems = []
-    for name, want in predicted.items():
-        if abs(want) < 1e-9:
+    for name, required in predicted.items():
+        if abs(required) < 1e-9:
             continue
-        got = float(sums.get(name, 0.0))
-        if got == 0.0 or (got > 0.0) != (want > 0.0):
-            problems.append(f"{name}: {got:+.1f} against a predicted {want:+.1f} "
+        found = float(sums.get(name, 0.0))
+        if found == 0.0 or (found > 0.0) != (required > 0.0):
+            problems.append(f"{name}: {found:+.1f} against a predicted {required:+.1f} "
                             f"(sign or zero)")
             continue
-        ratio = abs(got / want)
+        ratio = abs(found / required)
         if ratio > tolerance or ratio < 1.0 / tolerance:
-            problems.append(f"{name}: {got:+.1f} is {ratio:.1f}x the predicted "
-                            f"{want:+.1f}")
+            problems.append(f"{name}: {found:+.1f} is {ratio:.1f}x the predicted "
+                            f"{required:+.1f}")
     return problems
 
 
 def compliance_cost_ratio(violation_return: float, compliance_cost: float) -> float:
-    """`02a section 8.1`'s single most important number.
+    """Cost of violating the rules over the cost of following them, for one encounter.
 
-    Cost of complying against cost of violating, over one encounter.  Predicted
-    about 3.1.  **Below roughly 1.5 and `w_COL` is too low for compliance to be
-    learned**, whatever the coefficient table says on paper -- the agent will
-    take the violation because it is cheaper, and the ablation could not tell
-    that apart from a classifier that never fired.
+    Below about 1.5 the COLREGs weight is too low for compliance to be learned.
     """
     if abs(compliance_cost) < 1e-9:
         return float("inf")

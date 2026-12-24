@@ -1,18 +1,8 @@
-"""Static feasibility: is there a route through this layout at all?  (06, F74)
+"""Is there a route through the panels?
 
-Paper 2 filtered its evaluation layouts with an A* search on an inflated grid,
-and the Paper 3 environment never did: its obstacle sampler drew panels near the
-path and the only guard kept them clear of the encounter's CPA. Nothing stopped
-a gate narrower than the hull, or a panel against the wall a slanted leg closes
-on, and a layout with no route teaches only that collision is unavoidable.
-
-The check is kinematic, not a dynamics proof. It asks for a grid route from
-start to goal that keeps the hull's half-breadth plus margin off every wall
-and a little more off every panel, and no longer than
-`FEASIBILITY_MAX_ROUTE_RATIO` times the leg (Paper 2's bounds). Layouts that
-pass can still be hard -- a gate the vessel must thread, a panel on the side it
-would recover to, a wall it approaches obliquely -- and that is the point:
-challenge stays, impossibility does not.
+A grid search (A*) from start to goal that keeps the hull clear of walls and panels and is no longer
+than `FEASIBILITY_MAX_ROUTE_RATIO` times the path.  It is geometric only: a layout that passes may
+still be difficult.
 """
 
 from __future__ import annotations
@@ -54,9 +44,9 @@ def free_grid(nav: Polygon, obstacles: Sequence[Polygon], *,
         if not idx.size:
             break
         # Only cells near the panel can be blocked by it.
-        pxs, pys = [p[0] for p in poly], [p[1] for p in poly]
-        near = ((px[idx] >= min(pxs) - panel) & (px[idx] <= max(pxs) + panel)
-                & (py[idx] >= min(pys) - panel) & (py[idx] <= max(pys) + panel))
+        poly_x, poly_y = [p[0] for p in poly], [p[1] for p in poly]
+        near = ((px[idx] >= min(poly_x) - panel) & (px[idx] <= max(poly_x) + panel)
+                & (py[idx] >= min(poly_y) - panel) & (py[idx] <= max(poly_y) + panel))
         idx = idx[near]
         if not idx.size:
             continue

@@ -1,32 +1,15 @@
-"""`EncounterContext`: one object per target per step, three consumers.
+"""`EncounterContext`: everything known about one target in one step.
 
-02a section 10.1 asks for a single per-step context read by the observation builder,
-the reward and the metrics logger.  The mechanical reason is `01 section 5.3`'s "one
-module, two consumers": if each recomputes the class, the risk and the CPA
-products from the same inputs, they will eventually disagree at a threshold --
-and an agent penalised for a role it was never shown is close to undiagnosable
-from a training curve.
+The observation, the reward and the metrics all read this object, so they cannot disagree about
+the encounter.  Its fields come from three sources:
 
-`R-1` runs through every field here, and the dataclass is laid out to make the
-split visible rather than to be tidy:
+* rules (class, DCPA, TCPA, risk, engagement): perceived values, so the agent is never penalised
+  for a role that it was not shown;
+* consequences (true range and DCPA): the simulated truth, because a collision is one whether or
+  not the target was seen;
+* room to turn: the map.
 
-| Group | Input | Why |
-|---|---|---|
-| Rule regime -- class, DCPA/TCPA, the gates | **Perceived** | Never penalise a role the agent was not shown |
-| Physical consequence -- true range, true DCPA | **Ground truth** | The agent pays for hitting things whether or not it saw them |
-| Admissibility -- `d_bnd_*`, `A_stbd`, `A_port` | **Map** | Where the vessel fits is a physical fact, not an estimate |
-
-Under Study 2's degradation sweep this makes COLREGs obligations degrade with
-perception while physical safety obligations do not -- which is the real
-situation at sea, and turns Study 2 into a study of obligation under
-uncertainty rather than a robustness curve.
-
-**This is not a breach of the information-parity argument in `04 section 8`.** The
-ground-truth fields are consumed by the *reward*, which exists only at training
-time.  At evaluation the policy reads the observation and nothing else, so it
-consumes the same tracked target state -- errors included -- as the comparators.
-Say that explicitly in the methods, or `R-1` reads as the learned policy being
-handed privileged information, and it undercuts both the parity claim and N1.
+The true values are used by the reward during training and by the metrics, never by the policy.
 """
 
 from __future__ import annotations
@@ -41,7 +24,7 @@ import cpa_cri as cc
 import encounter as enc
 from colregs import geometry as geo
 
-# Engagement states (02a section 6.1).
+# Engagement states
 IDLE = "idle"
 ENGAGED = "engaged"
 CLEARING = "clearing"
@@ -50,13 +33,10 @@ CLEARING = "clearing"
 # stand-on; `none` is nothing.
 GIVE_WAY_CLASSES = (enc.HEAD_ON, enc.CROSSING, enc.OVERTAKING)
 
-# `02 section 3.2`'s precedence table, as a lookup rather than as branching.  **This
-# single field is the mechanism that prevents the `02 section 4.2` implementation
-# trap** -- overtaking requires a PORT turn, so there is no global "port turns
-# are penalised" constant anywhere in this tree, and nothing to miscode.
+# Turn that each class asks for: +1 starboard, -1 port, 0 none.
 _TURN_SENSE = {
     enc.HEAD_ON: +1,          # alter to starboard, subject to width
-    enc.CROSSING: +1,         # from starboard; -1 from port (A17): pass astern, never ahead
+    enc.CROSSING: +1,                    # from starboard; -1 from port: pass astern of the target
     enc.OVERTAKING: -1,       # pass to PORT of the target, then regain starboard
     enc.BEING_OVERTAKEN: 0,   # hold course and speed
     enc.NONE: 0,
@@ -64,14 +44,10 @@ _TURN_SENSE = {
 
 
 def compliant_turn_sense(encounter_class: str, crossing_side: str = enc.SIDE_NONE) -> int:
-    """`+1` starboard, `-1` port, `0` no alteration required (02a section 2.1).
+    """+1 starboard, -1 port, 0 no alteration required.
 
-    **A17 (decided): a crossing's sense depends on the side it crosses from.**
-    S3 keeps the own ship give-way either way, and giving way to a crossing
-    vessel means passing astern of it.  From starboard that is a starboard turn;
-    from port it is a port turn.  A starboard turn there carries the own ship
-    along the target's track: run 2 collided in 0.75 of port crossings at
-    DCPA > 1.4 m doing exactly that, because `v_port` paid for it.
+    In a crossing the own ship passes astern of the target, so the turn is towards the side the
+    target comes from.
     """
     if encounter_class == enc.CROSSING and crossing_side == enc.SIDE_PORT:
         return -1
@@ -84,7 +60,7 @@ class EncounterContext:
 
     track_id: int
 
-    # --- perceived: feeds the observation AND the COLREGs gating -----------
+    # --- perceived: feeds the observation AND the COLREGs gating -----------------------------
     cls: str = enc.NONE
     alpha: float = 0.0                 # relative bearing OS->TS, deg
     ct: float = 0.0                    # heading intersection angle, deg
@@ -95,31 +71,26 @@ class EncounterContext:
     beta_cpa: float = 0.0              # bearing of OS from TS at the CPA, deg
     rng: float = float("inf")          # present range, perceived
     speed_ts: float = 0.0
-    # Both measured to the ship domain rather than to the hull (01 section 5.2), and
-    # both perceived.  Held here so `observation.slot_features` is a pure
-    # function of the context and cannot drift from the reward's view of the
-    # same encounter.
+    # Perceived, measured to the edge of the ship domain
     d_domain: float = float("inf")     # range from the domain boundary to the TS
     dcpa_domain: float = float("inf")  # DCPA less the domain radius at the bearing
     v_rel: float = 0.0                 # relative speed magnitude, m/s
-    # The A18 stop test's view at close range (F66): range, bearing and
-    # heading-intersection from the hull-fitted centre and axis.  None beyond
-    # `STOP_TEST_FIT_RANGE_M`, or without a fit, when the track's own values are used.
+    # Range, bearing and heading angle from the fitted hull, for the stop test at close range;
+    # None means that the track's values are used.
     stop_rng: Optional[float] = None
     stop_alpha: Optional[float] = None
     stop_ct: Optional[float] = None
-    # Own-ship surge when the context was built: where the braking path of
-    # the A23 stop test starts from.
+    # Own surge speed when the context was built: the braking path starts from it.
     u_own: float = 0.0
 
-    # --- latched on engagement --------------------------------------------
+    # --- latched on engagement ---------------------------------------------------------------
     state: str = IDLE
     psi_engage: float = 0.0            # OS heading when the encounter engaged, deg
     u_engage: float = 0.0              # OS surge when it engaged, m/s
     t_engage: int = -1                 # step index at engagement
     compliant_turn_sense: int = 0
 
-    # --- admissibility: from the map, ground truth ------------------------
+    # --- admissibility: from the map, ground truth -------------------------------------------
     a_stbd: bool = True
     a_port: bool = True
     r_stbd: float = float("inf")
@@ -130,29 +101,25 @@ class EncounterContext:
     a_req: float = 0.0
     admissibility_known: bool = False
 
-    # --- path reference (`R-8`) -------------------------------------------
+    # --- path reference ----------------------------------------------------------------------
+    # Yaw rate that the path asks for
     r_path: float = 0.0                # yaw rate required to track the path, rad/s
 
-    # --- ground truth: safety terms and metrics only ----------------------
+    # --- ground truth: safety terms and metrics only -----------------------------------------
     d_ts_true: float = float("inf")
     dcpa_true: float = float("inf")
     cls_true: str = enc.NONE
     crossing_side: str = enc.SIDE_NONE
 
-    # --- gates ------------------------------------------------------------
+    # --- gates -------------------------------------------------------------------------------
     rho: float = 0.0                   # proximity gate, [0, 1]
-    rho_latched: float = 0.0           # F88: the largest rho since engagement
+    rho_latched: float = 0.0             # largest rho since the start of the encounter
     engaged: bool = False
     in_extremis: bool = False
 
     @property
     def turn_admissible(self) -> bool:
-        """Is the *compliant* alteration for this class admissible?
-
-        `A_stbd` for head-on and crossing, `A_port` for overtaking (02a section 6.6).
-        Read off `compliant_turn_sense` rather than off the class name, which
-        keeps the `02 section 4.2` trap closed in one more place.
-        """
+        """Is there room for the turn that this class asks for?"""
         if self.compliant_turn_sense > 0:
             return bool(self.a_stbd)
         if self.compliant_turn_sense < 0:
@@ -161,11 +128,7 @@ class EncounterContext:
 
     @property
     def misclassified(self) -> bool:
-        """Perceived class differs from the true one.
-
-        `04 section 6` names turning the wrong way after a misclassification as the
-        failure that matters, so it is counted rather than inferred.
-        """
+        """True when the perceived class differs from the true one."""
         return self.cls != self.cls_true
 
     @property
@@ -174,17 +137,8 @@ class EncounterContext:
 
     @property
     def dcpa_if_stopped(self) -> float:
-        """The target's closest approach if the own ship stopped now, perceived.
-
-        A18 evaluated this with the own ship stationary where it is.  **A23
-        (decided, option 1)** evaluates it along the own ship's braking path --
-        the safety layer latch's full astern from its present surge `u_own`, then
-        stopped (`stopping.dcpa_over_stop`).  At `u_own` below the stop speed
-        the two agree exactly.
-        """
+        """Perceived DCPA if the own ship made an emergency stop now, along its braking path."""
         import stopping
-        # F66 (C15): at close range the stop test can read the hull-fitted
-        # centre and axis instead of the centroid track.
         use_fit = self.stop_rng is not None
         return stopping.dcpa_over_stop(
             self.stop_rng if use_fit else self.rng,
@@ -194,40 +148,28 @@ class EncounterContext:
 
     @property
     def dcpa_if_slowed(self) -> float:
-        """The target's closest approach if the policy itself slowed now (F68).
-
-        The same test as `dcpa_if_stopped`, on the policy's own slowdown -- a
-        coast at the propulsion floor, with no reverse -- rather than the
-        supervisor's full astern.  This is what R-2's carve-out and the Rule 8
-        alteration credit ask about: whether *the agent's* slowdown helps.
-        """
+        """Perceived DCPA if the policy itself slowed down now, coasting without reverse."""
         import stopping
         return stopping.dcpa_over_stop(self.rng, self.alpha, self.ct,
                                        self.speed_ts, self.u_own, mode="coast")
 
     @property
     def slowdown_clears(self) -> bool:
-        """Would the policy's own slowdown let the target pass clear?  (F68)"""
+        """Would the policy's own slowdown let the target pass clear?"""
         return self.dcpa_if_slowed >= cfg.ESTOP_CLEAR_DCPA_M
 
     @property
     def stop_clears(self) -> bool:
-        """Would stopping, alone, let the target pass clear?  (A18)"""
+        """Would an emergency stop let the target pass clear?"""
         return self.dcpa_if_stopped >= cfg.ESTOP_CLEAR_DCPA_M
 
 
 class ContextManager:
-    """Builds one `EncounterContext` per track per step, and owns the latches.
+    """Builds the context of every track and keeps what must be remembered between steps:
 
-    Stateful in three ways, all deliberate and all here rather than spread
-    across the consumers:
-
-    * the **encounter classifier's** hysteresis, delegated to `encounter.py` so
-      that module stays the single definition of the angular bands;
-    * the **engagement state machine** and what it latches;
-    * the **admissibility hysteresis**, a +/-0.15 m band on `r_* - Dy_req` so
-      the predicate does not chatter when the vessel sits at the width where
-      the manoeuvre just fits.
+    * the class of each track, with hysteresis (`encounter.EncounterClassifier`);
+    * the engagement state, and the class, side, heading and speed at its start;
+    * whether there is room to turn, with a +/-0.15 m band against chatter.
     """
 
     def __init__(self, *, hold_steps: int = cfg.ENCOUNTER_HOLD_STEPS,
@@ -260,21 +202,16 @@ class ContextManager:
         self._latch.pop(track_id, None)
         self._held_adm.pop(track_id, None)
 
-    # ------------------------------------------------------------------
     def update(self, *, tracks: Sequence, p_os, v_os, heading_os_deg: float,
                u_os: float = 0.0, r_path: float = 0.0,
                path=None, boundary_polygon=None,
                s_along: Optional[float] = None, cross_track: float = 0.0,
                true_targets: Sequence = (), open_water: bool = False,
                advance_clock: bool = True, static_points=None) -> Dict[int, EncounterContext]:
-        """Build this step's contexts.  Returns `{track_id: EncounterContext}`.
+        """Build this step's contexts; returns `{track_id: EncounterContext}`.
 
-        `path`, `boundary_polygon` and `s_along` are what the admissibility
-        predicate needs.  When any is absent -- a unit test exercising only the
-        perceived half, or `R-10`'s open-water benchmark variant -- the
-        predicate degrades to "no lateral constraint", and
-        `admissibility_known` records that it did, so a permissive answer can
-        never be mistaken for a measured one.
+        `path`, `boundary_polygon` and `s_along` are needed to judge the room to turn.  Without
+        them both turns count as possible and `admissibility_known` is False.
         """
         if advance_clock:
             self.step_index += 1
@@ -284,12 +221,11 @@ class ContextManager:
         d_required = geo.d_req()
 
         live = {t.id for t in tracks}
-        for tid in [tid for tid in list(self._latch) + list(self._held_adm)
-                    if tid not in live]:
-            self.forget(tid)
+        for track_id in [track_id for track_id in list(self._latch) + list(self._held_adm)
+                         if track_id not in live]:
+            self.forget(track_id)
 
-        # A19: the encounter is classified against the course being kept, not
-        # the momentary heading, so the own ship's alteration cannot re-label it.
+        # Classify against the course of the path, so that the own ship's turn cannot change the class.
         heading_cls = self._path_heading(path, s_along, heading_os_deg)
 
         contexts: Dict[int, EncounterContext] = {}
@@ -309,12 +245,10 @@ class ContextManager:
     def attach_truth(self, *, tracks: Sequence, p_os, v_os,
                      heading_os_deg: float, true_targets: Sequence,
                      path=None, s_along: Optional[float] = None) -> None:
-        """Attach diagnostics using the physical own-ship pose and velocity.
+        """Add the true geometry when perception and physical state differ.
 
-        Call after ``update(..., true_targets=())`` when perception and physical
-        state differ.  Pairing still uses each perceived track's position, but
-        all ``*_true`` geometry uses physical own-ship and target states.  This
-        never changes the perceived obligation or any policy input.
+        Call after `update(..., true_targets=())`.  Tracks are paired by perceived position; the
+        `*_true` fields use the physical states.  The perceived fields do not change.
         """
         speed_os = float(np.linalg.norm(np.asarray(v_os, dtype=np.float64)))
         heading_cls = self._path_heading(path, s_along, heading_os_deg)
@@ -327,20 +261,9 @@ class ContextManager:
             self._attach_truth(ctx, track.position, p_os, v_os, heading_cls,
                                speed_os, true_targets)
 
-    # ------------------------------------------------------------------
     @staticmethod
     def _path_heading(path, s_along, heading_os_deg: float) -> float:
-        """The reference path's course at the own ship, degrees (A19).
-
-        **A19 (decided, option 1).**  Classifying against the instantaneous
-        heading let the own ship's compliant starboard alteration move a head-on
-        out of its band and re-label it a crossing from port, which A17 then
-        paid to turn back toward: 67 % of the run 2 model's head-on episodes
-        latched a port sense (F55).  The path tangent is the course the own ship
-        is keeping, and an alteration does not move it.  Without a path --
-        `R-10`'s open water, or a unit test of the perceived half -- the
-        instantaneous heading is all there is.
-        """
+        """Course of the path at the own ship [deg]; the own heading where there is no path."""
         if path is None or s_along is None:
             return float(heading_os_deg)
         idx = int(np.clip(np.searchsorted(path.s, float(s_along)), 0, len(path.points) - 1))
@@ -353,8 +276,7 @@ class ContextManager:
         p_ts = track.position
         v_ts = track.velocity
         heading_ts = track.course_deg
-        # Class and side from the kept course (A19); CPA products from the real
-        # heading and velocity, which is what the collision geometry is.
+        # Class and side use the course of the path, the CPA the actual heading and velocity.
         heading_cls = float(heading_os_deg if heading_cls_deg is None else heading_cls_deg)
 
         cls = self.classifier.update(track.id, p_os, heading_cls, speed_os,
@@ -390,13 +312,7 @@ class ContextManager:
 
     @staticmethod
     def _attach_stop_view(ctx, track, p_os, heading_os_deg: float) -> None:
-        """F66 (C15): the stop test's close-range view from the hull fit.
-
-        Only the stop test reads it.  Feeding the fit into the track state
-        (F64) cut close-range error but, as a time-varying correction, read as
-        velocity at engagement range; a view that only a boolean test consumes
-        has no such effect.
-        """
+        """Add the geometry from the fitted hull, which only the stop test reads."""
         centre = getattr(track, "last_fit_centre", None)
         if not cfg.STOP_TEST_USES_HULL_FIT or centre is None:
             return
@@ -410,17 +326,12 @@ class ContextManager:
         ctx.stop_ct = (cc.heading_intersection_deg(heading_os_deg, fit_heading)
                        if fit_heading is not None else ctx.ct)
 
-    # ------------------------------------------------------------------
     def _attach_truth(self, ctx, p_ts, p_os, v_os, heading_os_deg, speed_os,
                       true_targets) -> None:
-        """Pair the track with the nearest true target: the physical facts.
+        """Pair the track with the nearest true target.
 
-        Attributed by proximity rather than by list index, for the same reason
-        the perception metrics are: a static return promoted to a dynamic track
-        by pose drift is a false positive, and pairing it with a real target by
-        position in a list would quietly launder that into the ground truth.
-        Unpaired tracks keep their `inf` defaults, so a safety term reading them
-        contributes nothing rather than something wrong.
+        Paired by distance, so that a panel mistaken for a vessel is not matched to a real target.
+        An unpaired track keeps infinite distances and adds nothing to the safety terms.
         """
         if not true_targets:
             return
@@ -441,34 +352,27 @@ class ContextManager:
         ctx.cls_true = enc.classify(p_os, heading_os_deg, speed_os,
                                     p_true, best.heading_deg, best.speed)
 
-    # ------------------------------------------------------------------
     def _attach_admissibility(self, ctx, path, polygon, s_along, cross_track,
                               u_os, open_water, d_required) -> None:
         ctx.dy_req = geo.lateral_deficit(ctx.dcpa, d_required)
         ctx.a_req = float(np.clip(ctx.dy_req / d_required, 0.0, 1.0))
 
         if open_water or path is None or polygon is None or s_along is None:
-            # `R-10`: with no boundary there is no lateral constraint, both
-            # alterations are admissible and the room is unbounded.
+            # Without a boundary there is room on both sides.
             ctx.a_stbd = ctx.a_port = True
             ctx.r_stbd = ctx.r_port = float("inf")
             ctx.d_bnd_stbd = ctx.d_bnd_port = float("inf")
             ctx.admissibility_known = bool(open_water)
             return
 
-        # The passage over which the room is minimised: from here to the
-        # projected CPA.  Once the CPA is behind, the interval collapses to the
-        # present station, which is the right answer -- there is no future
-        # passage left to fit into.
+        # Smallest room between here and the CPA; once that is past, the room here.
         run = max(0.0, float(ctx.tcpa)) * max(float(u_os), 0.0)
         d_stbd, d_port = geo.channel_room(path, polygon, float(s_along),
                                           float(s_along) + run, float(cross_track))
         ctx.d_bnd_stbd, ctx.d_bnd_port = d_stbd, d_port
         ctx.r_stbd = geo.usable_room(d_stbd)
         ctx.r_port = geo.usable_room(d_port)
-        # Fix 1 (2026-10-01): perceived static obstacles bound the room too, so a
-        # compliant turn blocked by one is inadmissible -- the context says so,
-        # and R-2 / the Rule 8 credit pay for slowing.  Off unless switched on.
+        # Optionally, static obstacles also limit the room to turn.
         if getattr(cfg, "ADMISSIBILITY_STATIC", False) and getattr(self, "static_points", None) is not None:
             o_stbd, o_port = geo.obstacle_room(path, self.static_points, float(s_along),
                                                float(s_along) + run, float(cross_track))
@@ -480,13 +384,7 @@ class ContextManager:
         ctx.admissibility_known = True
 
     def _hysteretic(self, track_id: int, side: str, margin: float) -> bool:
-        """Latch admissibility across a +/-`band` metre dead zone on the margin.
-
-        Without it a vessel holding station at the width where a manoeuvre just
-        fits would flip `A_stbd` every step, and `v_r8` would alternate between
-        counting the turn and not counting it -- so the Rule 8 obligation would
-        appear and vanish at the exact geometry Study 1 is trying to resolve.
-        """
+        """Change the answer only when the margin leaves a +/-`band` metre zone."""
         held = self._held_adm.setdefault(track_id, {})
         current = held.get(side)
         if margin >= self.band:
@@ -498,7 +396,6 @@ class ContextManager:
         held[side] = current
         return bool(current)
 
-    # ------------------------------------------------------------------
     def _advance_state(self, ctx, heading_os_deg, u_os, d_required) -> None:
         latch = self._latch.get(ctx.track_id)
         state = latch["state"] if latch else IDLE
@@ -515,20 +412,11 @@ class ContextManager:
             if ctx.tcpa < 0.0 or ctx.dcpa > self.kappa_rel * d_required:
                 latch["state"] = CLEARING
                 latch["clear_steps"] = 0
-            # **A20 (decided, option 1): no re-engagement on a class switch.**
-            # COLREGs decides the situation when risk of collision first
-            # develops.  Re-deciding it whenever a different class persisted for
-            # `N_SWITCH_STEPS` let close-range bearing drift and tracker course
-            # noise turn a head-on into a crossing from port at a median 3.6 m,
-            # and, since A17, flip the turn sense (F56).  The class, side and
-            # sense latched at engagement stand until the encounter clears.
-
+        # The class, side and turn at the start of an encounter hold until it is over: near the target,
+        # bearing and course errors would otherwise change the class.
         elif state == CLEARING:
-            # Clearing is a confirmation window, not a grace period in which
-            # the vessel may turn back into the encounter without obligation.
-            # Require continuous safe geometry.  If risk returns, restore the
-            # original latch rather than reclassifying from close-range angles
-            # or resetting the heading/speed against which action is judged.
+            # The encounter ends only after the geometry has stayed safe.  If risk returns, the original
+            # encounter continues.
             remains_clear = (ctx.tcpa < 0.0
                              or ctx.dcpa > self.kappa_rel * d_required)
             if not remains_clear:
@@ -548,9 +436,6 @@ class ContextManager:
         if latch is not None:
             self._latch[ctx.track_id] = latch
             ctx.state = latch["state"]
-            # A20: the latched class is *the* class while the encounter is
-            # engaged or clearing, so the observation's one-hot and every
-            # reward gate still read one field (01 section 5.3).
             ctx.cls = latch["cls"]
             ctx.crossing_side = latch.get("crossing_side", ctx.crossing_side)
             ctx.psi_engage = latch["psi_engage"]
@@ -578,15 +463,13 @@ class ContextManager:
         self._latch[ctx.track_id] = latch
         return latch
 
-    # ------------------------------------------------------------------
     def _attach_gates(self, ctx, d_required) -> None:
         # `rho_t` -- the proximity gate every COLREGs severity multiplies by.
         # At a compliant pass (DCPA = d_req) it reads 0.33, but every severity
         # is zero there, so nothing accrues at the geometry the agent is being
         # asked to produce.
         ctx.rho = float(np.clip(1.0 - ctx.dcpa / (self.kappa_eng * d_required), 0.0, 1.0))
-        # F88: remember the risk the encounter reached, so a manoeuvre that opens
-        # DCPA cannot lower the weight of its own violation.  Reset with the latch.
+        # Keep the peak risk, so that a manoeuvre cannot lower the weight of its own violation.
         latch = self._latch.get(ctx.track_id) if ctx.engaged else None
         if latch is not None:
             latch["rho_max"] = max(float(latch.get("rho_max", 0.0)), ctx.rho)

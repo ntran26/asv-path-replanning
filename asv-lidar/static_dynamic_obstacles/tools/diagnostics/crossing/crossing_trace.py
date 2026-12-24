@@ -83,7 +83,7 @@ def _cv_cpa(p_rel, v_rel):
 
 def _job(args):
     from common import _WORKER
-    from env import _polygon_gap
+    from polygon_geometry import polygon_gap
     key, built, seed, meta = args
     env, model = _WORKER["env"], _WORKER["model"]
     obs, _ = env.reset(seed=seed, options={"generated": built})
@@ -98,7 +98,7 @@ def _job(args):
                "u": float(info["speed_mps"]), "rudder": float(a[0]), "throttle": float(a[1]),
                "hdev": _wrap180(env.asv_h - math.degrees(math.atan2(tx, ty))), "cte": float(env.cross_track_error)}
         hull = env.hull_polygon()
-        rec["panel_gap"] = min([_polygon_gap(hull, o)[0] for o in env.obstacles] or [np.inf])
+        rec["panel_gap"] = min([polygon_gap(hull, o)[0] for o in env.obstacles] or [np.inf])
         if env.targets:
             t = env.targets[0]
             p_rel = np.array([t.x - env.asv_x, t.y - env.asv_y])

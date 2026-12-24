@@ -1,0 +1,170 @@
+options : options given to `reset()`
+count : number of panels
+breakdown : the reward of this step with its parts (`RewardBreakdown`)
+context : the encounter shown (`EncounterContext`), or None
+rudder_cmd, throttle_cmd : the action's two values, each in [-1, 1]
+state : (x [m], y [m], heading [deg], yaw rate [deg/s], surge [m/s], sway [m/s], rudder angle [rad])
+
+[ASVLidarEnv._init_channel]
+channel : a geometry to keep for every episode, or None
+corridor_width : width of the channels to draw [m], or None
+geometry_mode : `basin` or `channel`; None works it out from the other two
+
+[ASVLidarEnv._clear_state]
+. Set every per-episode variable to its starting value.
+
+[ASVLidarEnv._seed_streams]
+. Seed the random streams of the episode.
+seed : seed of the staleness and start streams
+original_seed : seed as given to `reset()`, possibly None
+
+[ScenarioMixin._set_channel_path]
+start_s : distance along the channel at which the path begins [m]
+
+[ScenarioMixin.set_scenario_stage]
+stage : number of the curriculum stage; None turns the generator off
+
+[ScenarioMixin.define_stage]
+stage : number of the new stage
+definition : its settings, as in `constants.CURRICULUM_STAGES`
+
+[ScenarioMixin.set_constants]
+overrides : new values by name
+
+[ScenarioMixin._stage_settings]
+. The settings of the present curriculum stage; empty without one.
+
+[ScenarioMixin._stage_param]
+. One setting of the present curriculum stage.
+key : name of the setting
+default : value when the stage does not set it
+-> the value
+
+[ScenarioMixin.set_field_mix]
+share : share of the episodes, 0 to 1
+weights : weight of each encounter type; None takes the defaults
+prefetch : number of scenarios kept ready by a background thread; 0 draws them when needed
+varying_share : share of targets that change speed; None takes the default
+solvable_only : keep only scenarios for which a trajectory to the goal exists
+near_share : share drawn close to the deployment layouts
+straight_share : share with a straight path; None takes the default
+
+[ScenarioMixin._draw_scenario]
+-> the scenario
+
+[ScenarioMixin._load_generated]
+redraws : number of draws made so far for this episode
+
+[ScenarioMixin._obstacles_clear_of_encounter]
+-> the panels
+
+[ScenarioMixin._flagged_panels]
+layout : the panels placed so far
+-> the added panels
+
+[ScenarioMixin._feasible_layout]
+-> the panels
+
+[ScenarioMixin.sample_obstacles]
+. Draw a layout of panels around the path.
+-> the panels
+
+[ScenarioMixin._load_scenario]
+scenario : `start`, `goal`, and optionally `path`, `obstacles`, `targets` and `corridor_width`
+
+[ScenarioMixin.set_start_pool]
+path : file of the recorded states
+share : share of the episodes, 0 to 1
+min_stage : first curriculum stage that uses them
+jitter : vary the heading and speed of each recorded state
+
+[ScenarioMixin._draw_handback]
+. Decide whether this episode starts from a recorded state, and draw it.
+-> the record, or None for a normal start
+
+[ScenarioMixin._replay_handback]
+record : recorded states, actions and brake flags
+-> the last observation, or None when the replay ended the episode
+
+[ScenarioMixin._jittered]
+-> the varied state, or the given one when the varied hull would touch something
+
+[ASVLidarEnv._static_returns]
+gated : range of every beam after the boundary gate [m]
+sensor_x, sensor_y : estimated position of the LiDAR [m]
+heading : estimated heading [deg]
+-> positions (x, y) [m]
+
+[ASVLidarEnv._observe]
+. Build the observation of this step and keep it.
+
+[ASVLidarEnv._build_observation]
+. Collect the measured values and hand them to the `ObservationBuilder`.
+
+[ASVLidarEnv._own_velocity]
+. The own velocity in the world frame.
+-> velocity (x, y) [m/s]
+
+[_world_velocity]
+surge, sway : speed ahead and to starboard [m/s]
+-> velocity (x, y) [m/s]
+
+[ASVLidarEnv._update_path_errors]
+course_deg : true course over ground [deg]
+
+[ASVLidarEnv.step]
+. Carry out one action and advance the simulation by one decision interval.
+-> `(observation, reward, terminated, truncated, info)`, as Gymnasium defines them
+
+[ASVLidarEnv._filter_action]
+. Pass the action through the safety layer, when the environment has one.
+-> the action to carry out
+
+[create_safety_filter]
+version : version number of the safety layer
+-> the filter
+
+[ASVLidarEnv.request_emergency_stop]
+reason : why the vessel must stop, for the log
+
+[ASVLidarEnv._emergency_stop_override]
+-> propulsion command [rpm units], or None
+
+[ASVLidarEnv._reward]
+-> the reward with its parts (`RewardBreakdown`)
+
+[normalised_indices]
+branch : name of the observation branch
+size : number of values in it
+-> their indices
+
+[InfoMixin._governing_context]
+-> the encounter, or None without targets
+
+[InfoMixin._colregs_block]
+. The COLREGs block of the display panel.
+
+[InfoMixin._perception_block]
+context : the encounter shown (`EncounterContext`)
+
+[InfoMixin._true_domain_margin]
+-> distance [m], or None without a target
+
+[ASVLidarEnv.render]
+. Draw the present state in the window.
+
+[ASVLidarEnv.close]
+. Close the window.
+
+[polygon_gap]
+-> `(distance [m], point (x, y) [m])`
+>>> polygon_gap([(0, 0), (1, 0), (1, 1), (0, 1)], [(3, 0), (4, 0), (4, 1), (3, 1)])[0]
+2.0
+
+[wrap180]
+angle_deg : angle [deg]
+>>> wrap180(270.0)
+-90.0
+
+[polygons_overlap]
+. Do two convex polygons overlap? (separating-axis test)

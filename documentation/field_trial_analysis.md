@@ -1,4 +1,4 @@
-<!-- Built by documentation/tools/build_code_docs.py from templates/field_trial_analysis.md; edit the template, not this file. -->
+<!-- Built by documentation/tools/build_code_docs.py from templates/field_trial_analysis.md and the source code; edit the template or templates/descriptions, not this file. -->
 # Field trials: the trial analysis
 
 Code reference for `asv-lidar/field_deployment/DYNAMIC/trial_analysis/`. These scripts turn the
@@ -7,18 +7,30 @@ the verdicts of the field claims C-15 to C-20. They read files only; the bridge
 (`udp_live_p3.py`, `field_trials_bridge.md`) writes the logs during the trials, and the analysis
 runs afterwards.
 
+**At a glance**
+
+| Item | Description |
+| --- | --- |
+| **Purpose** | Turn the logs of the field trials into results. |
+| **Input** | a session folder: run sheet, bridge logs and measured tracks |
+| **Output** | tables F1 to F5 and a verdict for every field claim |
+| **Run** | `python twin.py <session>`, then `python make_tables.py <session>` (from `trial_analysis/`) |
+| **Read first** | [field_trials_bridge.md](field_trials_bridge.md), section 8 |
+| **Related** | [rl_policy_evaluation.md](rl_policy_evaluation.md): the same measures in simulation |
+
 ## Contents
 
-1. Purpose and the claims
-2. Inputs and the order of use
-3. `trial_io.py`: loading a session
-4. `trial_metrics.py`: per-run metrics, rule checks, perception and the shadow layer
-5. `twin.py`: the closed-loop twin of each run
-6. `open_loop.py`: logged commands through the vessel models
-7. `coverage.py`: the identified vessel against the training randomisation
-8. `make_tables.py`: tables and verdicts
-9. `synthetic.py` and `selftest.py`: testing the analysis
-10. Glossary
+- [1. Purpose and the claims](#1-purpose-and-the-claims)
+- [2. Inputs and the order of use](#2-inputs-and-the-order-of-use)
+- [3. `trial_io.py`: loading a session](#3-trial_iopy-loading-a-session)
+- [4. `trial_metrics.py`: per-run metrics](#4-trial_metricspy-per-run-metrics)
+- [5. `twin.py`: the closed-loop twin of each run](#5-twinpy-the-closed-loop-twin-of-each-run)
+- [6. `open_loop.py`: logged commands through the vessel models](#6-open_looppy-logged-commands-through-the-vessel-models)
+- [7. `coverage.py`: the identified vessel against the training randomisation](#7-coveragepy-the-identified-vessel-against-the-training-randomisation)
+- [8. `make_tables.py`: tables and verdicts](#8-make_tablespy-tables-and-verdicts)
+- [9. `synthetic.py` and `selftest.py`: testing the analysis](#9-syntheticpy-and-selftestpy-testing-the-analysis)
+- [10. Glossary](#10-glossary)
+- [Index](#index)
 
 ---
 
@@ -73,7 +85,20 @@ it, using the simulator's own functions wherever they exist.
 
 ### 3.1 Paths and constants
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 42-78</sub>
+- The simulator's sources go first on the import path.
+- Next comes the identified vessel model (`bluefin/`), placed **ahead of the installed packages**.
+  Its module `validate` has the same name as a module of `configobj`, which Ubuntu's Python 3.12
+  installs system-wide.
+- The diagnostics and the field folder (for `p3_bridge`) follow, and last the July folder
+  (`../STATIC/`), whose Paper 2 hull `ship_model` the vessel model's `validate` imports through
+  `baseline_v2` for its comparison with v2.
+- `DT` is the decision interval, 0.5 s.
+- The allowed values of each run-sheet column are listed. The mappings translate between the run
+  sheet's names and the simulator's: encounter to class and crossing side, encounter to the test
+  set's cell code, and the operator's outcome to the simulator's outcome string.
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L42"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 42–78 (37 lines)</summary>
 
 ```python
 HERE = Path(__file__).resolve().parent
@@ -115,19 +140,33 @@ SIM_OUTCOME = {"goal": "goal", "contact_panel": "collision:obstacle", "contact_b
                "contact_target": "collision:target", "operator_stop": "operator_stop", "timeout": "timeout"}
 ```
 
-- The simulator's sources go first on the import path.
-- Next comes the identified vessel model (`bluefin/`), placed **ahead of the installed packages**.
-  Its module `validate` has the same name as a module of `configobj`, which Ubuntu's Python 3.12
-  installs system-wide.
-- The diagnostics and the field folder (for `p3_bridge`) follow, and last the July folder
-  (`../STATIC/`), whose Paper 2 hull `ship_model` the vessel model's `validate` imports through
-  `baseline_v2` for its comparison with v2.
-- `DT` is the decision interval, 0.5 s.
-- The allowed values of each run-sheet column are listed. The mappings translate between the run
-  sheet's names and the simulator's: encounter to class and crossing side, encounter to the test
-  set's cell code, and the operator's outcome to the simulator's outcome string.
+</details>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 81-89</sub>
+<a id="trial_io.load_module"></a>
+
+#### `load_module()`
+
+Import a file under a unique name (the tiers' `common.py` would clash otherwise).
+
+```python
+load_module(name, path)
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `name` | `str` | the name to import it under |
+| `path` | `Path` | the Python file |
+
+**Returns** the module
+
+**How it works**
+
+Imports a file under a unique module name, for files whose names would clash with another module
+(the tiers' `common.py`).
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_io.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L81), lines 81–89</sub>
 
 ```python
 def load_module(name: str, path: Path):
@@ -141,10 +180,34 @@ def load_module(name: str, path: Path):
     return module
 ```
 
-Imports a file under a unique module name, for files whose names would clash with another module
-(the tiers' `common.py`).
+<a id="trial_io.wrap180"></a>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 92-93</sub>
+#### `wrap180()`
+
+Bring an angle difference to the range -180 to 180.
+
+```python
+wrap180(a)
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `a` | angle [deg] |
+
+**Returns** the angle [deg]
+
+**Example**
+
+```python
+>>> float(wrap180(350.0))
+-10.0
+```
+
+**Used by** [`trial_metrics.encounter_behaviour`](#trial_metrics.encounter_behaviour), [`trial_metrics.perception`](#trial_metrics.perception)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_io.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L92), lines 92–93</sub>
 
 ```python
 def wrap180(a):
@@ -153,7 +216,86 @@ def wrap180(a):
 
 ### 3.2 A run's logs: `FieldRun` and `load_run`
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 104-146</sub>
+<a id="trial_io.FieldRun"></a>
+
+#### `class FieldRun`
+
+Everything the bridge logged in one run, as arrays with one entry per decision.
+
+```python
+class FieldRun(
+    run_id, folder, header, path, boundary, panels, start, goal, t, t_unix, pose, ego, action,
+    rudder_pct, vessel_rudder, rpm, s2, source, operator_stop, sent, tx_vessel_rudder, tx_rpm,
+    auto_stop, auto_stop_k, tracks, contexts, shadow, observation, command_latency)
+```
+
+**Fields**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `run_id` | `str` | name of the run |
+| `folder` | `Path` | folder of the logs |
+| `header` | `Dict` | first line of the run's log |
+| `path` | `np.ndarray` | (M, 2) the reference path |
+| `boundary` | `np.ndarray` | (B, 2) the map boundary polygon |
+| `panels` | `List[np.ndarray]` | panel polygons |
+| `start` | `np.ndarray` | start of the path (x, y) [m] |
+| `goal` | `np.ndarray` | end of the path (x, y) [m] |
+| `t` | `np.ndarray` | s from the first decision (telemetry frame time) |
+| `t_unix` | `np.ndarray` | UTC s of each decision's release; NaN without the clock record |
+| `pose` | `np.ndarray` | (n, 3) x, y, heading deg: the estimate perception read |
+| `ego` | `np.ndarray` | (n, 3) measured surge, sway (+ starboard), yaw rate deg/s |
+| `action` | `np.ndarray` | (n, 2) the policy's action |
+| `rudder_pct` | `np.ndarray` | issued rudder, simulator convention, percent |
+| `vessel_rudder` | `np.ndarray` | issued rudder, the vessel's convention (`$CMD` field) |
+| `rpm` | `np.ndarray` | issued propulsion, rpm-units |
+| `s2` | `np.ndarray` | issued propulsion command S2 [%] |
+| `source` | `List[str]` | "policy", "layer" (active mode), the operator's stop, or "auto stop: <kind>" |
+| `operator_stop` | `List[str]` | state of the operator's stop at every decision |
+| `sent` | `np.ndarray` | bool: the command left the bridge (False in --no-send runs and on a send error) |
+| `tx_vessel_rudder` | `np.ndarray` | the command the vessel last received, `$CMD` fields: rudder (vessel convention) |
+| `tx_rpm` | `np.ndarray` | and propulsion in rpm-units (S2 / 100 x 24); NaN before the first one |
+| `auto_stop` | `Optional[Dict]` | the bridge's automatic stop: kind, reason, after_decision (None: no stop) |
+| `auto_stop_k` | `Optional[int]` | index of the first decision whose zero command replaced the policy's |
+| `tracks` | `List[List[Dict]]` | the tracker's tracks at every decision |
+| `contexts` | `List[Dict[str, Dict]]` | the encounter contexts at every decision |
+| `shadow` | `List[Optional[Dict]]` | the layer's record per decision, None where absent |
+| `observation` | `List[Dict]` | the 70-value observation by branch |
+| `command_latency` | `np.ndarray` | s from the LiDAR line to the sent command (NaN if not logged) |
+
+**Methods**
+
+| Name | Purpose |
+| --- | --- |
+| `no_send` | Nothing reached the vessel: a --no-send run (or every send failed). |
+| `stop_kind` | How the bridge ended the policy's control: an automatic stop's kind ("goal", "path end", "pose lost", "telemetry lost"), "operator", or "" (the log ends under the policy). |
+| `policy_span` | Decisions before the first command not from the policy (an operator stop, or the bridge's automatic stop, which sends zeros in place of the policy's command). |
+
+**How it works**
+
+One bridge run, with one array entry per decision:
+
+- the geometry: path, boundary, panels, start, goal;
+- the times;
+- the pose and ego motion that perception read;
+- the policy's action, and the issued rudder (simulator and vessel conventions), rpm and S2;
+- who issued each command (the policy, the layer, the operator's stop or an automatic stop), and the
+  operator-stop state;
+- the command the vessel last received (`tx_vessel_rudder`, `tx_rpm`) and whether each one was sent. This
+  differs from the issued command after a failed send and after an automatic stop;
+- the bridge's automatic stop, if there was one: its kind, reason and decision;
+- the tracks and encounter contexts, and the shadow layer's records;
+- the observations, and the command latency.
+
+`policy_span` is the number of decisions before the first command not from the policy or the layer: the
+operator's stop or the bridge's automatic stop. Everything after it is no longer the policy's behaviour.
+`stop_kind` names what ended it (`goal`, `path end`, `pose lost`, `telemetry lost`, `operator`, or empty
+when the log ends under the policy). `no_send` marks a run in which nothing reached the vessel.
+
+**Used by** [`load_run`](#trial_io.load_run)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L104"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 104–165 (62 lines)</summary>
 
 ```python
 @dataclass
@@ -177,8 +319,13 @@ class FieldRun:
     vessel_rudder: np.ndarray   # issued rudder, the vessel's convention (`$CMD` field)
     rpm: np.ndarray             # issued propulsion, rpm-units
     s2: np.ndarray
-    source: List[str]           # "policy", "layer" (active mode) or the operator's stop
+    source: List[str]           # "policy", "layer" (active mode), the operator's stop, or "auto stop: <kind>"
     operator_stop: List[str]
+    sent: np.ndarray            # bool: the command left the bridge (False in --no-send runs and on a send error)
+    tx_vessel_rudder: np.ndarray  # the command the vessel last received, `$CMD` fields: rudder (vessel convention)
+    tx_rpm: np.ndarray            # and propulsion in rpm-units (S2 / 100 x 24); NaN before the first one
+    auto_stop: Optional[Dict]     # the bridge's automatic stop: kind, reason, after_decision (None: no stop)
+    auto_stop_k: Optional[int]    # index of the first decision whose zero command replaced the policy's
     tracks: List[List[Dict]]
     contexts: List[Dict[str, Dict]]
     shadow: List[Optional[Dict]]  # the layer's record per decision, None where absent
@@ -193,28 +340,70 @@ class FieldRun:
     def safety_mode(self) -> str:
         return str((self.header.get("safety") or {}).get("mode", ""))
 
+    @property
+    def no_send(self) -> bool:
+        """Nothing reached the vessel: a --no-send run (or every send failed)."""
+        return bool((self.header.get("args") or {}).get("no_send")) or not bool(np.any(self.sent))
+
+    @property
+    def stop_kind(self) -> str:
+        """How the bridge ended the policy's control: an automatic stop's kind ("goal", "path end",
+        "pose lost", "telemetry lost"), "operator", or "" (the log ends under the policy)."""
+        if any(src == "operator" for src in self.source[:self.policy_span() + 1]):
+            return "operator"
+        return str(self.auto_stop["kind"]) if self.auto_stop else ""
+
     def policy_span(self) -> int:
-        """Decisions before the first command not from the policy (an operator stop)."""
+        """Decisions before the first command not from the policy (an operator stop, or the
+        bridge's automatic stop, which sends zeros in place of the policy's command)."""
         for k, src in enumerate(self.source):
             if src not in ("policy", "layer"):
                 return k
         return self.n
 ```
 
-One bridge run, with one array entry per decision:
+</details>
 
-- the geometry: path, boundary, panels, start, goal;
-- the times;
-- the pose and ego motion that perception read;
-- the policy's action, and the issued rudder (simulator and vessel conventions), rpm and S2;
-- who issued each command, and the operator-stop state;
-- the tracks and encounter contexts, and the shadow layer's records;
-- the observations, and the command latency.
+<a id="trial_io.load_run"></a>
 
-`policy_span` is the number of decisions before the first command not from the policy or the layer,
-in practice the operator's stop. Everything after it is no longer the policy's behaviour.
+#### `load_run()`
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 149-200</sub>
+Read the logs of one run.
+
+```python
+load_run(folder) -> FieldRun
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `folder` | `Path` | folder of the logs |
+
+**Returns** `FieldRun`
+
+**Raises** `ValueError`
+
+**How it works**
+
+1. It reads `decisions.jsonl`, takes the header, and sorts the decisions by index. The shadow
+   layer's records are indexed by decision.
+2. **Times.** `t` counts from the first decision. `t_unix` converts each decision's release time
+   to UTC: the header's wall-clock start, plus the decision's release time, minus the clock value
+   at the start. The bridge records that start value as `perf_counter_at_start` (its release times
+   are `time.perf_counter()` readings); the synthetic session records it as `monotonic_at_start`,
+   and either is read.
+3. The pose and ego motion are taken from the perception record (what perception actually used),
+   or from the sensor frame if absent.
+4. **Automatic stops.** The stop is read from its own record, or from `summary.json`. In the decisions
+   that follow, `sent_message` holds the zero command sent in place of the policy's, and the source
+   becomes `auto stop: <kind>`. `parse_cmd` reads rudder and propulsion from the text sent.
+5. Every column is filled as an array.
+
+**Used by** [`load_session`](#trial_io.load_session)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L182"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 182–265 (84 lines)</summary>
 
 ```python
 def load_run(folder: Path) -> FieldRun:
@@ -247,6 +436,37 @@ def load_run(folder: Path) -> FieldRun:
         e = (r.get("perception") or {}).get("measured_ego")
         return e if e is not None else r["sensor"]["ego"]
 
+    # The bridge's automatic stops (2026-12-23): a {"type": "stop"} record, and in each decision
+    # from the stop on `auto_stop` (its kind) and `sent_message` (the zero command sent in place of
+    # the policy's, whose own command is still logged under "command").  Older logs carry neither.
+    auto_stop = next((r for r in rows if r.get("type") == "stop"), None)
+    if auto_stop is None and (folder / "summary.json").exists():
+        try:
+            auto_stop = json.loads((folder / "summary.json").read_text(encoding="utf-8")).get("auto_stop")
+        except (ValueError, OSError):
+            auto_stop = None
+    if auto_stop is not None:
+        auto_stop = {k: auto_stop.get(k) for k in ("kind", "reason", "after_decision")}
+
+    def message_of(r):
+        return r.get("sent_message") or r["command"].get("message")
+
+    def source_of(r):
+        src = str(r["command"].get("source", "policy"))
+        if r.get("auto_stop") and src in ("policy", "layer") and message_of(r) != r["command"].get("message"):
+            return f"auto stop: {r['auto_stop']}"
+        return src
+
+    sent = np.array([bool(r.get("sent", True)) for r in dec])
+    tx_rudder, tx_rpm = np.full(len(dec), np.nan), np.full(len(dec), np.nan)
+    held = (np.nan, np.nan)
+    for k, r in enumerate(dec):
+        if sent[k]:
+            held = parse_cmd(message_of(r))
+        tx_rudder[k], tx_rpm[k] = held
+    sources = [source_of(r) for r in dec]
+    auto_k = next((k for k, s in enumerate(sources) if s.startswith("auto stop")), None)
+
     return FieldRun(
         run_id=str(header.get("run_id", folder.name)), folder=folder, header=header,
         path=np.asarray(geo["path"], dtype=float), boundary=np.asarray(geo["boundary_polygon"], dtype=float),
@@ -260,8 +480,9 @@ def load_run(folder: Path) -> FieldRun:
         vessel_rudder=np.array([r["command"]["vessel_rudder"] for r in dec], dtype=float),
         rpm=np.array([r["command"]["rpm"] for r in dec], dtype=float),
         s2=np.array([r["command"]["s2"] for r in dec], dtype=float),
-        source=[str(r["command"].get("source", "policy")) for r in dec],
+        source=sources,
         operator_stop=[str((r.get("operator_stop") or {}).get("state", "")) for r in dec],
+        sent=sent, tx_vessel_rudder=tx_rudder, tx_rpm=tx_rpm, auto_stop=auto_stop, auto_stop_k=auto_k,
         tracks=[list((r.get("perception") or {}).get("tracks") or []) for r in dec],
         contexts=[dict((r.get("perception") or {}).get("contexts") or {}) for r in dec],
         shadow=[r.get("safety") if r.get("safety") is not None else shadow_by_k.get(int(r["k"])) for r in dec],
@@ -271,20 +492,40 @@ def load_run(folder: Path) -> FieldRun:
     )
 ```
 
-1. It reads `decisions.jsonl`, takes the header, and sorts the decisions by index. The shadow
-   layer's records are indexed by decision.
-2. **Times.** `t` counts from the first decision. `t_unix` converts each decision's release time
-   to UTC: the header's wall-clock start, plus the decision's release time, minus the clock value
-   at the start. The bridge records that start value as `perf_counter_at_start` (its release times
-   are `time.perf_counter()` readings); the synthetic session records it as `monotonic_at_start`,
-   and either is read.
-3. The pose and ego motion are taken from the perception record (what perception actually used),
-   or from the sensor frame if absent.
-4. Every column is filled as an array.
+</details>
 
 ### 3.3 The run sheet
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 206-219</sub>
+<a id="trial_io.load_run_sheet"></a>
+
+#### `load_run_sheet()`
+
+Read the run sheet, one dictionary per run.
+
+```python
+load_run_sheet(path) -> List[Dict]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `path` | `Path` | the run sheet (`.csv`) |
+
+**Returns** `List[Dict]`
+
+**Raises** `ValueError`
+
+**How it works**
+
+Reads the sheet and normalises the spelling (family in capitals, encounter and outcome in lower
+case). `valid` is read as a yes/no value. Any value outside the allowed lists stops the analysis
+with the run and the field named: a typo cannot silently drop a run from a claim.
+
+**Used by** [`load_session`](#trial_io.load_session)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L271"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 271–284 (14 lines)</summary>
 
 ```python
 def load_run_sheet(path: Path) -> List[Dict]:
@@ -303,11 +544,34 @@ def load_run_sheet(path: Path) -> List[Dict]:
     return rows
 ```
 
-Reads the sheet and normalises the spelling (family in capitals, encounter and outcome in lower
-case). `valid` is read as a yes/no value. Any value outside the allowed lists stops the analysis
-with the run and the field named: a typo cannot silently drop a run from a claim.
+</details>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 222-226</sub>
+<a id="trial_io.sim_cell"></a>
+
+#### `sim_cell()`
+
+The test set v4 cell of a family C run (`L1-HO`, ...); None for the other families.
+
+```python
+sim_cell(sheet_row) -> Optional[str]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `sheet_row` | `Dict` | the run's row in the run sheet |
+
+**Returns** `Optional[str]`
+
+**How it works**
+
+The test set cell of a family C run (for example `L1-HO`), used to look up the simulated rate of
+the same cell.
+
+**Used by** [`make_tables.main`](#make_tables.main)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_io.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L287), lines 287–291</sub>
 
 ```python
 def sim_cell(sheet_row: Dict) -> Optional[str]:
@@ -317,12 +581,37 @@ def sim_cell(sheet_row: Dict) -> Optional[str]:
     return f"{sheet_row['layout']}-{CELL_CODE[sheet_row['encounter']]}"
 ```
 
-The test set cell of a family C run (for example `L1-HO`), used to look up the simulated rate of
-the same cell.
-
 ### 3.4 Tracks
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 232-252</sub>
+<a id="trial_io.Track"></a>
+
+#### `class Track`
+
+A track on the run's time base (s from the first decision), interpolated linearly.
+
+```python
+class Track(t, x, y, heading_unwrapped, speed)
+```
+
+**Fields**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `t` | `np.ndarray` | time from the first decision [s] |
+| `x`, `y` | `np.ndarray` | position [m] |
+| `heading_unwrapped` | `np.ndarray` | deg, compass, unwrapped for interpolation |
+| `speed` | `np.ndarray` | m/s, from the positions |
+
+**How it works**
+
+A measured track on the run's time base. `at(times)` interpolates position, heading and speed
+linearly. The heading is stored unwrapped, so that interpolating between 359° and 1° gives 0°, not
+180°. `covers` tells whether a time lies inside the track.
+
+**Used by** [`make_track`](#trial_io.make_track)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L297"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 297–317 (21 lines)</summary>
 
 ```python
 @dataclass
@@ -348,11 +637,38 @@ class Track:
         return (times >= self.t[0] - 1e-9) & (times <= self.t[-1] + 1e-9)
 ```
 
-A measured track on the run's time base. `at(times)` interpolates position, heading and speed
-linearly. The heading is stored unwrapped, so that interpolating between 359° and 1° gives 0°, not
-180°. `covers` tells whether a time lies inside the track.
+</details>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 255-269</sub>
+<a id="trial_io.ground_speed"></a>
+
+#### `ground_speed()`
+
+Speed over the track by centred differences spanning about 2 x `half_span_s`.
+
+```python
+ground_speed(t, x, y, half_span_s=0.5) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `t` | `np.ndarray` |  | time from the first decision [s] |
+| `x`, `y` | `np.ndarray` |  | position [m] |
+| `half_span_s` | `float` | `0.5` | time on each side of a sample [s] |
+
+**Returns** `np.ndarray`
+
+**How it works**
+
+Speed by **centred differences**: for each sample, the distance between the samples about 0.5 s
+before and after it, divided by their time difference (a 1 s span). At the ends of the track the
+nearest pair is used.
+
+**Used by** [`make_track`](#trial_io.make_track)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L320"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 320–334 (15 lines)</summary>
 
 ```python
 def ground_speed(t: np.ndarray, x: np.ndarray, y: np.ndarray, half_span_s: float = 0.5) -> np.ndarray:
@@ -372,11 +688,39 @@ def ground_speed(t: np.ndarray, x: np.ndarray, y: np.ndarray, half_span_s: float
     return out
 ```
 
-Speed by **centred differences**: for each sample, the distance between the samples about 0.5 s
-before and after it, divided by their time difference (a 1 s span). At the ends of the track the
-nearest pair is used.
+</details>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 272-293</sub>
+<a id="trial_io.make_track"></a>
+
+#### `make_track()`
+
+A track from samples in any order.
+
+```python
+make_track(t, x, y, heading_deg=None, speed=None) -> Track
+```
+
+**Parameters**
+
+| Name | Default | Meaning |
+| --- | --- | --- |
+| `t` |  | time from the first decision [s] |
+| `x`, `y` |  | position [m] |
+| `heading_deg` | `None` | heading [deg], clockwise from +y; None takes the course |
+| `speed` | `None` | speed [m/s]; None computes it from the track |
+
+**Returns** `Track`
+
+**How it works**
+
+Sorts the samples by time and computes the speed if none is given. Without a heading column, the
+heading is the direction of motion, `atan2(Δx, Δy)` between neighbouring samples. Below 0.05 m/s
+the direction is meaningless, so the last known heading is held there.
+
+**Used by** [`load_track`](#trial_io.load_track), [`own_track`](#trial_io.own_track)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L337"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 337–358 (22 lines)</summary>
 
 ```python
 def make_track(t, x, y, heading_deg=None, speed=None) -> Track:
@@ -403,11 +747,42 @@ def make_track(t, x, y, heading_deg=None, speed=None) -> Track:
     return Track(t=t, x=x, y=y, heading_unwrapped=np.degrees(np.unwrap(np.radians(h))), speed=speed)
 ```
 
-Sorts the samples by time and computes the speed if none is given. Without a heading column, the
-heading is the direction of motion, `atan2(Δx, Δy)` between neighbouring samples. Below 0.05 m/s
-the direction is meaningless, so the last known heading is held there.
+</details>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 296-314</sub>
+**`load_track`, `own_track`, `uniform_grid` and `nearest_decision`**
+
+- `load_track` reads a ground-truth file. With `t_unix`, the times are shifted by the run's first
+  decision's UTC time.
+- `own_track` is the own ship's ground truth if given, otherwise the pose the bridge logged.
+- `uniform_grid` builds an evenly spaced 0.5 s time grid over the run.
+- `nearest_decision` gives the last decision at or before each time: the state the vessel was
+  acting on.
+
+<a id="trial_io.load_track"></a>
+
+#### `load_track()`
+
+Read a measured track (ground truth).
+
+```python
+load_track(path, run) -> Track
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `path` | `Path` | the track file (`.csv`) with a `t_run` or `t_unix` column |
+| `run` | `FieldRun` | one logged run (`FieldRun`) |
+
+**Returns** `Track`
+
+**Raises** `ValueError`
+
+**Used by** [`load_session`](#trial_io.load_session)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L361"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 361–379 (19 lines)</summary>
 
 ```python
 def load_track(path: Path, run: FieldRun) -> Track:
@@ -431,7 +806,30 @@ def load_track(path: Path, run: FieldRun) -> Track:
     return make_track(t, x, y, h, speed)
 ```
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 317-321</sub>
+</details>
+
+<a id="trial_io.own_track"></a>
+
+#### `own_track()`
+
+The own ship's track: its ground truth if given, else the registered pose of the log.
+
+```python
+own_track(run, gt=None) -> Track
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `run` | `FieldRun` |  | one logged run (`FieldRun`) |
+| `gt` | `Optional[Track]` | `None` | the measured own track, or None |
+
+**Returns** `Track`
+
+**Used by** [`trial_metrics.run_metrics`](#trial_metrics.run_metrics), [`trial_metrics.encounter_behaviour`](#trial_metrics.encounter_behaviour), [`trial_metrics.perception`](#trial_metrics.perception), [`twin.twin_spec`](#twin.twin_spec)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_io.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L382), lines 382–386</sub>
 
 ```python
 def own_track(run: FieldRun, gt: Optional[Track] = None) -> Track:
@@ -441,7 +839,28 @@ def own_track(run: FieldRun, gt: Optional[Track] = None) -> Track:
     return make_track(run.t, run.pose[:, 0], run.pose[:, 1], run.pose[:, 2])
 ```
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 324-327</sub>
+<a id="trial_io.uniform_grid"></a>
+
+#### `uniform_grid()`
+
+The decision interval as a uniform grid from the first decision (0.5 s).
+
+```python
+uniform_grid(run, end=None) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `run` | `FieldRun` |  | one logged run (`FieldRun`) |
+| `end` | `Optional[float]` | `None` | last time [s]; None takes the end of the run |
+
+**Returns** `np.ndarray`
+
+**Used by** [`trial_metrics.encounter_behaviour`](#trial_metrics.encounter_behaviour)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_io.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L389), lines 389–392</sub>
 
 ```python
 def uniform_grid(run: FieldRun, end: Optional[float] = None) -> np.ndarray:
@@ -450,7 +869,28 @@ def uniform_grid(run: FieldRun, end: Optional[float] = None) -> np.ndarray:
     return np.arange(0.0, end + 1e-9, DT)
 ```
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 330-333</sub>
+<a id="trial_io.nearest_decision"></a>
+
+#### `nearest_decision()`
+
+Index of the last decision at or before each time (the state the vessel acted on).
+
+```python
+nearest_decision(run, times) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `run` | `FieldRun` | one logged run (`FieldRun`) |
+| `times` | `Sequence[float]` | the times [s] |
+
+**Returns** `np.ndarray`
+
+**Used by** [`trial_metrics.encounter_behaviour`](#trial_metrics.encounter_behaviour)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_io.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L395), lines 395–398</sub>
 
 ```python
 def nearest_decision(run: FieldRun, times: Sequence[float]) -> np.ndarray:
@@ -459,14 +899,33 @@ def nearest_decision(run: FieldRun, times: Sequence[float]) -> np.ndarray:
     return np.clip(idx, 0, run.n - 1)
 ```
 
-- `load_track` reads a ground-truth file. With `t_unix`, the times are shifted by the run's first
-  decision's UTC time.
-- `own_track` is the own ship's ground truth if given, otherwise the pose the bridge logged.
-- `uniform_grid` builds an evenly spaced 0.5 s time grid over the run.
-- `nearest_decision` gives the last decision at or before each time: the state the vessel was
-  acting on.
+**`TrialInputs` and `load_session`**
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 336-341</sub>
+Every run of the sheet with its logs and ground truth. A missing log is an error. A missing target
+track is an error only when required.
+
+<a id="trial_io.TrialInputs"></a>
+
+#### `class TrialInputs`
+
+Everything known about one run.
+
+```python
+class TrialInputs(sheet, run, target, own_gt)
+```
+
+**Fields**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `sheet` | `Dict` | the run's row in the run sheet |
+| `run` | `FieldRun` | one logged run (`FieldRun`) |
+| `target` | `Optional[Track]` | the target's measured track (`Track`), or None |
+| `own_gt` | `Optional[Track]` | the own ship's measured track (`Track`), or None |
+
+**Used by** [`load_session`](#trial_io.load_session)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_io.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L401), lines 401–406</sub>
 
 ```python
 @dataclass
@@ -477,7 +936,31 @@ class TrialInputs:
     own_gt: Optional[Track]
 ```
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_io.py`, lines 344-362</sub>
+<a id="trial_io.load_session"></a>
+
+#### `load_session()`
+
+Every run of a session's run sheet with its logs and ground truth.
+
+```python
+load_session(session_dir, require_truth=False) -> List[TrialInputs]
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `session_dir` | `Path` |  | folder with the run sheet, the logs and the measured tracks |
+| `require_truth` | `bool` | `False` | stop when a run with a target has no target track |
+
+**Returns** `List[TrialInputs]`
+
+**Raises** `FileNotFoundError`
+
+**Used by** [`make_tables.main`](#make_tables.main), [`open_loop.main`](#open_loop.main), [`selftest.main`](#selftest.main), [`twin.main`](#twin.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L409"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 409–427 (19 lines)</summary>
 
 ```python
 def load_session(session_dir: Path, *, require_truth: bool = False) -> List[TrialInputs]:
@@ -501,8 +984,7 @@ def load_session(session_dir: Path, *, require_truth: bool = False) -> List[Tria
     return out
 ```
 
-Every run of the sheet with its logs and ground truth. A missing log is an error. A missing target
-track is an error only when required.
+</details>
 
 ---
 
@@ -510,7 +992,13 @@ track is an error only when required.
 
 ### 4.1 Imports and the field-only choices
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_metrics.py`, lines 43-55</sub>
+- The simulator's geometry, compliance, encounter, metrics, targets and hull modules are imported.
+- `ASSOC_GATE_M` is the simulator's track-to-target pairing radius (one hull length, 1.73 m).
+- A rudder reversal needs both commands to be at least 5 % of full scale.
+- Track headings are compared only above 0.10 m/s.
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L44"><code>field_deployment/DYNAMIC/trial_analysis/trial_metrics.py</code></a>, lines 44–56 (13 lines)</summary>
 
 ```python
 import trial_io as tio
@@ -528,14 +1016,38 @@ REVERSAL_MIN_PCT = 5.0
 TRACK_HEADING_MIN_SPEED = 0.10
 ```
 
-- The simulator's geometry, compliance, encounter, metrics, targets and hull modules are imported.
-- `ASSOC_GATE_M` is the simulator's track-to-target pairing radius (one hull length, 1.73 m).
-- A rudder reversal needs both commands to be at least 5 % of full scale.
-- Track headings are compared only above 0.10 m/s.
+</details>
 
 ### 4.2 Geometry
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_metrics.py`, lines 61-68</sub>
+<a id="trial_metrics.own_hull"></a>
+
+#### `own_hull()`
+
+`ASVLidarEnv.hull_polygon`: the rectangle the simulator's metrics and contacts use.
+
+```python
+own_hull(x, y, heading_deg)
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `x`, `y` | `float` | position [m] |
+| `heading_deg` | `float` | heading [deg], clockwise from +y; None takes the course |
+
+**Returns** the four corners (x, y) [m]
+
+**How it works**
+
+The rectangle the simulator's metrics use: length and beam each plus twice the hull margin,
+centred on the position and rotated by the heading. A corner at (forward f, lateral l) lies at
+$(x + f\sin\psi - l\cos\psi,\; y + f\cos\psi + l\sin\psi)$.
+
+**Used by** [`run_metrics`](#trial_metrics.run_metrics), [`target_metrics`](#trial_metrics.target_metrics)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_metrics.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L62), lines 62–69</sub>
 
 ```python
 def own_hull(x: float, y: float, heading_deg: float):
@@ -548,11 +1060,33 @@ def own_hull(x: float, y: float, heading_deg: float):
             for fwd, lat in ((half_l, half_w), (half_l, -half_w), (-half_l, -half_w), (-half_l, half_w))]
 ```
 
-The rectangle the simulator's metrics use: length and beam each plus twice the hull margin,
-centred on the position and rotated by the heading. A corner at (forward f, lateral l) lies at
-$(x + f\sin\psi - l\cos\psi,\; y + f\cos\psi + l\sin\psi)$.
+<a id="trial_metrics.boundary_clearance"></a>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_metrics.py`, lines 71-78</sub>
+#### `boundary_clearance()`
+
+`ASVLidarEnv._hull_boundary_distance`: hull to the boundary polygon, 0 once a corner is out.
+
+```python
+boundary_clearance(hull, boundary) -> float
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `hull` |  | corners of the own hull, (x, y) [m] |
+| `boundary` | `np.ndarray` | corners of the map boundary, (B, 2) [m] |
+
+**Returns** `float`
+
+**How it works**
+
+The distance from the hull to the boundary polygon, as the simulator computes it. It is 0 as soon
+as any corner lies outside.
+
+**Used by** [`run_metrics`](#trial_metrics.run_metrics)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_metrics.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L72), lines 72–79</sub>
 
 ```python
 def boundary_clearance(hull, boundary: np.ndarray) -> float:
@@ -565,10 +1099,38 @@ def boundary_clearance(hull, boundary: np.ndarray) -> float:
     return float(np.min(br.points_boundary_distance(xs, ys, poly)))
 ```
 
-The distance from the hull to the boundary polygon, as the simulator computes it. It is 0 as soon
-as any corner lies outside.
+<a id="trial_metrics.project"></a>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_metrics.py`, lines 81-91</sub>
+#### `project()`
+
+Arc length of the nearest path point for each position, and the path length.
+
+```python
+project(path, x, y)
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `path` | `np.ndarray` | the points of the path, (M, 2) [m] |
+| `x`, `y` | `np.ndarray` | position [m] |
+
+**Returns** the distance along the path at every position [m], and the length of the path [m]
+
+**How it works**
+
+For each position, the arc length along the path of the nearest path point. The work is vectorised
+over all positions and all path segments at once:
+
+- the parameter t ∈ [0, 1] on each segment is the clipped projection
+  $t = \frac{(p - a)\cdot(b - a)}{|b - a|^2}$;
+- the nearest segment wins;
+- s = the length up to that segment plus t × its length.
+
+**Used by** [`reached_goal`](#trial_metrics.reached_goal)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_metrics.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L82), lines 82–92</sub>
 
 ```python
 def project(path: np.ndarray, x: np.ndarray, y: np.ndarray):
@@ -584,15 +1146,35 @@ def project(path: np.ndarray, x: np.ndarray, y: np.ndarray):
     return s, float(cum[-1])
 ```
 
-For each position, the arc length along the path of the nearest path point. The work is vectorised
-over all positions and all path segments at once:
+**`path_course` and `reached_goal`**
 
-- the parameter t ∈ [0, 1] on each segment is the clipped projection
-  $t = \frac{(p - a)\cdot(b - a)}{|b - a|^2}$;
-- the nearest segment wins;
-- s = the length up to that segment plus t × its length.
+The simulator's goal test at each position. The goal is reached either within `GOAL_RADIUS` of the
+goal point, or with both the remaining path length within `GOAL_ALONG_DIST` and the cross-track
+error within `GOAL_CTE_RADIUS`. A position past the end of the path (positive along the last
+segment's tangent) and outside the lateral radius does not count.
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_metrics.py`, lines 94-99</sub>
+<a id="trial_metrics.path_course"></a>
+
+#### `path_course()`
+
+Compass course of the path segment nearest a position (A19's classification heading).
+
+```python
+path_course(path, x, y) -> float
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `path` | `np.ndarray` | the points of the path, (M, 2) [m] |
+| `x`, `y` | `float` | the position [m] |
+
+**Returns** `float`
+
+**Used by** [`perception`](#trial_metrics.perception)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_metrics.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L95), lines 95–100</sub>
 
 ```python
 def path_course(path: np.ndarray, x: float, y: float) -> float:
@@ -603,7 +1185,30 @@ def path_course(path: np.ndarray, x: float, y: float) -> float:
     return float(np.degrees(np.arctan2(ab[k, 0], ab[k, 1])) % 360.0)
 ```
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_metrics.py`, lines 102-117</sub>
+<a id="trial_metrics.reached_goal"></a>
+
+#### `reached_goal()`
+
+`ASVLidarEnv._reached_goal` at each position.
+
+```python
+reached_goal(path, goal, x, y) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `path` | `np.ndarray` | the points of the path, (M, 2) [m] |
+| `goal` | `np.ndarray` | end of the path (x, y) [m] |
+| `x`, `y` | `np.ndarray` | the positions [m] |
+
+**Returns** `np.ndarray`
+
+**Used by** [`run_metrics`](#trial_metrics.run_metrics)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L103"><code>field_deployment/DYNAMIC/trial_analysis/trial_metrics.py</code></a>, lines 103–118 (16 lines)</summary>
 
 ```python
 def reached_goal(path: np.ndarray, goal: np.ndarray, x: np.ndarray, y: np.ndarray) -> np.ndarray:
@@ -624,32 +1229,96 @@ def reached_goal(path: np.ndarray, goal: np.ndarray, x: np.ndarray, y: np.ndarra
     return out
 ```
 
-The simulator's goal test at each position. The goal is reached either within `GOAL_RADIUS` of the
-goal point, or with both the remaining path length within `GOAL_ALONG_DIST` and the cross-track
-error within `GOAL_CTE_RADIUS`. A position past the end of the path (positive along the last
-segment's tangent) and outside the lateral radius does not count.
+</details>
 
 ### 4.3 One run's metrics
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_metrics.py`, lines 123-131</sub>
+<a id="trial_metrics.scored_window"></a>
+
+#### `scored_window()`
+
+States the simulator scores (after the start, to the goal capture or the last decision under the policy) and the decisions whose actions led there.
+
+```python
+scored_window(run, goal_flags) -> tuple
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `run` |  | one logged run (`FieldRun`) |
+| `goal_flags` | `np.ndarray` | at every decision, whether the goal is reached |
+
+**Returns** `tuple`
+
+**How it works**
+
+The states the simulator scores run from the first state after the start to the goal capture or,
+without a goal, to the last decision under the policy. The decisions whose actions led to those
+states are returned as well. The goal test includes the state at the first decision not from the policy:
+the bridge's goal stop is taken on that very state, which the policy still reached.
+
+**Used by** [`run_metrics`](#trial_metrics.run_metrics)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_metrics.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L124), lines 124–135</sub>
 
 ```python
 def scored_window(run, goal_flags: np.ndarray) -> tuple:
     """States the simulator scores (after the start, to the goal capture or the last decision
     under the policy) and the decisions whose actions led there."""
     span = run.policy_span()
-    k_goal = int(np.argmax(goal_flags[:span])) if goal_flags[:span].any() else None
+    # The state at the first decision not from the policy was still reached under it: the
+    # bridge's goal stop is taken on that very state (its zero command is that decision's).
+    reach = min(span + 1, run.n)
+    k_goal = int(np.argmax(goal_flags[:reach])) if goal_flags[:reach].any() else None
     end = k_goal if k_goal is not None else span - 1
     states = np.arange(1, end + 1) if end >= 1 else np.array([0])
     actions = np.arange(0, end if k_goal is not None else span)
     return states, actions, k_goal
 ```
 
-The states the simulator scores run from the first state after the start to the goal capture or,
-without a goal, to the last decision under the policy. The decisions whose actions led to those
-states are returned as well.
+<a id="trial_metrics.run_metrics"></a>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_metrics.py`, lines 134-180</sub>
+#### `run_metrics()`
+
+The measures of one run, as for a simulated episode.
+
+```python
+run_metrics(inp) -> Dict
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `inp` | `TrialInputs` | one run with its run-sheet row and measured tracks (`TrialInputs`) |
+
+**Returns** `Dict`
+
+**How it works**
+
+For each run:
+
+- the own track at the decision times, the goal test, and the scored window;
+- **clearances:** the hull to the panels and to the boundary at each scored state;
+- **path following:** the RMS cross-track error, and the path efficiency (distance sailed over the
+  path length);
+- **speed:** mean and minimum;
+- **rudder:**
+  - the mean rudder rate, as the change of the rudder angle per decision;
+  - saturation, the share of commands at or above the saturation threshold;
+  - control effort, the sum of a0² × Δt;
+  - reversals, sign changes between consecutive commands of at least 5 %;
+- **geometric contacts**, reported beside the operator's outcome;
+- **the stop:** its kind, reason and decision, and how many commands were sent;
+- **`log_check`:** where the run sheet and the log disagree;
+- the target and shadow metrics below.
+
+**Used by** [`make_tables.main`](#make_tables.main), [`selftest.check_twins`](#selftest.check_twins)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L138"><code>field_deployment/DYNAMIC/trial_analysis/trial_metrics.py</code></a>, lines 138–191 (54 lines)</summary>
 
 ```python
 def run_metrics(inp: TrialInputs) -> Dict:
@@ -676,7 +1345,12 @@ def run_metrics(inp: TrialInputs) -> Dict:
         "run_id": run.run_id, "scenario_id": sheet.get("scenario_id", ""), "family": sheet["family"],
         "encounter": sheet["encounter"], "layout": sheet["layout"], "repeat": sheet.get("repeat", ""),
         "valid": bool(sheet["valid"]), "outcome": sheet["outcome"], "decisions": run.n,
-        "policy_decisions": span, "operator_stop": span < run.n, "scored_states": len(states),
+        "policy_decisions": span, "operator_stop": run.stop_kind == "operator",
+        "bridge_stop": run.stop_kind,
+        "auto_stop_reason": str((run.auto_stop or {}).get("reason") or ""),
+        "auto_stop_decision": run.auto_stop_k if run.auto_stop_k is not None else -1,
+        "commands_sent": int(np.sum(run.sent)), "no_send": run.no_send,
+        "scored_states": len(states),
         "duration_s": float(times[-1]),
         "goal_geometric": k_goal is not None,
         "completion_time_s": float(times[k_goal]) if k_goal is not None else float("nan"),
@@ -697,26 +1371,104 @@ def run_metrics(inp: TrialInputs) -> Dict:
     row["contact_panel_geometric"] = bool(obs_clear) and row["min_obstacle_clearance"] <= 0.0
     row["contact_boundary_geometric"] = row["min_boundary_clearance"] <= 0.0
     row.update(target_metrics(inp, ox, oy, oh, states))
+    contacts = [kind for kind in ("panel", "boundary", "target") if row[f"contact_{kind}_geometric"]]
+    row["log_check"] = log_check(sheet["outcome"], run.stop_kind, k_goal is not None, run.no_send, contacts)
     row.update(shadow_metrics(inp))
     return row
 ```
 
-For each run:
+</details>
 
-- the own track at the decision times, the goal test, and the scored window;
-- **clearances:** the hull to the panels and to the boundary at each scored state;
-- **path following:** the RMS cross-track error, and the path efficiency (distance sailed over the
-  path length);
-- **speed:** mean and minimum;
-- **rudder:**
-  - the mean rudder rate, as the change of the rudder angle per decision;
-  - saturation, the share of commands at or above the saturation threshold;
-  - control effort, the sum of a0² × Δt;
-  - reversals, sign changes between consecutive commands of at least 5 %;
-- **geometric contacts**, reported beside the operator's outcome;
-- the target and shadow metrics below.
+<a id="trial_metrics.log_check"></a>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_metrics.py`, lines 183-198</sub>
+#### `log_check()`
+
+Where the run sheet's outcome and the bridge log disagree ("" when they do not).
+
+```python
+log_check(outcome, stop_kind, goal_geometric, no_send, contacts=()) -> str
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `outcome` | `str` |  | outcome in the run sheet |
+| `stop_kind` | `str` |  | how the bridge ended the run |
+| `goal_geometric` | `bool` |  | the logged pose passed the goal test |
+| `no_send` | `bool` |  | no command reached the vessel |
+| `contacts` | `List[str]` | `()` | what the hull touched: `panel`, `boundary` or `target` |
+
+**Returns** `str`
+
+**How it works**
+
+The run sheet's outcome stays the reported one. `log_check` lists contradictions for the operator to
+resolve, for example a goal in the sheet for a run the bridge ended on a lost pose.
+
+**Used by** [`run_metrics`](#trial_metrics.run_metrics)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L197"><code>field_deployment/DYNAMIC/trial_analysis/trial_metrics.py</code></a>, lines 197–216 (20 lines)</summary>
+
+```python
+def log_check(outcome: str, stop_kind: str, goal_geometric: bool, no_send: bool,
+              contacts: List[str] = ()) -> str:
+    """Where the run sheet's outcome and the bridge log disagree ("" when they do not).  The
+    sheet's outcome stays the reported one; this flags the run for the operator's notes.
+    `contacts`: the geometric contacts of the scored states ("panel", "boundary", "target")."""
+    notes = []
+    if no_send:
+        notes.append("no command reached the vessel (--no-send)")
+    if stop_kind == "goal" and outcome != "goal":
+        notes.append(f"the bridge stopped at the goal, the sheet says {outcome}")
+    if outcome == "goal" and stop_kind in BRIDGE_FAULT_STOPS:
+        notes.append(f"the sheet says goal, the bridge stopped on '{stop_kind}'")
+    if outcome == "goal" and not goal_geometric:
+        notes.append("the sheet says goal, the logged pose never passes the goal test")
+    if outcome in ("timeout", "operator_stop") and goal_geometric:
+        notes.append(f"the logged pose passes the goal test, the sheet says {outcome}")
+    for kind in contacts:
+        if outcome != f"contact_{kind}":
+            notes.append(f"geometric {kind} contact on the scored states, the sheet says {outcome}")
+    return "; ".join(notes)
+```
+
+</details>
+
+<a id="trial_metrics.target_metrics"></a>
+
+#### `target_metrics()`
+
+Closest distance to the target, contact with it, and how much of the run its track covers.
+
+```python
+target_metrics(inp, ox, oy, oh, states) -> Dict
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `inp` | `TrialInputs` | one run with its run-sheet row and measured tracks (`TrialInputs`) |
+| `ox`, `oy`, `oh` |  | own position [m] and heading [deg] at the decisions |
+| `states` |  | the decisions to score |
+
+**Returns** `Dict`
+
+**How it works**
+
+With a target track:
+
+- the closest range and its time;
+- the smallest hull-to-hull clearance, using the target's traced outline;
+- whether there was a contact;
+- how much of the run the target track covers.
+
+**Used by** [`run_metrics`](#trial_metrics.run_metrics)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L219"><code>field_deployment/DYNAMIC/trial_analysis/trial_metrics.py</code></a>, lines 219–234 (16 lines)</summary>
 
 ```python
 def target_metrics(inp: TrialInputs, ox, oy, oh, states) -> Dict:
@@ -737,14 +1489,38 @@ def target_metrics(inp: TrialInputs, ox, oy, oh, states) -> Dict:
     return out
 ```
 
-With a target track:
+</details>
 
-- the closest range and its time;
-- the smallest hull-to-hull clearance, using the target's traced outline;
-- whether there was a contact;
-- how much of the run the target track covers.
+<a id="trial_metrics.shadow_metrics"></a>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_metrics.py`, lines 201-213</sub>
+#### `shadow_metrics()`
+
+The shadow layer's would-be interventions (C-20), reported apart from the policy.
+
+```python
+shadow_metrics(inp) -> Dict
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `inp` | `TrialInputs` | one run with its run-sheet row and measured tracks (`TrialInputs`) |
+
+**Returns** `Dict`
+
+**How it works**
+
+From the shadow layer's records:
+
+- how often it would have changed the command, and its reasons;
+- its brake requests;
+- whether, and when, it would have committed to a stop.
+
+**Used by** [`run_metrics`](#trial_metrics.run_metrics)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L237"><code>field_deployment/DYNAMIC/trial_analysis/trial_metrics.py</code></a>, lines 237–249 (13 lines)</summary>
 
 ```python
 def shadow_metrics(inp: TrialInputs) -> Dict:
@@ -762,15 +1538,48 @@ def shadow_metrics(inp: TrialInputs) -> Dict:
             "shadow_change_reasons": "; ".join(f"{w} {n}" for w, n in whys.most_common())}
 ```
 
-From the shadow layer's records:
-
-- how often it would have changed the command, and its reasons;
-- its brake requests;
-- whether, and when, it would have committed to a stop.
+</details>
 
 ### 4.4 Encounter behaviour and C-16
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_metrics.py`, lines 219-265</sub>
+<a id="trial_metrics.encounter_behaviour"></a>
+
+#### `encounter_behaviour()`
+
+How the vessel behaved towards the target, by the rules of the simulator's checks.
+
+```python
+encounter_behaviour(inp) -> Optional[Dict]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `inp` | `TrialInputs` | one run with its run-sheet row and measured tracks (`TrialInputs`) |
+
+**Returns** `Optional[Dict]`
+
+**How it works**
+
+1. The own track and the target track are put on a uniform 0.5 s grid up to the end of the policy's
+   span, with each grid point's engagement taken from the nearest decision.
+2. **The rule conditions** come from the simulator's own `colregs_compliance.episode`, fed these
+   tracks, so the field is judged by the identical code.
+3. Extras for table F2:
+   - the time from engagement to the first alteration (the first lateral departure of at least
+     `LATERAL_M` beyond the position at engagement);
+   - the largest course alteration, as the course over ground across `COG_STEPS` against the path
+     bearing;
+   - the speed at engagement, and the speed reduction to the closest approach.
+4. **Closest approach reached without a stop:** the minimum true range over the whole log lies
+   before its end and inside the policy's span, so neither the operator nor the bridge had stopped the
+   run. Only such runs count for C-16.
+
+**Used by** [`make_tables.main`](#make_tables.main), [`selftest.check_rules`](#selftest.check_rules)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L255"><code>field_deployment/DYNAMIC/trial_analysis/trial_metrics.py</code></a>, lines 255–303 (49 lines)</summary>
 
 ```python
 def encounter_behaviour(inp: TrialInputs) -> Optional[Dict]:
@@ -805,8 +1614,9 @@ def encounter_behaviour(inp: TrialInputs) -> Optional[Dict]:
         dx, dy = ox[k] - ox[k - cc.COG_STEPS], oy[k] - oy[k - cc.COG_STEPS]
         if math.hypot(dx, dy) > 0.05:
             cog_dev.append(abs(float(tio.wrap180(math.degrees(math.atan2(dx, dy)) - bear[k]))))
-    # Reached without an operator stop: the minimum over the whole logged run (target truth
-    # after a stop included) lies inside the policy's span and before the end of the log.
+    # Reached without a stop (the operator's or the bridge's automatic one): the minimum over the
+    # whole logged run (target truth after a stop included) lies inside the policy's span and
+    # before the end of the log.
     full = tio.own_track(run, inp.own_gt)
     gx, gy, _, _ = full.at(run.t)
     fx, fy, _, _ = inp.target.at(run.t)
@@ -817,30 +1627,46 @@ def encounter_behaviour(inp: TrialInputs) -> Optional[Dict]:
                max_course_alteration_deg=float(max(cog_dev)) if cog_dev else float("nan"),
                speed_at_engagement=float(ou[k0]),
                speed_reduction_mps=float(ou[k0] - np.min(ou[k0:k_cpa + 1])),
-               reached_cpa_without_stop=bool(reached), encounter=sheet["encounter"], family=sheet["family"],
+               reached_cpa_without_stop=bool(reached), bridge_stop=run.stop_kind,
+               encounter=sheet["encounter"], family=sheet["family"],
                layout=sheet["layout"], valid=bool(sheet["valid"]), outcome=sheet["outcome"])
     return out
 ```
 
-1. The own track and the target track are put on a uniform 0.5 s grid up to the end of the policy's
-   span, with each grid point's engagement taken from the nearest decision.
-2. **The rule conditions** come from the simulator's own `colregs_compliance.episode`, fed these
-   tracks, so the field is judged by the identical code.
-3. Extras for table F2:
-   - the time from engagement to the first alteration (the first lateral departure of at least
-     `LATERAL_M` beyond the position at engagement);
-   - the largest course alteration, as the course over ground across `COG_STEPS` against the path
-     bearing;
-   - the speed at engagement, and the speed reduction to the closest approach.
-4. **Closest approach reached without a stop:** the minimum true range over the whole log lies
-   before its end and inside the policy's span. Only such runs count for C-16.
+</details>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_metrics.py`, lines 268-279</sub>
+<a id="trial_metrics.c16_verdict"></a>
+
+#### `c16_verdict()`
+
+C-16: in each core encounter type of family B, at least 2 of the runs that reach the closest approach without a stop pass the rule conditions (registered with 3 runs per type).
+
+```python
+c16_verdict(behaviour_rows) -> Dict
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `behaviour_rows` | `List[Dict]` | results of `encounter_behaviour()` |
+
+**Returns** `Dict`
+
+**How it works**
+
+For each of the four core encounter types, among the valid family B runs that reached the closest
+approach without a stop: the type is met when at least 2 pass the rule conditions. The claim is met
+when all four types are.
+
+**Used by** [`make_tables.main`](#make_tables.main)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_metrics.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L306), lines 306–317</sub>
 
 ```python
 def c16_verdict(behaviour_rows: List[Dict]) -> Dict:
     """C-16: in each core encounter type of family B, at least 2 of the runs that reach the
-    closest approach without an operator stop pass the rule conditions (registered with 3 runs
+    closest approach without a stop pass the rule conditions (registered with 3 runs
     per type)."""
     per = {}
     for enc_type in tio.CORE_ENCOUNTERS:
@@ -852,13 +1678,49 @@ def c16_verdict(behaviour_rows: List[Dict]) -> Dict:
             "rule": "at least 2 eligible runs pass in each of the four core types"}
 ```
 
-For each of the four core encounter types, among the valid family B runs that reached the closest
-approach without a stop: the type is met when at least 2 pass the rule conditions. The claim is met
-when all four types are.
-
 ### 4.5 Perception on the water (F5)
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/trial_metrics.py`, lines 285-343</sub>
+<a id="trial_metrics.perception"></a>
+
+#### `perception()`
+
+How well the target was detected and tracked.
+
+```python
+perception(inp) -> Dict
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `inp` | `TrialInputs` | one run with its run-sheet row and measured tracks (`TrialInputs`) |
+
+**Returns** `Dict`
+
+**How it works**
+
+At each decision:
+
+1. **In scan:** the target's true position is covered by its track, inside the boundary and within
+   the LiDAR range. The first such decision is when it entered the scan.
+2. **Association:** among the dynamic tracks, the nearest to the true target position, if within
+   the pairing radius, is the target track. Every other dynamic track is a **phantom**. Phantoms
+   are counted over family A runs, and over the decisions before the target enters the scan.
+3. For the target track:
+   - its position error;
+   - its heading error, when both it and the target move at 0.1 m/s or more;
+   - **classification agreement:** the class of its engaged encounter context against the class the
+     simulator's classifier gives on the true geometry (own course taken as the path's, decision
+     A19). Engaged decisions whose true geometry has no class are counted apart.
+
+The results are the confirmation delay, the share of in-scan decisions tracked, the position and
+heading errors, the agreement, and the phantom share.
+
+**Used by** [`make_tables.main`](#make_tables.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L323"><code>field_deployment/DYNAMIC/trial_analysis/trial_metrics.py</code></a>, lines 323–381 (59 lines)</summary>
 
 ```python
 def perception(inp: TrialInputs) -> Dict:
@@ -922,22 +1784,7 @@ def perception(inp: TrialInputs) -> Dict:
             "decisions_with_moving_track": float(np.mean([any(t.get("dynamic") for t in tr) for tr in run.tracks]))}
 ```
 
-At each decision:
-
-1. **In scan:** the target's true position is covered by its track, inside the boundary and within
-   the LiDAR range. The first such decision is when it entered the scan.
-2. **Association:** among the dynamic tracks, the nearest to the true target position, if within
-   the pairing radius, is the target track. Every other dynamic track is a **phantom**. Phantoms
-   are counted over family A runs, and over the decisions before the target enters the scan.
-3. For the target track:
-   - its position error;
-   - its heading error, when both it and the target move at 0.1 m/s or more;
-   - **classification agreement:** the class of its engaged encounter context against the class the
-     simulator's classifier gives on the true geometry (own course taken as the path's, decision
-     A19). Engaged decisions whose true geometry has no class are counted apart.
-
-The results are the confirmation delay, the share of in-scan decisions tracked, the position and
-heading errors, the agreement, and the phantom share.
+</details>
 
 ---
 
@@ -960,7 +1807,9 @@ Comparing the field run with its twins shows how much of any difference is due t
 
 ### 5.2 Code
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/twin.py`, lines 44-50</sub>
+The seeds start at 910,000, a block no other evaluation uses. The compared metrics are listed.
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/twin.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L44), lines 44–50</sub>
 
 ```python
 tiers = tio.load_module("tiers_common", tio.SIM_ROOT / "tools" / "tiers" / "common.py")
@@ -972,9 +1821,20 @@ COMPARED_METRICS = ("min_target_range", "min_target_clearance", "min_obstacle_cl
                     "mean_abs_rudder_rate")
 ```
 
-The seeds start at 910,000, a block no other evaluation uses. The compared metrics are listed.
+**`ScriptedTarget` and `scripted_target`**
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/twin.py`, lines 56-65</sub>
+A target whose `step` ignores any behaviour model and places itself on the measured track at the
+current time.
+
+<a id="twin.ScriptedTarget"></a>
+
+#### `class ScriptedTarget`
+
+A target that follows a measured track instead of a behaviour model.
+
+**Used by** [`scripted_target`](#twin.scripted_target)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/twin.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L56), lines 56–65</sub>
 
 ```python
 class ScriptedTarget(tgtmod.Target):
@@ -989,7 +1849,28 @@ class ScriptedTarget(tgtmod.Target):
         self.x, self.y, self.heading, self.speed = float(x[0]), float(y[0]), float(h[0]) % 360.0, float(s[0])
 ```
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/twin.py`, lines 68-73</sub>
+<a id="twin.scripted_target"></a>
+
+#### `scripted_target()`
+
+Make a simulated target that repeats a measured track.
+
+```python
+scripted_target(track, encounter_class) -> ScriptedTarget
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `track` | `tio.Track` | the measured track (`Track`) |
+| `encounter_class` | `str` | encounter type of the run |
+
+**Returns** `ScriptedTarget`
+
+**Used by** `TwinEnv._load_generated`
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/twin.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L68), lines 68–73</sub>
 
 ```python
 def scripted_target(track: tio.Track, encounter_class: str) -> ScriptedTarget:
@@ -1000,10 +1881,37 @@ def scripted_target(track: tio.Track, encounter_class: str) -> ScriptedTarget:
     return target
 ```
 
-A target whose `step` ignores any behaviour model and places itself on the measured track at the
-current time.
+<a id="twin.TwinEnv"></a>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/twin.py`, lines 76-101</sub>
+#### `class TwinEnv`
+
+`ASVLidarEnv` with a scripted target, a supplied start and fixed plant parameters.
+
+```python
+class TwinEnv(params=None, randomised=False, **kwargs)
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `params` | `Optional[Dict[str, float]]` | `None` | model parameters by name; None takes the identified ones |
+| `randomised` | `bool` | `False` | draw a random vessel for each seed |
+| `**kwargs` |  |  | further options of the environment |
+
+**How it works**
+
+A subclass of the environment, so nothing in the simulator's own code changes:
+
+- fixed plant parameters (or the training randomisation, for the self-test);
+- the scripted target installed after the scenario loads;
+- the own ship placed at the twin's start pose and surge, both in the environment's variables and
+  in the vessel model's state vector.
+
+**Used by** `_env`
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L76"><code>field_deployment/DYNAMIC/trial_analysis/twin.py</code></a>, lines 76–101 (26 lines)</summary>
 
 ```python
 class TwinEnv(ASVLidarEnv):
@@ -1034,14 +1942,35 @@ class TwinEnv(ASVLidarEnv):
         self.model._s[0, 0] = self.u_body
 ```
 
-A subclass of the environment, so nothing in the simulator's own code changes:
+</details>
 
-- fixed plant parameters (or the training randomisation, for the self-test);
-- the scripted target installed after the scenario loads;
-- the own ship placed at the twin's start pose and surge, both in the environment's variables and
-  in the vessel model's state vector.
+<a id="twin.bridge_scenario"></a>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/twin.py`, lines 107-129</sub>
+#### `bridge_scenario()`
+
+The scenario the bridge used, from its log.
+
+```python
+bridge_scenario(header)
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `header` | `Dict` | first line of the run's log |
+
+**Returns** the scenario
+
+**How it works**
+
+Rebuilds the scenario the bridge ran from the options in its header: a named set-up, a test case, a
+layout, a July case, or the logged start and goal.
+
+**Used by** `_twin_job`
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L107"><code>field_deployment/DYNAMIC/trial_analysis/twin.py</code></a>, lines 107–129 (23 lines)</summary>
 
 ```python
 def bridge_scenario(header: Dict):
@@ -1069,28 +1998,60 @@ def bridge_scenario(header: Dict):
     return built
 ```
 
-Rebuilds the scenario the bridge ran from the options in its header: a named set-up, a test case, a
-layout, a July case, or the logged start and goal.
+</details>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/twin.py`, lines 132-140</sub>
+<a id="twin.twin_spec"></a>
+
+#### `twin_spec()`
+
+What is needed to simulate a run again.
+
+```python
+twin_spec(inp) -> Dict
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `inp` | `tio.TrialInputs` | one run with its run-sheet row and measured tracks (`TrialInputs`) |
+
+**Returns** `Dict`
+
+**How it works**
+
+The twin's inputs: the start pose and speed, the encounter class, the target track, and the logged
+path and boundary for the check. The start speed is the ground speed of the own track, not the bridge's
+logged estimate, which is zero at the first decision because no pose window exists yet.
+
+**Used by** [`selftest.check_twins`](#selftest.check_twins), [`main`](#twin.main)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/twin.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L132), lines 132–141</sub>
 
 ```python
 def twin_spec(inp: tio.TrialInputs) -> Dict:
     run = inp.run
     own = tio.own_track(run, inp.own_gt)
+    # The start speed is the own track's ground speed (trial_io.ground_speed), not the bridge's
+    # logged estimate: that is zero at the first decision (no window yet), and before 2026-12-23
+    # it was at times a 20 ms pose difference (FIELD_CODE_REVIEW_2026-12-23.md, A7).
     x, y, h, u = (float(v[0]) for v in own.at([0.0]))
-    if inp.own_gt is None:
-        u = float(run.ego[0, 0])                 # the measured surge of the first decision
     cls = tio.ENCOUNTER_CLASS[inp.sheet["encounter"]][0]
     return {"run_id": run.run_id, "header": run.header, "start": (x, y, h, u), "class": cls,
             "target": None if inp.target is None else inp.target, "path": run.path, "boundary": run.boundary}
 ```
 
-The twin's inputs: the start pose and speed, the encounter class, the target track, and the logged
-path and boundary for the check. Without own-ship ground truth, the start speed is the measured
-surge of the first decision.
+Worker-process functions:
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/twin.py`, lines 146-177</sub>
+- `_init` loads the policy once per process, with one thread, and applies any constant overrides
+  recorded with the model.
+- `_env` keeps one environment per plant.
+- `_twin_job` runs one episode through `tiers.common.run_episode`, the same function as the test-set
+  runs, so every metric and trajectory is computed identically. It checks that the rebuilt path
+  equals the logged one within 0.1 mm.
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L147"><code>field_deployment/DYNAMIC/trial_analysis/twin.py</code></a>, lines 147–178 (32 lines)</summary>
 
 ```python
 _W: Dict = {}
@@ -1127,16 +2088,36 @@ def _twin_job(job) -> Dict:
     return row
 ```
 
-Worker-process functions:
+</details>
 
-- `_init` loads the policy once per process, with one thread, and applies any constant overrides
-  recorded with the model.
-- `_env` keeps one environment per plant.
-- `_twin_job` runs one episode through `tiers.common.run_episode`, the same function as the test-set
-  runs, so every metric and trajectory is computed identically. It checks that the rebuilt path
-  equals the logged one within 0.1 mm.
+**`load_params`, `run_twins` and `save`**
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/twin.py`, lines 180-188</sub>
+One job per run, plant and seed, run in a process pool. The results are saved per run and plant as a
+CSV of metrics and a compressed file of trajectories.
+
+<a id="twin.load_params"></a>
+
+#### `load_params()`
+
+Read model parameters from a file.
+
+```python
+load_params(path) -> Optional[Dict[str, float]]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `path` | `Optional[str]` | the file (`.json`), or None |
+
+**Returns** `Optional[Dict[str, float]]`
+
+**Raises** `ValueError`
+
+**Used by** [`main`](#twin.main)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/twin.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L181), lines 181–189</sub>
 
 ```python
 def load_params(path: Optional[str]) -> Optional[Dict[str, float]]:
@@ -1150,7 +2131,32 @@ def load_params(path: Optional[str]) -> Optional[Dict[str, float]]:
     return {k: float(params[k]) for k in shipmod.IDENTIFIED}
 ```
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/twin.py`, lines 191-199</sub>
+<a id="twin.run_twins"></a>
+
+#### `run_twins()`
+
+Simulate every run again, with every model and seed.
+
+```python
+run_twins(specs, models, seeds, model_path, processes=1, randomised=False) -> List[Dict]
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `specs` | `List[Dict]` |  | results of `twin_spec()` |
+| `models` | `Dict[str, Optional[Dict]]` |  | model parameters by model name |
+| `seeds` | `List[int]` |  | seeds of the simulated runs |
+| `model_path` | `str` |  | file of the trained policy (`.zip`) |
+| `processes` | `int` | `1` | number of parallel processes |
+| `randomised` | `bool` | `False` | draw a random vessel for each seed |
+
+**Returns** `List[Dict]`
+
+**Used by** [`main`](#twin.main)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/twin.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L192), lines 192–200</sub>
 
 ```python
 def run_twins(specs: List[Dict], *, models: Dict[str, Optional[Dict]], seeds: List[int], model_path: str,
@@ -1164,7 +2170,26 @@ def run_twins(specs: List[Dict], *, models: Dict[str, Optional[Dict]], seeds: Li
         return list(pool.map(_twin_job, jobs, chunksize=1))
 ```
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/twin.py`, lines 202-213</sub>
+<a id="twin.save"></a>
+
+#### `save()`
+
+Write the results, one folder per run.
+
+```python
+save(rows, out_dir) -> None
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `rows` | `List[Dict]` | one dictionary per run |
+| `out_dir` | `Path` | folder of the results |
+
+**Used by** [`main`](#twin.main)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/twin.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L203), lines 203–214</sub>
 
 ```python
 def save(rows: List[Dict], out_dir: Path) -> None:
@@ -1181,10 +2206,38 @@ def save(rows: List[Dict], out_dir: Path) -> None:
                             **{f"{seed}|{k}": v for seed, tr in trajs.items() for k, v in tr.items()})
 ```
 
-One job per run, plant and seed, run in a process pool. The results are saved per run and plant as a
-CSV of metrics and a compressed file of trajectories.
+<a id="twin.compare"></a>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/twin.py`, lines 216-233</sub>
+#### `compare()`
+
+Field against one model's twins: outcome agreement and each metric's percentile.
+
+```python
+compare(field, twins) -> Dict
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `field` | `Dict` | the measures of the field run |
+| `twins` | `List[Dict]` | the measures of its simulated runs |
+
+**Returns** `Dict`
+
+**How it works**
+
+The field run against its twins:
+
+- the twins' goal share, with "twin success" meaning at least half reach the goal;
+- whether that agrees with the field outcome;
+- for each metric, the field value's **percentile** among the twins (ties counted half) and its
+  difference from their median.
+
+**Used by** `make_tables.f3`
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L217"><code>field_deployment/DYNAMIC/trial_analysis/twin.py</code></a>, lines 217–234 (18 lines)</summary>
 
 ```python
 def compare(field: Dict, twins: List[Dict]) -> Dict:
@@ -1207,14 +2260,29 @@ def compare(field: Dict, twins: List[Dict]) -> Dict:
     return out
 ```
 
-The field run against its twins:
+</details>
 
-- the twins' goal share, with "twin success" meaning at least half reach the goal;
-- whether that agrees with the field outcome;
-- for each metric, the field value's **percentile** among the twins (ties counted half) and its
-  difference from their median.
+<a id="twin.main"></a>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/twin.py`, lines 236-261</sub>
+#### `main()`
+
+Simulate every run of a session again, and write the comparison.
+
+```python
+main() -> int
+```
+
+**Returns** `int`
+
+**Raises** `SystemExit`
+
+**How it works**
+
+Runs the twins of every valid run (or the listed ones). It refuses any policy file other than the
+deployed one.
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L237"><code>field_deployment/DYNAMIC/trial_analysis/twin.py</code></a>, lines 237–262 (26 lines)</summary>
 
 ```python
 def main() -> int:
@@ -1245,8 +2313,7 @@ def main() -> int:
     return 0
 ```
 
-Runs the twins of every valid run (or the listed ones). It refuses any policy file other than the
-deployed one.
+</details>
 
 ---
 
@@ -1262,37 +2329,105 @@ horizon. The calibrated model must beat the training model at every horizon.
 
 ### 6.2 Code
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/open_loop.py`, lines 48-65</sub>
+<a id="open_loop.bluefin_run"></a>
+
+#### `bluefin_run()`
+
+One run in the format of the identified model.
+
+```python
+bluefin_run(inp, session='trial') -> Optional[bd.Run]
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `inp` | `tio.TrialInputs` |  | one run with its run-sheet row and measured tracks (`TrialInputs`) |
+| `session` | `str` | `'trial'` | name of the session |
+
+**Returns** `Optional[bd.Run]`
+
+**How it works**
+
+Converts a trial run into the identified model's `Run` format, from the first command sent up to the
+first one not from the policy (an operator stop uses astern, which the identified dynamics do not
+model). A run without any command sent is skipped.
+
+- the times, positions (relative to the start) and unwrapped heading from the ground truth, or from
+  the logged pose;
+- the rudder and rpm commands the vessel received, held over a failed send.
+
+**Used by** [`make_tables.main`](#make_tables.main), [`main`](#open_loop.main), [`selftest.check_open_loop`](#selftest.check_open_loop)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/open_loop.py#L50"><code>field_deployment/DYNAMIC/trial_analysis/open_loop.py</code></a>, lines 50–72 (23 lines)</summary>
 
 ```python
 def bluefin_run(inp: tio.TrialInputs, session: str = "trial") -> Optional[bd.Run]:
     run = inp.run
+    if run.no_send:
+        return None                              # no command reached the vessel
     span = run.policy_span()
-    if span < 4:
+    first = int(np.argmax(np.isfinite(run.tx_rpm)))
+    if span - first < 4:
         return None
-    t_end = float(run.t[span - 1])
+    t0, t_end = float(run.t[first]), float(run.t[span - 1])
     if inp.own_gt is not None:
         g = inp.own_gt
-        keep = (g.t >= 0.0) & (g.t <= t_end)
+        keep = (g.t >= t0) & (g.t <= t_end)
         t, x, y, yaw = g.t[keep], g.x[keep], g.y[keep], g.heading_unwrapped[keep]
     else:
-        t, x, y = run.t[:span], run.pose[:span, 0], run.pose[:span, 1]
-        yaw = np.degrees(np.unwrap(np.radians(run.pose[:span, 2])))
-    return bd.Run(name=run.run_id, session=session, t=np.asarray(t, float) - float(t[0]),
+        t, x, y = run.t[first:span], run.pose[first:span, 0], run.pose[first:span, 1]
+        yaw = np.degrees(np.unwrap(np.radians(run.pose[first:span, 2])))
+    # The commands the vessel received (`sent_message`, held over a failed send), which equal the
+    # policy's within the span; times on the same base as the track.
+    return bd.Run(name=run.run_id, session=session, t=np.asarray(t, float) - t0,
                   x=np.asarray(x, float) - float(x[0]), y=np.asarray(y, float) - float(y[0]),
-                  yaw=np.asarray(yaw, float), tc=run.t[:span].copy(),
-                  rudder_cmd=run.vessel_rudder[:span].copy(), rpm_cmd=run.rpm[:span].copy(),
+                  yaw=np.asarray(yaw, float), tc=run.t[first:span] - t0,
+                  rudder_cmd=run.tx_vessel_rudder[first:span].copy(), rpm_cmd=run.tx_rpm[first:span].copy(),
                   meta={"source": "bridge log"})
 ```
 
-Converts a trial run into the identified model's `Run` format, up to the first command not from the
-policy (an operator stop, which uses astern; the identified dynamics do not model astern):
+</details>
 
-- the times, positions (relative to the start) and unwrapped heading from the ground truth, or from
-  the logged pose;
-- the vessel's rudder and rpm commands.
+<a id="open_loop.simulate_from_state"></a>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/open_loop.py`, lines 68-91</sub>
+#### `simulate_from_state()`
+
+`simulate.simulate_pop` for one parameter set, the first window from the measured state.
+
+```python
+simulate_from_state(batch, params, reset_every) -> Dict[str, List[np.ndarray]]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `batch` |  | the runs on a common time grid (`Batch`) |
+| `params` | `Dict[str, float]` | model parameters by name; None takes the identified ones |
+| `reset_every` | `Optional[float]` | return to the measured state after this time [s]; None never returns (free run) |
+
+**Returns** `Dict[str, List[np.ndarray]]`
+
+**How it works**
+
+The identified model's simulation for one parameter set. Its one change is that the first window
+starts from the measured surge and yaw rate, not from rest, because a trial run starts moving.
+
+- The rudder command is delayed by the model's transport delay (a whole number of steps) and
+  converted from percent to an angle.
+- The 7-element state holds surge, sway, yaw rate, heading, rudder angle, x and y. It is set from
+  the measurement.
+- Each step uses the 4th-order Runge-Kutta integrator (`rk4_step`). Every `stride` steps, heading,
+  position, yaw rate and surge are reset to the measured values.
+- The predicted heading and position are returned at the measurement times.
+
+**Used by** [`horizon_table`](#open_loop.horizon_table), [`per_run_table`](#open_loop.per_run_table)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/open_loop.py#L75"><code>field_deployment/DYNAMIC/trial_analysis/open_loop.py</code></a>, lines 75–98 (24 lines)</summary>
 
 ```python
 def simulate_from_state(batch, params: Dict[str, float], reset_every: Optional[float]) -> Dict[str, List[np.ndarray]]:
@@ -1321,18 +2456,37 @@ def simulate_from_state(batch, params: Dict[str, float], reset_every: Optional[f
             "y": [y_h[i, batch.idx[i]] for i in range(R)]}
 ```
 
-The identified model's simulation for one parameter set. Its one change is that the first window
-starts from the measured surge and yaw rate, not from rest, because a trial run starts moving.
+</details>
 
-- The rudder command is delayed by the model's transport delay (a whole number of steps) and
-  converted from percent to an angle.
-- The 7-element state holds surge, sway, yaw rate, heading, rudder angle, x and y. It is set from
-  the measurement.
-- Each step uses the 4th-order Runge-Kutta integrator (`rk4_step`). Every `stride` steps, heading,
-  position, yaw rate and surge are reset to the measured values.
-- The predicted heading and position are returned at the measurement times.
+<a id="open_loop.horizon_table"></a>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/open_loop.py`, lines 94-107</sub>
+#### `horizon_table()`
+
+Prediction error of every model against the length of the prediction.
+
+```python
+horizon_table(runs, models) -> List[Dict]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `runs` | `List[bd.Run]` | the runs in the format of the identified model (`Run`) |
+| `models` | `Dict[str, Dict[str, float]]` | model parameters by model name |
+
+**Returns** `List[Dict]`
+
+**How it works**
+
+For each horizon and model, the RMS heading and position errors (skipping the sample right after
+each reset). Two naive predictors are included for reference: heading frozen, and constant turn
+rate.
+
+**Used by** [`main`](#open_loop.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/open_loop.py#L101"><code>field_deployment/DYNAMIC/trial_analysis/open_loop.py</code></a>, lines 101–114 (14 lines)</summary>
 
 ```python
 def horizon_table(runs: List[bd.Run], models: Dict[str, Dict[str, float]]) -> List[Dict]:
@@ -1351,11 +2505,36 @@ def horizon_table(runs: List[bd.Run], models: Dict[str, Dict[str, float]]) -> Li
     return rows
 ```
 
-For each horizon and model, the RMS heading and position errors (skipping the sample right after
-each reset). Two naive predictors are included for reference: heading frozen, and constant turn
-rate.
+</details>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/open_loop.py`, lines 110-121</sub>
+**`per_run_table` and `c18_open_loop_verdict`**
+
+Met when the calibrated model has lower heading **and** position errors than the training model at
+every horizon, the free run included. The horizons where it does not are listed.
+
+<a id="open_loop.per_run_table"></a>
+
+#### `per_run_table()`
+
+Per-run errors at one horizon (F3's open-loop column).
+
+```python
+per_run_table(runs, models, horizon=3.0) -> List[Dict]
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `runs` | `List[bd.Run]` |  | the runs in the format of the identified model (`Run`) |
+| `models` | `Dict[str, Dict[str, float]]` |  | model parameters by model name |
+| `horizon` | `Optional[float]` | `3.0` | prediction window [s]; None is a free run |
+
+**Returns** `List[Dict]`
+
+**Used by** [`make_tables.main`](#make_tables.main), [`main`](#open_loop.main), [`selftest.check_open_loop`](#selftest.check_open_loop)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/open_loop.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/open_loop.py#L117), lines 117–128</sub>
 
 ```python
 def per_run_table(runs: List[bd.Run], models: Dict[str, Dict[str, float]], horizon: Optional[float] = 3.0) -> List[Dict]:
@@ -1372,7 +2551,27 @@ def per_run_table(runs: List[bd.Run], models: Dict[str, Dict[str, float]], horiz
     return out
 ```
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/open_loop.py`, lines 124-131</sub>
+<a id="open_loop.c18_open_loop_verdict"></a>
+
+#### `c18_open_loop_verdict()`
+
+C-18: is the calibrated model better than the training model at every window?
+
+```python
+c18_open_loop_verdict(table) -> Dict
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `table` | `List[Dict]` | result of `horizon_table()` |
+
+**Returns** `Dict`
+
+**Used by** [`main`](#open_loop.main)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/open_loop.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/open_loop.py#L131), lines 131–138</sub>
 
 ```python
 def c18_open_loop_verdict(table: List[Dict]) -> Dict:
@@ -1385,10 +2584,33 @@ def c18_open_loop_verdict(table: List[Dict]) -> Dict:
             "rule": "calibrated below training in heading and position at every horizon, free run included"}
 ```
 
-Met when the calibrated model has lower heading **and** position errors than the training model at
-every horizon, the free run included. The horizons where it does not are listed.
+**`load_models` and `main`**
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/open_loop.py`, lines 134-140</sub>
+The source is either a trial session or calibration logs in the July format (`--bluefin-data`,
+read by the identified model's loader, moving runs only). The registered C-18 test uses the
+session-2 holdout.
+
+<a id="open_loop.load_models"></a>
+
+#### `load_models()`
+
+The training model and, if given, the calibrated one.
+
+```python
+load_models(calibrated) -> Dict[str, Dict[str, float]]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `calibrated` | `Optional[str]` | parameter file of the calibrated model, or None |
+
+**Returns** `Dict[str, Dict[str, float]]`
+
+**Used by** [`make_tables.main`](#make_tables.main), [`main`](#open_loop.main)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/open_loop.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/open_loop.py#L141), lines 141–147</sub>
 
 ```python
 def load_models(calibrated: Optional[str]) -> Dict[str, Dict[str, float]]:
@@ -1400,7 +2622,22 @@ def load_models(calibrated: Optional[str]) -> Dict[str, Dict[str, float]]:
     return models
 ```
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/open_loop.py`, lines 143-172</sub>
+<a id="open_loop.main"></a>
+
+#### `main()`
+
+Play the logged commands through the vessel models, and write the prediction errors.
+
+```python
+main() -> int
+```
+
+**Returns** `int`
+
+**Raises** `SystemExit`
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/open_loop.py#L150"><code>field_deployment/DYNAMIC/trial_analysis/open_loop.py</code></a>, lines 150–179 (30 lines)</summary>
 
 ```python
 def main() -> int:
@@ -1435,9 +2672,7 @@ def main() -> int:
     return 0
 ```
 
-The source is either a trial session or calibration logs in the July format (`--bluefin-data`,
-read by the identified model's loader, moving runs only). The registered C-18 test uses the
-session-2 holdout.
+</details>
 
 ---
 
@@ -1453,7 +2688,10 @@ can produce the same behaviour.
 
 ### 7.2 Code
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/coverage.py`, lines 40-44</sub>
+The steady-turn points: the S1-D turning circles at rpm 12 (helm ±25 to ±100 %), and the cruise
+setting rpm 6 (helm ±50 and ±100 %). Then the thrust-curve rpms, and the four registered groups.
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/coverage.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/coverage.py#L40), lines 40–44</sub>
 
 ```python
 # (rpm, helms) of the S1-D turning circles; rpm 6 is the deployed cruise setting
@@ -1463,10 +2701,39 @@ THRUST_RPMS = (6.0, 9.0, 12.0, 18.0, 24.0)
 GROUPS = ("turn rate", "turning radius", "thrust curve", "actuator lag")
 ```
 
-The steady-turn points: the S1-D turning circles at rpm 12 (helm ±25 to ±100 %), and the cruise
-setting rpm 6 (helm ±50 and ±100 %). Then the thrust-curve rpms, and the four registered groups.
+<a id="coverage.quantities"></a>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/coverage.py`, lines 47-66</sub>
+#### `quantities()`
+
+Manoeuvring quantities for each parameter vector (rows of `theta`).
+
+```python
+quantities(theta) -> Dict[str, np.ndarray]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `theta` | `np.ndarray` | parameter vectors, one per row |
+
+**Returns** `Dict[str, np.ndarray]`
+
+**How it works**
+
+For each parameter vector:
+
+- **turn rate and turning radius** in a steady turn, at each turn point. The radius is
+  R = u / r, with r in rad/s;
+- **thrust curve:** the steady straight speed at each rpm;
+- **actuator lag:** the transport delay, the first-order lag, and their sum (the time to 63 % of a
+  step without the rate limit);
+- the servo rate limit (reported, not registered).
+
+**Used by** [`coverage`](#coverage.coverage)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/coverage.py#L47"><code>field_deployment/DYNAMIC/trial_analysis/coverage.py</code></a>, lines 47–66 (20 lines)</summary>
 
 ```python
 def quantities(theta: np.ndarray) -> Dict[str, np.ndarray]:
@@ -1491,16 +2758,35 @@ def quantities(theta: np.ndarray) -> Dict[str, np.ndarray]:
     return out
 ```
 
-For each parameter vector:
+</details>
 
-- **turn rate and turning radius** in a steady turn, at each turn point. The radius is
-  R = u / r, with r in rad/s;
-- **thrust curve:** the steady straight speed at each rpm;
-- **actuator lag:** the transport delay, the first-order lag, and their sum (the time to 63 % of a
-  step without the rate limit);
-- the servo rate limit (reported, not registered).
+<a id="coverage.training_draws"></a>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/coverage.py`, lines 69-72</sub>
+#### `training_draws()`
+
+Random vessels, drawn as in training.
+
+```python
+training_draws(n, seed=0) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `n` | `int` |  | number of vessels |
+| `seed` | `int` | `0` | seed of the random numbers |
+
+**Returns** `np.ndarray`
+
+**How it works**
+
+2,000 vessels drawn exactly as in training (`ship.sample_params` at the training randomisation
+scale), with a fixed seed.
+
+**Used by** [`coverage`](#coverage.coverage)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/coverage.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/coverage.py#L69), lines 69–72</sub>
 
 ```python
 def training_draws(n: int, seed: int = 0) -> np.ndarray:
@@ -1509,10 +2795,36 @@ def training_draws(n: int, seed: int = 0) -> np.ndarray:
     return np.array([dyn.as_vector(shipmod.sample_params(rng, scale=scale)) for _ in range(n)])
 ```
 
-2,000 vessels drawn exactly as in training (`ship.sample_params` at the training randomisation
-scale), with a fixed seed.
+**`read_params` and `coverage`**
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/coverage.py`, lines 75-79</sub>
+For each quantity:
+
+- the identified value;
+- the training distribution's central 95 % interval (2.5th to 97.5th percentiles) and median;
+- the identified value's percentile within it, and whether it lies inside;
+- with bootstrap or day-to-day parameter sets, their spread.
+
+<a id="coverage.read_params"></a>
+
+#### `read_params()`
+
+One parameter set (`{"params": {...}}` or a plain dict) or a list of them.
+
+```python
+read_params(path) -> List[Dict[str, float]]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `path` | `Path` | the file (`.json`) |
+
+**Returns** `List[Dict[str, float]]`
+
+**Used by** [`main`](#coverage.main)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/coverage.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/coverage.py#L75), lines 75–79</sub>
 
 ```python
 def read_params(path: Path) -> List[Dict[str, float]]:
@@ -1522,7 +2834,32 @@ def read_params(path: Path) -> List[Dict[str, float]]:
     return [{k: float(v) for k, v in item.get("params", item).items()} for item in items]
 ```
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/coverage.py`, lines 82-100</sub>
+<a id="coverage.coverage"></a>
+
+#### `coverage()`
+
+Compare the identified vessel with the vessels seen in training.
+
+```python
+coverage(identified, intervals=None, draws=2000, envelope=95.0, seed=0) -> List[Dict]
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `identified` | `Dict[str, float]` |  | parameters of the identified vessel |
+| `intervals` | `Optional[List[Dict[str, float]]]` | `None` | further parameter sets that show its uncertainty, or None |
+| `draws` | `int` | `2000` | number of training vessels |
+| `envelope` | `float` | `95.0` | share of the training vessels the range must hold [%] |
+| `seed` | `int` | `0` | seed of the random numbers |
+
+**Returns** `List[Dict]`
+
+**Used by** [`main`](#coverage.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/coverage.py#L82"><code>field_deployment/DYNAMIC/trial_analysis/coverage.py</code></a>, lines 82–100 (19 lines)</summary>
 
 ```python
 def coverage(identified: Dict[str, float], intervals: Optional[List[Dict[str, float]]] = None,
@@ -1546,14 +2883,33 @@ def coverage(identified: Dict[str, float], intervals: Optional[List[Dict[str, fl
     return rows
 ```
 
-For each quantity:
+</details>
 
-- the identified value;
-- the training distribution's central 95 % interval (2.5th to 97.5th percentiles) and median;
-- the identified value's percentile within it, and whether it lies inside;
-- with bootstrap or day-to-day parameter sets, their spread.
+<a id="coverage.c19_verdict"></a>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/coverage.py`, lines 103-106</sub>
+#### `c19_verdict()`
+
+C-19: is every quantity inside the range seen in training?
+
+```python
+c19_verdict(rows) -> Dict
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `rows` | `List[Dict]` | result of `coverage()` |
+
+**Returns** `Dict`
+
+**How it works**
+
+Met when every quantity of the four registered groups is inside.
+
+**Used by** [`main`](#coverage.main)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/coverage.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/coverage.py#L103), lines 103–106</sub>
 
 ```python
 def c19_verdict(rows: List[Dict]) -> Dict:
@@ -1562,9 +2918,20 @@ def c19_verdict(rows: List[Dict]) -> Dict:
             "rule": "every quantity of turn rate, turning radius, thrust curve and actuator lag inside the envelope"}
 ```
 
-Met when every quantity of the four registered groups is inside.
+<a id="coverage.main"></a>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/coverage.py`, lines 109-127</sub>
+#### `main()`
+
+Check whether the identified vessel lies inside the range of vessels seen in training.
+
+```python
+main() -> int
+```
+
+**Returns** `int`
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/coverage.py#L109"><code>field_deployment/DYNAMIC/trial_analysis/coverage.py</code></a>, lines 109–127 (19 lines)</summary>
 
 ```python
 def main() -> int:
@@ -1588,11 +2955,18 @@ def main() -> int:
     return 0
 ```
 
+</details>
+
 ---
 
 ## 8. `make_tables.py`: tables and verdicts
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/make_tables.py`, lines 30-32</sub>
+- `TEST_SET_RESULTS` holds the deployed policy's simulated episodes on test set v4: the reference
+  for C-17 and F1.
+- 0.5 s is the command-path limit (T-14).
+- 0.05 is the lower quantile of the one-sided 95 % bound.
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/make_tables.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L30), lines 30–32</sub>
 
 ```python
 TEST_SET_RESULTS = tio.SIM_ROOT / "results" / "test_set" / "v4" / "sacs0_bl3_metrics" / "episodes.csv"
@@ -1600,12 +2974,34 @@ COMMAND_PATH_LIMIT_S = 0.5          # T-14
 C17_LOWER_QUANTILE = 0.05           # one-sided 95 % lower bound
 ```
 
-- `TEST_SET_RESULTS` holds the deployed policy's simulated episodes on test set v4: the reference
-  for C-17 and F1.
-- 0.5 s is the command-path limit (T-14).
-- 0.05 is the lower quantile of the one-sided 95 % bound.
+<a id="make_tables.c15_water"></a>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/make_tables.py`, lines 38-55</sub>
+### `c15_water()`
+
+C-15, water part: every decision's observation inside its space; command path p99 < 0.5 s.
+
+```python
+c15_water(inputs) -> Dict
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `inputs` | `List[tio.TrialInputs]` | the runs of a session (`TrialInputs`) |
+
+**Returns** `Dict`
+
+**How it works**
+
+Every logged observation is checked against the environment's observation space: shape, finite
+values and limits, with a 10⁻⁶ allowance for float rounding. The 99th percentile of the LiDAR-line
+to command times must be below 0.5 s.
+
+**Used by** [`main`](#make_tables.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L38"><code>field_deployment/DYNAMIC/trial_analysis/make_tables.py</code></a>, lines 38–55 (18 lines)</summary>
 
 ```python
 def c15_water(inputs: List[tio.TrialInputs]) -> Dict:
@@ -1628,11 +3024,46 @@ def c15_water(inputs: List[tio.TrialInputs]) -> Dict:
             "command_path_p99_s": p99, "met": (not outside) and math.isfinite(p99) and p99 < COMMAND_PATH_LIMIT_S}
 ```
 
-Every logged observation is checked against the environment's observation space: shape, finite
-values and limits, with a 10⁻⁶ allowance for float rounding. The 99th percentile of the LiDAR-line
-to command times must be below 0.5 s.
+</details>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/make_tables.py`, lines 58-84</sub>
+<a id="make_tables.c17"></a>
+
+### `c17()`
+
+C-17: pooled family C field successes not below the one-sided 95 % binomial lower bound of the pooled simulated rate of the same cells, for the same number of runs.
+
+```python
+c17(rows, results_csv, variants=('FIX', 'VAR')) -> Dict
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `rows` | `List[Dict]` |  | one dictionary per run |
+| `results_csv` | `Path` |  | results of the simulated test set (`episodes.csv`) |
+| `variants` |  | `('FIX', 'VAR')` | test-set variants to compare with: `FIX` constant, `VAR` varying target speed |
+
+**Returns** `Dict`
+
+**How it works**
+
+**Binomial test of the success rate.**
+
+1. The valid family C field runs give n runs with k goals.
+2. The simulated episodes of the same cells (layer off, the chosen target variants) give the pooled
+   simulated rate p.
+3. If the field behaved like the simulation, k would follow a binomial distribution B(n, p). Its
+   5th percentile, `binom.ppf(0.05, n, p)`, is the lowest count that is not significantly worse at
+   the one-sided 95 % level.
+
+The claim is met when k is at least that bound. A rate weighted by the runs per cell is reported
+beside it.
+
+**Used by** [`main`](#make_tables.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L58"><code>field_deployment/DYNAMIC/trial_analysis/make_tables.py</code></a>, lines 58–84 (27 lines)</summary>
 
 ```python
 def c17(rows: List[Dict], results_csv: Path, variants=("FIX", "VAR")) -> Dict:
@@ -1664,19 +3095,34 @@ def c17(rows: List[Dict], results_csv: Path, variants=("FIX", "VAR")) -> Dict:
             "rule": "field goals >= binom.ppf(0.05, runs, pooled simulated rate)"}
 ```
 
-**Binomial test of the success rate.**
+</details>
 
-1. The valid family C field runs give n runs with k goals.
-2. The simulated episodes of the same cells (layer off, the chosen target variants) give the pooled
-   simulated rate p.
-3. If the field behaved like the simulation, k would follow a binomial distribution B(n, p). Its
-   5th percentile, `binom.ppf(0.05, n, p)`, is the lowest count that is not significantly worse at
-   the one-sided 95 % level.
+<a id="make_tables.c20"></a>
 
-The claim is met when k is at least that bound. A rate weighted by the runs per cell is reported
-beside it.
+### `c20()`
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/make_tables.py`, lines 87-92</sub>
+C-20: how often the safety layer would have changed a command.
+
+```python
+c20(rows) -> Dict
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `rows` | `List[Dict]` | one dictionary per run |
+
+**Returns** `Dict`
+
+**How it works**
+
+Descriptive: the median would-change rate over valid runs, and the number of runs where the layer
+would have committed to a stop.
+
+**Used by** [`main`](#make_tables.main)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/make_tables.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L87), lines 87–92</sub>
 
 ```python
 def c20(rows: List[Dict]) -> Dict:
@@ -1687,16 +3133,47 @@ def c20(rows: List[Dict]) -> Dict:
             "descriptive": True}
 ```
 
-Descriptive: the median would-change rate over valid runs, and the number of runs where the layer
-would have committed to a stop.
+<a id="make_tables.f1"></a>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/make_tables.py`, lines 98-120</sub>
+### `f1()`
+
+Table F1: field and simulated results per scenario.
 
 ```python
-def f1(rows: List[Dict], results_csv: Path) -> pd.DataFrame:
+f1(rows, results_csv, variants=('FIX', 'VAR')) -> pd.DataFrame
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `rows` | `List[Dict]` |  | one dictionary per run |
+| `results_csv` | `Path` |  | results of the simulated test set (`episodes.csv`) |
+| `variants` |  | `('FIX', 'VAR')` | test-set variants to compare with: `FIX` constant, `VAR` varying target speed |
+
+**Returns** `pd.DataFrame`
+
+**How it works**
+
+**Table F1**, one row per scenario:
+
+- the valid and total runs;
+- the outcome counts (goals, contacts, operator stops);
+- the bridge's automatic stops, at the goal and on a fault;
+- the would-be layer stops;
+- the minimum target range (median and range);
+- the simulated twin cell's goals over episodes, layer off, for the target variants in `--variants` (the
+  same as for C-17).
+
+**Used by** [`main`](#make_tables.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L98"><code>field_deployment/DYNAMIC/trial_analysis/make_tables.py</code></a>, lines 98–121 (24 lines)</summary>
+
+```python
+def f1(rows: List[Dict], results_csv: Path, variants=("FIX", "VAR")) -> pd.DataFrame:
     e = pd.read_csv(results_csv)
-    if "safety" in e:
-        e = e[e.safety == "off"]
+    e = e[(e.safety == "off") & e.variant.isin(variants)] if "safety" in e else e[e.variant.isin(variants)]
     out = []
     for sid in sorted({r["scenario_id"] for r in rows}):
         g = [r for r in rows if r["scenario_id"] == sid]
@@ -1711,6 +3188,8 @@ def f1(rows: List[Dict], results_csv: Path) -> pd.DataFrame:
                     "contact boundary": sum(r["outcome"] == "contact_boundary" for r in v),
                     "contact target": sum(r["outcome"] == "contact_target" for r in v),
                     "operator stops": sum(r["outcome"] == "operator_stop" for r in v),
+                    "bridge goal stops": sum(r["bridge_stop"] == "goal" for r in v),
+                    "bridge fault stops": sum(r["bridge_stop"] in tm.BRIDGE_FAULT_STOPS for r in v),
                     "would-be layer stops": sum(bool(r["shadow_stop_committed"]) for r in v),
                     "min target range m (median, range)": (f"{np.median(ranges):.2f} ({min(ranges):.2f}-{max(ranges):.2f})"
                                                           if ranges else ""),
@@ -1718,18 +3197,17 @@ def f1(rows: List[Dict], results_csv: Path) -> pd.DataFrame:
     return pd.DataFrame(out)
 ```
 
-**Table F1**, one row per scenario:
+</details>
 
-- the valid and total runs;
-- the outcome counts (goals, contacts, operator stops);
-- the would-be layer stops;
-- the minimum target range (median and range);
-- the simulated twin cell's goals over episodes.
+- **F2** lists the encounter behaviour columns of the family B runs.
+- **F3** puts each valid run beside its twins (via `twin.compare`) and its open-loop errors, and
+  tabulates field against twin success per model.
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/make_tables.py`, lines 123-149</sub>
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L124"><code>field_deployment/DYNAMIC/trial_analysis/make_tables.py</code></a>, lines 124–150 (27 lines)</summary>
 
 ```python
-F2_COLUMNS = ("run_id", "encounter", "valid", "outcome", "reached_cpa_without_stop", "first_manoeuvre",
+F2_COLUMNS = ("run_id", "encounter", "valid", "outcome", "bridge_stop", "reached_cpa_without_stop", "first_manoeuvre",
               "max_lateral_m", "max_course_alteration_deg", "first_alteration_after_engagement_s",
               "target_side_at_cpa", "crossed_ahead", "cpa_m", "speed_reduction_mps", "rule", "rule_compliant")
 
@@ -1758,11 +3236,34 @@ def f3(rows: List[Dict], twins_dir: Path, open_loop_rows: List[Dict]) -> (pd.Dat
     return pd.DataFrame(out), table
 ```
 
-- **F2** lists the encounter behaviour columns of the family B runs.
-- **F3** puts each valid run beside its twins (via `twin.compare`) and its open-loop errors, and
-  tabulates field against twin success per model.
+</details>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/make_tables.py`, lines 156-167</sub>
+<a id="make_tables.markdown"></a>
+
+### `markdown()`
+
+A table as Markdown text.
+
+```python
+markdown(df, title) -> str
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `df` | `pd.DataFrame` | the table |
+| `title` | `str` | its heading |
+
+**Returns** `str`
+
+**How it works**
+
+Writes a table as Markdown, with floats to three significant figures and empty cells for NaN.
+
+**Used by** [`main`](#make_tables.main)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/make_tables.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L157), lines 157–168</sub>
 
 ```python
 def markdown(df: pd.DataFrame, title: str) -> str:
@@ -1779,9 +3280,29 @@ def markdown(df: pd.DataFrame, title: str) -> str:
     return "\n".join(lines) + "\n"
 ```
 
-Writes a table as Markdown, with floats to three significant figures and empty cells for NaN.
+<a id="make_tables.main"></a>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/make_tables.py`, lines 170-219</sub>
+### `main()`
+
+Write the tables F1 to F5 and the verdicts of the field claims.
+
+```python
+main() -> int
+```
+
+**Returns** `int`
+
+**How it works**
+
+1. It loads every session and computes the per-run metrics, the encounter behaviour and the
+   perception.
+2. It computes the open-loop rows and the twin comparison.
+3. It computes the verdicts (C-16, C-17, C-20, C-15 unless skipped, and C-18 closed loop when twins
+   exist).
+4. It writes every table as CSV, plus `verdicts.json` and `tables.md`.
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L171"><code>field_deployment/DYNAMIC/trial_analysis/make_tables.py</code></a>, lines 171–220 (50 lines)</summary>
 
 ```python
 def main() -> int:
@@ -1820,7 +3341,7 @@ def main() -> int:
     if len(agreement):
         verdicts["C-18 closed loop"] = {"outcome_agreement": agreement.to_dict("records"), "descriptive": True}
 
-    tables = {"f1_runs_by_scenario": f1(rows, args.results),
+    tables = {"f1_runs_by_scenario": f1(rows, args.results, variants),
               "f2_family_b": pd.DataFrame([{k: b.get(k) for k in F2_COLUMNS} for b in behaviour if b["family"] == "B"]),
               "f3_sim_to_field": t3, "f3_outcome_agreement": agreement, "f5_perception": f5(perc),
               "per_run_metrics": pd.DataFrame(rows)}
@@ -1836,12 +3357,7 @@ def main() -> int:
     return 0
 ```
 
-1. It loads every session and computes the per-run metrics, the encounter behaviour and the
-   perception.
-2. It computes the open-loop rows and the twin comparison.
-3. It computes the verdicts (C-16, C-17, C-20, C-15 unless skipped, and C-18 closed loop when twins
-   exist).
-4. It writes every table as CSV, plus `verdicts.json` and `tables.md`.
+</details>
 
 ---
 
@@ -1853,7 +3369,27 @@ the analysis against it.
 
 ### 9.1 `synthetic.py`
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/synthetic.py`, lines 39-51</sub>
+<a id="synthetic.default_cases"></a>
+
+#### `default_cases()`
+
+The test episodes used when none are named.
+
+```python
+default_cases() -> List[str]
+```
+
+**Returns** `List[str]`
+
+**How it works**
+
+Twelve test set v4 episodes: the L1 to L3 cells with each encounter type, the open-basin encounter
+types (both crossing sides), and a layout without a target.
+
+**Used by** [`main`](#synthetic.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/synthetic.py#L39"><code>field_deployment/DYNAMIC/trial_analysis/synthetic.py</code></a>, lines 39–51 (13 lines)</summary>
 
 ```python
 def default_cases() -> List[str]:
@@ -1871,10 +3407,39 @@ def default_cases() -> List[str]:
     return picks
 ```
 
-Twelve test set v4 episodes: the L1 to L3 cells with each encounter type, the open-basin encounter
-types (both crossing sides), and a layout without a target.
+</details>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/synthetic.py`, lines 54-70</sub>
+<a id="synthetic.sheet_fields"></a>
+
+#### `sheet_fields()`
+
+The run-sheet entries of a test episode.
+
+```python
+sheet_fields(test_id, built) -> Dict
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `test_id` | `str` | ID in test set v4 |
+| `built` |  | the generated episode (`Scenario`) |
+
+**Returns** `Dict`
+
+**How it works**
+
+Derives the run-sheet fields from the test case:
+
+- **encounter:** the class, with the crossing side taken from the crossing angle;
+- **layout and family:** A without a target, C on a layout, B in the open basin;
+- **scenario ID.**
+
+**Used by** [`main`](#synthetic.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/synthetic.py#L54"><code>field_deployment/DYNAMIC/trial_analysis/synthetic.py</code></a>, lines 54–70 (17 lines)</summary>
 
 ```python
 def sheet_fields(test_id: str, built) -> Dict:
@@ -1896,13 +3461,37 @@ def sheet_fields(test_id: str, built) -> Dict:
     return {"family": family, "encounter": encounter, "layout": layout, "scenario_id": scenario}
 ```
 
-Derives the run-sheet fields from the test case:
+</details>
 
-- **encounter:** the class, with the crossing side taken from the crossing angle;
-- **layout and family:** A without a target, C on a layout, B in the open basin;
-- **scenario ID.**
+<a id="synthetic.simulate"></a>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/synthetic.py`, lines 73-100</sub>
+#### `simulate()`
+
+The episode, as `p3_parity_replay.simulate` runs it in shadow mode, with the true tracks.
+
+```python
+simulate(built, seed, policy) -> Dict
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `built` |  | the generated episode (`Scenario`) |
+| `seed` | `int` | seed of the random numbers |
+| `policy` |  | the deployed policy |
+
+**Returns** `Dict`
+
+**How it works**
+
+Runs the episode (layer off) and records each decision's sensor frame and the **true** own and
+target states, which become the ground truth. It also records the episode's plant parameters.
+
+**Used by** [`main`](#synthetic.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/synthetic.py#L73"><code>field_deployment/DYNAMIC/trial_analysis/synthetic.py</code></a>, lines 73–100 (28 lines)</summary>
 
 ```python
 def simulate(built, seed: int, policy) -> Dict:
@@ -1935,10 +3524,42 @@ def simulate(built, seed: int, policy) -> Dict:
     return {"rows": rows, "states": states, "outcome": outcome, "plant": plant}
 ```
 
-Runs the episode (layer off) and records each decision's sensor frame and the **true** own and
-target states, which become the ground truth. It also records the episode's plant parameters.
+</details>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/synthetic.py`, lines 103-124</sub>
+<a id="synthetic.bridge_logs"></a>
+
+#### `bridge_logs()`
+
+The logs the bridge would write for a simulated episode.
+
+```python
+bridge_logs(built, seed, policy, sim, run_id, test_id, provenance)
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `built` |  | the generated episode (`Scenario`) |
+| `seed` | `int` | seed of the random numbers |
+| `policy` |  | the deployed policy |
+| `sim` | `Dict` | result of `simulate()` |
+| `run_id` | `str` | name of the run |
+| `test_id` | `str` | ID in test set v4 |
+| `provenance` | `Dict` | versions and file hashes for the header |
+
+**Returns** the header, the decisions and the shadow layer's records
+
+**How it works**
+
+Replays the sensor stream through the bridge core with the shadow layer inline, and writes the
+records in the live bridge's format. It adds a synthetic clock (`monotonic_at_start` = 1000) and
+the header with a `synthetic` flag.
+
+**Used by** [`main`](#synthetic.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/synthetic.py#L103"><code>field_deployment/DYNAMIC/trial_analysis/synthetic.py</code></a>, lines 103–124 (22 lines)</summary>
 
 ```python
 def bridge_logs(built, seed: int, policy, sim: Dict, run_id: str, test_id: str, provenance: Dict):
@@ -1965,11 +3586,33 @@ def bridge_logs(built, seed: int, policy, sim: Dict, run_id: str, test_id: str, 
     return header, records, shadows
 ```
 
-Replays the sensor stream through the bridge core with the shadow layer inline, and writes the
-records in the live bridge's format. It adds a synthetic clock (`monotonic_at_start` = 1000) and
-the header with a `synthetic` flag.
+</details>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/synthetic.py`, lines 127-130</sub>
+**`write_jsonl`, `write_track` and `main`**
+
+Writes the session folder: runs, ground truth (own, target, and the simulator's reference with
+outcome, plant and engagement), and the run sheet.
+
+<a id="synthetic.write_jsonl"></a>
+
+#### `write_jsonl()`
+
+Write one JSON object per line.
+
+```python
+write_jsonl(path, items) -> None
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `path` | `Path` | the file |
+| `items` |  | the objects |
+
+**Used by** [`main`](#synthetic.main)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/synthetic.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/synthetic.py#L127), lines 127–130</sub>
 
 ```python
 def write_jsonl(path: Path, items) -> None:
@@ -1978,7 +3621,27 @@ def write_jsonl(path: Path, items) -> None:
             fh.write(json.dumps(pb.jsonable(item)) + "\n")
 ```
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/synthetic.py`, lines 133-139</sub>
+<a id="synthetic.write_track"></a>
+
+#### `write_track()`
+
+Write a track as a `.csv` file.
+
+```python
+write_track(path, states, key) -> None
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `path` | `Path` | the file |
+| `states` | `List[Dict]` | the simulated states, one per decision |
+| `key` | `str` | whose track: `own` or `target` |
+
+**Used by** [`main`](#synthetic.main)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/synthetic.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/synthetic.py#L133), lines 133–139</sub>
 
 ```python
 def write_track(path: Path, states: List[Dict], key: str) -> None:
@@ -1990,7 +3653,20 @@ def write_track(path: Path, states: List[Dict], key: str) -> None:
                 w.writerow([k * tio.DT, *s[key]])
 ```
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/synthetic.py`, lines 142-181</sub>
+<a id="synthetic.main"></a>
+
+#### `main()`
+
+Write a made-up session from simulated episodes, to test the analysis on.
+
+```python
+main() -> int
+```
+
+**Returns** `int`
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/synthetic.py#L142"><code>field_deployment/DYNAMIC/trial_analysis/synthetic.py</code></a>, lines 142–181 (40 lines)</summary>
 
 ```python
 def main() -> int:
@@ -2035,12 +3711,39 @@ def main() -> int:
     return 0
 ```
 
-Writes the session folder: runs, ground truth (own, target, and the simulator's reference with
-outcome, plant and engagement), and the run sheet.
+</details>
 
 ### 9.2 `selftest.py`
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/selftest.py`, lines 43-61</sub>
+<a id="selftest.check_rules"></a>
+
+#### `check_rules()`
+
+The rule checks must give the same result on the logs as in the simulator.
+
+```python
+check_rules(session, inputs) -> list
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `session` | `Path` | folder of the session |
+| `inputs` |  | the runs of a session (`TrialInputs`) |
+
+**Returns** `list` – one entry per check
+
+**How it works**
+
+The rule checks on the logged run and its ground truth must agree with `colregs_compliance.episode`
+on the simulator's own trajectory (compliance, first manoeuvre, target side at the closest
+approach, crossing ahead).
+
+**Used by** [`main`](#selftest.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/selftest.py#L43"><code>field_deployment/DYNAMIC/trial_analysis/selftest.py</code></a>, lines 43–61 (19 lines)</summary>
 
 ```python
 def check_rules(session: Path, inputs) -> list:
@@ -2064,11 +3767,37 @@ def check_rules(session: Path, inputs) -> list:
     return out
 ```
 
-The rule checks on the logged run and its ground truth must agree with `colregs_compliance.episode`
-on the simulator's own trajectory (compliance, first manoeuvre, target side at the closest
-approach, crossing ahead).
+</details>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/selftest.py`, lines 64-80</sub>
+<a id="selftest.check_twins"></a>
+
+#### `check_twins()`
+
+A run simulated again must repeat itself.
+
+```python
+check_twins(session, inputs) -> list
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `session` | `Path` | folder of the session |
+| `inputs` |  | the runs of a session (`TrialInputs`) |
+
+**Returns** `list` – one entry per check
+
+**How it works**
+
+The twin of each run, with the **episode's own plant draw and seed**, must reproduce the episode:
+the same outcome and the same track (the largest deviation is reported). The field metrics of the
+run are compared with the twin's.
+
+**Used by** [`main`](#selftest.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/selftest.py#L64"><code>field_deployment/DYNAMIC/trial_analysis/selftest.py</code></a>, lines 64–80 (17 lines)</summary>
 
 ```python
 def check_twins(session: Path, inputs) -> list:
@@ -2090,11 +3819,36 @@ def check_twins(session: Path, inputs) -> list:
     return out
 ```
 
-The twin of each run, with the **episode's own plant draw and seed**, must reproduce the episode:
-the same outcome and the same track (the largest deviation is reported). The field metrics of the
-run are compared with the twin's.
+</details>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/selftest.py`, lines 83-96</sub>
+<a id="selftest.check_open_loop"></a>
+
+#### `check_open_loop()`
+
+The logged commands must reproduce the track with the right vessel.
+
+```python
+check_open_loop(session, inputs) -> list
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `session` | `Path` | folder of the session |
+| `inputs` |  | the runs of a session (`TrialInputs`) |
+
+**Returns** `list` – one entry per check
+
+**How it works**
+
+The logged commands through the episode's own plant must predict the track far better than through
+the identified parameters or another random draw.
+
+**Used by** [`main`](#selftest.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/selftest.py#L83"><code>field_deployment/DYNAMIC/trial_analysis/selftest.py</code></a>, lines 83–96 (14 lines)</summary>
 
 ```python
 def check_open_loop(session: Path, inputs) -> list:
@@ -2113,10 +3867,27 @@ def check_open_loop(session: Path, inputs) -> list:
     return out
 ```
 
-The logged commands through the episode's own plant must predict the track far better than through
-the identified parameters or another random draw.
+</details>
 
-<sub>`field_deployment/DYNAMIC/trial_analysis/selftest.py`, lines 99-114</sub>
+<a id="selftest.main"></a>
+
+#### `main()`
+
+Test the whole analysis on a made-up session.
+
+```python
+main() -> int
+```
+
+**Returns** `int`
+
+**How it works**
+
+The report goes to `selftest_report.json` beside the session. Result on 2026-11-28: rule checks
+agree in every run, twin outcomes equal 12 of 12, largest twin track deviation 0.18 m.
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/selftest.py#L99"><code>field_deployment/DYNAMIC/trial_analysis/selftest.py</code></a>, lines 99–114 (16 lines)</summary>
 
 ```python
 def main() -> int:
@@ -2137,8 +3908,7 @@ def main() -> int:
     return 0
 ```
 
-The report goes to `selftest_report.json` beside the session. Result on 2026-11-28: rule checks
-agree in every run, twin outcomes equal 12 of 12, largest twin track deviation 0.18 m.
+</details>
 
 ---
 
@@ -2155,3 +3925,117 @@ agree in every run, twin outcomes equal 12 of 12, largest twin track deviation 0
 | CPA | closest point of approach between the two vessels |
 | Binomial lower bound | the smallest success count consistent with the simulated rate at the 95 % level |
 | Percentile among twins | the share of twins with a smaller metric value than the field run |
+
+---
+
+## Index
+
+Every class and function explained above, by file.
+
+**`field_deployment/DYNAMIC/trial_analysis/trial_io.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`load_module()`](#trial_io.load_module) | Import a file under a unique name (the tiers' `common.py` would clash otherwise). |
+| [`wrap180()`](#trial_io.wrap180) | Bring an angle difference to the range -180 to 180. |
+| [`class FieldRun`](#trial_io.FieldRun) | Everything the bridge logged in one run, as arrays with one entry per decision. |
+| [`load_run()`](#trial_io.load_run) | Read the logs of one run. |
+| [`load_run_sheet()`](#trial_io.load_run_sheet) | Read the run sheet, one dictionary per run. |
+| [`sim_cell()`](#trial_io.sim_cell) | The test set v4 cell of a family C run (`L1-HO`, ...); None for the other families. |
+| [`class Track`](#trial_io.Track) | A track on the run's time base (s from the first decision), interpolated linearly. |
+| [`ground_speed()`](#trial_io.ground_speed) | Speed over the track by centred differences spanning about 2 x `half_span_s`. |
+| [`make_track()`](#trial_io.make_track) | A track from samples in any order. |
+| [`load_track()`](#trial_io.load_track) | Read a measured track (ground truth). |
+| [`own_track()`](#trial_io.own_track) | The own ship's track: its ground truth if given, else the registered pose of the log. |
+| [`uniform_grid()`](#trial_io.uniform_grid) | The decision interval as a uniform grid from the first decision (0.5 s). |
+| [`nearest_decision()`](#trial_io.nearest_decision) | Index of the last decision at or before each time (the state the vessel acted on). |
+| [`class TrialInputs`](#trial_io.TrialInputs) | Everything known about one run. |
+| [`load_session()`](#trial_io.load_session) | Every run of a session's run sheet with its logs and ground truth. |
+
+**`field_deployment/DYNAMIC/trial_analysis/trial_metrics.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`own_hull()`](#trial_metrics.own_hull) | `ASVLidarEnv.hull_polygon`: the rectangle the simulator's metrics and contacts use. |
+| [`boundary_clearance()`](#trial_metrics.boundary_clearance) | `ASVLidarEnv._hull_boundary_distance`: hull to the boundary polygon, 0 once a corner is out. |
+| [`project()`](#trial_metrics.project) | Arc length of the nearest path point for each position, and the path length. |
+| [`path_course()`](#trial_metrics.path_course) | Compass course of the path segment nearest a position (A19's classification heading). |
+| [`reached_goal()`](#trial_metrics.reached_goal) | `ASVLidarEnv._reached_goal` at each position. |
+| [`scored_window()`](#trial_metrics.scored_window) | States the simulator scores (after the start, to the goal capture or the last decision under the policy) and the decisions whose actions led there. |
+| [`run_metrics()`](#trial_metrics.run_metrics) | The measures of one run, as for a simulated episode. |
+| [`log_check()`](#trial_metrics.log_check) | Where the run sheet's outcome and the bridge log disagree ("" when they do not). |
+| [`target_metrics()`](#trial_metrics.target_metrics) | Closest distance to the target, contact with it, and how much of the run its track covers. |
+| [`shadow_metrics()`](#trial_metrics.shadow_metrics) | The shadow layer's would-be interventions (C-20), reported apart from the policy. |
+| [`encounter_behaviour()`](#trial_metrics.encounter_behaviour) | How the vessel behaved towards the target, by the rules of the simulator's checks. |
+| [`c16_verdict()`](#trial_metrics.c16_verdict) | C-16: in each core encounter type of family B, at least 2 of the runs that reach the closest approach without a stop pass the rule conditions (registered with 3 runs per type). |
+| [`perception()`](#trial_metrics.perception) | How well the target was detected and tracked. |
+
+**`field_deployment/DYNAMIC/trial_analysis/twin.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`class ScriptedTarget`](#twin.ScriptedTarget) | A target that follows a measured track instead of a behaviour model. |
+| [`scripted_target()`](#twin.scripted_target) | Make a simulated target that repeats a measured track. |
+| [`class TwinEnv`](#twin.TwinEnv) | `ASVLidarEnv` with a scripted target, a supplied start and fixed plant parameters. |
+| [`bridge_scenario()`](#twin.bridge_scenario) | The scenario the bridge used, from its log. |
+| [`twin_spec()`](#twin.twin_spec) | What is needed to simulate a run again. |
+| [`load_params()`](#twin.load_params) | Read model parameters from a file. |
+| [`run_twins()`](#twin.run_twins) | Simulate every run again, with every model and seed. |
+| [`save()`](#twin.save) | Write the results, one folder per run. |
+| [`compare()`](#twin.compare) | Field against one model's twins: outcome agreement and each metric's percentile. |
+| [`main()`](#twin.main) | Simulate every run of a session again, and write the comparison. |
+
+**`field_deployment/DYNAMIC/trial_analysis/open_loop.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`bluefin_run()`](#open_loop.bluefin_run) | One run in the format of the identified model. |
+| [`simulate_from_state()`](#open_loop.simulate_from_state) | `simulate.simulate_pop` for one parameter set, the first window from the measured state. |
+| [`horizon_table()`](#open_loop.horizon_table) | Prediction error of every model against the length of the prediction. |
+| [`per_run_table()`](#open_loop.per_run_table) | Per-run errors at one horizon (F3's open-loop column). |
+| [`c18_open_loop_verdict()`](#open_loop.c18_open_loop_verdict) | C-18: is the calibrated model better than the training model at every window? |
+| [`load_models()`](#open_loop.load_models) | The training model and, if given, the calibrated one. |
+| [`main()`](#open_loop.main) | Play the logged commands through the vessel models, and write the prediction errors. |
+
+**`field_deployment/DYNAMIC/trial_analysis/coverage.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`quantities()`](#coverage.quantities) | Manoeuvring quantities for each parameter vector (rows of `theta`). |
+| [`training_draws()`](#coverage.training_draws) | Random vessels, drawn as in training. |
+| [`read_params()`](#coverage.read_params) | One parameter set (`{"params": {...}}` or a plain dict) or a list of them. |
+| [`coverage()`](#coverage.coverage) | Compare the identified vessel with the vessels seen in training. |
+| [`c19_verdict()`](#coverage.c19_verdict) | C-19: is every quantity inside the range seen in training? |
+| [`main()`](#coverage.main) | Check whether the identified vessel lies inside the range of vessels seen in training. |
+
+**`field_deployment/DYNAMIC/trial_analysis/make_tables.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`c15_water()`](#make_tables.c15_water) | C-15, water part: every decision's observation inside its space; command path p99 < 0.5 s. |
+| [`c17()`](#make_tables.c17) | C-17: pooled family C field successes not below the one-sided 95 % binomial lower bound of the pooled simulated rate of the same cells, for the same number of runs. |
+| [`c20()`](#make_tables.c20) | C-20: how often the safety layer would have changed a command. |
+| [`f1()`](#make_tables.f1) | Table F1: field and simulated results per scenario. |
+| [`markdown()`](#make_tables.markdown) | A table as Markdown text. |
+| [`main()`](#make_tables.main) | Write the tables F1 to F5 and the verdicts of the field claims. |
+
+**`field_deployment/DYNAMIC/trial_analysis/synthetic.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`default_cases()`](#synthetic.default_cases) | The test episodes used when none are named. |
+| [`sheet_fields()`](#synthetic.sheet_fields) | The run-sheet entries of a test episode. |
+| [`simulate()`](#synthetic.simulate) | The episode, as `p3_parity_replay.simulate` runs it in shadow mode, with the true tracks. |
+| [`bridge_logs()`](#synthetic.bridge_logs) | The logs the bridge would write for a simulated episode. |
+| [`write_jsonl()`](#synthetic.write_jsonl) | Write one JSON object per line. |
+| [`write_track()`](#synthetic.write_track) | Write a track as a `.csv` file. |
+| [`main()`](#synthetic.main) | Write a made-up session from simulated episodes, to test the analysis on. |
+
+**`field_deployment/DYNAMIC/trial_analysis/selftest.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`check_rules()`](#selftest.check_rules) | The rule checks must give the same result on the logs as in the simulator. |
+| [`check_twins()`](#selftest.check_twins) | A run simulated again must repeat itself. |
+| [`check_open_loop()`](#selftest.check_open_loop) | The logged commands must reproduce the track with the right vessel. |
+| [`main()`](#selftest.main) | Test the whole analysis on a made-up session. |

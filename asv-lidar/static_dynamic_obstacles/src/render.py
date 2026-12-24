@@ -1,27 +1,9 @@
-"""Pygame view of the environment: the field on the right, telemetry on the left.
+"""Pygame view of the environment: the field on the right, a panel on the left.
 
-Only imported when `render_mode="human"`, so headless training never touches
-pygame or OpenCV.
-
-The panel
----------
-Per `RENDER_PANEL_SPEC`.  Seven blocks, toggled with the number keys, defaulting
-to `[4]` COLREGS and `[5]` REWARD -- the two that are the reward's instrument
-while it is being built, and the two without which the scale audit is the only
-feedback and it runs after the fact.
-
-**The panel is a view on `info`, never a separate computation.**  Every field it
-draws is a key `env.step()` emitted, assembled once in `env._panel_view()`.  If
-the panel needs a number `info` does not carry, the number goes into `info` --
-same principle as the single `EncounterContext`, and the same reason: two
-consumers, one source, or they diverge.
-
-The one idea it is built around is **show the gate, not just the value**.  When
-`v_side` reads `0.000` the number alone cannot show whether that is correct
-(wrong class for this term) or a bug (gate stuck, `rho_t` collapsed, class never
-latched).  Every COLREGs sub-term prints its value *and* the reason it holds it,
-which costs one string per term and is the difference between a panel to glance
-at and a panel to debug with.
+Imported only with `render_mode="human"`.  The panel has seven blocks, switched with the number
+keys; blocks 4 (COLREGS) and 5 (REWARD) are shown at first.  Everything it shows comes from the
+`info` of `env.step()`, assembled in `env_info.py`.  Next to each COLREGs term it also shows why the
+term has its value (class, gate, room to turn).
 """
 
 from __future__ import annotations
@@ -36,6 +18,7 @@ import pygame.freetype
 
 import constants as cfg
 from constants import LIDAR_RANGE
+from polygon_geometry import wrap180
 from ship import VESSEL_LENGTH, VESSEL_WIDTH
 
 VIDEO_PATH = "asv_lidar.mp4"
@@ -53,11 +36,8 @@ STEEL = (70, 130, 200)      # boundary rays
 BEAM_CLEAR = (55, 55, 95)
 BEAM_HIT = (90, 90, 160)
 
-# Panel palette.  Near-monochrome, like the field, with **four** colour rules and
-# no others (RENDER_PANEL_SPEC section 5): red for a class mismatch, red for a clip rate
-# above the threshold, amber for an engaged encounter, amber for a COLREGs
-# sub-term above 0.5.  Colour that means something is worth more than colour that
-# looks organised.
+# Colours of the panel.  Only four things are coloured: a wrong class, a high clip rate, an active
+# encounter, and a COLREGs term above 0.5.
 PANEL_BG = (12, 12, 16)
 PANEL_FG = (198, 202, 210)
 PANEL_DIM = (110, 114, 124)
@@ -129,27 +109,19 @@ class Renderer:
         self.history: deque = deque(maxlen=HISTORY)
         self.scrub = 0
 
-        # Extra lines drawn at the foot of the panel, for whatever the caller
-        # wants to show: key bindings in manual play, scenario labels in 04's
-        # evaluation runs.
+        # Extra lines at the foot of the panel, set by the caller
         self.overlay: list = []
 
-    # ------------------------------------------------------------------
     def toggle(self, name: str) -> None:
         self.blocks.symmetric_difference_update({name})
 
     def toggle_index(self, index: int) -> None:
-        """Keys 1-7, matching the block numbers in `RENDER_PANEL_SPEC` section 2."""
+        """Show or hide a block (keys 1-7)."""
         if 1 <= index <= len(BLOCKS):
             self.toggle(BLOCKS[index - 1])
 
     def scrub_by(self, steps: int) -> None:
-        """Step the panel back and forward through the ring buffer.
-
-        Nearly every question worth asking about a COLREGs encounter is "what
-        was the state four seconds ago", and re-running with a breakpoint to
-        find out is the slow way.
-        """
+        """Step the panel back and forward through the last steps."""
         self.scrub = int(np.clip(self.scrub + int(steps), 0, max(0, len(self.history) - 1)))
 
     def to_screen(self, xy):
@@ -158,7 +130,6 @@ class Renderer:
         py = int(round((self.map_height - float(xy[1])) * self.scale))
         return px, max(0, min(self.field_size[1] - 1, py))
 
-    # ------------------------------------------------------------------
     def draw(self, env) -> None:
         if self.display is None:
             self.display = pygame.display.set_mode(self.window_size)
@@ -217,9 +188,7 @@ class Renderer:
         if self.record_video:
             self._write_frame()
 
-    # ------------------------------------------------------------------
-    # Field
-    # ------------------------------------------------------------------
+    # --- Field -------------------------------------------------------------------------------
     def _draw_lidar(self, lidar) -> None:
         origin = self.to_screen(lidar.pos)
 
@@ -251,9 +220,7 @@ class Renderer:
             end = (env.asv_x + float(dist) * np.sin(a), env.asv_y + float(dist) * np.cos(a))
             pygame.draw.line(self.surface, STEEL, origin, self.to_screen(end), 1)
 
-    # ------------------------------------------------------------------
-    # Panel
-    # ------------------------------------------------------------------
+    # --- Panel -------------------------------------------------------------------------------
     def _draw_panel(self) -> None:
         pygame.draw.rect(self.surface, PANEL_BG,
                          pygame.Rect(0, 0, self.panel_width, self.window_size[1]))
@@ -297,13 +264,7 @@ class Renderer:
         self._line(f"--- {title} " + "-" * max(1, width) + f"  [{index}]", PANEL_HEAD)
 
     def _block_run(self, panel, index) -> None:
-        """[1] RUN -- provenance.
-
-        `spawn=COMPLIANT|DISPLACED` is the head-on regime from 02a section 2.4.  If
-        every frame ever seen says `DISPLACED`, `TARGET_COMPLIANT_SPAWN_PROB` is
-        not wired, and `v_r8`'s zero branch -- the whole point of the 02 section 3.2
-        head-on rationale -- is never being exercised.
-        """
+        """[1] RUN: scenario, seed and step."""
         run = panel["run"]
         seed = "none" if run["seed"] is None else run["seed"]
         self._rule("RUN", index)
@@ -315,13 +276,7 @@ class Renderer:
         self._line(f"{water}  targets={run['targets']}  spawn={run['spawn']}")
 
     def _block_ego(self, panel, index) -> None:
-        """[2] EGO -- the speed gate and `r_path`.
-
-        `g_u` with a `[SAT]` flag catches a dead gate, which is the shape of the
-        F19 bug that pinned the `ego` surge feature at 1.0 for 45% of a run.
-        `Dact` against the rate limit shows whether `kappa_delta` is calibrated:
-        if it never approaches the limit, `r_smooth` is inert.
-        """
+        """[2] EGO: speed, helm and the path-following reward."""
         ego = panel["ego"]
         self._rule("EGO (truth)", index)
         self._line(f"x={ego['x']:+.2f} y={ego['y']:+.2f}  hdg={ego['hdg']:+06.1f}   "
@@ -355,21 +310,14 @@ class Renderer:
                    PANEL_DIM if frac < 0.05 else PANEL_FG)
 
     def _block_perception(self, panel, index) -> None:
-        """[3] PERCEPTION vs TRUTH -- the N1 block.
-
-        Under `R-1` the safety terms read truth and the COLREGs gating reads the
-        estimate.  The panel must show both or that decision is invisible.  The
-        class row goes red on a mismatch, because a misclassification is the
-        failure 04 section 6 names as the one that matters -- the agent turns the wrong
-        way -- and it is otherwise almost impossible to spot in a replay.
-        """
+        """[3] PERCEPTION: estimated against true values; red if the class is wrong."""
         block = panel.get("perception")
         self._rule("PERCEPTION vs TRUTH", index)
         if block is None:
             self._line("no target tracked", PANEL_DIM)
             return
 
-        est, true = block["est"], block["true"]
+        est, truth = block["est"], block["true"]
         self._line("                  est      true       err", PANEL_DIM)
         # `angle` rows are differenced on the circle.  A bearing estimate of
         # -7.2 against a truth of 330.7 is a 22 degree error, not a 338 degree
@@ -383,16 +331,16 @@ class Renderer:
                 ("TCPA", "tcpa", "{:9.1f}", False))
         for label, key, fmt, angular in rows:
             e = est.get(key, float("nan"))
-            t = true.get(key)
+            t = truth.get(key)
             if t is None:
                 self._line(f" {label:<12s}{fmt.format(e)}        --        --")
             else:
-                err = _wrap180(e - t) if angular else e - t
+                err = wrap180(e - t) if angular else e - t
                 self._line(f" {label:<12s}{fmt.format(e)}{fmt.format(t)}"
                            f"{fmt.format(err)}")
 
-        mismatch = true.get("cls") is not None and est["cls"] != true["cls"]
-        self._line(f" {'class':<12s}{est['cls']:>8s}{true.get('cls', '--'):>9s}"
+        mismatch = truth.get("cls") is not None and est["cls"] != truth["cls"]
+        self._line(f" {'class':<12s}{est['cls']:>8s}{truth.get('cls', '--'):>9s}"
                    f"{'MISMATCH' if mismatch else 'ok':>10s}",
                    RED if mismatch else PANEL_FG)
         track = block["track"]
@@ -404,15 +352,7 @@ class Renderer:
                        f"this episode", RED)
 
     def _block_colregs(self, panel, index) -> None:
-        """[4] COLREGS -- the state machine and the admissibility predicate.
-
-        The three numbers behind `A_stbd` (`Dy_req`, `r_stbd`, `r_port`) explain
-        *why* it flipped, which is what is actually wanted when the agent does
-        something odd near a wall.  `compliant_sense` printed explicitly is the
-        guard against the 02 section 4.2 trap: `sense=PORT` on an overtaking encounter,
-        next to a starboard turn and `v_port` rising, is the whole bug in one
-        frame.
-        """
+        """[4] COLREGS: state of the encounter and whether there is room for the required turn."""
         block = panel.get("colregs")
         self._rule("COLREGS", index)
         if block is None:
@@ -439,22 +379,18 @@ class Renderer:
 
         for name in ("port", "bow", "side", "hold", "r8"):
             value = block["terms"].get(name, 0.0)
-            why = block["why"].get(name, "")
+            reason = block["why"].get(name, "")
             colour = AMBER if value > TERM_WARN else (
                 PANEL_FG if value > 0.0 else PANEL_DIM)
-            self._line(f" v_{name:<6s}{value:6.3f}  [{why}]", colour)
+            self._line(f" v_{name:<6s}{value:6.3f}  [{reason}]", colour)
         self._line(f" group  {block['group']:6.3f}  "
                    f"(pre-clip {block['pre_clip']:.3f} / 1.0)",
                    AMBER if block["group"] > TERM_WARN else PANEL_FG)
 
     def _block_reward(self, panel, index) -> None:
-        """[5] REWARD -- four columns, and the fourth is the important one.
+        """[5] REWARD: each term before and after weighting, its sum and its range so far.
 
-        `inst` (pre-weight) / `xw` (post-weight) / `Sep` (episode integral) /
-        **`range(ep)`**.  The range column is the direct detector for the Paper 2
-        scale bug: a term whose episode range is `[-0.44, -0.41]` varies by less
-        than 10% of its own value -- a constant offset wearing a shaping term's
-        costume, and invisible in the other three columns.
+        A range that is narrow compared with the value means the term acts as a constant.
         """
         block = panel["reward"]
         self._rule("REWARD", index)
@@ -475,31 +411,22 @@ class Renderer:
             self._line(f" HIERARCHY: {problem}", AMBER)
 
     def _block_obs_health(self, panel, index) -> None:
-        """[6] OBS HEALTH -- `clip%`, the F19 detector.
-
-        Fraction of episode steps at the normaliser's clip, per branch.  An
-        `ego` branch reading 45% is exactly the bug where the surge feature was
-        pinned at 1.0 and carried no gradient.
-        """
+        """[6] OBS HEALTH: share of steps at the clip limit, per branch."""
         self._rule("OBS HEALTH", index)
         self._line(" branch       dim     min     max   clip%", PANEL_DIM)
         for row in panel["obs_health"]:
-            hot = row["clip"] > CLIP_WARN
-            flag = " [!]" if hot else ""
+            is_clipped = row["clip"] > CLIP_WARN
+            flag = " [!]" if is_clipped else ""
             self._line(f" {row['name']:<12s}{row['dim']:4d}{row['lo']:8.2f}"
                        f"{row['hi']:8.2f}{row['clip'] * 100:7.0f}%{flag}",
-                       RED if hot else PANEL_FG)
-            if hot and row.get("worst"):
+                       RED if is_clipped else PANEL_FG)
+            if is_clipped and row.get("worst"):
                 self._line(f"   worst: {row['worst']} at "
                            f"{row['worst_clip'] * 100:.0f}%", RED)
 
     def _block_clearance(self, panel, index) -> None:
-        """[7] CLEARANCE -- how close to which terminal.
-
-        `domain margin` is signed, so negative means intruding.  Four numbers
-        that say which termination is nearest, which is the context wanted when
-        a run ends abruptly.
-        """
+        """[7] CLEARANCE: distance to each kind of collision; a negative domain margin is an
+        intrusion."""
         c = panel["clearance"]
         self._rule("CLEARANCE", index)
         self._line(f" boundary {c['boundary']:.2f}   static obs {_fin(c['obstacle'])}"
@@ -520,7 +447,6 @@ class Renderer:
         for text in self.overlay:
             self._line(str(text), PANEL_DIM)
 
-    # ------------------------------------------------------------------
     def _write_frame(self) -> None:
         frame = pygame.surfarray.array3d(self.surface)
         frame = cv2.cvtColor(cv2.flip(cv2.rotate(frame, cv2.ROTATE_90_CLOCKWISE), 1), cv2.COLOR_RGB2BGR)
@@ -536,10 +462,6 @@ class Renderer:
         if self.display is not None:
             pygame.display.quit()
             self.display = None
-
-
-def _wrap180(angle_deg: float) -> float:
-    return (float(angle_deg) + 180.0) % 360.0 - 180.0
 
 
 def _fin(value: float, fmt: str = "{:.2f}") -> str:

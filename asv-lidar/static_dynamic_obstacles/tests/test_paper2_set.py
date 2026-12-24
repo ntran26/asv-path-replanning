@@ -1,4 +1,4 @@
-"""The Paper 2 deployment-layout set (2026-09-27): a separate evaluation set.
+"""The Paper 2 deployment-layout set: a separate evaluation set.
 
 Pinned: the layouts are the published field layouts (Drones 10(9), 680, Fig. 8),
 the set has the composition it claims, each VAR scenario differs from its FIX
@@ -111,7 +111,7 @@ def test_polygon_distance():
 
 
 def test_every_target_scenario_is_field_feasible(env, cell):
-    """Revision 2.0: a Bluefin-class vessel could sail each target -- inside the
+    """A Bluefin-class vessel could sail each target -- inside the
     basin at the start, one heading throughout, stopped short of the wall only
     after the encounter, at an achievable speed (the VAR final speed too)."""
     lo, hi = ct.FIELD_TARGET_SPEED_RANGE

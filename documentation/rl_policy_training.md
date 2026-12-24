@@ -1,4 +1,4 @@
-<!-- Built by documentation/tools/build_code_docs.py from templates/rl_policy_training.md; edit the template, not this file. -->
+<!-- Built by documentation/tools/build_code_docs.py from templates/rl_policy_training.md and the source code; edit the template or templates/descriptions, not this file. -->
 # RL policy: training
 
 Code reference for how the deployed policy was trained, and for the training variants kept beside it.
@@ -7,27 +7,43 @@ All paths are under `asv-lidar/static_dynamic_obstacles/src/`.
 | File | Role |
 | --- | --- |
 | `train_asv.py` | front end with the settings of the paper runs: one learner, one seed, to 3.0 M steps |
-| `train_formulation.py` | the training program: learners, hyperparameters, curriculum, checkpoints, validation |
+| `training_process.py` | the front end's helpers: CPU pinning, the console log, other trainings running |
+| `train_formulation.py` | the training program: learners, hyperparameters, workers, callbacks, the run record |
+| `training_options.py` | its command line, the frozen configuration, and resuming |
+| `training_support.py` | worker environments, episode monitor, curriculum and replay-buffer callbacks |
+| `validation.py` | the validation set, the evaluation callbacks and the choice of `best_model.zip` |
 | `formulation_v3.py` | the baseline-v3 overlay: curriculum stages 5–7 and the coupled half of the validation set |
 | `field_training.py` | the coupled scenario family: three-panel layouts with the encounter generated beside them |
-| `finetune_field.py` | the validation callback for coupled scenarios, and the earlier fine-tunes from 2 M steps |
+| `finetune_field.py` | the earlier fine-tunes from 2 M steps |
 
 The environment the learners train in is described in `rl_policy_env.md`, the scenario generator in
 `rl_policy_world.md` (section on `scenario.py`), the curriculum stages and the frozen-formulation
 check in `rl_policy_constants.md` (sections 2 and 4), and the network's feature extractor in
 `rl_policy_perception.md`.
 
+**At a glance**
+
+| Item | Description |
+| --- | --- |
+| **Purpose** | Train a policy and keep the checkpoint that does best on the validation set. |
+| **Input** | learner, seed and `configs/baseline_v3.json` |
+| **Output** | a run folder `runs/<run>/` with `best_model.zip`, checkpoints and logs |
+| **Run** | `python src/train_asv.py --algo sac --seed 0` (from `static_dynamic_obstacles/`) |
+| **Read first** | [rl_policy_env.md](rl_policy_env.md) |
+| **Read next** | [rl_policy_evaluation.md](rl_policy_evaluation.md) |
+
 ## Contents
 
-1. Purpose and conventions
-2. The deployed run
-3. `train_asv.py`: the front end
-4. `train_formulation.py`: the training program
-5. `formulation_v3.py`: the baseline-v3 overlay
-6. `field_training.py`: the coupled scenario family
-7. `finetune_field.py`: coupled validation and fine-tuning
-8. What a run folder holds
-9. Glossary
+- [1. Purpose and conventions](#1-purpose-and-conventions)
+- [2. The deployed run](#2-the-deployed-run)
+- [3. `train_asv.py`: the front end](#3-train_asvpy-the-front-end)
+- [4. `train_formulation.py`: the training program](#4-train_formulationpy-the-training-program)
+- [5. `formulation_v3.py`: the baseline-v3 overlay](#5-formulation_v3py-the-baseline-v3-overlay)
+- [6. `field_training.py`: the coupled scenario family](#6-field_trainingpy-the-coupled-scenario-family)
+- [7. `finetune_field.py`: fine-tuning](#7-finetune_fieldpy-fine-tuning)
+- [8. What a run folder holds](#8-what-a-run-folder-holds)
+- [9. Glossary](#9-glossary)
+- [Index](#index)
 
 ---
 
@@ -123,34 +139,6 @@ the paper runs used, and refuses requests that would produce a different experim
 
 ### 3.1 Settings
 
-<sub>`static_dynamic_obstacles/src/train_asv.py`, lines 56-78</sub>
-
-```python
-ROOT = Path(__file__).resolve().parents[1]          # the project folder (this file is in src/)
-CONFIG = Path("configs") / "baseline_v3.json"
-TAG = "bl3"
-BUDGET = 2_500_000                 # the frozen run budget; the stage schedule's 100 %
-DEFAULT_TIMESTEPS = 3_000_000      # the paper runs (decision, 2026-10-10)
-LEARNERS = ("ppo", "recurrent_ppo", "sac", "tqc")
-OFF_POLICY = ("sac", "tqc")
-MILESTONES = ROOT / "results" / "train_seed.log"
-# This laptop (i5-1245U): CPUs 0-3 are the two hyper-threaded performance cores,
-# 4-11 the efficiency cores.  The pinned setting only applies on a 12-CPU Windows machine.
-LEARNER_CPUS, WORKER_CPUS = [0, 1, 2, 3], list(range(4, 12))
-PINNED_THREADS = 4
-
-
-@dataclass
-class Plan:
-    run_dir: Path
-    run_id: str
-    argv: List[str]
-    pinned: bool
-    target: int
-    resume_from: Optional[int] = None
-    notes: List[str] = field(default_factory=list)
-```
-
 - `ROOT` is the project folder; the script changes into it, so it can be started from anywhere.
 - `CONFIG` is the frozen formulation file; `TAG` (`bl3`) is the run-folder suffix of the paper runs.
 - `BUDGET` (2.5 M) is the frozen budget, the 100 % of the stage schedule. `DEFAULT_TIMESTEPS`
@@ -159,277 +147,64 @@ class Plan:
 - `MILESTONES` is a shared log of run starts and ends.
 - `LEARNER_CPUS`, `WORKER_CPUS` and `PINNED_THREADS` describe the CPU pinning measured as faster on
   the 12-CPU training laptop (performance cores 0–3 for the learner, efficiency cores 4–11 for the
-  workers). `Plan` is the result of `plan()`: the run folder, an identifier, the arguments for
+  workers).
+- `Plan` is one request turned into a command: the run folder, an identifier, the arguments for
   `train_formulation.py`, whether to pin, the target step count, where a resume starts and notes to
   print.
 
-### 3.2 Finding checkpoints and buffers
-
-<sub>`static_dynamic_obstacles/src/train_asv.py`, lines 81-84</sub>
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L43"><code>static_dynamic_obstacles/src/train_asv.py</code></a>, lines 43–66 (24 lines)</summary>
 
 ```python
-def _checkpoints(run_dir: Path, algo: str) -> List[int]:
-    prefix = f"{algo}_"
-    return sorted(int(p.name[len(prefix):-len("_steps.zip")]) for p in run_dir.glob(f"{prefix}*_steps.zip")
-                  if p.name[len(prefix):-len("_steps.zip")].isdigit())
+ROOT = Path(__file__).resolve().parents[1]          # the project folder
+CONFIG = Path("configs") / "baseline_v3.json"
+TAG = "bl3"
+BUDGET = 2_500_000                 # the frozen step budget: 100 % of the stage schedule
+DEFAULT_TIMESTEPS = 3_000_000      # the paper's runs
+LEARNERS = ("ppo", "recurrent_ppo", "sac", "tqc")
+OFF_POLICY = ("sac", "tqc")
+MILESTONES = ROOT / "results" / "train_seed.log"
+
+# CPU pinning of SAC and TQC, for this laptop only (12 logical CPUs, Windows)
+LEARNER_CPUS, WORKER_CPUS = [0, 1, 2, 3], list(range(4, 12))
+PINNED_THREADS = 4
+
+
+@dataclass
+class Plan:
+    """One request turned into a `train_formulation.py` command line."""
+    run_dir: Path
+    run_id: str
+    argv: List[str]
+    pinned: bool
+    target: int                              # steps the run ends at
+    resume_from: Optional[int] = None
+    notes: List[str] = field(default_factory=list)
 ```
 
-Checkpoints are named `<algo>_<steps>_steps.zip`; this returns their step counts in order. The last
-one is where a resume starts.
+</details>
 
-<sub>`static_dynamic_obstacles/src/train_asv.py`, lines 87-88</sub>
+<a id="train_asv.parse_args"></a>
+
+#### `parse_args()`
+
+The command-line options, checked by `argparse`.
 
 ```python
-def _pin_supported() -> bool:
-    return sys.platform == "win32" and os.cpu_count() == 12
+parse_args() -> argparse.Namespace
 ```
 
-Pinning applies only on a Windows machine with 12 logical CPUs (the training laptop). Elsewhere nothing
-is pinned.
+**Returns** `argparse.Namespace`
 
-<sub>`static_dynamic_obstacles/src/train_asv.py`, lines 91-98</sub>
+**Used by** [`main`](#train_asv.main)
 
-```python
-def _saved_buffer(run_dir: Path, algo: str, steps: int) -> Optional[Path]:
-    sys.path.insert(0, str(ROOT / "src"))
-    from train_formulation import replay_buffer_path
-    for path in (replay_buffer_path(run_dir, algo, steps),
-                 run_dir / f"{algo}_replay_buffer_{steps}_steps.pkl"):
-        if path.exists():
-            return path
-    return None
-```
-
-The replay buffer saved with a checkpoint: first in the buffer folder outside the repository
-(`train_formulation.replay_buffer_path`), then, for older runs, inside the run folder.
-
-### 3.3 `plan()`: what to run
-
-<sub>`static_dynamic_obstacles/src/train_asv.py`, lines 101-117</sub>
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L69"><code>static_dynamic_obstacles/src/train_asv.py</code></a>, lines 69–85 (17 lines)</summary>
 
 ```python
-def plan(args, runs_dir: Path = ROOT / "runs", pin: Optional[bool] = None) -> Plan:
-    """What to run, as train_formulation.py arguments; stops on an inconsistent request."""
-    algo, tag = args.algo, args.tag
-    run_dir = runs_dir / (f"{algo}_formulation_seed{args.seed}_{tag}" + ("_smoke" if args.smoke else ""))
-    run_id = f"{algo}s{args.seed}_{tag}"
-    pinned = (algo in OFF_POLICY) and (_pin_supported() if pin is None else pin)
-    argv = ["--config", CONFIG.as_posix(), "--algo", algo, "--seed", str(args.seed), "--tag", tag,
-            "--eval-safety-override", "off"]
-    if pinned:
-        argv += ["--torch-threads", str(PINNED_THREADS)]
-    if args.smoke:
-        argv.append("--smoke")
-    notes: List[str] = []
-    if args.replay_buffer is not None and algo not in OFF_POLICY:
-        raise SystemExit(f"--replay-buffer: {algo} has no replay buffer (SAC and TQC only)")
-    if args.replay_buffer is not None and not args.resume:
-        raise SystemExit("--replay-buffer goes with --resume")
-```
-
-The run folder is `runs/<algo>_formulation_seed<N>_bl3`. Every command carries the frozen config, the
-learner, the seed, the tag and `--eval-safety-override off` (validation with the safety layer off; see
-section 4.12). Pinned learners get 4 PyTorch threads. A replay buffer can only be restored for SAC or
-TQC, and only when resuming.
-
-<sub>`static_dynamic_obstacles/src/train_asv.py`, lines 119-134</sub>
-
-```python
-if not args.resume:
-    if (run_dir / "config.json").exists():
-        raise SystemExit(f"{run_dir.name} already exists: continue it with --resume, or start a "
-                         f"separate run with --tag")
-    target = 4_096 if args.smoke else int(args.timesteps or DEFAULT_TIMESTEPS)
-    if target <= 0:
-        raise SystemExit("--timesteps must be positive")
-    if not args.smoke:
-        if target != BUDGET:
-            argv += ["--train-to", str(target)]
-        if algo in OFF_POLICY and target > BUDGET:
-            argv += ["--extra-evals", str(BUDGET)]
-        if target < BUDGET:
-            notes.append(f"{target:,} steps stop partway through the curriculum "
-                         f"(stages on the {BUDGET:,}-step schedule)")
-    return Plan(run_dir, run_id, argv, pinned, target, notes=notes)
-```
-
-**A new run.** An existing `config.json` stops the request: a run is never silently overwritten.
-The target is 3.0 M unless given. A target other than the 2.5 M budget becomes `--train-to`, which keeps
-the stage boundaries on the 2.5 M schedule (past it the final stage holds). SAC and TQC runs past
-2.5 M also evaluate at exactly 2.5 M (`--extra-evals`), as seed 0 was, so all seeds can be compared at
-that point. A target below 2.5 M is allowed but stops partway through the curriculum, and a note says so.
-
-<sub>`static_dynamic_obstacles/src/train_asv.py`, lines 135-168</sub>
-
-```python
-
-if not (run_dir / "config.json").exists():
-    raise SystemExit(f"nothing to continue: {run_dir} has no config.json")
-steps = _checkpoints(run_dir, algo)
-if not steps:
-    raise SystemExit(f"nothing to continue: no {algo}_*_steps.zip checkpoint in {run_dir}")
-budget = int(json.loads((run_dir / "config.json").read_text())["timesteps"])
-target = int(args.timesteps or budget)
-if target < budget:
-    raise SystemExit(f"--timesteps {target:,} is below the run's budget {budget:,}; a run "
-                     f"cannot be shortened (latest checkpoint {steps[-1]:,})")
-if target == budget and (run_dir / "final_model.zip").exists():
-    raise SystemExit(f"{run_dir.name} finished its {budget:,} steps; give --timesteps above "
-                     f"{budget:,} to continue past it")
-if target <= steps[-1]:
-    raise SystemExit(f"{run_dir.name} has reached {steps[-1]:,} of {budget:,} steps; give "
-                     f"--timesteps above {steps[-1]:,} to continue past it")
-argv += ["--resume", (run_dir.relative_to(ROOT) if run_dir.is_relative_to(ROOT) else run_dir).as_posix()]
-if target > budget:
-    argv += ["--extend-to", str(target)]
-if algo in OFF_POLICY:
-    if args.replay_buffer is None:
-        argv += ["--replay-buffer", "none"]
-        notes.append("replay buffer: empty, refilled before updates resume "
-                     "(--replay-buffer restores the saved one)")
-    else:
-        buffer = (Path(args.replay_buffer) if args.replay_buffer != "saved"
-                  else _saved_buffer(run_dir, algo, steps[-1]))
-        if buffer is None or not buffer.exists():
-            raise SystemExit(f"no saved replay buffer for {run_dir.name} at {steps[-1]:,} steps "
-                             f"(train_formulation.REPLAY_BUFFER_DIR); continue without --replay-buffer")
-        argv += ["--replay-buffer", str(buffer)]
-        notes.append(f"replay buffer: {buffer}")
-return Plan(run_dir, run_id, argv, pinned, target, resume_from=steps[-1], notes=notes)
-```
-
-**A resume.** The folder must hold a `config.json` and at least one checkpoint. The target defaults to
-the run's own budget. A target below the budget, at the budget when the run has already finished, or
-not past the latest checkpoint is refused with the reason. A target above the budget adds
-`--extend-to`. For SAC and TQC the replay buffer starts empty (refilled before updates resume) unless
-`--replay-buffer` restores the saved one, or a given file.
-
-### 3.4 Another training on the same run
-
-<sub>`static_dynamic_obstacles/src/train_asv.py`, lines 171-182</sub>
-
-```python
-def _run_name(tokens: List[str]) -> Optional[str]:
-    """The run directory a training process works on, from its command line."""
-    def value(flag, default=None):
-        return tokens[tokens.index(flag) + 1] if flag in tokens[:-1] else default
-    script = next((t for t in tokens if t.endswith(("train_formulation.py", "train_asv.py"))), None)
-    if script is None:
-        return None
-    if script.endswith("train_formulation.py") and "--resume" in tokens:
-        return Path(value("--resume")).name
-    tag = value("--tag", TAG if script.endswith("train_asv.py") else "")
-    name = f"{value('--algo', 'ppo')}_formulation_seed{value('--seed', '0')}" + (f"_{tag}" if tag else "")
-    return name + ("_smoke" if "--smoke" in tokens else "")
-```
-
-Reconstructs the run folder a running training process works on, from its command line (either
-script, with or without `--resume`).
-
-<sub>`static_dynamic_obstacles/src/train_asv.py`, lines 185-201</sub>
-
-```python
-def _other_trainers() -> List[str]:
-    try:
-        import psutil
-    except ImportError:
-        return []
-    names = []
-    for proc in psutil.process_iter(["pid", "cmdline"]):
-        try:
-            tokens = proc.info["cmdline"] or []
-        except (psutil.Error, OSError):
-            continue
-        if proc.info["pid"] == os.getpid() or any("multiprocessing" in t for t in tokens):
-            continue
-        name = _run_name([str(t).replace("\\", "/") for t in tokens])
-        if name:
-            names.append(name)
-    return names
-```
-
-Lists the run folders of the other training processes on the machine (via `psutil`; the worker
-processes, whose command lines contain `multiprocessing`, are skipped). `main()` refuses to start a run
-that another process is already training, and warns when any other training is running, since both
-then run slower.
-
-### 3.5 CPU pinning, the console copy and the milestone log
-
-<sub>`static_dynamic_obstacles/src/train_asv.py`, lines 204-221</sub>
-
-```python
-def _install_pinning(tf) -> None:
-    """Pin once the workers exist: workers to the efficiency cores, the learner (this
-    process) to the performance cores at AboveNormal priority."""
-    import psutil
-    base = tf.SubprocVecEnv
-
-    class PinnedSubprocVecEnv(base):
-        def __init__(self, *a, **k):
-            super().__init__(*a, **k)
-            for proc in self.processes:
-                psutil.Process(proc.pid).cpu_affinity(WORKER_CPUS)
-            me = psutil.Process()
-            me.cpu_affinity(LEARNER_CPUS)
-            me.nice(psutil.ABOVE_NORMAL_PRIORITY_CLASS)
-            print(f"[CPU] learner pinned to CPUs 0-3 (AboveNormal, {PINNED_THREADS} threads), "
-                  f"{len(self.processes)} workers to CPUs 4-11", flush=True)
-
-    tf.SubprocVecEnv = PinnedSubprocVecEnv
-```
-
-Replaces `train_formulation`'s `SubprocVecEnv` with a subclass that, once its worker processes exist,
-pins them to the efficiency cores and pins the learner process to the performance cores at raised
-priority. Doing it after the workers start means the workers do not inherit the learner's affinity.
-
-<sub>`static_dynamic_obstacles/src/train_asv.py`, lines 224-240</sub>
-
-```python
-class _Tee:
-    """Console output copied to the run log."""
-
-    def __init__(self, stream, log):
-        self.stream, self.log = stream, log
-
-    def write(self, text):
-        self.stream.write(text)
-        self.log.write(text)
-        return len(text)
-
-    def flush(self):
-        self.stream.flush()
-        self.log.flush()
-
-    def __getattr__(self, name):
-        return getattr(self.stream, name)
-```
-
-Writes everything printed to both the console and the run's log file
-(`runs/<run>.log`).
-
-<sub>`static_dynamic_obstacles/src/train_asv.py`, lines 243-250</sub>
-
-```python
-def _note(text: str) -> None:
-    line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} {text}"
-    print(line, flush=True)
-    try:
-        with open(MILESTONES, "a") as fh:
-            fh.write(line + "\n")
-    except OSError:
-        pass
-```
-
-A time-stamped line printed and appended to `results/train_seed.log`, the record of when each run
-started, stopped and finished. A write failure is ignored: the log is a convenience.
-
-### 3.6 `main()`
-
-<sub>`static_dynamic_obstacles/src/train_asv.py`, lines 257-289</sub>
-
-```python
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0], epilog=__doc__.split("\n\n", 1)[1].split("\n\nA front")[0],
+def parse_args() -> argparse.Namespace:
+    examples = __doc__.split("\n\n", 1)[1].split("\n\nA front")[0]
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0], epilog=examples,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--algo", required=True, choices=LEARNERS, help="the learner")
     ap.add_argument("--seed", type=int, default=0, help="training seed (default 0)")
@@ -440,93 +215,639 @@ def main() -> int:
     ap.add_argument("--replay-buffer", nargs="?", const="saved", default=None, metavar="PKL",
                     help="SAC/TQC with --resume: restore the replay buffer saved with the checkpoint "
                          "(or this file); without it the buffer starts empty")
-    ap.add_argument("--tag", default=TAG, help=f"run-directory suffix (default {TAG}, the paper runs)")
+    ap.add_argument("--tag", default=TAG, help=f"run-directory suffix (default {TAG}, the paper's runs)")
     ap.add_argument("--dry-run", action="store_true", help="print what would run, then stop")
     ap.add_argument("--smoke", action="store_true", help=argparse.SUPPRESS)   # 4,096-step launch check
-    args = ap.parse_args()
-    os.chdir(ROOT)
+    return ap.parse_args()
+```
 
-    p = plan(args)
-    others = _other_trainers()
-    if p.run_dir.name in others and not args.dry_run:
-        raise SystemExit(f"{p.run_dir.name} is being trained by another process")
-    span = (f"{p.resume_from:,} -> {p.target:,}" if p.resume_from is not None else f"0 -> {p.target:,}")
-    cpu = (f"pinned, {PINNED_THREADS} threads" if p.pinned else "unpinned, default threads")
-    print(f"[train_asv] {p.run_dir.name}: {span} steps; CPU {cpu}", flush=True)
-    for note in p.notes:
-        print(f"[train_asv] {note}", flush=True)
+</details>
+
+### 3.2 `plan()`: what to run
+
+<a id="train_asv.plan"></a>
+
+#### `plan()`
+
+The run a request asks for; stops on an inconsistent request.
+
+```python
+plan(args, runs_dir=ROOT / 'runs', pin=None) -> Plan
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `args` |  |  | parsed command-line options |
+| `runs_dir` | `Path` | `ROOT / 'runs'` | folder that holds all runs |
+| `pin` | `Optional[bool]` | `None` | pin SAC and TQC to fixed CPU cores; None pins on the 12-thread Windows training machine only |
+
+**Returns** `Plan`
+
+**Raises** `SystemExit`
+
+**How it works**
+
+The run folder is `runs/<algo>_formulation_seed<N>_bl3`. Every command carries the frozen config, the
+learner, the seed, the tag and `--eval-safety-override off` (validation with the safety layer off; see
+section 4.3). Pinning applies to SAC and TQC only, and only on a Windows machine with 12 logical CPUs
+(the training laptop); pinned learners get 4 PyTorch threads. A replay buffer can only be restored for
+SAC or TQC, and only when resuming.
+
+**Used by** [`main`](#train_asv.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L91"><code>static_dynamic_obstacles/src/train_asv.py</code></a>, lines 91–114 (24 lines)</summary>
+
+```python
+def plan(args, runs_dir: Path = ROOT / "runs", pin: Optional[bool] = None) -> Plan:
+    """The run a request asks for; stops on an inconsistent request."""
+    off_policy = args.algo in OFF_POLICY
+    if args.replay_buffer is not None and not off_policy:
+        raise SystemExit(f"--replay-buffer: {args.algo} has no replay buffer (SAC and TQC only)")
+    if args.replay_buffer is not None and not args.resume:
+        raise SystemExit("--replay-buffer goes with --resume")
+
+    if pin is None:
+        pin = sys.platform == "win32" and os.cpu_count() == 12
+    argv = ["--config", CONFIG.as_posix(), "--algo", args.algo, "--seed", str(args.seed),
+            "--tag", args.tag, "--eval-safety-override", "off"]
+    if off_policy and pin:
+        argv += ["--torch-threads", str(PINNED_THREADS)]
+    if args.smoke:
+        argv.append("--smoke")
+    name = f"{args.algo}_formulation_seed{args.seed}_{args.tag}" + ("_smoke" if args.smoke else "")
+    run = Plan(run_dir=runs_dir / name, run_id=f"{args.algo}s{args.seed}_{args.tag}", argv=argv,
+               pinned=off_policy and pin, target=0)
+    if args.resume:
+        _plan_resume(run, args)
+    else:
+        _plan_new(run, args)
+    return run
+```
+
+</details>
+
+<a id="train_asv._plan_new"></a>
+
+#### `_plan_new()`
+
+Complete the plan of a new run: its budget and the matching options.
+
+```python
+_plan_new(run, args) -> None
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `run` | `Plan` | the run as planned (`Plan`) or as settled (`RunOptions`): folder, options, checkpoint |
+| `args` |  | parsed command-line options |
+
+**Raises** `SystemExit`
+
+**How it works**
+
+**A new run.** An existing `config.json` stops the request: a run is never silently overwritten.
+The target is 3.0 M unless given. A target other than the 2.5 M budget becomes `--train-to`, which keeps
+the stage boundaries on the 2.5 M schedule (past it the final stage holds). SAC and TQC runs past
+2.5 M also evaluate at exactly 2.5 M (`--extra-evals`), as seed 0 was, so all seeds can be compared at
+that point. A target below 2.5 M is allowed but stops partway through the curriculum, and a note says so.
+
+**Used by** [`plan`](#train_asv.plan)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L117"><code>static_dynamic_obstacles/src/train_asv.py</code></a>, lines 117–133 (17 lines)</summary>
+
+```python
+def _plan_new(run: Plan, args) -> None:
+    if (run.run_dir / "config.json").exists():
+        raise SystemExit(f"{run.run_dir.name} already exists: continue it with --resume, or start a "
+                         f"separate run with --tag")
+    if args.smoke:
+        run.target = 4_096
+        return
+    run.target = int(args.timesteps or DEFAULT_TIMESTEPS)
+    if run.target <= 0:
+        raise SystemExit("--timesteps must be positive")
+    if run.target != BUDGET:
+        run.argv += ["--train-to", str(run.target)]
+    if run.target > BUDGET and args.algo in OFF_POLICY:
+        run.argv += ["--extra-evals", str(BUDGET)]
+    if run.target < BUDGET:
+        run.notes.append(f"{run.target:,} steps stop partway through the curriculum "
+                         f"(stages on the {BUDGET:,}-step schedule)")
+```
+
+</details>
+
+<a id="train_asv._plan_resume"></a>
+
+#### `_plan_resume()`
+
+Complete the plan of a continued run: checkpoint, budget and replay buffer.
+
+```python
+_plan_resume(run, args) -> None
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `run` | `Plan` | the run as planned (`Plan`) or as settled (`RunOptions`): folder, options, checkpoint |
+| `args` |  | parsed command-line options |
+
+**Raises** `SystemExit`
+
+**How it works**
+
+**A resume.** The folder must hold a `config.json` and at least one checkpoint; the last one is where the
+run continues. The target defaults to the run's own budget. A target below the budget, at the budget when
+the run has already finished, or not past the latest checkpoint is refused with the reason. A target
+above the budget adds `--extend-to`. For SAC and TQC the replay buffer starts empty (refilled before
+updates resume) unless `--replay-buffer` restores the saved one, or a given file.
+
+**Used by** [`plan`](#train_asv.plan)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L136"><code>static_dynamic_obstacles/src/train_asv.py</code></a>, lines 136–175 (40 lines)</summary>
+
+```python
+def _plan_resume(run: Plan, args) -> None:
+    run_dir, name = run.run_dir, run.run_dir.name
+    if not (run_dir / "config.json").exists():
+        raise SystemExit(f"nothing to continue: {run_dir} has no config.json")
+    checkpoints = checkpoint_steps(run_dir, args.algo)
+    if not checkpoints:
+        raise SystemExit(f"nothing to continue: no {args.algo}_*_steps.zip checkpoint in {run_dir}")
+    latest = run.resume_from = checkpoints[-1]
+    budget = int(json.loads((run_dir / "config.json").read_text())["timesteps"])
+    run.target = int(args.timesteps or budget)
+    if run.target < budget:
+        raise SystemExit(f"--timesteps {run.target:,} is below the run's budget {budget:,}; a run "
+                         f"cannot be shortened (latest checkpoint {latest:,})")
+    if run.target == budget and (run_dir / "final_model.zip").exists():
+        raise SystemExit(f"{name} finished its {budget:,} steps; give --timesteps above "
+                         f"{budget:,} to continue past it")
+    if run.target <= latest:
+        raise SystemExit(f"{name} has reached {latest:,} of {budget:,} steps; give "
+                         f"--timesteps above {latest:,} to continue past it")
+
+    run.argv += ["--resume", _from_root(run_dir).as_posix()]
+    if run.target > budget:
+        run.argv += ["--extend-to", str(run.target)]
+    if args.algo not in OFF_POLICY:
+        return
+    if args.replay_buffer is None:
+        run.argv += ["--replay-buffer", "none"]
+        run.notes.append("replay buffer: empty, refilled before updates resume "
+                         "(--replay-buffer restores the saved one)")
+        return
+    if args.replay_buffer == "saved":
+        from training_support import find_replay_buffer
+        buffer = find_replay_buffer(run_dir, args.algo, latest)
+    else:
+        buffer = Path(args.replay_buffer)
+    if buffer is None or not buffer.exists():
+        raise SystemExit(f"no saved replay buffer for {name} at {latest:,} steps "
+                         f"(training_support.REPLAY_BUFFER_DIR); continue without --replay-buffer")
+    run.argv += ["--replay-buffer", str(buffer)]
+    run.notes.append(f"replay buffer: {buffer}")
+```
+
+</details>
+
+### 3.3 Process helpers (`training_process.py`)
+
+<a id="training_process.pin_to_cpus"></a>
+
+#### `pin_to_cpus()`
+
+When `training` (the `train_formulation` module) starts its workers, pin them to `worker_cpus`, and this process to `learner_cpus` at AboveNormal priority.
+
+```python
+pin_to_cpus(training, learner_cpus, worker_cpus, torch_threads) -> None
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `training` |  | the `train_formulation` module, whose settings are checked and set |
+| `learner_cpus` | `List[int]` | cores for this process |
+| `worker_cpus` | `List[int]` | cores for the environment processes |
+| `torch_threads` | `int` | threads of PyTorch, for the printed line |
+
+**How it works**
+
+Replaces the training program's `SubprocVecEnv` with a subclass that, once its worker processes exist,
+pins them to the efficiency cores and pins the learner process to the performance cores at raised
+priority. Doing it after the workers start means the workers do not inherit the learner's affinity.
+
+**Used by** [`train_asv.main`](#train_asv.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_process.py#L10"><code>static_dynamic_obstacles/src/training_process.py</code></a>, lines 10–27 (18 lines)</summary>
+
+```python
+def pin_to_cpus(training, learner_cpus: List[int], worker_cpus: List[int], torch_threads: int) -> None:
+    """When `training` (the `train_formulation` module) starts its workers, pin them to
+    `worker_cpus`, and this process to `learner_cpus` at AboveNormal priority."""
+    import psutil
+
+    class PinnedSubprocVecEnv(training.SubprocVecEnv):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            for worker in self.processes:
+                psutil.Process(worker.pid).cpu_affinity(worker_cpus)
+            learner = psutil.Process()
+            learner.cpu_affinity(learner_cpus)
+            learner.nice(psutil.ABOVE_NORMAL_PRIORITY_CLASS)
+            print(f"[CPU] learner pinned to CPUs {learner_cpus[0]}-{learner_cpus[-1]} (AboveNormal, "
+                  f"{torch_threads} threads), {len(self.processes)} workers to CPUs "
+                  f"{worker_cpus[0]}-{worker_cpus[-1]}", flush=True)
+
+    training.SubprocVecEnv = PinnedSubprocVecEnv
+```
+
+</details>
+
+**`ConsoleLog` and `_Tee`**
+
+Inside the `with` block, everything printed goes to both the console and the run's log file
+(`runs/<run>.log`).
+
+<a id="training_process.ConsoleLog"></a>
+
+#### `class ConsoleLog`
+
+Copies the console output to a file while the `with` block runs.
+
+```python
+class ConsoleLog(path, append)
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `path` | `Path` | the log file |
+| `append` | `bool` | continue the file instead of starting it again |
+
+**Used by** [`train_asv.main`](#train_asv.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_process.py#L30"><code>static_dynamic_obstacles/src/training_process.py</code></a>, lines 30–43 (14 lines)</summary>
+
+```python
+class ConsoleLog:
+    """Copies the console output to a file while the `with` block runs."""
+
+    def __init__(self, path: Path, append: bool):
+        self.path, self.mode = path, "a" if append else "w"
+
+    def __enter__(self) -> "ConsoleLog":
+        self.file = open(self.path, self.mode, buffering=1, encoding="utf-8", errors="replace")
+        sys.stdout, sys.stderr = _Tee(sys.__stdout__, self.file), _Tee(sys.__stderr__, self.file)
+        return self
+
+    def __exit__(self, *exc) -> None:
+        sys.stdout, sys.stderr = sys.__stdout__, sys.__stderr__
+        self.file.close()
+```
+
+</details>
+
+<a id="training_process._Tee"></a>
+
+#### `class _Tee`
+
+A stream that writes to the console and to a file.
+
+```python
+class _Tee(stream, file)
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `stream` | the console stream |
+| `file` | the open log file |
+
+**Used by** `ConsoleLog.__enter__`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_process.py#L46"><code>static_dynamic_obstacles/src/training_process.py</code></a>, lines 46–60 (15 lines)</summary>
+
+```python
+class _Tee:
+    def __init__(self, stream, file):
+        self.stream, self.file = stream, file
+
+    def write(self, text: str) -> int:
+        self.stream.write(text)
+        self.file.write(text)
+        return len(text)
+
+    def flush(self) -> None:
+        self.stream.flush()
+        self.file.flush()
+
+    def __getattr__(self, name):
+        return getattr(self.stream, name)
+```
+
+</details>
+
+**`running_trainings` and `run_name`**
+
+Lists the run folders of the other training processes on the machine (via `psutil`; the worker
+processes, whose command lines contain `multiprocessing`, are skipped). `run_name` reconstructs the folder
+from a command line of either script, with or without `--resume`.
+
+<a id="training_process.running_trainings"></a>
+
+#### `running_trainings()`
+
+Run directories that other processes are training now.
+
+```python
+running_trainings(default_tag) -> List[str]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `default_tag` | `str` | run-folder suffix when the command line names none |
+
+**Returns** `List[str]`
+
+**Used by** [`train_asv.main`](#train_asv.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_process.py#L63"><code>static_dynamic_obstacles/src/training_process.py</code></a>, lines 63–80 (18 lines)</summary>
+
+```python
+def running_trainings(default_tag: str) -> List[str]:
+    """Run directories that other processes are training now."""
+    try:
+        import psutil
+    except ImportError:
+        return []
+    runs = []
+    for process in psutil.process_iter(["pid", "cmdline"]):
+        try:
+            tokens = [str(token).replace("\\", "/") for token in process.info["cmdline"] or []]
+        except (psutil.Error, OSError):
+            continue
+        if process.info["pid"] == os.getpid() or any("multiprocessing" in token for token in tokens):
+            continue
+        name = run_name(tokens, default_tag)
+        if name:
+            runs.append(name)
+    return runs
+```
+
+</details>
+
+<a id="training_process.run_name"></a>
+
+#### `run_name()`
+
+The run directory a training command line works on; None for another program.
+
+```python
+run_name(tokens, default_tag) -> Optional[str]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `tokens` | `List[str]` | words of the command line |
+| `default_tag` | `str` | run-folder suffix when the command line names none |
+
+**Returns** `Optional[str]`
+
+**Used by** [`running_trainings`](#training_process.running_trainings)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_process.py#L83"><code>static_dynamic_obstacles/src/training_process.py</code></a>, lines 83–96 (14 lines)</summary>
+
+```python
+def run_name(tokens: List[str], default_tag: str) -> Optional[str]:
+    """The run directory a training command line works on; None for another program."""
+    def option(flag: str, default: str = "") -> str:
+        return tokens[tokens.index(flag) + 1] if flag in tokens[:-1] else default
+
+    script = next((t for t in tokens if t.endswith(("train_formulation.py", "train_asv.py"))), None)
+    if script is None:
+        return None
+    direct = script.endswith("train_formulation.py")
+    if direct and "--resume" in tokens:
+        return Path(option("--resume")).name
+    tag = option("--tag", "" if direct else default_tag)
+    return (f"{option('--algo', 'ppo')}_formulation_seed{option('--seed', '0')}"
+            + (f"_{tag}" if tag else "") + ("_smoke" if "--smoke" in tokens else ""))
+```
+
+</details>
+
+### 3.4 `main()`
+
+<a id="train_asv.main"></a>
+
+#### `main()`
+
+Start or continue one training run with the settings of the paper.
+
+```python
+main() -> int
+```
+
+**Returns** `int`
+
+**Raises** `SystemExit`
+
+**How it works**
+
+1. Computes the plan and refuses to start a run that another process is already training. It warns when
+   any other training is running, since both then run slower.
+2. Prints what will run, including the full `train_formulation.py` command. `--dry-run` stops here.
+3. Imports `train_formulation`, installs the pinning, opens the run log (appending on a resume), notes the
+   start, and runs `train_formulation.main()` with the planned arguments in `sys.argv`. Ctrl+C is recorded
+   as a stop that can be continued with `--resume`; another non-zero exit is recorded and passed on.
+4. Keeps the model at the frozen budget, notes the finish and prints the next commands.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L185"><code>static_dynamic_obstacles/src/train_asv.py</code></a>, lines 185–224 (40 lines)</summary>
+
+```python
+def main() -> int:
+    args = parse_args()
+    os.chdir(ROOT)
+    run = plan(args)
+    others = running_trainings(TAG)
+    if run.run_dir.name in others and not args.dry_run:
+        raise SystemExit(f"{run.run_dir.name} is being trained by another process")
+
+    span = f"{run.resume_from or 0:,} -> {run.target:,}"
+    cpu = f"pinned, {PINNED_THREADS} threads" if run.pinned else "unpinned, default threads"
+    notes = [f"{run.run_dir.name}: {span} steps; CPU {cpu}", *run.notes]
     if others:
-        print(f"[train_asv] also training: {', '.join(sorted(set(others)))} -- both runs will be slower",
-              flush=True)
-    print("[train_asv] python src/train_formulation.py " + " ".join(p.argv), flush=True)
+        notes.append(f"also training: {', '.join(sorted(set(others)))} -- both runs will be slower")
+    for note in notes:
+        print(f"[train_asv] {note}", flush=True)
+    print("[train_asv] python src/train_formulation.py " + " ".join(run.argv), flush=True)
     if args.dry_run:
         return 0
+
+    import train_formulation
+    if run.pinned:
+        pin_to_cpus(train_formulation, LEARNER_CPUS, WORKER_CPUS, PINNED_THREADS)
+    resumed = run.resume_from is not None
+    with ConsoleLog(ROOT / "runs" / f"{run.run_dir.name}.log", append=resumed):
+        _note(f"== {run.run_id}: {'continuing' if resumed else 'training'} {span} steps via train_asv.py "
+              f"(baseline-v3; CPU {cpu})")
+        sys.argv = ["train_formulation.py", *run.argv]
+        try:
+            train_formulation.main()
+        except KeyboardInterrupt:
+            _note(f"   {run.run_id}: stopped (Ctrl+C); continue with --resume")
+            return 130
+        except SystemExit as stop:
+            if stop.code not in (None, 0):
+                _note(f"   {run.run_id}: stopped ({stop.code})")
+            raise
+    _keep_budget_model(run.run_dir, args.algo)
+    _note(f"   {run.run_id}: trained to {run.target / 1e6:g} M -> {run.run_dir.relative_to(ROOT)}")
+    _print_next_steps(run, args)
+    return 0
 ```
 
-Parses the arguments (the help text is the module docstring), computes the plan, checks for another
-process on the same run, and prints what will run, including the full `train_formulation.py`
-command. `--dry-run` stops here.
+</details>
 
-<sub>`static_dynamic_obstacles/src/train_asv.py`, lines 290-312</sub>
+<a id="train_asv._note"></a>
+
+#### `_note()`
+
+Print a line and add it to `results/train_seed.log`.
 
 ```python
-
-sys.path.insert(0, str(ROOT / "src"))
-import train_formulation as tf
-if p.pinned:
-    _install_pinning(tf)
-log = open(ROOT / "runs" / f"{p.run_dir.name}.log", "w" if p.resume_from is None else "a",
-           buffering=1, encoding="utf-8", errors="replace")
-sys.stdout, sys.stderr = _Tee(sys.__stdout__, log), _Tee(sys.__stderr__, log)
-verb = "continuing" if p.resume_from is not None else "training"
-_note(f"== {p.run_id}: {verb} {span} steps via train_asv.py (baseline-v3; CPU {cpu})")
-sys.argv = ["train_formulation.py", *p.argv]
-try:
-    tf.main()
-except KeyboardInterrupt:
-    _note(f"   {p.run_id}: stopped (Ctrl+C); continue with --resume")
-    return 130
-except SystemExit as exc:
-    if exc.code not in (None, 0):
-        _note(f"   {p.run_id}: stopped ({exc.code})")
-    raise
-finally:
-    sys.stdout, sys.stderr = sys.__stdout__, sys.__stderr__
-    log.close()
+_note(text) -> None
 ```
 
-Imports `train_formulation`, installs the pinning, opens the run log (appending on a resume), notes the
-start, and runs `train_formulation.main()` with the planned arguments in `sys.argv`. Ctrl+C is recorded
-as a stop that can be continued with `--resume`; another non-zero exit is recorded and passed on.
+**Parameters**
 
-<sub>`static_dynamic_obstacles/src/train_asv.py`, lines 313-331</sub>
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `text` | `str` | the line |
+
+**How it works**
+
+A time-stamped line printed and appended to `results/train_seed.log`, the record of when each run
+started, stopped and finished. A write failure is ignored: the log is a convenience.
+
+**Used by** [`main`](#train_asv.main)
+
+<sub>Source: [`static_dynamic_obstacles/src/train_asv.py`](../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L227), lines 227–235</sub>
 
 ```python
-
-ckpt = p.run_dir / f"{args.algo}_{BUDGET}_steps.zip"
-if ckpt.exists() and not (p.run_dir / f"final_model_{BUDGET}.zip").exists():
-    # As the paper runs: the 2.5 M checkpoint kept as the first phase's final model.
-    shutil.copy2(ckpt, p.run_dir / f"final_model_{BUDGET}.zip")
-    vecnorm = p.run_dir / f"{args.algo}_vecnormalize_{BUDGET}_steps.pkl"
-    if vecnorm.exists():
-        shutil.copy2(vecnorm, p.run_dir / f"final_vecnormalize_{BUDGET}.pkl")
-_note(f"   {p.run_id}: trained to {_millions(p.target)} -> {p.run_dir.relative_to(ROOT)}")
-rel = p.run_dir.relative_to(ROOT).as_posix()
-print("\nNext steps:")
-if args.tag == TAG and not args.smoke:
-    print(f"  evaluations      bash results/train_seed.sh {args.algo} {args.seed} {CONFIG.as_posix()}")
-print(f"  test set v4      python tools/tiers/test_set.py --version 4 --model {rel}/best_model.zip "
-      f"--tag {p.run_id} --safety off --processes 4")
-print(f"  final-model check python tools/tiers/test_set.py --version 4 --model {rel}/final_model.zip "
-      f"--tag {p.run_id}_final --safety off --processes 4")
-print(f"  watch the policy python src/test_asv.py --model {rel}")
-return 0
+def _note(text: str) -> None:
+    """Print a line and add it to `results/train_seed.log`."""
+    line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} {text}"
+    print(line, flush=True)
+    try:
+        with open(MILESTONES, "a") as fh:
+            fh.write(line + "\n")
+    except OSError:
+        pass
 ```
 
-After training: the 2.5 M checkpoint (and its normalisation statistics) is copied to
-`final_model_2500000.zip`, as the paper runs kept the end of their first phase. Then the finish is noted
-and the next commands are printed: the evaluation script, the test set v4 on the best and on the final
-model (safety layer off), and `test_asv.py` to watch the policy.
+<a id="train_asv._keep_budget_model"></a>
+
+#### `_keep_budget_model()`
+
+Keep the model at the frozen budget as `final_model_2500000.zip`.
+
+```python
+_keep_budget_model(run_dir, algo) -> None
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `run_dir` | `Path` | folder of the run |
+| `algo` | `str` | the learner: `ppo`, `recurrent_ppo`, `sac`, `tqc` or `td3` |
+
+**How it works**
+
+The 2.5 M checkpoint (and its normalisation statistics) is copied to `final_model_2500000.zip`, as the
+paper runs kept the end of their first phase.
+
+**Used by** [`main`](#train_asv.main)
+
+<sub>Source: [`static_dynamic_obstacles/src/train_asv.py`](../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L238), lines 238–247</sub>
+
+```python
+def _keep_budget_model(run_dir: Path, algo: str) -> None:
+    """Keep the model at the frozen budget as `final_model_2500000.zip`."""
+    checkpoint = run_dir / f"{algo}_{BUDGET}_steps.zip"
+    kept = run_dir / f"final_model_{BUDGET}.zip"
+    if not checkpoint.exists() or kept.exists():
+        return
+    shutil.copy2(checkpoint, kept)
+    statistics = run_dir / f"{algo}_vecnormalize_{BUDGET}_steps.pkl"
+    if statistics.exists():
+        shutil.copy2(statistics, run_dir / f"final_vecnormalize_{BUDGET}.pkl")
+```
+
+<a id="train_asv._print_next_steps"></a>
+
+#### `_print_next_steps()`
+
+Print the commands that evaluate the finished run.
+
+```python
+_print_next_steps(run, args) -> None
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `run` | `Plan` | the run as planned (`Plan`) or as settled (`RunOptions`): folder, options, checkpoint |
+| `args` |  | parsed command-line options |
+
+**How it works**
+
+The next commands: the evaluation script, the test set v4 on the best and on the final model (safety
+layer off), and `test_asv.py` to watch the policy.
+
+**Used by** [`main`](#train_asv.main)
+
+<sub>Source: [`static_dynamic_obstacles/src/train_asv.py`](../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L250), lines 250–259</sub>
+
+```python
+def _print_next_steps(run: Plan, args) -> None:
+    folder = run.run_dir.relative_to(ROOT).as_posix()
+    print("\nNext steps:")
+    if args.tag == TAG and not args.smoke:
+        print(f"  evaluations      bash results/train_seed.sh {args.algo} {args.seed} {CONFIG.as_posix()}")
+    print(f"  test set v4      python tools/tiers/test_set.py --version 4 --model {folder}/best_model.zip "
+          f"--tag {run.run_id} --safety off --processes 4")
+    print(f"  final-model check python tools/tiers/test_set.py --version 4 --model {folder}/final_model.zip "
+          f"--tag {run.run_id}_final --safety off --processes 4")
+    print(f"  watch the policy python src/test_asv.py --model {folder}")
+```
+
+---
 
 ---
 
@@ -536,159 +857,117 @@ The program trains five learners, four of which form the baseline (TD3 was dropp
 docstring summarises the learners, the frozen formulation, the training distribution and the
 evaluation.
 
-### 4.1 Imports and the episode monitor
+### 4.1 `main()`: the order of a run
 
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 47-108</sub>
+<a id="train_formulation.main"></a>
+
+#### `main()`
+
+Set up the workers, the learner and the callbacks, then train.
 
 ```python
-from __future__ import annotations
-
-import argparse
-import csv
-import json
-import multiprocessing
-import os
-import sys
-import time
-from collections import defaultdict
-from pathlib import Path
-from typing import Dict, List, Optional
-
-import numpy as np
-import torch.nn as nn
-from sb3_contrib import TQC, RecurrentPPO
-from stable_baselines3 import PPO, SAC, TD3
-from stable_baselines3.common.noise import NormalActionNoise
-from stable_baselines3.common.callbacks import BaseCallback, CallbackList, CheckpointCallback
-from stable_baselines3.common.vec_env import SubprocVecEnv, VecMonitor, VecNormalize
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-import constants as cfg  # noqa: E402
-import curriculum  # noqa: E402
-import scenario as scn  # noqa: E402
-from env import ASVLidarEnv  # noqa: E402
-from observation import observation_space  # noqa: E402
-from features_extractor import ASVFeaturesExtractor  # noqa: E402
-
-RUNS = Path(__file__).resolve().parent.parent / "runs"
-
-
-class RetryingVecMonitor(VecMonitor):
-    """VecMonitor whose CSV write survives a transient file lock.
-
-    The first formulation run died at 1.91 M steps on `PermissionError` in
-    `monitor.csv`'s flush: the run directory is inside OneDrive, whose sync
-    client opens files it is uploading.  A lost monitor row costs nothing; a
-    lost run costs three hours.
-    """
-
-    def step_wait(self):
-        writer, self.results_writer = self.results_writer, None
-        try:
-            obs, rewards, dones, infos = super().step_wait()
-        finally:
-            self.results_writer = writer
-        if writer is not None:
-            for i in np.flatnonzero(dones):
-                episode = infos[i].get("episode")
-                if episode is None:
-                    continue
-                row = {k: episode[k] for k in ("r", "l", "t")}
-                row.update({k: infos[i][k] for k in self.info_keywords})
-                for attempt in range(5):
-                    try:
-                        writer.write_row(row)
-                        break
-                    except PermissionError:
-                        time.sleep(0.2 * (attempt + 1))
-        return obs, rewards, dones, infos
+main() -> None
 ```
 
-The learners come from Stable-Baselines3 (PPO, SAC, TD3) and `sb3-contrib` (TQC, RecurrentPPO). `RUNS`
-is the default output folder.
+**How it works**
 
-`RetryingVecMonitor` records each finished episode (return `r`, length `l`, time `t`, and whether it
-reached the goal, collided, and its scenario class) to `monitor.csv`. It differs from Stable-Baselines3's
-`VecMonitor` only in surviving a locked file: the run folder was inside OneDrive, whose sync client
-briefly locks files it uploads, and one early run died on such a lock at 1.91 M steps. The parent class
-runs with its writer removed, then each row is written with up to five retries.
+1. The options are read and settled (`training_options`, sections 4.3 and 4.4).
+2. The run record is written (section 4.5).
+3. The workers are started (section 4.6) and the model is created, or loaded on a resume (section 4.7).
+4. `learn` trains the remaining steps with the callbacks of sections 4.8 to 4.10. It continues the step
+   count on a resume (`reset_num_timesteps=False`), so the curriculum and the checkpoint names follow the
+   total count.
+5. The final model and statistics are saved, the replay buffers other than the kept final one are
+   deleted, and the wall-clock time is recorded.
+
+**Used by** [`train_asv.main`](#train_asv.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_formulation.py#L115"><code>static_dynamic_obstacles/src/train_formulation.py</code></a>, lines 115–145 (31 lines)</summary>
+
+```python
+def main() -> None:
+    args = training_options.parse_args(__doc__, ALGORITHMS)
+    disable_efficiency_mode()
+    if args.torch_threads:
+        torch.set_num_threads(int(args.torch_threads))
+    run = training_options.resolve(sys.modules[__name__], args)
+    run.run_dir.mkdir(parents=True, exist_ok=True)
+
+    hyperparameters = learner_hyperparameters(args)
+    config = run_record(run, hyperparameters)
+    write_json(run.run_dir / "config.json", config)
+    vec_env = make_training_env(run, hyperparameters["gamma"])
+    if run.checkpoint is None:
+        model = new_model(args, vec_env, hyperparameters)
+    else:
+        model, buffer_status = resumed_model(run, vec_env, hyperparameters)
+        config["resumes"][-1]["replay_buffer"] = buffer_status
+        write_json(run.run_dir / "config.json", config)
+
+    started = time.time()
+    steps_done = run.checkpoint.steps if run.checkpoint else 0
+    model.learn(total_timesteps=args.timesteps - steps_done, reset_num_timesteps=run.checkpoint is None,
+                callback=make_callbacks(run), tb_log_name=run.run_dir.name, progress_bar=False)
+    model.save(run.run_dir / "final_model.zip")
+    vec_env.save(str(run.run_dir / "final_vecnormalize.pkl"))
+    vec_env.close()
+    if args.algo in OFF_POLICY:
+        clean_replay_buffers(run.run_dir, args.algo, KEEP_FINAL_BUFFER, KEEP_BEST_BUFFER)
+    config["wall_clock_s"] = time.time() - started
+    write_json(run.run_dir / "config.json", config)
+    print(f"done in {config['wall_clock_s'] / 3600:.2f} h -> {run.run_dir}")
+```
+
+</details>
+
+<a id="training_support.disable_efficiency_mode"></a>
+
+#### `disable_efficiency_mode()`
+
+Keep Windows from moving this process to the slow cores when it runs in the background (measured on TQC: 14 steps/s against 4-5).
+
+```python
+disable_efficiency_mode() -> None
+```
+
+**How it works**
+
+On Windows, a background process on a hybrid CPU can be throttled to the efficiency cores ("EcoQoS");
+this cut TQC from 14 to 4–5 steps per second once. The call opts the process out. Elsewhere it does
+nothing, and a failure only costs speed.
+
+**Used by** `finetune_field.main`, [`train_formulation.main`](#train_formulation.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_support.py#L279"><code>static_dynamic_obstacles/src/training_support.py</code></a>, lines 279–295 (17 lines)</summary>
+
+```python
+def disable_efficiency_mode() -> None:
+    """Keep Windows from moving this process to the slow cores when it runs in the background
+    (measured on TQC: 14 steps/s against 4-5).  Does nothing on other systems."""
+    if sys.platform != "win32":
+        return
+
+    class PowerThrottling(ctypes.Structure):
+        _fields_ = [("Version", ctypes.c_ulong), ("ControlMask", ctypes.c_ulong),
+                    ("StateMask", ctypes.c_ulong)]
+    state = PowerThrottling(1, 1, 0)            # execution-speed throttling: off
+    process_power_throttling = 4
+    try:
+        kernel32 = ctypes.windll.kernel32
+        kernel32.SetProcessInformation(kernel32.GetCurrentProcess(), process_power_throttling,
+                                       ctypes.byref(state), ctypes.sizeof(state))
+    except (AttributeError, OSError):
+        pass
+```
+
+</details>
 
 ### 4.2 Learners and hyperparameters
 
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 111-177</sub>
-
-```python
-PROPULSION_STAGE = 4
-
-# Scenario curriculum on the fraction of the budget.  Stages 1-2 teach the
-# channel with no target; 3 introduces head-on and null; 4-5 all classes;
-# baseline-v3 adds stages 6-7 (coupled layouts, `formulation_v3.py`).
-STAGE_SCHEDULE = cfg.CURRICULUM_STAGE_FRACTIONS    # replaced by the overlay's (baseline-v3)
-
-PPO_HYPERPARAMS = {
-    "learning_rate": 3e-4,
-    "n_steps": 512,               # per worker; x10 workers = 5,120 per update
-    "batch_size": 512,
-    "n_epochs": 10,
-    "gamma": cfg.discount(0.99),  # 10 s horizon at 2 Hz (A12)
-    "gae_lambda": 0.95,
-    "clip_range": 0.2,
-    "ent_coef": 0.0,
-    "vf_coef": 0.5,
-    "max_grad_norm": 0.5,
-    # The first run's approx_kl climbed from 0.01 to 0.25 with half of every
-    # batch clipped: ten epochs over one rollout overfit it.  Early-stopping the
-    # epochs at a KL budget keeps the update inside the trust region.
-    "target_kl": 0.03,
-}
-
-# The off-policy learners: SAC (the deployed policy's learner) and TQC, its
-# distributional variant; TD3 is kept but not in the baseline.  Same discount as PPO,
-# so the learners differ in the learning algorithm and nothing else.  One gradient step per transition collected
-# (`gradient_steps = num_envs` per vectorised step) is SAC's usual
-# update-to-data ratio; `--gradient-steps` lowers it if throughput demands.
-SAC_HYPERPARAMS = {
-    "learning_rate": 3e-4,
-    "buffer_size": 1_000_000,
-    "batch_size": 256,
-    "tau": 0.005,
-    "gamma": PPO_HYPERPARAMS["gamma"],
-    "learning_starts": 10_000,
-    "train_freq": 1,
-    "ent_coef": "auto",
-}
-# TQC (Kuznetsov et al., 2020): SAC's settings with distributional critics, the
-# paper's defaults -- 2 critics x 25 quantiles, the top 2 per critic dropped.
-TQC_HYPERPARAMS = {"top_quantiles_to_drop_per_net": 2}
-TQC_POLICY = {"n_quantiles": 25, "n_critics": 2}
-# TD3 (Fujimoto et al., 2018) on the same replay settings as SAC, with the
-# paper's target smoothing and delayed actor, and Gaussian exploration noise of
-# 0.1 on the normalised action.  Dropped from the baseline (2026-09-24).
-TD3_HYPERPARAMS = {
-    "learning_rate": 3e-4,
-    "buffer_size": 1_000_000,
-    "batch_size": 256,
-    "tau": 0.005,
-    "gamma": PPO_HYPERPARAMS["gamma"],
-    "learning_starts": 10_000,
-    "train_freq": 1,
-    "policy_delay": 2,
-    "target_policy_noise": 0.2,
-    "target_noise_clip": 0.5,
-}
-TD3_ACTION_NOISE_SIGMA = 0.1
-# RecurrentPPO: PPO's settings with an LSTM after the features extractor, for
-# actor and critic separately.  It answers the memory question (04a section 8.2, rank 2)
-# the context branch now partly answers by construction (A25).
-RECURRENT_PPO_POLICY = {"lstm_hidden_size": 256, "n_lstm_layers": 1,
-                        "enable_critic_lstm": True, "shared_lstm": False}
-ALGORITHMS = {"ppo": PPO, "recurrent_ppo": RecurrentPPO, "td3": TD3,
-              "sac": SAC, "tqc": TQC}
-OFF_POLICY = ("td3", "sac", "tqc")
-```
-
-`PROPULSION_STAGE = 4` fixes the propulsion range for the whole run (from stop to twice cruise speed),
+The learners come from Stable-Baselines3 (PPO, SAC, TD3) and `sb3-contrib` (TQC, RecurrentPPO).
+`PROPULSION_STAGE = 4` (`curriculum.py`) fixes the propulsion range for the whole run (from stop to twice cruise speed),
 because slowing down and stopping are part of the COLREGs behaviour (Rule 8(e)). `STAGE_SCHEDULE` is the
 scenario curriculum as (fraction of budget, stage) pairs; the baseline-v3 overlay replaces it.
 
@@ -705,8 +984,91 @@ algorithm and nothing else. `target_kl` was added after the first PPO run's KL d
 0.01 to 0.25 with half of every batch clipped: ten epochs over one rollout overfitted it, and stopping
 the epochs at a KL budget keeps each update small.
 
-For the off-policy learners, `gradient_steps` is set in `main()` to the number of workers: one gradient
-step per transition collected, SAC's usual ratio of updates to data.
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_formulation.py#L58"><code>static_dynamic_obstacles/src/train_formulation.py</code></a>, lines 58–112 (55 lines)</summary>
+
+```python
+# Learner settings
+# ---------------------------------------------------------------------------
+ALGORITHMS = {"ppo": PPO, "recurrent_ppo": RecurrentPPO, "td3": TD3, "sac": SAC, "tqc": TQC}
+OFF_POLICY = ("td3", "sac", "tqc")
+HIDDEN_LAYERS = [256, 256]                 # of the actor and of the critic
+
+PPO_HYPERPARAMS = {                        # also RecurrentPPO's
+    "learning_rate": 3e-4,
+    "n_steps": 512,                        # per worker; 10 workers give 5,120 per update
+    "batch_size": 512,
+    "n_epochs": 10,
+    "gamma": cfg.discount(0.99),
+    "gae_lambda": 0.95,
+    "clip_range": 0.2,
+    "ent_coef": 0.0,
+    "vf_coef": 0.5,
+    "max_grad_norm": 0.5,
+    "target_kl": 0.03,                     # ends the epochs early when the policy moves too far
+}
+RECURRENT_PPO_POLICY = {"lstm_hidden_size": 256, "n_lstm_layers": 1,
+                        "enable_critic_lstm": True, "shared_lstm": False}
+SAC_HYPERPARAMS = {                        # also TQC's; one gradient step per transition
+    "learning_rate": 3e-4,
+    "buffer_size": 1_000_000,
+    "batch_size": 256,
+    "tau": 0.005,
+    "gamma": PPO_HYPERPARAMS["gamma"],
+    "learning_starts": 10_000,
+    "train_freq": 1,
+    "ent_coef": "auto",
+}
+TQC_HYPERPARAMS = {"top_quantiles_to_drop_per_net": 2}      # Kuznetsov et al. (2020)
+TQC_POLICY = {"n_quantiles": 25, "n_critics": 2}
+TD3_HYPERPARAMS = {                        # Fujimoto et al. (2018); not in the paper's comparison
+    "learning_rate": 3e-4,
+    "buffer_size": 1_000_000,
+    "batch_size": 256,
+    "tau": 0.005,
+    "gamma": PPO_HYPERPARAMS["gamma"],
+    "learning_starts": 10_000,
+    "train_freq": 1,
+    "policy_delay": 2,
+    "target_policy_noise": 0.2,
+    "target_noise_clip": 0.5,
+}
+TD3_ACTION_NOISE_SIGMA = 0.1
+SMOKE_REPLAY = {"learning_starts": 256, "buffer_size": 20_000}      # --smoke, off-policy
+
+# (fraction of the step budget, curriculum stage); baseline-v3 installs its own
+STAGE_SCHEDULE = cfg.CURRICULUM_STAGE_FRACTIONS
+
+# Replay buffers left after an off-policy run: the final one continues training past the
+# budget; the best model's allows fine-tuning from it.
+KEEP_FINAL_BUFFER = True
+KEEP_BEST_BUFFER = False
+```
+
+</details>
+
+<a id="train_formulation.learner_hyperparameters"></a>
+
+#### `learner_hyperparameters()`
+
+The settings of the chosen learner.
+
+```python
+learner_hyperparameters(args) -> Dict
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `args` | parsed command-line options |
+
+**Returns** `Dict`
+
+**How it works**
+
+For the off-policy learners, `gradient_steps` is the number of workers: one gradient step per transition
+collected, SAC's usual ratio of updates to data.
 
 **SAC** (the deployed learner) keeps two critics $Q_1, Q_2$ and a stochastic actor $\pi$. Each update
 draws a minibatch from the replay buffer and moves the critics toward
@@ -719,88 +1081,1319 @@ and $\alpha$ weights the entropy bonus that keeps exploration going. The actor m
 $\min_j Q_j(s, a) - \alpha\log\pi(a\mid s)$. With `ent_coef = "auto"`, $\alpha$ is itself tuned so the
 policy's entropy stays near a target.
 
-### 4.3 Replay buffers
+**Used by** [`main`](#train_formulation.main)
 
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 179-198</sub>
+<sub>Source: [`static_dynamic_obstacles/src/train_formulation.py`](../asv-lidar/static_dynamic_obstacles/src/train_formulation.py#L151), lines 151–160</sub>
 
 ```python
-# Replay buffers stay out of the repository (decisions, 2026-09-22): at 1 M
-# transitions each is ~0.58 GB, past GitHub's file limit.  They go next to the
-# repository -- here `PhD/asv_replay_buffers` in OneDrive; on a cluster clone,
-# beside the clone.  During a run only the latest is kept, so a resume continues
-# on the same data; a finished run keeps its final one (`KEEP_FINAL_BUFFER`).  (Never
-# under AppData: the Microsoft Store Python silently redirects writes there.)
-REPO_ROOT = Path(__file__).resolve().parents[3]
-REPLAY_BUFFER_DIR = Path(os.environ.get("ASV_REPLAY_BUFFER_DIR",
-                                        str(REPO_ROOT.parent / "asv_replay_buffers")))
-REPLAY_BUFFER_MIN_FREE_GB = 3.0
-# What survives a finished off-policy run, at ~0.58 GB per file.
-# `KEEP_FINAL_BUFFER`: the buffer at the last checkpoint, so **training can be
-# continued past the budget** (as the deployed SAC run was, from 2.5 M to 3.0 M).
-# Without it a continuation
-# starts from an empty buffer, which is a different experiment.
-# `KEEP_BEST_BUFFER`: the buffer of the best validation-set model, for
-# fine-tuning from that state.  Off by default: it doubles the cost and the
-# final buffer is what a continuation needs.
-KEEP_FINAL_BUFFER = True
-KEEP_BEST_BUFFER = False
+def learner_hyperparameters(args) -> Dict:
+    if args.algo not in OFF_POLICY:
+        return dict(PPO_HYPERPARAMS)
+    settings = dict(TD3_HYPERPARAMS if args.algo == "td3" else SAC_HYPERPARAMS,
+                    gradient_steps=int(args.gradient_steps or args.num_envs))
+    if args.smoke:
+        settings.update(SMOKE_REPLAY)
+    if args.algo == "tqc":
+        settings.update(TQC_HYPERPARAMS)
+    return settings
 ```
+
+### 4.3 The command line (`training_options.py`)
+
+<a id="training_options.parse_args"></a>
+
+#### `parse_args()`
+
+The command-line options, checked by `argparse`.
+
+```python
+parse_args(description, algorithms) -> argparse.Namespace
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `description` | `str` | text at the top of the help |
+| `algorithms` |  | names of the learners offered |
+
+**Returns** `argparse.Namespace`
+
+**How it works**
+
+The main groups:
+
+- **run**: `--algo`, `--seed`, `--config` (sets every run argument from the frozen file, so only the
+  learner, seed and tag come from the command line), `--tag`, `--runs-dir`, `--smoke` (a 4,096-step launch
+  check);
+- **length and evaluation**: `--timesteps`, `--train-to`, `--checkpoint-every` (250,000), `--eval-freq`
+  (200,000), `--eval-per-class`, `--extra-evals`;
+- **learner**: `--num-envs` (10), `--torch-threads`, `--gradient-steps`, `--init-model` (PPO fine-tune);
+- **training episodes**, variants kept for studies: `--fixed-stage`, `--low-speed-start-frac`,
+  `--r2-slowdown-test`, and the hand-back start pool (`--start-pool`, `--start-share`,
+  `--start-min-stage`, `--start-jitter`);
+- **safety layer**: `--train-safety`, `--eval-safety` (off, on or both) and `--eval-safety-override`,
+  which changes only what is reported (selection always uses the "off" pass);
+- **resuming**: `--resume`, `--extend-to`, `--replay-buffer`.
+
+**Used by** [`train_formulation.main`](#train_formulation.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_options.py#L47"><code>static_dynamic_obstacles/src/training_options.py</code></a>, lines 47–114 (68 lines)</summary>
+
+```python
+def parse_args(description: str, algorithms) -> argparse.Namespace:
+    ap = argparse.ArgumentParser(description=description, formatter_class=argparse.RawDescriptionHelpFormatter)
+    run = ap.add_argument_group("run")
+    run.add_argument("--algo", choices=tuple(algorithms), default="ppo", help="learner")
+    run.add_argument("--seed", type=int, default=0)
+    run.add_argument("--config", type=Path, default=None,
+                     help="a frozen baseline (configs/baseline_v3.json): applies its run arguments and "
+                          "refuses to start if the code no longer matches it")
+    run.add_argument("--tag", default="", help="suffix of the run directory")
+    run.add_argument("--runs-dir", type=Path, default=RUNS_DIR, help="output root (default runs/)")
+    run.add_argument("--smoke", action="store_true", help="short launch check, into a _smoke directory")
+
+    length = ap.add_argument_group("length and evaluation")
+    length.add_argument("--timesteps", type=int, default=2_000_000)
+    length.add_argument("--train-to", type=int, default=None,
+                        help="with --config: train to this many steps; the curriculum stays on the "
+                             "frozen budget, and its last stage holds past it")
+    length.add_argument("--checkpoint-every", type=int, default=250_000,
+                        help="environment steps between checkpoints")
+    length.add_argument("--eval-freq", type=int, default=200_000)
+    length.add_argument("--eval-per-class", type=int, default=6)
+    length.add_argument("--extra-evals", type=str, default=None,
+                        help="comma-separated steps to evaluate at besides every --eval-freq")
+
+    learner = ap.add_argument_group("learner")
+    learner.add_argument("--num-envs", type=int, default=10)
+    learner.add_argument("--torch-threads", type=int, default=0,
+                         help="PyTorch threads of the learner (workers get 1); 0: PyTorch's default")
+    learner.add_argument("--gradient-steps", type=int, default=0,
+                         help="SAC/TQC/TD3 gradient steps per vectorised step (0: num_envs)")
+    learner.add_argument("--init-model", type=Path, default=None, help="PPO: start from this saved model")
+    learner.add_argument("--init-vecnormalize", type=Path, default=None,
+                         help="reward statistics to continue from (with --init-model)")
+
+    scenario = ap.add_argument_group("training episodes")
+    scenario.add_argument("--fixed-stage", type=int, default=0,
+                          help="one curriculum stage throughout, instead of the schedule")
+    scenario.add_argument("--low-speed-start-frac", type=float, default=0.0,
+                          help="share of episodes starting slow or at rest")
+    scenario.add_argument("--r2-slowdown-test", choices=("coast", "stop"), default=None,
+                          help="the slowing test of the early-action term (default: constants.R2_SLOWDOWN_TEST)")
+    scenario.add_argument("--start-pool", type=Path, default=None,
+                          help="hand-back starts recorded by tools/diagnostics/harvest_handback_starts.py")
+    scenario.add_argument("--start-share", type=float, default=0.25, help="share of episodes from the pool")
+    scenario.add_argument("--start-min-stage", type=int, default=6, help="first stage that uses the pool")
+    scenario.add_argument("--start-jitter", choices=("on", "off"), default="on")
+
+    safety = ap.add_argument_group("safety layer")
+    safety.add_argument("--train-safety", "--train-supervisor", dest="train_supervisor",
+                        choices=("on", "off"), default="on", help="during training")
+    safety.add_argument("--eval-safety", "--eval-supervisor", dest="eval_supervisor",
+                        choices=("on", "off", "both"), default="on", help="during evaluations")
+    safety.add_argument("--eval-safety-override", choices=("on", "off", "both"), default=None,
+                        help="replaces the frozen configuration's evaluation setting (reporting only: the "
+                             "best model is chosen on the safety-off pass)")
+
+    resume = ap.add_argument_group("resuming")
+    resume.add_argument("--resume", type=Path, default=None,
+                        help="continue this run directory from its latest checkpoint")
+    resume.add_argument("--extend-to", type=int, default=None,
+                        help="with --resume: raise the step budget to this total; the curriculum stays on "
+                             "the original budget")
+    resume.add_argument("--replay-buffer", default="auto",
+                        help="with --resume, SAC/TQC/TD3: 'auto' restores the buffer saved with the "
+                             "checkpoint, 'none' starts empty, or the path of a buffer (.pkl)")
+    args = ap.parse_args()
+    args.curriculum_budget = None           # steps the stage fractions refer to; None: --timesteps
+    return args
+```
+
+</details>
+
+The options are settled in a fixed order, each step overriding the one before: the command line, the
+frozen configuration, the record of a resumed run, then the options that lengthen a run.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_options.py#L23"><code>static_dynamic_obstacles/src/training_options.py</code></a>, lines 23–44 (22 lines)</summary>
+
+```python
+RUNS_DIR = Path(__file__).resolve().parent.parent / "runs"
+# Read back from a resumed run's config.json; the command line cannot change them.
+RESUMED_OPTIONS = ("algo", "seed", "timesteps", "num_envs", "train_supervisor", "eval_supervisor",
+                   "low_speed_start_frac", "eval_freq", "eval_per_class", "curriculum_budget",
+                   "extra_evals")
+
+
+@dataclass
+class Checkpoint:
+    """Where a resumed run continues from."""
+    steps: int
+    model: Path
+    vecnormalize: Path
+    config: Dict                       # the run's config.json
+
+
+@dataclass
+class RunOptions:
+    args: argparse.Namespace
+    run_dir: Path
+    baseline: Optional[Dict]           # the frozen configuration, or None
+    checkpoint: Optional[Checkpoint]
+```
+
+</details>
+
+<a id="training_options.resolve"></a>
+
+#### `resolve()`
+
+Settle the options of a new or resumed run.
+
+```python
+resolve(training, args) -> RunOptions
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `training` | `ModuleType` | the `train_formulation` module, whose settings are checked and set |
+| `args` | `argparse.Namespace` | parsed command-line options |
+
+**Returns** `RunOptions`
+
+**Raises** `SystemExit`
+
+**Used by** [`train_formulation.main`](#train_formulation.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_options.py#L117"><code>static_dynamic_obstacles/src/training_options.py</code></a>, lines 117–145 (29 lines)</summary>
+
+```python
+def resolve(training: ModuleType, args: argparse.Namespace) -> RunOptions:
+    """Settle the options of a new or resumed run.  `training` is `train_formulation`, whose
+    settings the frozen configuration is checked against."""
+    baseline = _apply_frozen_config(args, training) if args.config else None
+    if args.fixed_stage:
+        training.STAGE_SCHEDULE = ((0.0, int(args.fixed_stage)),)
+    if args.r2_slowdown_test:
+        cfg.R2_SLOWDOWN_TEST = args.r2_slowdown_test      # the evaluation process; workers get it too
+
+    checkpoint = None
+    if args.resume:
+        run_dir = args.resume if args.resume.is_absolute() else Path.cwd() / args.resume
+        checkpoint = _load_checkpoint(args, run_dir, training)
+        print(f"[RESUME] {run_dir.name} from {checkpoint.steps:,} of {args.timesteps:,} steps", flush=True)
+    elif args.extend_to:
+        raise SystemExit("--extend-to needs --resume")
+    else:
+        name = f"{args.algo}_formulation_seed{args.seed}"
+        run_dir = args.runs_dir / (name + (f"_{args.tag}" if args.tag else "") + ("_smoke" if args.smoke else ""))
+
+    if args.train_to:
+        _apply_train_to(args)
+    if args.replay_buffer != "auto" and not (args.resume and args.algo in training.OFF_POLICY):
+        raise SystemExit("--replay-buffer applies to resuming an off-policy run (SAC, TQC, TD3)")
+    args.extra_evals = _parse_steps(args.extra_evals)
+    if args.eval_safety_override:
+        args.eval_supervisor = args.eval_safety_override
+        print(f"[EVAL] development evaluations with the safety layer: {args.eval_supervisor}", flush=True)
+    return RunOptions(args, run_dir, baseline, checkpoint)
+```
+
+</details>
+
+### 4.4 The frozen formulation, resuming and extending
+
+<a id="training_options._apply_frozen_config"></a>
+
+#### `_apply_frozen_config()`
+
+Install the frozen baseline's run arguments, after checking that the code still matches it (the check also installs its overlay and curriculum schedule).
+
+```python
+_apply_frozen_config(args, training) -> Dict
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `args` |  | parsed command-line options |
+| `training` | `ModuleType` | the `train_formulation` module, whose settings are checked and set |
+
+**Returns** `Dict`
+
+**Raises** `SystemExit`
+
+**How it works**
+
+With `--config`:
+
+1. the learner must be one of the file's learners, and the options that would change the formulation
+   are refused;
+2. `baseline_config.check` installs the overlay named in the file with its stage schedule, compares the
+   code with the frozen file (constants, reward, observation, stages, hyperparameters) and stops on any
+   difference (`rl_policy_constants.md`, section 4);
+3. the file's run arguments are applied (for baseline-v3: 10 workers, 2.5 M steps, validation every
+   200,000 steps with 20 per class, safety layer off in training and both in validation, 15 % slow
+   starts, checkpoints every 250,000 steps).
+
+**Used by** [`resolve`](#training_options.resolve)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_options.py#L148"><code>static_dynamic_obstacles/src/training_options.py</code></a>, lines 148–166 (19 lines)</summary>
+
+```python
+def _apply_frozen_config(args, training: ModuleType) -> Dict:
+    """Install the frozen baseline's run arguments, after checking that the code still
+    matches it (the check also installs its overlay and curriculum schedule)."""
+    baseline = json.loads(args.config.read_text())
+    if args.algo not in baseline["learners"]:
+        raise SystemExit(f"{args.algo} is not a learner in {baseline['id']}")
+    if args.fixed_stage or args.init_model or args.r2_slowdown_test:
+        raise SystemExit("--config runs the frozen formulation; drop --fixed-stage, "
+                         "--init-model and --r2-slowdown-test")
+    problems = baseline_config.check(cfg, training, baseline)
+    if problems:
+        raise SystemExit(f"code does not match {baseline['id']}: " + "; ".join(problems))
+    vars(args).update(baseline["run_args"], gradient_steps=0)
+    if args.smoke:
+        args.timesteps, args.eval_per_class = 4_096, 1
+        args.eval_freq = args.checkpoint_every = 10**9
+    print(f"[CONFIG] {baseline['id']} (formulation {baseline['formulation_digest']}): "
+          f"{args.algo} seed {args.seed}", flush=True)
+    return baseline
+```
+
+</details>
+
+**`_load_checkpoint`, `checkpoint_steps` and `_check_same_formulation`**
+
+**Resume.** The run's own `config.json` decides the learner, seed, budget and evaluation settings; the
+command line cannot change them. The recorded formulation switches and observation schema must match the
+code, because the continued run would otherwise train on a different problem from the one it started on.
+The latest checkpoint and its normalisation statistics are found by name.
+
+<a id="training_options._load_checkpoint"></a>
+
+#### `_load_checkpoint()`
+
+The run's latest checkpoint; its recorded options replace those in `args`.
+
+```python
+_load_checkpoint(args, run_dir, training) -> Checkpoint
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `args` |  | parsed command-line options |
+| `run_dir` | `Path` | folder of the run |
+| `training` | `ModuleType` | the `train_formulation` module, whose settings are checked and set |
+
+**Returns** `Checkpoint`
+
+**Raises** `SystemExit`
+
+**Used by** [`resolve`](#training_options.resolve)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_options.py#L169"><code>static_dynamic_obstacles/src/training_options.py</code></a>, lines 169–186 (18 lines)</summary>
+
+```python
+def _load_checkpoint(args, run_dir: Path, training: ModuleType) -> Checkpoint:
+    """The run's latest checkpoint; its recorded options replace those in `args`."""
+    previous = json.loads((run_dir / "config.json").read_text())
+    vars(args).update({key: previous[key] for key in RESUMED_OPTIONS if key in previous})
+    pool = previous.get("handback_starts")
+    args.start_pool = Path(pool["pool"]) if pool else None
+    if pool:
+        args.start_share, args.start_min_stage = pool["share"], pool["min_stage"]
+        args.start_jitter = "on" if pool["jitter"] else "off"
+    _check_same_formulation(previous, training.formulation_switches())
+
+    steps = checkpoint_steps(run_dir, args.algo)
+    if not steps:
+        raise SystemExit(f"no {args.algo}_*_steps.zip checkpoint in {run_dir}")
+    if args.extend_to:
+        _extend_budget(args, previous)
+    return Checkpoint(steps[-1], run_dir / f"{args.algo}_{steps[-1]}_steps.zip",
+                      run_dir / f"{args.algo}_vecnormalize_{steps[-1]}_steps.pkl", previous)
+```
+
+</details>
+
+<a id="training_options.checkpoint_steps"></a>
+
+#### `checkpoint_steps()`
+
+The step counts of a run's checkpoints, `<algo>_<steps>_steps.zip`.
+
+```python
+checkpoint_steps(run_dir, algo) -> List[int]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `run_dir` | `Path` | folder of the run |
+| `algo` | `str` | the learner: `ppo`, `recurrent_ppo`, `sac`, `tqc` or `td3` |
+
+**Returns** `List[int]`
+
+**Used by** [`train_asv._plan_resume`](#train_asv._plan_resume), [`_load_checkpoint`](#training_options._load_checkpoint)
+
+<sub>Source: [`static_dynamic_obstacles/src/training_options.py`](../asv-lidar/static_dynamic_obstacles/src/training_options.py#L189), lines 189–192</sub>
+
+```python
+def checkpoint_steps(run_dir: Path, algo: str) -> List[int]:
+    """The step counts of a run's checkpoints, `<algo>_<steps>_steps.zip`."""
+    names = [path.name[len(algo) + 1:-len("_steps.zip")] for path in run_dir.glob(f"{algo}_*_steps.zip")]
+    return sorted(int(name) for name in names if name.isdigit())
+```
+
+<a id="training_options._check_same_formulation"></a>
+
+#### `_check_same_formulation()`
+
+Stop a resume if the reward or the scenarios changed since the run started.
+
+```python
+_check_same_formulation(previous, switches) -> None
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `previous` | `Dict` | the run's `config.json` |
+| `switches` | `Dict` | the present settings, from `formulation_switches()` |
+
+**Raises** `SystemExit`
+
+**Used by** [`_load_checkpoint`](#training_options._load_checkpoint)
+
+<sub>Source: [`static_dynamic_obstacles/src/training_options.py`](../asv-lidar/static_dynamic_obstacles/src/training_options.py#L195), lines 195–204</sub>
+
+```python
+def _check_same_formulation(previous: Dict, switches: Dict) -> None:
+    recorded = previous.get("switches", {})
+    changed = [f"{name}: run {recorded[name]!r}, code {value!r}"
+               for name, value in switches.items() if name in recorded and recorded[name] != value]
+    if previous.get("observation_schema") not in (None, cfg.OBSERVATION_SCHEMA_VERSION):
+        changed.append(f"observation_schema: run {previous['observation_schema']!r}")
+    if changed:
+        raise SystemExit("cannot resume -- the code no longer matches the run: " + "; ".join(changed))
+    if not recorded:
+        print(f"[RESUME] this run predates recorded switches; check them by hand: {switches}", flush=True)
+```
+
+<a id="training_options._extend_budget"></a>
+
+#### `_extend_budget()`
+
+Raise the step budget.
+
+```python
+_extend_budget(args, previous) -> None
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `args` |  | parsed command-line options |
+| `previous` | `Dict` | the run's `config.json` |
+
+**Raises** `SystemExit`
+
+**How it works**
+
+With `--extend-to` the budget is raised and the **curriculum budget stays at the original budget** (the
+smallest earlier budget if the run was extended before), so the stage boundaries do not move. Placed on
+the new budget, the same step count would be a smaller fraction, and a resume point could fall back to an
+earlier stage.
+
+**Used by** [`_load_checkpoint`](#training_options._load_checkpoint)
+
+<sub>Source: [`static_dynamic_obstacles/src/training_options.py`](../asv-lidar/static_dynamic_obstacles/src/training_options.py#L207), lines 207–217</sub>
+
+```python
+def _extend_budget(args, previous: Dict) -> None:
+    """Raise the step budget.  The curriculum stays on the first budget, so its last stage
+    holds however far the run is extended."""
+    if int(args.extend_to) <= int(args.timesteps):
+        raise SystemExit(f"--extend-to {args.extend_to:,} must exceed the run's budget {args.timesteps:,}")
+    print(f"[EXTEND] budget {args.timesteps:,} -> {int(args.extend_to):,} steps", flush=True)
+    if not args.curriculum_budget:
+        earlier = [int(entry["extended_from"]) for entry in previous.get("resumes", [])
+                   if entry.get("extended_from")]
+        args.curriculum_budget = min([*earlier, int(args.timesteps)])
+    args.timesteps = int(args.extend_to)
+```
+
+<a id="training_options._apply_train_to"></a>
+
+#### `_apply_train_to()`
+
+Set the step budget of a new run from `--train-to`.
+
+```python
+_apply_train_to(args) -> None
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `args` | parsed command-line options |
+
+**How it works**
+
+**Train straight through.** `--train-to` on a new frozen run sets the budget to that many steps and
+the curriculum budget to the frozen budget: the same curriculum timing as a run stopped and extended,
+without the stop.
+
+**Used by** [`resolve`](#training_options.resolve)
+
+<sub>Source: [`static_dynamic_obstacles/src/training_options.py`](../asv-lidar/static_dynamic_obstacles/src/training_options.py#L220), lines 220–230</sub>
+
+```python
+def _apply_train_to(args) -> None:
+    if args.smoke:
+        print("[TRAIN-TO] ignored in a smoke run", flush=True)
+    elif args.resume:
+        print("[TRAIN-TO] ignored on a resume: the run's config.json decides its budget", flush=True)
+    elif int(args.train_to) != int(args.timesteps):
+        args.curriculum_budget, args.timesteps = int(args.timesteps), int(args.train_to)
+        print(f"[TRAIN-TO] {args.timesteps:,} steps in one run; stages on the "
+              f"{args.curriculum_budget:,}-step schedule, "
+              + ("the final stage holding past it" if args.timesteps > args.curriculum_budget
+                 else "stopping before the schedule ends"), flush=True)
+```
+
+### 4.5 The run record
+
+<a id="train_formulation.formulation_switches"></a>
+
+#### `formulation_switches()`
+
+The settings of the reward and scenario draw that a resumed run must share.
+
+```python
+formulation_switches() -> Dict
+```
+
+**Returns** `Dict`
+
+**How it works**
+
+The settings the reward and the scenario draw depend on, compared on a resume.
+
+**Used by** [`baseline_config.formulation`](rl_policy_constants.md#baseline_config.formulation), `finetune_field.main`, [`run_record`](#train_formulation.run_record)
+
+<sub>Source: [`static_dynamic_obstacles/src/train_formulation.py`](../asv-lidar/static_dynamic_obstacles/src/train_formulation.py#L274), lines 274–284</sub>
+
+```python
+def formulation_switches() -> Dict:
+    """The settings of the reward and scenario draw that a resumed run must share."""
+    return {"R2_SLOWDOWN_TEST": cfg.R2_SLOWDOWN_TEST,
+            "CROSSING_PORT_SHARE_TRAINING": cfg.CROSSING_PORT_SHARE_TRAINING,
+            "V_HOLD_GROWS": cfg.V_HOLD_GROWS,
+            "V_PORT_HEADING_DEAD_DEG": cfg.V_PORT_HEADING_DEAD_DEG,
+            "V_PORT_LATCHED_RHO": cfg.V_PORT_LATCHED_RHO,
+            "V_PORT_HEADING_NEEDS_ADMISSIBLE": cfg.V_PORT_HEADING_NEEDS_ADMISSIBLE,
+            "STAGE3_WEIGHTS": cfg.CURRICULUM_STAGES[3].get("weights"),
+            "DEFAULT_GEOMETRY_MODE": cfg.DEFAULT_GEOMETRY_MODE,
+            "OBSERVATION_SCHEMA_VERSION": cfg.OBSERVATION_SCHEMA_VERSION}
+```
+
+<a id="train_formulation.run_record"></a>
+
+#### `run_record()`
+
+`config.json`: everything needed to repeat the run.
+
+```python
+run_record(run, hyperparameters) -> Dict
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `run` |  | the run as planned (`Plan`) or as settled (`RunOptions`): folder, options, checkpoint |
+| `hyperparameters` | `Dict` | settings passed to the learner's constructor |
+
+**Returns** `Dict`
+
+**How it works**
+
+`config.json` records everything needed to reproduce or check the run: learner, seed, budget,
+hyperparameters, safety-layer settings, the formulation switches, platform and commit, the frozen
+config's identity and digest, the observation schema and size, the network (feature extractor, two
+hidden layers of 256 ReLU units for actor and critic), the reward normalisation, the schedule and
+selected constants. On a resume the existing record is kept and a resume entry is appended (and the new
+budget, if extended).
+
+**Used by** [`main`](#train_formulation.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_formulation.py#L293"><code>static_dynamic_obstacles/src/train_formulation.py</code></a>, lines 293–333 (41 lines)</summary>
+
+```python
+def run_record(run, hyperparameters: Dict) -> Dict:
+    """`config.json`: everything needed to repeat the run.  A resume keeps the first record
+    and adds an entry to `resumes`."""
+    args, baseline = run.args, run.baseline
+    if run.checkpoint is not None:
+        config = dict(run.checkpoint.config)
+        entry = {"from_steps": run.checkpoint.steps, "at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                 "replay_buffer": "pending"}
+        config.setdefault("resumes", []).append(entry)
+        if args.extend_to:
+            entry["extended_from"] = config.get("timesteps")
+            config.update(timesteps=args.timesteps, curriculum_budget=args.curriculum_budget)
+        return config
+    return {
+        "algorithm": ALGORITHMS[args.algo].__name__, "seed": args.seed, "timesteps": args.timesteps,
+        "algo": args.algo, "num_envs": args.num_envs, "hyperparameters": hyperparameters,
+        "torch_threads": args.torch_threads, "fixed_stage": args.fixed_stage,
+        "train_supervisor": args.train_supervisor, "eval_supervisor": args.eval_supervisor,
+        "eval_supervisor_override": args.eval_safety_override,
+        "low_speed_start_frac": args.low_speed_start_frac,
+        "eval_freq": args.eval_freq, "eval_per_class": args.eval_per_class,
+        "curriculum_budget": args.curriculum_budget, "extra_evals": args.extra_evals,
+        "r2_slowdown_test": cfg.R2_SLOWDOWN_TEST,
+        "switches": formulation_switches(),
+        "platform": platform_record(),
+        "baseline_config": (None if baseline is None else
+                            {"id": baseline["id"], "path": str(args.config),
+                             "formulation_digest": baseline["formulation_digest"]}),
+        "observation_schema": cfg.OBSERVATION_SCHEMA_VERSION,
+        "observation_dim": sum(int(np.prod(box.shape)) for box in observation_space().spaces.values()),
+        "init_model": str(args.init_model) if args.init_model else None,
+        "handback_starts": (None if args.start_pool is None else
+                            {"pool": str(args.start_pool), "share": args.start_share,
+                             "min_stage": args.start_min_stage, "jitter": args.start_jitter == "on"}),
+        "policy": {"features_extractor": "ASVFeaturesExtractor",
+                   "net_arch": {"pi": HIDDEN_LAYERS, "vf": HIDDEN_LAYERS}, "activation": "ReLU"},
+        "reward_normalisation": "VecNormalize(norm_obs=False, norm_reward=True, clip_reward=10)",
+        "scenario_schedule": STAGE_SCHEDULE, "propulsion_stage": PROPULSION_STAGE,
+        "rpm_stage_params": curriculum.stage_params(PROPULSION_STAGE),
+        "constants": {name: getattr(cfg, name) for name in RECORDED_CONSTANTS},
+    }
+```
+
+</details>
+
+**`platform_record` and `_git_state`**
+
+The software versions, the machine, the commit the code came from and whether `src/` had uncommitted
+changes. A run can then be reproduced, and runs split across machines can be checked for matching
+versions.
+
+<a id="training_support.platform_record"></a>
+
+#### `platform_record()`
+
+Software versions, machine and source commit, for the run's `config.json`.
+
+```python
+platform_record() -> Dict
+```
+
+**Returns** `Dict`
+
+**Used by** `finetune_field.main`, [`train_formulation.run_record`](#train_formulation.run_record)
+
+<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L254), lines 254–263</sub>
+
+```python
+def platform_record() -> Dict:
+    """Software versions, machine and source commit, for the run's `config.json`."""
+    import sb3_contrib
+    import stable_baselines3
+    import torch
+    return {"python": platform.python_version(), "torch": torch.__version__,
+            "stable_baselines3": stable_baselines3.__version__,
+            "sb3_contrib": sb3_contrib.__version__, "numpy": np.__version__,
+            "os": platform.platform(), "machine": platform.node(),
+            "cpu_count": os.cpu_count(), "git": _git_state()}
+```
+
+<a id="training_support._git_state"></a>
+
+#### `_git_state()`
+
+The commit, and whether `src/` had uncommitted changes.
+
+```python
+_git_state() -> Dict
+```
+
+**Returns** `Dict`
+
+**Used by** [`platform_record`](#training_support.platform_record)
+
+<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L266), lines 266–276</sub>
+
+```python
+def _git_state() -> Dict:
+    """The commit, and whether `src/` had uncommitted changes."""
+    def git(*command: str) -> str:
+        return subprocess.run(["git", *command], cwd=Path(__file__).resolve().parent,
+                              capture_output=True, text=True, check=True).stdout
+    try:
+        changes = git("status", "--porcelain", "--", ".").splitlines()
+        return {"head": git("rev-parse", "HEAD").strip(),
+                "src_dirty": any("__pycache__" not in line for line in changes)}
+    except Exception:
+        return {"head": "unknown", "src_dirty": None}
+```
+
+### 4.6 The workers and the reward normalisation
+
+<a id="train_formulation.make_training_env"></a>
+
+#### `make_training_env()`
+
+The parallel environments, monitored and with the reward normalised.
+
+```python
+make_training_env(run, gamma) -> VecNormalize
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `run` |  | the run as planned (`Plan`) or as settled (`RunOptions`): folder, options, checkpoint |
+| `gamma` | `float` | discount factor, used to normalise the reward |
+
+**Returns** `VecNormalize`
+
+**How it works**
+
+The workers' seeds start at $100{,}000\,(\text{seed}+1)$, so seeds never share episodes. Each worker is a
+separate process (`SubprocVecEnv`). The hand-back start pool, when used, is set per worker with its own seed.
+The episode monitor writes `monitor.csv` (or `resume_<steps>.monitor.csv` on a resume).
+
+`VecNormalize` scales **rewards only** (observations are already normalised by design). It divides
+each reward by the running standard deviation of the discounted return and clips the result to ±10.
+With returns of order $-300$ to $+100$, this keeps the critic's targets at a scale the network learns
+well. The statistics are saved with each checkpoint and restored on a resume, so the scaling continues
+where it stopped.
+
+**Used by** [`main`](#train_formulation.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_formulation.py#L216"><code>static_dynamic_obstacles/src/train_formulation.py</code></a>, lines 216–243 (28 lines)</summary>
+
+```python
+def make_training_env(run, gamma: float) -> VecNormalize:
+    """The parallel environments, monitored and with the reward normalised."""
+    args, checkpoint = run.args, run.checkpoint
+    base_seed = 100_000 * (args.seed + 1)
+    overlay = baseline_config.overlay_module(run.baseline) if run.baseline else False
+    vec_env = SubprocVecEnv([
+        make_env(rank, base_seed, stage_at(STAGE_SCHEDULE, 0.0), cfg.VESSEL_RANDOMISATION_SCALE,
+                 torch_threads=1 if args.torch_threads else 0,
+                 supervisor=args.train_supervisor == "on",
+                 low_speed_start_frac=args.low_speed_start_frac,
+                 r2_slowdown_test=args.r2_slowdown_test, overlay=overlay)
+        for rank in range(args.num_envs)])
+    if args.start_pool is not None:
+        for rank in range(args.num_envs):
+            vec_env.env_method("set_start_pool", str(args.start_pool), args.start_share, args.start_min_stage,
+                               args.start_jitter == "on", seed=base_seed + 7_000 + rank, indices=[rank])
+        print(f"[HANDBACK] {args.start_share:.0%} of episodes from stage {args.start_min_stage} start "
+              f"from {args.start_pool}", flush=True)
+    monitor = "monitor.csv" if checkpoint is None else f"resume_{checkpoint.steps}.monitor.csv"
+    vec_env = RetryingVecMonitor(vec_env, filename=str(run.run_dir / monitor),
+                                 info_keywords=("reached_goal", "collided", "scenario_class"))
+
+    statistics = checkpoint.vecnormalize if checkpoint else args.init_vecnormalize
+    if statistics:
+        vec_env = VecNormalize.load(str(statistics), vec_env)
+        vec_env.training = vec_env.norm_reward = True
+        return vec_env
+    return VecNormalize(vec_env, norm_obs=False, norm_reward=True, clip_reward=10.0, gamma=gamma)
+```
+
+</details>
+
+<a id="training_support.make_env"></a>
+
+#### `make_env()`
+
+The function that builds one worker's environment, in the worker's own process.
+
+```python
+make_env(
+    rank, seed, stage, randomisation, torch_threads=0, supervisor=True,
+    low_speed_start_frac=0.0, r2_slowdown_test=None, overlay=False) -> Callable[[], ASVLidarEnv]
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `rank` | `int` |  | number of the worker, added to the seed |
+| `seed` | `int` |  | seed of the random numbers |
+| `stage` | `int` |  | curriculum stage at the start |
+| `randomisation` |  |  | spread of the randomised vessel; None for the identified vessel |
+| `torch_threads` | `int` | `0` | threads of PyTorch in the worker; 0 leaves the default |
+| `supervisor` | `bool` | `True` | run the emergency stop during training |
+| `low_speed_start_frac` | `float` | `0.0` | share of episodes that start at low speed |
+| `r2_slowdown_test` | `Optional[str]` | `None` | variant of the slow-down test in the give-way term; None keeps the default |
+| `overlay` |  | `False` | name of the formulation overlay to install; True takes `formulation_v3` |
+
+**Returns** `Callable[[], ASVLidarEnv]`
+
+**How it works**
+
+Returns a function that each worker process runs to build its environment. In order:
+
+1. install the formulation overlay (baseline-v3 or v4) in the worker's own copy of `constants`, since
+   each worker is a separate process;
+2. limit PyTorch to one thread when the learner's threads are set, so the workers do not compete with
+   the learner;
+3. apply the propulsion stage;
+4. build `ASVLidarEnv` at the current scenario stage, with hull randomisation, the safety layer on or
+   off (the deployed run: off, so the stop and its penalty are not part of what the policy learns) and
+   the share of slow starts;
+5. reset it with seed `seed + rank`, so each worker draws a different episode sequence.
+
+**Used by** `finetune_field.main`, [`train_formulation.make_training_env`](#train_formulation.make_training_env)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_support.py#L44"><code>static_dynamic_obstacles/src/training_support.py</code></a>, lines 44–65 (22 lines)</summary>
+
+```python
+def make_env(rank: int, seed: int, stage: int, randomisation, torch_threads: int = 0,
+             supervisor: bool = True, low_speed_start_frac: float = 0.0,
+             r2_slowdown_test: Optional[str] = None, overlay=False) -> Callable[[], ASVLidarEnv]:
+    """The function that builds one worker's environment, in the worker's own process.
+
+    `supervisor` runs the emergency stop during training; `overlay` names the formulation
+    overlay to install first (True: `formulation_v3`).
+    """
+    def build() -> ASVLidarEnv:
+        if overlay:
+            importlib.import_module("formulation_v3" if overlay is True else str(overlay)).apply(cfg)
+        if torch_threads:
+            import torch
+            torch.set_num_threads(torch_threads)
+        if r2_slowdown_test:
+            cfg.R2_SLOWDOWN_TEST = r2_slowdown_test
+        curriculum.apply_stage(curriculum.PROPULSION_STAGE)
+        env = ASVLidarEnv(render_mode=None, scenario_stage=stage, vessel_randomisation=randomisation,
+                          emergency_stop=supervisor, low_speed_start_frac=low_speed_start_frac)
+        env.reset(seed=seed + rank)
+        return env
+    return build
+```
+
+</details>
+
+<a id="training_support.RetryingVecMonitor"></a>
+
+#### `class RetryingVecMonitor`
+
+`VecMonitor` that keeps training when OneDrive briefly locks `monitor.csv`.
+
+**How it works**
+
+Records each finished episode (return `r`, length `l`, time `t`, and whether it reached the goal,
+collided, and its scenario class) to `monitor.csv`. It differs from Stable-Baselines3's `VecMonitor` only
+in surviving a locked file: the run folder was inside OneDrive, whose sync client briefly locks files it
+uploads, and one early run died on such a lock at 1.91 M steps. The parent class runs with its writer
+removed, then each row is written with up to five retries.
+
+**Used by** `finetune_field.main`, [`train_formulation.make_training_env`](#train_formulation.make_training_env)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_support.py#L92"><code>static_dynamic_obstacles/src/training_support.py</code></a>, lines 92–114 (23 lines)</summary>
+
+```python
+class RetryingVecMonitor(VecMonitor):
+    """`VecMonitor` that keeps training when OneDrive briefly locks `monitor.csv`."""
+
+    def step_wait(self):
+        writer, self.results_writer = self.results_writer, None
+        try:
+            obs, rewards, dones, infos = super().step_wait()
+        finally:
+            self.results_writer = writer
+        if writer is not None:
+            for i in np.flatnonzero(dones):
+                episode = infos[i].get("episode")
+                if episode is None:
+                    continue
+                row = {key: episode[key] for key in ("r", "l", "t")}
+                row.update({key: infos[i][key] for key in self.info_keywords})
+                for attempt in range(5):
+                    try:
+                        writer.write_row(row)
+                        break
+                    except PermissionError:
+                        time.sleep(0.2 * (attempt + 1))
+        return obs, rewards, dones, infos
+```
+
+</details>
+
+### 4.7 The model
+
+<a id="train_formulation.new_model"></a>
+
+#### `new_model()`
+
+Create an untrained model, or load `--init-model` (PPO only).
+
+```python
+new_model(args, vec_env, hyperparameters)
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `args` |  | parsed command-line options |
+| `vec_env` |  | the parallel training environments |
+| `hyperparameters` | `Dict` | settings passed to the learner's constructor |
+
+**Returns** the model
+
+**Raises** `SystemExit`
+
+**How it works**
+
+- **SAC, TQC, TD3**: `MultiInputPolicy` with the project's feature extractor (`ASVFeaturesExtractor`) and
+  256×256 ReLU layers for the actor and each critic.
+- **RecurrentPPO**: the LSTM policy with the same extractor and layers.
+- **PPO**: a fresh policy, or a fine-tune from a saved model (`--init-model`, with today's
+  hyperparameters).
+
+All run on the CPU: the networks are small and the time goes into the simulation.
+
+**Used by** [`main`](#train_formulation.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_formulation.py#L163"><code>static_dynamic_obstacles/src/train_formulation.py</code></a>, lines 163–183 (21 lines)</summary>
+
+```python
+def new_model(args, vec_env, hyperparameters: Dict):
+    tensorboard = str(args.runs_dir / "tensorboard")
+    if args.init_model:
+        if args.algo != "ppo":
+            raise SystemExit("--init-model is PPO-only")
+        current = {name: value for name, value in PPO_HYPERPARAMS.items()
+                   if name not in ("n_steps", "clip_range")}
+        return PPO.load(str(args.init_model), env=vec_env, device="cpu", seed=args.seed,
+                        tensorboard_log=tensorboard, custom_objects=current)
+
+    critic = "qf" if args.algo in OFF_POLICY else "vf"
+    policy_kwargs = {"features_extractor_class": ASVFeaturesExtractor, "activation_fn": nn.ReLU,
+                     "net_arch": {"pi": HIDDEN_LAYERS, critic: HIDDEN_LAYERS},
+                     **{"tqc": TQC_POLICY, "recurrent_ppo": RECURRENT_PPO_POLICY}.get(args.algo, {})}
+    if args.algo == "td3":
+        hyperparameters = dict(hyperparameters, action_noise=NormalActionNoise(
+            mean=np.zeros(2), sigma=TD3_ACTION_NOISE_SIGMA * np.ones(2)))
+    policy = "MultiInputLstmPolicy" if args.algo == "recurrent_ppo" else "MultiInputPolicy"
+    return ALGORITHMS[args.algo](policy, vec_env, verbose=1, seed=args.seed, device="cpu",
+                                 tensorboard_log=tensorboard, policy_kwargs=policy_kwargs,
+                                 **hyperparameters)
+```
+
+</details>
+
+<a id="train_formulation.resumed_model"></a>
+
+#### `resumed_model()`
+
+The checkpoint's model with its replay buffer, and what happened to the buffer.
+
+```python
+resumed_model(run, vec_env, hyperparameters)
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `run` |  | the run as planned (`Plan`) or as settled (`RunOptions`): folder, options, checkpoint |
+| `vec_env` |  | the parallel training environments |
+| `hyperparameters` | `Dict` | settings passed to the learner's constructor |
+
+**Returns** the model and a line about its replay buffer (`n/a` for PPO and RecurrentPPO)
+
+**Raises** `SystemExit`
+
+**How it works**
+
+The checkpoint is loaded. For an off-policy learner the replay buffer is restored (automatically from the
+saved one, from a given file, or not at all). Without a buffer, learning pauses for the usual 10,000 steps
+while the buffer refills, instead of training on a nearly empty buffer. The outcome is recorded in the
+resume entry.
+
+**Used by** [`main`](#train_formulation.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_formulation.py#L186"><code>static_dynamic_obstacles/src/train_formulation.py</code></a>, lines 186–210 (25 lines)</summary>
+
+```python
+def resumed_model(run, vec_env, hyperparameters: Dict):
+    """The checkpoint's model with its replay buffer, and what happened to the buffer."""
+    args, checkpoint = run.args, run.checkpoint
+    model = ALGORITHMS[args.algo].load(str(checkpoint.model), env=vec_env, device="cpu",
+                                       tensorboard_log=str(args.runs_dir / "tensorboard"))
+    if args.algo not in OFF_POLICY:
+        return model, "n/a"
+
+    buffer = None
+    if args.replay_buffer == "auto":
+        buffer = find_replay_buffer(run.run_dir, args.algo, checkpoint.steps)
+    elif args.replay_buffer != "none":
+        buffer = Path(args.replay_buffer)
+        if not buffer.exists():
+            raise SystemExit(f"replay buffer not found: {buffer}")
+    if buffer is not None:
+        model.load_replay_buffer(str(buffer))
+        status = f"restored ({buffer})"
+    else:                                      # collect new transitions before updating again
+        refill = int(hyperparameters["learning_starts"])
+        model.learning_starts = model.num_timesteps + refill
+        reason = "not loaded (--replay-buffer none)" if args.replay_buffer == "none" else "missing"
+        status = f"{reason} -- refilled {refill:,} steps before updating"
+    print(f"[RESUME] replay buffer {status}", flush=True)
+    return model, status
+```
+
+</details>
+
+### 4.8 The callbacks and the curriculum
+
+<a id="train_formulation.make_callbacks"></a>
+
+#### `make_callbacks()`
+
+Curriculum, checkpoints, replay buffer and evaluation.
+
+```python
+make_callbacks(run) -> CallbackList
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `run` | the run as planned (`Plan`) or as settled (`RunOptions`): folder, options, checkpoint |
+
+**Returns** `CallbackList`
+
+**How it works**
+
+The curriculum, the model checkpoints (with the normalisation statistics), the replay-buffer checkpoints
+and the validation. The validation callback depends on the formulation:
+
+- **baseline-v3** (a formulation with an overlay): `FieldEvalCallback` with the 120 decoupled episodes
+  plus `formulation_v3.field_development_set()`, the 150 coupled episodes. Selection is on the score
+  over all 270;
+- otherwise: `FormulationEvalCallback` with the decoupled set only.
+
+**Used by** [`main`](#train_formulation.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_formulation.py#L246"><code>static_dynamic_obstacles/src/train_formulation.py</code></a>, lines 246–268 (23 lines)</summary>
+
+```python
+def make_callbacks(run) -> CallbackList:
+    """Curriculum, checkpoints, replay buffer and evaluation."""
+    args, resume_steps = run.args, run.checkpoint.steps if run.checkpoint else None
+    save_freq = max(args.checkpoint_every // args.num_envs, 1)
+    callbacks = [
+        ScenarioStageCallback(STAGE_SCHEDULE, args.curriculum_budget or args.timesteps,
+                              run.run_dir / "curriculum.json", resume=resume_steps is not None),
+        CheckpointCallback(save_freq=save_freq, save_path=str(run.run_dir), name_prefix=args.algo,
+                           save_vecnormalize=True)]
+    if args.algo in OFF_POLICY:
+        callbacks.append(ReplayBufferCheckpoint(run.run_dir, args.algo, save_freq))
+
+    modes = ("off", "on") if args.eval_supervisor == "both" else (args.eval_supervisor,)
+    if run.baseline and "overlay" in run.baseline["formulation"]:
+        import formulation_v3
+        evaluation = FieldEvalCallback(run.run_dir, args.eval_freq, args.eval_freq, modes, args.algo,
+                                       args.eval_per_class, coupled_set=formulation_v3.field_development_set,
+                                       resume_from=resume_steps)
+    else:
+        evaluation = FormulationEvalCallback(run.run_dir, args.eval_freq, args.eval_per_class,
+                                             supervisor_modes=modes, resume_from=resume_steps, algo=args.algo)
+    evaluation.extra_evals = [step for step in args.extra_evals if step > (resume_steps or -1)]
+    return CallbackList([*callbacks, evaluation])
+```
+
+</details>
+
+<a id="training_support.stage_at"></a>
+
+#### `stage_at()`
+
+The curriculum stage at a fraction of the step budget.
+
+```python
+stage_at(schedule, fraction) -> int
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `schedule` | `Sequence[Tuple[float, int]]` | curriculum: pairs (fraction of the budget, stage) |
+| `fraction` | `float` | steps done divided by the step budget |
+
+**Returns** `int`
+
+**How it works**
+
+The stage at a given fraction of the budget: the last schedule entry whose start fraction has been
+reached. With baseline-v3's schedule and a 2.5 M curriculum budget the stages start at
+
+| Stage | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| from (M steps) | 0 | 0.16 | 0.36 | 0.64 | 1.00 | 1.50 | 2.00 |
+
+**Used by** [`train_formulation.make_training_env`](#train_formulation.make_training_env), `ScenarioStageCallback._update_stage`
+
+<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L120), lines 120–126</sub>
+
+```python
+def stage_at(schedule: Sequence[Tuple[float, int]], fraction: float) -> int:
+    """The curriculum stage at a fraction of the step budget."""
+    stage = schedule[0][1]
+    for start, value in schedule:
+        if fraction >= start:
+            stage = value
+    return stage
+```
+
+<a id="training_support.ScenarioStageCallback"></a>
+
+#### `class ScenarioStageCallback`
+
+Moves every worker to the next curriculum stage when its share of `budget` is reached, and records the changes in `log_path`.
+
+```python
+class ScenarioStageCallback(schedule, budget, log_path, resume=False)
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `schedule` |  |  | curriculum: pairs (fraction of the budget, stage) |
+| `budget` | `int` |  | steps the schedule refers to |
+| `log_path` | `Path` |  | JSON file with the stage changes |
+| `resume` | `bool` | `False` | keep the changes already recorded |
+
+**How it works**
+
+At the start of training and after every step, the callback computes the stage for the current step
+count and, when it changes, tells every worker (`set_scenario_stage`) and appends the switch to
+`curriculum.json`. The division uses the curriculum budget, so an extended run stays in stage 7. On a
+resume, the earlier switches are read back so the file keeps the whole history.
+
+**Used by** [`train_formulation.make_callbacks`](#train_formulation.make_callbacks)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_support.py#L129"><code>static_dynamic_obstacles/src/training_support.py</code></a>, lines 129–156 (28 lines)</summary>
+
+```python
+class ScenarioStageCallback(BaseCallback):
+    """Moves every worker to the next curriculum stage when its share of `budget` is reached,
+    and records the changes in `log_path`."""
+
+    def __init__(self, schedule, budget: int, log_path: Path, resume: bool = False):
+        super().__init__(0)
+        self.schedule, self.budget, self.log_path = schedule, int(budget), Path(log_path)
+        self.stage = None
+        self.transitions: List[Dict] = []
+        if resume and self.log_path.exists():
+            self.transitions = json.loads(self.log_path.read_text())
+
+    def _on_training_start(self) -> None:
+        self._update_stage()
+
+    def _on_step(self) -> bool:
+        self._update_stage()
+        return True
+
+    def _update_stage(self) -> None:
+        stage = stage_at(self.schedule, self.num_timesteps / max(self.budget, 1))
+        if stage == self.stage:
+            return
+        self.training_env.env_method("set_scenario_stage", stage)
+        self.stage = stage
+        self.transitions.append({"timesteps": int(self.num_timesteps), "stage": stage})
+        print(f"[CURRICULUM] t={self.num_timesteps:,} -> scenario stage {stage}", flush=True)
+        write_json(self.log_path, self.transitions)
+```
+
+</details>
+
+### 4.9 Replay buffers
 
 An off-policy learner stores past transitions in a replay buffer, about 0.58 GB at 1 M transitions,
 too large for the repository. Buffers go to a folder beside it (`asv_replay_buffers`, or the
 `ASV_REPLAY_BUFFER_DIR` environment variable). A buffer exists so that a resumed run continues on the
 same data; a resume without it is a different experiment. Saving is skipped when less than 3 GB is free.
-After a run finishes, the buffer at the last checkpoint is kept (so the run can be extended later); the
-buffer of the best model is not kept by default.
 
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 306-315</sub>
+<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L30), lines 30–33</sub>
 
 ```python
-def _retry(action, attempts: int = 30, wait_s: float = 2.0) -> bool:
-    """OneDrive can hold a file open while it syncs (as it did `monitor.csv`)."""
-    for i in range(attempts):
-        try:
-            action()
-            return True
-        except PermissionError:
-            time.sleep(wait_s)
-    print("[BUFFER] a replay-buffer file stayed locked; left in place", flush=True)
-    return False
+REPO_ROOT = Path(__file__).resolve().parents[3]
+REPLAY_BUFFER_DIR = Path(os.environ.get("ASV_REPLAY_BUFFER_DIR",
+                                        str(REPO_ROOT.parent / "asv_replay_buffers")))
+REPLAY_BUFFER_MIN_FREE_GB = 3.0
 ```
 
-Retries a file operation for up to a minute while OneDrive holds the file.
+**`replay_buffer_path`, `best_replay_buffer_path` and `find_replay_buffer`**
 
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 318-319</sub>
+Buffer names: one per checkpoint step count, and one for the best model without a step count, so the
+pruning of old checkpoint buffers (which matches `*_steps.pkl`) leaves it alone. Older runs kept their
+buffer inside the run folder, which is searched second.
+
+<a id="training_support.replay_buffer_path"></a>
+
+#### `replay_buffer_path()`
+
+File name of the buffer saved with a checkpoint.
+
+```python
+replay_buffer_path(run_dir, algo, steps, base=None) -> Path
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `run_dir` | `Path` |  | folder of the run |
+| `algo` | `str` |  | the learner: `ppo`, `recurrent_ppo`, `sac`, `tqc` or `td3` |
+| `steps` | `int` |  | training steps done at the checkpoint |
+| `base` | `Optional[Path]` | `None` | folder of the replay buffers; None takes `REPLAY_BUFFER_DIR`, outside the repository |
+
+**Returns** `Path`
+
+**Used by** [`find_replay_buffer`](#training_support.find_replay_buffer), `ReplayBufferCheckpoint.save`
+
+<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L162), lines 162–163</sub>
 
 ```python
 def replay_buffer_path(run_dir: Path, algo: str, steps: int, base: Optional[Path] = None) -> Path:
     return Path(base or REPLAY_BUFFER_DIR) / Path(run_dir).name / f"{algo}_replay_buffer_{int(steps)}_steps.pkl"
 ```
 
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 322-331</sub>
+<a id="training_support.best_replay_buffer_path"></a>
+
+#### `best_replay_buffer_path()`
+
+The buffer saved with `best_model.zip`.
+
+```python
+best_replay_buffer_path(run_dir, algo, base=None) -> Path
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `run_dir` | `Path` |  | folder of the run |
+| `algo` | `str` |  | the learner: `ppo`, `recurrent_ppo`, `sac`, `tqc` or `td3` |
+| `base` | `Optional[Path]` | `None` | folder of the replay buffers; None takes `REPLAY_BUFFER_DIR`, outside the repository |
+
+**Returns** `Path`
+
+**Used by** `finetune_field.main`, [`clean_replay_buffers`](#training_support.clean_replay_buffers), [`validation.FormulationEvalCallback._save_best_model`](#validation.FormulationEvalCallback._save_best_model)
+
+<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L166), lines 166–168</sub>
 
 ```python
 def best_replay_buffer_path(run_dir: Path, algo: str, base: Optional[Path] = None) -> Path:
-    """The buffer that goes with `best_model.zip` (decision, 2026-09-23).
-
-    Off-policy runs keep **two** buffers and no more: the most recent checkpoint,
-    so a resume continues on the same data, and the best development-set model,
-    so it can be fine-tuned later from the state it was actually in.  The name
-    has no step number, so the checkpoint pruning (which globs `*_steps.pkl`)
-    leaves it alone.
-    """
+    """The buffer saved with `best_model.zip`."""
     return Path(base or REPLAY_BUFFER_DIR) / Path(run_dir).name / f"{algo}_replay_buffer_best.pkl"
 ```
 
-Buffer names: one per checkpoint step count, and one for the best model without a step count, so the
-pruning of old checkpoint buffers (which matches `*_steps.pkl`) leaves it alone.
+<a id="training_support.find_replay_buffer"></a>
 
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 334-345</sub>
+#### `find_replay_buffer()`
+
+The buffer saved at a checkpoint: outside the repository, or in the run folder.
+
+```python
+find_replay_buffer(run_dir, algo, steps) -> Optional[Path]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `run_dir` | `Path` | folder of the run |
+| `algo` | `str` | the learner: `ppo`, `recurrent_ppo`, `sac`, `tqc` or `td3` |
+| `steps` | `int` | training steps done at the checkpoint |
+
+**Returns** `Optional[Path]`
+
+**Used by** [`train_asv._plan_resume`](#train_asv._plan_resume), [`train_formulation.resumed_model`](#train_formulation.resumed_model)
+
+<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L171), lines 171–174</sub>
+
+```python
+def find_replay_buffer(run_dir: Path, algo: str, steps: int) -> Optional[Path]:
+    """The buffer saved at a checkpoint: outside the repository, or in the run folder."""
+    path = replay_buffer_path(run_dir, algo, steps)
+    return next((p for p in (path, Path(run_dir) / path.name) if p.exists()), None)
+```
+
+<a id="training_support.save_replay_buffer"></a>
+
+#### `save_replay_buffer()`
+
+Write the buffer under a temporary name, then rename it.
+
+```python
+save_replay_buffer(model, target) -> bool
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `model` |  | trained policy (Stable-Baselines3 model) |
+| `target` | `Path` | file to write |
+
+**Returns** `bool` – whether the buffer was saved
+
+**How it works**
+
+The buffer is written under a temporary name and then renamed, so a crash never leaves a half-written
+file under the real name.
+
+**Used by** `ReplayBufferCheckpoint.save`, [`validation.FormulationEvalCallback._save_best_model`](#validation.FormulationEvalCallback._save_best_model)
+
+<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L177), lines 177–188</sub>
 
 ```python
 def save_replay_buffer(model, target: Path) -> bool:
-    """Write a buffer atomically, skipping it when the disk is nearly full."""
-    import shutil
+    """Write the buffer under a temporary name, then rename it.  Skipped when the disk is
+    nearly full."""
     target.parent.mkdir(parents=True, exist_ok=True)
     free_gb = shutil.disk_usage(target.parent).free / 1e9
     if free_gb < REPLAY_BUFFER_MIN_FREE_GB:
@@ -808,19 +2401,43 @@ def save_replay_buffer(model, target: Path) -> bool:
         return False
     partial = target.with_name(target.stem + ".partial.pkl")
     model.save_replay_buffer(str(partial))
-    _retry(lambda: os.replace(partial, target))
+    _retry_locked(lambda: os.replace(partial, target))
     return True
 ```
 
-The buffer is written under a temporary name and then renamed, so a crash never leaves a half-written
-file under the real name.
+<a id="training_support.ReplayBufferCheckpoint"></a>
 
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 348-371</sub>
+#### `class ReplayBufferCheckpoint`
+
+Saves the replay buffer with each model checkpoint, keeping only the latest.
+
+```python
+class ReplayBufferCheckpoint(run_dir, algo, save_freq, base=None)
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `run_dir` | `Path` |  | folder of the run |
+| `algo` | `str` |  | the learner: `ppo`, `recurrent_ppo`, `sac`, `tqc` or `td3` |
+| `save_freq` | `int` |  | calls of the callback between two saves |
+| `base` | `Optional[Path]` | `None` | folder of the replay buffers; None takes `REPLAY_BUFFER_DIR`, outside the repository |
+
+**How it works**
+
+A callback that saves the buffer at the same interval as the model checkpoints and deletes the
+older checkpoint buffers of the run, keeping only the latest. `n_calls` counts vectorised steps, so the
+interval is the checkpoint interval divided by the number of workers.
+
+**Used by** `finetune_field.main`, [`train_formulation.make_callbacks`](#train_formulation.make_callbacks)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_support.py#L191"><code>static_dynamic_obstacles/src/training_support.py</code></a>, lines 191–213 (23 lines)</summary>
 
 ```python
 class ReplayBufferCheckpoint(BaseCallback):
-    """Saves the off-policy replay buffer at the model checkpoints, outside the
-    repository, keeping only the latest (see `REPLAY_BUFFER_DIR`)."""
+    """Saves the replay buffer with each model checkpoint, keeping only the latest."""
 
     def __init__(self, run_dir: Path, algo: str, save_freq: int, base: Optional[Path] = None):
         super().__init__(0)
@@ -840,25 +2457,203 @@ class ReplayBufferCheckpoint(BaseCallback):
             return None
         for old in target.parent.glob(f"{self.algo}_replay_buffer_*_steps.pkl"):
             if old != target:
-                _retry(lambda old=old: old.unlink(missing_ok=True))
+                _delete(old)
         return target
 ```
 
-A callback that saves the buffer at the same interval as the model checkpoints and deletes the
-older checkpoint buffers of the run, keeping only the latest. `n_calls` counts vectorised steps, so the
-interval is the checkpoint interval divided by the number of workers.
+</details>
 
-### 4.4 Deterministic actions for evaluation
+<a id="training_support.clean_replay_buffers"></a>
 
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 201-224</sub>
+#### `clean_replay_buffers()`
+
+After training: delete the run's buffers except those asked for.
+
+```python
+clean_replay_buffers(run_dir, algo, keep_final, keep_best) -> None
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `run_dir` | `Path` | folder of the run |
+| `algo` | `str` | the learner: `ppo`, `recurrent_ppo`, `sac`, `tqc` or `td3` |
+| `keep_final` | `bool` | keep the newest checkpoint's buffer, so training can go on |
+| `keep_best` | `bool` | keep the best model's buffer |
+
+**How it works**
+
+After a run finishes, the buffer at the last checkpoint is kept (so the run can be extended later); the
+buffer of the best model is not kept by default (`KEEP_FINAL_BUFFER`, `KEEP_BEST_BUFFER`, section 4.2).
+
+**Used by** [`train_formulation.main`](#train_formulation.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_support.py#L216"><code>static_dynamic_obstacles/src/training_support.py</code></a>, lines 216–232 (17 lines)</summary>
+
+```python
+def clean_replay_buffers(run_dir: Path, algo: str, keep_final: bool, keep_best: bool) -> None:
+    """After training: delete the run's buffers except those asked for."""
+    folder = REPLAY_BUFFER_DIR / run_dir.name
+    if not folder.exists():
+        return
+    keep = {best_replay_buffer_path(run_dir, algo)} if keep_best else set()
+    checkpoints = sorted(folder.glob(f"{algo}_replay_buffer_*_steps.pkl"), key=lambda p: p.stat().st_mtime)
+    if keep_final and checkpoints:
+        keep.add(checkpoints[-1])
+        print(f"[BUFFER] kept {checkpoints[-1].name} so training can be continued", flush=True)
+    for path in folder.glob("*.pkl"):
+        if path not in keep:
+            _delete(path)
+    try:
+        folder.rmdir()              # only when it is empty
+    except OSError:
+        pass
+```
+
+</details>
+
+<a id="training_support._retry_locked"></a>
+
+#### `_retry_locked()`
+
+Repeat a file operation while OneDrive holds the file.
+
+```python
+_retry_locked(action, attempts=30, wait_s=2.0) -> bool
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `action` | `Callable[[], None]` |  | the file operation |
+| `attempts` | `int` | `30` | number of tries |
+| `wait_s` | `float` | `2.0` | pause between two tries [s] |
+
+**Returns** `bool` – whether the operation succeeded
+
+**How it works**
+
+Retries a file operation for up to a minute while OneDrive holds the file.
+
+**Used by** [`save_replay_buffer`](#training_support.save_replay_buffer), `_delete`
+
+<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L239), lines 239–248</sub>
+
+```python
+def _retry_locked(action: Callable[[], None], attempts: int = 30, wait_s: float = 2.0) -> bool:
+    """Repeat a file operation while OneDrive holds the file."""
+    for _ in range(attempts):
+        try:
+            action()
+            return True
+        except PermissionError:
+            time.sleep(wait_s)
+    print("[BUFFER] a replay-buffer file stayed locked; left in place", flush=True)
+    return False
+```
+
+### 4.10 Validation and checkpoint selection (`validation.py`)
+
+The six encounter classes of the decoupled validation set, and the five COLREGs violation parts counted
+in evaluation (`port`: turning the wrong way while giving way; `bow`: crossing ahead of the target;
+`side`: passing on the wrong side; `hold`: not holding course and speed while being overtaken; `r8`:
+action too late or too small; see `rl_policy_reward.md`, section 6).
+
+<sub>Source: [`static_dynamic_obstacles/src/validation.py`](../asv-lidar/static_dynamic_obstacles/src/validation.py#L27), lines 27–29</sub>
+
+```python
+EVAL_CLASSES = ("head_on", "crossing", "overtaking", "being_overtaken", "null", "no_target")
+COLREGS_PARTS = ("port", "bow", "side", "hold", "r8")
+EVAL_SEED = 900_000                    # scenario i runs with seed EVAL_SEED + i
+```
+
+<a id="validation.development_set"></a>
+
+#### `development_set()`
+
+The decoupled validation scenarios: `per_class` of each encounter type, stage 5.
+
+```python
+development_set(per_class) -> List
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `per_class` | `int` | scenarios of each encounter type |
+
+**Returns** `List`
+
+**How it works**
+
+`per_class` scenarios of each of the six classes from the generator at stage 5, in the validation seed
+namespace. Scenario $k$ of class $c$ uses seed index $10{,}000\,(c+1) + k$, with $c$ from 0; draws the
+generator rejects are skipped, so the set is the first `per_class` valid draws. The set is the same every
+time it is built. With `per_class = 20` it has 120 episodes.
+
+**Used by** [`FormulationEvalCallback.__init__`](#validation.FormulationEvalCallback.__init__)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L32"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 32–46 (15 lines)</summary>
+
+```python
+def development_set(per_class: int) -> List:
+    """The decoupled validation scenarios: `per_class` of each encounter type, stage 5."""
+    generator = scenarios.ScenarioGenerator(stage=5, seed_namespace="development")
+    selected = []
+    for number, encounter in enumerate(EVAL_CLASSES, start=1):
+        found = 0
+        for index in range(50 * per_class):
+            if found == per_class:
+                break
+            built = generator.sample(scenarios.seed_for("development", 10_000 * number + index),
+                                     encounter_class=encounter)
+            if built is not None:
+                selected.append(built)
+                found += 1
+    return selected
+```
+
+</details>
+
+<a id="training_support.EpisodeActor"></a>
+
+#### `class EpisodeActor`
+
+Deterministic actions of a trained policy; call `reset()` at each episode start.
+
+```python
+class EpisodeActor(model)
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `model` | trained policy (Stable-Baselines3 model) |
+
+**How it works**
+
+Evaluation uses the policy's deterministic action (the mean of its action distribution, without
+sampling). RecurrentPPO carries an LSTM memory: calling `predict` without passing the memory back would
+reset it every step and evaluate a different policy from the one trained. `EpisodeActor` carries the
+memory through an episode and marks the first step as an episode start. For the other learners it is a
+plain deterministic `predict`.
+
+**Used by** [`validation.run_eval_episode`](#validation.run_eval_episode)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_support.py#L68"><code>static_dynamic_obstacles/src/training_support.py</code></a>, lines 68–89 (22 lines)</summary>
 
 ```python
 class EpisodeActor:
-    """Deterministic actions for one episode, for any learner.
+    """Deterministic actions of a trained policy; call `reset()` at each episode start.
 
-    RecurrentPPO's policy carries an LSTM state; calling `predict` without it
-    would reset the memory every step and evaluate a different policy from the
-    one trained.  `reset()` at each episode start.
+    RecurrentPPO's memory is carried from step to step.
     """
 
     def __init__(self, model) -> None:
@@ -879,254 +2674,30 @@ class EpisodeActor:
         return action
 ```
 
-Evaluation uses the policy's deterministic action (the mean of its action distribution, without
-sampling). RecurrentPPO carries an LSTM memory: calling `predict` without passing the memory back would
-reset it every step and evaluate a different policy from the one trained. `EpisodeActor` carries the
-memory through an episode and marks the first step as an episode start. For the other learners it is a
-plain deterministic `predict`.
+</details>
 
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 226-227</sub>
+<a id="validation.run_eval_episode"></a>
 
-```python
-EVAL_CLASSES = ("head_on", "crossing", "overtaking", "being_overtaken", "null", "no_target")
-COLREGS_PARTS = ("port", "bow", "side", "hold", "r8")
-```
+#### `run_eval_episode()`
 
-The six encounter classes of the decoupled validation set, and the five COLREGs violation parts counted
-in evaluation (`port`: turning the wrong way while giving way; `bow`: crossing ahead of the target; `side`: passing on the wrong side; `hold`: not holding course and speed while being overtaken; `r8`: action too late or too small; see `rl_policy_reward.md`, section 6).
-
-### 4.5 What a run records about itself
-
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 230-241</sub>
+One episode, as a row of `eval_episodes.csv`.
 
 ```python
-def _platform() -> Dict:
-    """Software and machine a run trained on (A26): the campaign may split between
-    this machine and a cluster, and the versions are what must match."""
-    import platform
-    import sb3_contrib
-    import stable_baselines3
-    import torch
-    return {"python": platform.python_version(), "torch": torch.__version__,
-            "stable_baselines3": stable_baselines3.__version__,
-            "sb3_contrib": sb3_contrib.__version__, "numpy": np.__version__,
-            "os": platform.platform(), "machine": platform.node(),
-            "cpu_count": os.cpu_count(), "git": _git_state()}
+run_eval_episode(model, env, built, seed) -> Dict
 ```
 
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 244-256</sub>
+**Parameters**
 
-```python
-def _git_state() -> Dict:
-    """The commit a run trained from, and whether `src/` had uncommitted changes
-    (tracked bytecode excluded: every Python run rewrites it)."""
-    import subprocess
-    here = str(Path(__file__).resolve().parent)
-    try:
-        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=here, capture_output=True,
-                              text=True, check=True).stdout.strip()
-        status = subprocess.run(["git", "status", "--porcelain", "--", "."], cwd=here,
-                                capture_output=True, text=True, check=True).stdout.splitlines()
-        return {"head": head, "src_dirty": any("__pycache__" not in s for s in status)}
-    except Exception:
-        return {"head": "unknown", "src_dirty": None}
-```
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `model` |  | trained policy (Stable-Baselines3 model) |
+| `env` | `ASVLidarEnv` | the environment (`ASVLidarEnv`, or `LiveEnv` on the vessel) |
+| `built` |  | the generated episode (`Scenario`) |
+| `seed` | `int` | seed of the random numbers |
 
-The software versions, the machine, the commit the code came from and whether `src/` had uncommitted
-changes. A run can then be reproduced, and runs split across machines can be checked for matching
-versions.
+**Returns** `Dict`
 
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 259-270</sub>
-
-```python
-def _formulation_switches() -> Dict:
-    """The settings a run's reward and scenario draw depend on (F86): recorded in
-    `config.json` so a resume can refuse code that has changed underneath it."""
-    return {"R2_SLOWDOWN_TEST": cfg.R2_SLOWDOWN_TEST,
-            "CROSSING_PORT_SHARE_TRAINING": cfg.CROSSING_PORT_SHARE_TRAINING,
-            "V_HOLD_GROWS": cfg.V_HOLD_GROWS,
-            "V_PORT_HEADING_DEAD_DEG": cfg.V_PORT_HEADING_DEAD_DEG,
-            "V_PORT_LATCHED_RHO": cfg.V_PORT_LATCHED_RHO,
-            "V_PORT_HEADING_NEEDS_ADMISSIBLE": cfg.V_PORT_HEADING_NEEDS_ADMISSIBLE,
-            "STAGE3_WEIGHTS": cfg.CURRICULUM_STAGES[3].get("weights"),
-            "DEFAULT_GEOMETRY_MODE": cfg.DEFAULT_GEOMETRY_MODE,
-            "OBSERVATION_SCHEMA_VERSION": cfg.OBSERVATION_SCHEMA_VERSION}
-```
-
-The settings the reward and the scenario draw depend on. They are written to `config.json`, and a
-resume refuses to continue when the current code has different values, because the continued run would
-then train on a different problem from the one it started on.
-
-### 4.6 The scenario curriculum
-
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 273-278</sub>
-
-```python
-def stage_at(fraction: float) -> int:
-    stage = STAGE_SCHEDULE[0][1]
-    for start, value in STAGE_SCHEDULE:
-        if fraction >= start:
-            stage = value
-    return stage
-```
-
-The stage at a given fraction of the budget: the last schedule entry whose start fraction has been
-reached. With baseline-v3's schedule and a 2.5 M curriculum budget the stages start at
-
-| Stage | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| from (M steps) | 0 | 0.16 | 0.36 | 0.64 | 1.00 | 1.50 | 2.00 |
-
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 374-400</sub>
-
-```python
-class ScenarioStageCallback(BaseCallback):
-    def __init__(self, total: int, log_path: str, resume: bool = False):
-        super().__init__(0)
-        self.total = int(total)
-        self.log_path = log_path
-        self.stage = None
-        self.transitions: List[Dict] = []
-        if resume and Path(log_path).exists():
-            with open(log_path) as fh:
-                self.transitions = json.load(fh)
-
-    def _apply(self) -> None:
-        wanted = stage_at(self.num_timesteps / max(self.total, 1))
-        if wanted != self.stage:
-            self.training_env.env_method("set_scenario_stage", wanted)
-            self.stage = wanted
-            self.transitions.append({"timesteps": int(self.num_timesteps), "stage": wanted})
-            print(f"[CURRICULUM] t={self.num_timesteps:,} -> scenario stage {wanted}", flush=True)
-            with open(self.log_path, "w") as fh:
-                json.dump(self.transitions, fh, indent=1)
-
-    def _on_training_start(self) -> None:
-        self._apply()
-
-    def _on_step(self) -> bool:
-        self._apply()
-        return True
-```
-
-At the start of training and after every step, the callback computes the stage for the current step
-count and, when it changes, tells every worker (`set_scenario_stage`) and appends the switch to
-`curriculum.json`. The division uses the curriculum budget, so an extended run stays in stage 7. On a
-resume, the earlier switches are read back so the file keeps the whole history.
-
-### 4.7 The workers
-
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 281-303</sub>
-
-```python
-def make_env(rank: int, seed: int, stage: int, randomisation, torch_threads: int = 0,
-             supervisor: bool = True, low_speed_start_frac: float = 0.0,
-             r2_slowdown_test: str = None, overlay=False):
-    def _init():
-        if overlay:                  # baseline-v3: every worker installs the overlay too
-            import importlib
-            importlib.import_module("formulation_v3" if overlay is True else str(overlay)).apply(cfg)
-        if torch_threads:
-            import torch
-            torch.set_num_threads(torch_threads)
-        if r2_slowdown_test:
-            cfg.R2_SLOWDOWN_TEST = r2_slowdown_test
-        curriculum.apply_stage(PROPULSION_STAGE)
-        # F68: `supervisor=False` trains without the stop latch, so R_ESTOP and
-        # the latch-held speed-gate suspension never act -- the stop becomes a
-        # runtime layer evaluated around the policy, not part of what it learns.
-        env = ASVLidarEnv(render_mode=None, scenario_stage=stage,
-                          vessel_randomisation=randomisation,
-                          emergency_stop=supervisor,
-                          low_speed_start_frac=low_speed_start_frac)
-        env.reset(seed=seed + rank)
-        return env
-    return _init
-```
-
-Returns a function that each worker process runs to build its environment. In order:
-
-1. install the formulation overlay (baseline-v3 or v4) in the worker's own copy of `constants`, since
-   each worker is a separate process;
-2. limit PyTorch to one thread when the learner's threads are set, so the workers do not compete with
-   the learner;
-3. apply the propulsion stage;
-4. build `ASVLidarEnv` at the current scenario stage, with hull randomisation, the safety layer on or
-   off (the deployed run: off, so the stop and its penalty are not part of what the policy learns) and
-   the share of slow starts;
-5. reset it with seed `seed + rank`, so each worker draws a different episode sequence.
-
-### 4.8 The decoupled validation set and one evaluation episode
-
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 403-416</sub>
-
-```python
-def development_set(per_class: int) -> List:
-    """Fixed evaluation scenarios, generated once, stage 5, development namespace."""
-    generator = scn.ScenarioGenerator(stage=5, seed_namespace="development")
-    out = []
-    for cls in EVAL_CLASSES:
-        index, found = 0, 0
-        while found < per_class and index < 50 * per_class:
-            built = generator.sample(scn.seed_for("development", 10_000 * (EVAL_CLASSES.index(cls) + 1) + index),
-                                     encounter_class=cls)
-            index += 1
-            if built is not None:
-                out.append(built)
-                found += 1
-    return out
-```
-
-`per_class` scenarios of each of the six classes from the generator at stage 5, in the validation seed
-namespace. Scenario $k$ of class $c$ uses seed index $10{,}000\,(c+1) + k$; draws the generator rejects
-are skipped, so the set is the first `per_class` valid draws. The set is the same every time it is
-built. With `per_class = 20` it has 120 episodes.
-
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 419-459</sub>
-
-```python
-def run_eval_episode(model, env: ASVLidarEnv, built, seed: int) -> Dict:
-    obs, _ = env.reset(seed=seed, options={"generated": built})
-    total = 0.0
-    steps = 0
-    col_sum = 0.0
-    violation_frames = defaultdict(int)
-    dom_frames = 0
-    cte = []
-    min_range = float("inf")
-    speeds = []
-    actor = EpisodeActor(model)
-    while True:
-        action = actor(obs)
-        obs, reward, term, trunc, info = env.step(action)
-        speeds.append(float(info["speed_mps"]))
-        steps += 1
-        total += float(reward)
-        col_sum += float(info["reward/weighted/col"])
-        for part in COLREGS_PARTS:
-            violation_frames[part] += int(info.get(f"colregs/v_{part}", 0.0) > 0.0)
-        dom_frames += int(info["reward/term/dom"] < 0.0)
-        cte.append(abs(float(info["cross_track_error"])))
-        for target in env.targets:
-            min_range = min(min_range, float(np.hypot(target.x - env.asv_x, target.y - env.asv_y)))
-        if term or trunc:
-            break
-    # Collision first, as the reward charges it: a step that both reaches the
-    # goal and collides is paid -300, and labelling it a goal hid F49.
-    outcome = (f"collision:{info['collision_kind']}" if info["collided"] else
-               "goal" if info["reached_goal"] else "timeout")
-    return {"class": built.encounter_class, "width": float(built.nominal_width),
-            # The drawn geometry, so a class result can be split without a join
-            # (A15's floor label; the crossing side follows from `ct_deg`).
-            "dcpa_m": float(getattr(built, "dcpa_m", 0.0)),
-            "ct_deg": float(getattr(built, "ct_deg", 0.0)),
-            "dcpa_below_floor": getattr(built, "dcpa_below_floor", None),
-            "outcome": outcome, "steps": steps, "return": total, "colregs_integral": col_sum,
-            **{f"frames_v_{p}": violation_frames[p] for p in COLREGS_PARTS},
-            "domain_intrusion_frames": dom_frames, "estops": int(info["estop/events"]),
-            "mean_abs_cte": float(np.mean(cte)), "min_target_range": min_range,
-            "mean_speed": float(np.mean(speeds)), "max_speed": float(np.max(speeds))}
-```
+**How it works**
 
 Runs one episode with the deterministic policy and returns one row: the outcome, the return, the
 COLREGs penalty summed over the episode, the frames with each violation part, the frames with a target
@@ -1135,768 +2706,493 @@ target, and the mean and largest speed. The scenario's drawn geometry (DCPA and 
 in the row so results can be split by it. **A collision is counted before a goal**: a step that reaches
 the goal and collides is paid as a collision by the reward, and the outcome follows the reward.
 
-### 4.9 `FormulationEvalCallback`: periodic validation and checkpoint selection
+**Used by** [`FormulationEvalCallback._evaluate`](#validation.FormulationEvalCallback._evaluate)
 
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 471-488</sub>
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L49"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 49–84 (36 lines)</summary>
 
 ```python
-def __init__(self, run_dir: Path, eval_freq: int, per_class: int,
-             supervisor_modes=("on",), resume_from: Optional[int] = None,
-             algo: str = "ppo"):
-    super().__init__(0)
-    self.run_dir = Path(run_dir)
-    self.algo = str(algo)
-    self.eval_freq = int(eval_freq)
-    self.scenarios = development_set(per_class)
-    self.supervisor_modes = tuple(supervisor_modes)
-    curriculum.apply_stage(PROPULSION_STAGE)
-    self.env = ASVLidarEnv(render_mode=None)
-    self.best = -np.inf
-    self.next_eval = self.eval_freq
-    self.history: List[Dict] = []
-    self.extra_evals: List[int] = []      # one-off points besides every eval_freq (sorted)
-    self.resume_from = resume_from
-    if resume_from is not None:
-        self._restore(int(resume_from))
+def run_eval_episode(model, env: ASVLidarEnv, built, seed: int) -> Dict:
+    """One episode, as a row of `eval_episodes.csv`."""
+    obs, _ = env.reset(seed=seed, options={"generated": built})
+    actor = EpisodeActor(model)
+    episode_return = colregs_integral = 0.0
+    violation_frames = defaultdict(int)
+    domain_frames = 0
+    speeds, track_errors = [], []
+    min_range = float("inf")
+    done = False
+    while not done:
+        obs, reward, terminated, truncated, info = env.step(actor(obs))
+        done = terminated or truncated
+        episode_return += float(reward)
+        colregs_integral += float(info["reward/weighted/col"])
+        speeds.append(float(info["speed_mps"]))
+        track_errors.append(abs(float(info["cross_track_error"])))
+        for part in COLREGS_PARTS:
+            violation_frames[part] += int(info.get(f"colregs/v_{part}", 0.0) > 0.0)
+        domain_frames += int(info["reward/term/dom"] < 0.0)
+        for target in env.targets:
+            min_range = min(min_range, float(np.hypot(target.x - env.asv_x, target.y - env.asv_y)))
+
+    # A step can both reach the goal and collide; it counts as a collision.
+    outcome = (f"collision:{info['collision_kind']}" if info["collided"] else
+               "goal" if info["reached_goal"] else "timeout")
+    return {"class": built.encounter_class, "width": float(built.nominal_width),
+            "dcpa_m": float(getattr(built, "dcpa_m", 0.0)),
+            "ct_deg": float(getattr(built, "ct_deg", 0.0)),
+            "dcpa_below_floor": getattr(built, "dcpa_below_floor", None),
+            "outcome": outcome, "steps": len(speeds), "return": episode_return,
+            "colregs_integral": colregs_integral,
+            **{f"frames_v_{part}": violation_frames[part] for part in COLREGS_PARTS},
+            "domain_intrusion_frames": domain_frames, "estops": int(info["estop/events"]),
+            "mean_abs_cte": float(np.mean(track_errors)), "min_target_range": min_range,
+            "mean_speed": float(np.mean(speeds)), "max_speed": float(np.max(speeds))}
 ```
+
+</details>
+
+The rates of a list of rows, and the **selection score**
+
+$$S = \text{goal rate} - 2 \times \text{collision rate},$$
+
+which weighs a collision twice a missed goal.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L87"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 87–110 (24 lines)</summary>
+
+```python
+def goal_rate(rows: List[Dict]) -> float:
+    return sum(row["outcome"] == "goal" for row in rows) / max(len(rows), 1)
+
+
+def collision_rate(rows: List[Dict], kind: str = "") -> float:
+    """Share of episodes ending in a collision, of one kind when `kind` is given."""
+    return sum(row["outcome"].startswith(f"collision:{kind}") for row in rows) / max(len(rows), 1)
+
+
+def timeout_rate(rows: List[Dict]) -> float:
+    return sum(row["outcome"] == "timeout" for row in rows) / max(len(rows), 1)
+
+
+def mean_of(rows: List[Dict], column: str) -> float:
+    return float(np.mean([row[column] for row in rows]))
+
+
+def intervention_rate(rows: List[Dict]) -> float:
+    """Share of episodes in which the emergency stop acted."""
+    return float(np.mean([row["estops"] > 0 for row in rows]))
+
+
+def selection_score(summary: Dict) -> float:
+    return summary["goal_rate"] - 2.0 * summary["collision_rate"]
+```
+
+</details>
+
+<a id="validation.FormulationEvalCallback.__init__"></a>
+
+#### `FormulationEvalCallback.__init__()`
+
+Build the validation set and the evaluation environment.
+
+```python
+FormulationEvalCallback.__init__(
+    run_dir, eval_freq, per_class, supervisor_modes=('on',), resume_from=None, algo='ppo')
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `run_dir` | `Path` |  | folder of the run |
+| `eval_freq` | `int` |  | steps between two evaluations |
+| `per_class` | `int` |  | scenarios of each encounter type |
+| `supervisor_modes` |  | `('on',)` | safety layer during the evaluation: `off`, `on` or both |
+| `resume_from` | `Optional[int]` | `None` | steps of the checkpoint a resumed run starts from; None for a new run |
+| `algo` | `str` | `'ppo'` | the learner: `ppo`, `recurrent_ppo`, `sac`, `tqc` or `td3` |
+
+**How it works**
 
 Builds the validation set once, a separate evaluation environment at the nominal hull, and the
 bookkeeping: the best score so far, the next evaluation step, the history and any extra one-off
 evaluation points.
 
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 490-513</sub>
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L120"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 120–137 (18 lines)</summary>
 
 ```python
-def _restore(self, steps: int) -> None:
-    """Resume (F86): keep what was evaluated up to the checkpoint, drop what
-    the resumed run will redo, and carry the best-model score forward."""
-    summary = self.run_dir / "eval_summary.json"
-    if summary.exists():
-        with open(summary) as fh:
-            self.history = [h for h in json.load(fh) if int(h["timesteps"]) <= steps]
-        with open(summary, "w") as fh:
-            json.dump(self.history, fh, indent=1)
-    select_on = "off" if "off" in self.supervisor_modes else self.supervisor_modes[0]
-    scores = [h["goal_rate"] - 2.0 * h["collision_rate"] for h in self.history
-              if h.get("supervisor", select_on) == select_on]
-    self.best = max(scores) if scores else -np.inf
-    detail = self.run_dir / "eval_episodes.csv"
-    if detail.exists():
-        with open(detail, newline="") as fh:
-            rows = list(csv.DictReader(fh))
-        kept = [r for r in rows if int(float(r["timesteps"])) <= steps]
-        if rows:
-            with open(detail, "w", newline="") as fh:
-                writer = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
-                writer.writeheader()
-                writer.writerows(kept)
-    self.next_eval = (steps // self.eval_freq + 1) * self.eval_freq
+def __init__(self, run_dir: Path, eval_freq: int, per_class: int, supervisor_modes=("on",),
+             resume_from: Optional[int] = None, algo: str = "ppo"):
+    super().__init__(0)
+    self.run_dir, self.algo = Path(run_dir), str(algo)
+    self.summary_path = self.run_dir / "eval_summary.json"
+    self.episodes_path = self.run_dir / "eval_episodes.csv"
+    self.scenarios = development_set(per_class)
+    self.supervisor_modes = tuple(supervisor_modes)
+    self.selection_mode = "off" if "off" in self.supervisor_modes else self.supervisor_modes[0]
+    curriculum.apply_stage(curriculum.PROPULSION_STAGE)
+    self.env = ASVLidarEnv(render_mode=None)
+    self.best = -np.inf
+    self.history: List[Dict] = []
+    self.eval_freq = self.next_eval = int(eval_freq)
+    self.extra_evals: List[int] = []            # further evaluation steps, sorted
+    self.resume_from = resume_from
+    if resume_from is not None:
+        self._restore(int(resume_from))
 ```
+
+</details>
+
+<a id="validation.FormulationEvalCallback._restore"></a>
+
+#### `FormulationEvalCallback._restore()`
+
+Keep the evaluations up to the checkpoint; the resumed run repeats the later ones.
+
+```python
+FormulationEvalCallback._restore(steps) -> None
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `steps` | `int` | training steps done at the checkpoint |
+
+**How it works**
 
 On a resume, evaluations after the checkpoint are dropped from `eval_summary.json` and
 `eval_episodes.csv` (the resumed run redoes them), the best score is recomputed from what remains, and
 the next evaluation is set to the first multiple of the interval after the checkpoint.
 
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 515-518</sub>
+**Used by** [`FormulationEvalCallback.__init__`](#validation.FormulationEvalCallback.__init__)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L139"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 139–156 (18 lines)</summary>
 
 ```python
-def _evaluate(self) -> None:
-    select_on = "off" if "off" in self.supervisor_modes else self.supervisor_modes[0]
-    for mode in self.supervisor_modes:
-        self._evaluate_mode(mode, select=(mode == select_on))
+def _restore(self, steps: int) -> None:
+    """Keep the evaluations up to the checkpoint; the resumed run repeats the later ones."""
+    if self.summary_path.exists():
+        history = json.loads(self.summary_path.read_text())
+        self.history = [entry for entry in history if int(entry["timesteps"]) <= steps]
+        write_json(self.summary_path, self.history)
+    self.best = max((selection_score(entry) for entry in self.history
+                     if entry.get("supervisor", self.selection_mode) == self.selection_mode),
+                    default=-np.inf)
+    if self.episodes_path.exists():
+        with open(self.episodes_path, newline="") as fh:
+            rows = list(csv.DictReader(fh))
+        if rows:
+            with open(self.episodes_path, "w", newline="") as fh:
+                writer = csv.DictWriter(fh, fieldnames=list(rows[0]))
+                writer.writeheader()
+                writer.writerows(row for row in rows if int(float(row["timesteps"])) <= steps)
+    self.next_eval = (steps // self.eval_freq + 1) * self.eval_freq
 ```
 
-Evaluates in each requested safety-layer mode. Selection uses the "off" pass when it is evaluated.
+</details>
 
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 520-575</sub>
-
-```python
-def _evaluate_mode(self, mode: str, select: bool) -> None:
-    started = time.time()
-    self.env.estop_enabled = (mode == "on")
-    rows = [dict(run_eval_episode(self.model, self.env, built, 900_000 + i), supervisor=mode)
-            for i, built in enumerate(self.scenarios)]
-    n = len(rows)
-    summary = {"timesteps": int(self.num_timesteps), "supervisor": mode, "episodes": n,
-               "goal_rate": sum(r["outcome"] == "goal" for r in rows) / n,
-               "collision_rate": sum(r["outcome"].startswith("collision") for r in rows) / n,
-               "timeout_rate": sum(r["outcome"] == "timeout" for r in rows) / n,
-               "mean_return": float(np.mean([r["return"] for r in rows])),
-               "mean_colregs_integral": float(np.mean([r["colregs_integral"] for r in rows])),
-               "estops_per_episode": float(np.mean([r["estops"] for r in rows])),
-               # F68: the share of episodes in which the runtime layer had to act.
-               "intervention_rate": float(np.mean([r["estops"] > 0 for r in rows])),
-               "eval_wall_s": round(time.time() - started, 1)}
-    for kind in ("boundary", "obstacle", "target"):
-        summary[f"collision_{kind}"] = sum(r["outcome"] == f"collision:{kind}" for r in rows) / n
-    for cls in EVAL_CLASSES:
-        sel = [r for r in rows if r["class"] == cls]
-        if not sel:
-            continue
-        summary[f"{cls}/goal"] = sum(r["outcome"] == "goal" for r in sel) / len(sel)
-        summary[f"{cls}/collision"] = sum(r["outcome"].startswith("collision") for r in sel) / len(sel)
-        summary[f"{cls}/colregs"] = float(np.mean([r["colregs_integral"] for r in sel]))
-        summary[f"{cls}/intervention"] = float(np.mean([r["estops"] > 0 for r in sel]))
-    self.history.append(summary)
-
-    with open(self.run_dir / "eval_summary.json", "w") as fh:
-        json.dump(self.history, fh, indent=1)
-    detail = self.run_dir / "eval_episodes.csv"
-    new = not detail.exists()
-    with open(detail, "a", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=["timesteps", *rows[0].keys()])
-        if new:
-            writer.writeheader()
-        for r in rows:
-            writer.writerow({"timesteps": int(self.num_timesteps), **r})
-
-    for key, value in summary.items():
-        if isinstance(value, (int, float)):
-            self.logger.record(f"eval_supervisor_{mode}/{key}", value)
-    score = summary["goal_rate"] - 2.0 * summary["collision_rate"]
-    if select and score > self.best:
-        self.best = score
-        self.model.save(self.run_dir / "best_model.zip")
-        self.training_env.save(str(self.run_dir / "best_vecnormalize.pkl"))
-        # Off-policy only: the buffer that belongs to this best model, so it
-        # can be resumed or fine-tuned from the state it was in.
-        if getattr(self.model, "replay_buffer", None) is not None:
-            save_replay_buffer(self.model, best_replay_buffer_path(self.run_dir, self.algo))
-    print(f"[EVAL] t={self.num_timesteps:,} safety {mode} goal {summary['goal_rate']:.2f} "
-          f"collision {summary['collision_rate']:.2f} timeout {summary['timeout_rate']:.2f} "
-          f"return {summary['mean_return']:.1f} colregs {summary['mean_colregs_integral']:.1f} "
-          f"intervention {summary['intervention_rate']:.2f} "
-          f"({summary['eval_wall_s']} s)", flush=True)
-```
-
-Runs every validation episode with evaluation seed $900{,}000 + i$ (the same per episode at every
-evaluation), then:
-
-- summarises the rates (goal, collision, time-out, collision by kind), the mean return and COLREGs
-  penalty, the emergency stops and the **intervention rate**, the share of episodes in which the safety
-  layer acted, overall and per class;
-- appends the summary to `eval_summary.json` and every episode row to `eval_episodes.csv`, and logs
-  the numbers to TensorBoard;
-- computes the **selection score**
-
-  $$S = \text{goal rate} - 2 \times \text{collision rate},$$
-
-  which weighs a collision twice a missed goal, and, when it beats the best, saves the model as
-  `best_model.zip` with its normalisation statistics (and, for off-policy learners, its replay buffer).
-
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 577-586</sub>
-
-```python
-def _on_step(self) -> bool:
-    if self.num_timesteps >= self.next_eval:
-        self.next_eval += self.eval_freq
-        while self.extra_evals and self.extra_evals[0] <= self.num_timesteps:
-            self.extra_evals.pop(0)        # this evaluation covers it
-        self._evaluate()
-    elif self.extra_evals and self.num_timesteps >= self.extra_evals[0]:
-        self.extra_evals.pop(0)
-        self._evaluate()
-    return True
-```
+**`_on_step` and `_on_training_end`**
 
 Evaluates every `eval_freq` steps, and at the extra points (such as 2.5 M); an extra point that
 coincides with a regular one is covered by it. A last evaluation runs when training ends.
 
-### 4.10 Two helpers
+<a id="validation.FormulationEvalCallback._on_step"></a>
 
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 592-610</sub>
+#### `FormulationEvalCallback._on_step()`
 
-```python
-def _no_efficiency_mode() -> None:
-    """Opt this process out of Windows EcoQoS.  A hidden background process on a
-    hybrid CPU (here 2 P-cores + 8 E-cores) is moved to the E-cores, which cut
-    TQC from 14 to 4-5 steps/s on 2026-09-26; opting out restored 14.  A no-op
-    elsewhere, and a failure only costs speed."""
-    if sys.platform != "win32":
-        return
-    import ctypes
-
-    class _State(ctypes.Structure):
-        _fields_ = [("Version", ctypes.c_ulong), ("ControlMask", ctypes.c_ulong),
-                    ("StateMask", ctypes.c_ulong)]
-    state = _State(1, 1, 0)   # execution-speed throttling: explicitly off
-    try:
-        ctypes.windll.kernel32.SetProcessInformation(
-            ctypes.windll.kernel32.GetCurrentProcess(), 4, ctypes.byref(state),
-            ctypes.sizeof(state))   # 4 = ProcessPowerThrottling
-    except (AttributeError, OSError):
-        pass
-```
-
-On Windows, a background process on a hybrid CPU can be throttled to the efficiency cores ("EcoQoS");
-this cut TQC from 14 to 4–5 steps per second once. The call opts the process out. Elsewhere it does
-nothing, and a failure only costs speed.
-
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 613-625</sub>
+Evaluate when the next evaluation is due.
 
 ```python
-def _eval_callback(args, run_dir, resume_steps, baseline):
-    """The validation-set evaluation.  baseline-v3 adds its coupled part
-    (`formulation_v3.field_development_set`) and reports it apart."""
-    modes = ("off", "on") if args.eval_supervisor == "both" else (args.eval_supervisor,)
-    import baseline_config
-    if baseline and "overlay" in baseline.get("formulation", {}):
-        import formulation_v3
-        from finetune_field import FieldEvalCallback
-        return FieldEvalCallback(run_dir, args.eval_freq, args.eval_freq, modes, args.algo,
-                                 args.eval_per_class, extra=formulation_v3.field_development_set,
-                                 resume_from=resume_steps)
-    return FormulationEvalCallback(run_dir, args.eval_freq, args.eval_per_class,
-                                   supervisor_modes=modes, resume_from=resume_steps, algo=args.algo)
+FormulationEvalCallback._on_step() -> bool
 ```
 
-Chooses the validation callback for the formulation:
+**Returns** `bool` – True, so that training goes on
 
-- **baseline-v3** (a formulation with an overlay): `FieldEvalCallback` with the 120 decoupled episodes
-  plus `formulation_v3.field_development_set()`, the 150 coupled episodes. Selection is on the score
-  over all 270;
-- otherwise: `FormulationEvalCallback` with the decoupled set only.
-
-### 4.11 `main()`: arguments
-
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 628-697</sub>
+<sub>Source: [`static_dynamic_obstacles/src/validation.py`](../asv-lidar/static_dynamic_obstacles/src/validation.py#L158), lines 158–167</sub>
 
 ```python
-def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--timesteps", type=int, default=2_000_000)
-    ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--num-envs", type=int, default=10)
-    ap.add_argument("--eval-freq", type=int, default=200_000)
-    ap.add_argument("--eval-per-class", type=int, default=6)
-    ap.add_argument("--smoke", action="store_true")
-    ap.add_argument("--runs-dir", type=Path, default=RUNS,
-                    help="output root (default: the project's runs/; RetryingVecMonitor "
-                         "handles OneDrive's file locks)")
-    ap.add_argument("--tag", default="", help="suffix for the run directory")
-    ap.add_argument("--torch-threads", type=int, default=0,
-                    help="PyTorch threads in the learner (workers get 1); 0 keeps the default, "
-                         "which oversubscribes the CPU alongside the environment workers")
-    ap.add_argument("--init-model", type=Path, default=None,
-                    help="Tier 2: fine-tune from this saved model instead of a fresh policy")
-    ap.add_argument("--init-vecnormalize", type=Path, default=None,
-                    help="reward-normalisation statistics to continue from (with --init-model)")
-    ap.add_argument("--train-safety", "--train-supervisor", dest="train_supervisor", choices=("on", "off"), default="on",
-                    help="F68: run the stop latch in the training environments")
-    ap.add_argument("--eval-safety", "--eval-supervisor", dest="eval_supervisor", choices=("on", "off", "both"), default="on",
-                    help="F68: evaluate with the stop latch off, on, or both")
-    ap.add_argument("--eval-safety-override", choices=("on", "off", "both"), default=None,
-                    help="reporting only: replaces the frozen config's eval_supervisor (decision, "
-                         "2026-10-07: development evaluations run safety off; selection always uses "
-                         "the safety-off pass, so training is unchanged)")
-    ap.add_argument("--low-speed-start-frac", type=float, default=0.0,
-                    help="F68: share of training episodes starting slow or at rest")
-    ap.add_argument("--r2-slowdown-test", choices=("coast", "stop"), default=None,
-                    help="F70: R-2's slowing test (default: constants.R2_SLOWDOWN_TEST)")
-    ap.add_argument("--checkpoint-every", type=int, default=250_000,
-                    help="environment steps between checkpoints")
-    ap.add_argument("--resume", type=Path, default=None,
-                    help="F86: continue this run directory from its latest checkpoint "
-                         "(learner, budget and switches are read from its config.json)")
-    ap.add_argument("--extend-to", type=int, default=None,
-                    help="with --resume: raise the run's step budget to this total (recorded in "
-                         "config.json); the stage boundaries stay on the run's original budget, so "
-                         "the curriculum keeps its final stage past it")
-    ap.add_argument("--replay-buffer", default="auto",
-                    help="off-policy --resume: 'auto' restores the buffer saved with the checkpoint "
-                         "(refilling it when none is found), 'none' starts from an empty buffer and "
-                         "refills it before updating, or the path of a saved buffer (.pkl)")
-    ap.add_argument("--train-to", type=int, default=None,
-                    help="with --config, a new run: train straight to this many steps.  The stage "
-                         "boundaries stay fractions of the frozen budget: past it the final stage "
-                         "holds -- the curriculum timing of a run extended with --extend-to, without "
-                         "the stop (decision, 2026-10-10: seeds 1-2); short of it the run stops "
-                         "partway through the curriculum")
-    ap.add_argument("--extra-evals", type=str, default=None,
-                    help="comma-separated evaluation timesteps besides every --eval-freq, e.g. "
-                         "2500000 where an extended run's first phase ended")
-    ap.add_argument("--algo", choices=tuple(ALGORITHMS), default="ppo",
-                    help="learner: PPO, RecurrentPPO, SAC, TQC (the baseline), or TD3")
-    ap.add_argument("--gradient-steps", type=int, default=0,
-                    help="TD3/SAC/TQC gradient steps per vectorised step (0 = num_envs)")
-    ap.add_argument("--fixed-stage", type=int, default=0,
-                    help="train on one scenario stage throughout instead of the curriculum")
-    ap.add_argument("--config", type=Path, default=None,
-                    help="F93: a frozen baseline (configs/baseline_v1.json) -- applies its run "
-                         "arguments and refuses to start if the code no longer matches it")
-    ap.add_argument("--start-pool", type=Path, default=None,
-                    help="hand-back starts (planning/archive/HANDBACK_STARTS_PLAN.md): a pool from "
-                         "tools/diagnostics/harvest_handback_starts.py; a run-time variant, recorded")
-    ap.add_argument("--start-share", type=float, default=0.25,
-                    help="share of episodes that start from the pool (from --start-min-stage)")
-    ap.add_argument("--start-min-stage", type=int, default=6)
-    ap.add_argument("--start-jitter", choices=("on", "off"), default="on")
-    args = ap.parse_args()
+def _on_step(self) -> bool:
+    due = self.num_timesteps >= self.next_eval
+    if due:
+        self.next_eval += self.eval_freq
+    while self.extra_evals and self.extra_evals[0] <= self.num_timesteps:
+        self.extra_evals.pop(0)
+        due = True
+    if due:
+        self._evaluate()
+    return True
 ```
 
-The main groups:
+<a id="validation.FormulationEvalCallback._on_training_end"></a>
 
-- **run size and output**: `--timesteps`, `--seed`, `--num-envs` (10), `--eval-freq` (200,000),
-  `--eval-per-class`, `--checkpoint-every` (250,000), `--runs-dir`, `--tag`, `--smoke` (a 4,096-step
-  launch check);
-- **learner**: `--algo`, `--gradient-steps`, `--torch-threads`;
-- **frozen formulation**: `--config` sets every run argument from the file, so only the learner, seed
-  and tag come from the command line;
-- **safety layer**: `--train-safety`, `--eval-safety` (off, on or both) and
-  `--eval-safety-override`, which changes only what is reported (selection always uses the "off"
-  pass);
-- **continuing**: `--resume`, `--extend-to`, `--replay-buffer`, `--train-to`, `--extra-evals`;
-- **variants** kept for studies: `--init-model` (PPO fine-tune), `--fixed-stage`, `--r2-slowdown-test`,
-  `--low-speed-start-frac`, and the hand-back start pool (`--start-pool`, `--start-share`,
-  `--start-min-stage`, `--start-jitter`).
+#### `FormulationEvalCallback._on_training_end()`
 
-### 4.12 `main()`: the frozen formulation
-
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 698-729</sub>
+Evaluate the final model.
 
 ```python
-_no_efficiency_mode()
-
-baseline = None
-if args.config:
-    # F93: the campaign's learners differ in the learner and nothing else.  The
-    # file sets every run argument; only --algo, --seed and --tag come from the CLI.
-    import baseline_config
-    with open(args.config) as fh:
-        baseline = json.load(fh)
-    if args.algo not in baseline["learners"]:
-        raise SystemExit(f"{args.algo} is not a learner in {baseline['id']}")
-    if args.fixed_stage or args.init_model or args.r2_slowdown_test:
-        raise SystemExit("--config runs the frozen formulation; drop --fixed-stage, "
-                         "--init-model and --r2-slowdown-test")
-    overlay = baseline_config.overlay_module(baseline)
-    if overlay:
-        # baseline-v3: install the overlay (its stages, schedule) before the check.
-        import importlib
-        ov = importlib.import_module(overlay)
-        ov.apply(cfg)
-        sys.modules[__name__].STAGE_SCHEDULE = cfg.CURRICULUM_STAGE_FRACTIONS
-    problems = baseline_config.check(cfg, sys.modules[__name__], baseline)
-    if problems:
-        raise SystemExit(f"code does not match {baseline['id']}: " + "; ".join(problems))
-    for key, value in baseline["run_args"].items():
-        setattr(args, key, value)
-    args.gradient_steps = 0              # num_envs, as recorded in the file
-    if args.smoke:                       # a launch check, not a result: "_smoke" run dir
-        args.timesteps, args.eval_freq, args.checkpoint_every = 4_096, 10**9, 10**9
-        args.eval_per_class = 1
-    print(f"[CONFIG] {baseline['id']} (formulation {baseline['formulation_digest']}): "
-          f"{args.algo} seed {args.seed}", flush=True)
+FormulationEvalCallback._on_training_end() -> None
 ```
 
-With `--config`:
-
-1. the learner must be one of the file's learners, and the options that would change the formulation
-   are refused;
-2. the overlay named in the file is installed in this process and the module's `STAGE_SCHEDULE` is
-   replaced by the overlay's;
-3. `baseline_config.check` compares the code with the frozen file (constants, reward, observation,
-   stages, hyperparameters) and stops on any difference (`rl_policy_constants.md`, section 4);
-4. the file's run arguments are applied (for baseline-v3: 10 workers, 2.5 M steps, validation every
-   200,000 steps with 20 per class, safety layer off in training and both in validation, 15 % slow
-   starts, checkpoints every 250,000 steps).
-
-### 4.13 `main()`: resuming, extending and training straight through
-
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 731-738</sub>
+<sub>Source: [`static_dynamic_obstacles/src/validation.py`](../asv-lidar/static_dynamic_obstacles/src/validation.py#L169), lines 169–170</sub>
 
 ```python
-global STAGE_SCHEDULE
-if args.fixed_stage:
-    STAGE_SCHEDULE = ((0.0, int(args.fixed_stage)),)
-if args.torch_threads:
-    import torch
-    torch.set_num_threads(int(args.torch_threads))
-if args.r2_slowdown_test:
-    cfg.R2_SLOWDOWN_TEST = args.r2_slowdown_test      # the evaluation process too
+def _on_training_end(self) -> None:
+    self._evaluate()
 ```
 
-A fixed stage replaces the schedule; the learner's thread count and the Rule 2 test variant are set
-here.
+<a id="validation.FormulationEvalCallback._evaluate"></a>
 
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 740-797</sub>
+#### `FormulationEvalCallback._evaluate()`
+
+Run the validation set and keep the model if it is the best so far.
 
 ```python
-resume_steps, resume_ckpt, resume_vecnorm, previous = None, None, None, None
-if args.resume:
-    # F86: the run's own config decides what it is; the CLI cannot change it.
-    run_dir = args.resume if args.resume.is_absolute() else Path.cwd() / args.resume
-    with open(run_dir / "config.json") as fh:
-        previous = json.load(fh)
-    for key in ("algo", "seed", "timesteps", "num_envs", "train_supervisor",
-                "eval_supervisor", "low_speed_start_frac", "eval_freq", "eval_per_class",
-                "curriculum_budget", "extra_evals"):
-        if key in previous:
-            setattr(args, key, previous[key])
-    hb = previous.get("handback_starts")
-    args.start_pool = Path(hb["pool"]) if hb else None
-    if hb:
-        args.start_share, args.start_min_stage = hb["share"], hb["min_stage"]
-        args.start_jitter = "on" if hb["jitter"] else "off"
-    mismatched = [f"{k}: run {previous[k]!r}, code {v!r}"
-                  for k, v in _formulation_switches().items()
-                  if k in previous.get("switches", {}) and previous["switches"][k] != v]
-    if previous.get("observation_schema") not in (None, cfg.OBSERVATION_SCHEMA_VERSION):
-        mismatched.append(f"observation_schema: run {previous['observation_schema']!r}")
-    if mismatched:
-        raise SystemExit("cannot resume -- the code no longer matches the run: " + "; ".join(mismatched))
-    if "switches" not in previous:
-        print("[RESUME] this run predates recorded switches; check them by hand: "
-              f"{_formulation_switches()}", flush=True)
-    prefix = f"{args.algo}_"
-    steps = sorted(int(p.name[len(prefix):-len("_steps.zip")])
-                   for p in run_dir.glob(f"{prefix}*_steps.zip")
-                   if p.name[len(prefix):-len("_steps.zip")].isdigit())
-    if not steps:
-        raise SystemExit(f"no {prefix}*_steps.zip checkpoint in {run_dir}")
-    resume_steps = steps[-1]
-    resume_ckpt = run_dir / f"{prefix}{resume_steps}_steps.zip"
-    resume_vecnorm = run_dir / f"{prefix}vecnormalize_{resume_steps}_steps.pkl"
-    if args.extend_to:
-        if int(args.extend_to) <= int(args.timesteps):
-            raise SystemExit(f"--extend-to {args.extend_to:,} must exceed the run's budget "
-                             f"{args.timesteps:,}")
-        print(f"[EXTEND] budget {args.timesteps:,} -> {int(args.extend_to):,} steps", flush=True)
-        # The stage schedule is fractions of a budget.  It stays on the run's
-        # original budget (before any earlier extension), so the final stage
-        # holds however far the run is extended; on the new budget, a resume
-        # point short of the last stage start would fall back a stage.
-        if not getattr(args, "curriculum_budget", None):
-            earlier = [int(r["extended_from"]) for r in previous.get("resumes", [])
-                       if r.get("extended_from")]
-            args.curriculum_budget = min(earlier + [int(args.timesteps)])
-        args.timesteps = int(args.extend_to)
-    print(f"[RESUME] {run_dir.name} from {resume_steps:,} of {args.timesteps:,} steps", flush=True)
-elif args.extend_to:
-    raise SystemExit("--extend-to needs --resume")
-else:
-    run_dir = args.runs_dir / (f"{args.algo}_formulation_seed{args.seed}"
-                               + (f"_{args.tag}" if args.tag else "")
-                               + ("_smoke" if args.smoke else ""))
-if not hasattr(args, "curriculum_budget"):
-    args.curriculum_budget = None
+FormulationEvalCallback._evaluate() -> None
 ```
 
-**Resume.** The run's own `config.json` decides the learner, seed, budget and evaluation settings; the
-command line cannot change them. The recorded formulation switches and observation schema must match the
-code. The latest checkpoint and its normalisation statistics are found. With `--extend-to` the budget is
-raised and the **curriculum budget stays at the original budget** (the smallest earlier budget if the
-run was extended before), so the stage boundaries do not move. Placed on the new budget, the same step
-count would be a smaller fraction, and a resume point could fall back to an earlier stage.
+**How it works**
 
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 798-837</sub>
+For each requested safety-layer mode, runs every validation episode with evaluation seed $900{,}000 + i$
+(the same per episode at every evaluation), then summarises, records and reports. Selection uses the
+"off" pass when it is evaluated; a score that beats the best saves the model.
+
+**Used by** [`FormulationEvalCallback._on_step`](#validation.FormulationEvalCallback._on_step), [`FormulationEvalCallback._on_training_end`](#validation.FormulationEvalCallback._on_training_end)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L172"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 172–184 (13 lines)</summary>
 
 ```python
-if args.train_to and args.smoke:
-    print("[TRAIN-TO] ignored in a smoke run", flush=True)
-elif args.train_to and not args.resume:
-    # After the frozen config has set its budget: train to this many steps in one go,
-    # with the stage boundaries kept on that budget (past it the final stage holds;
-    # short of it the run stops partway through the curriculum).
-    if int(args.train_to) != int(args.timesteps):
-        args.curriculum_budget = int(args.timesteps)
-        args.timesteps = int(args.train_to)
-        print(f"[TRAIN-TO] {args.timesteps:,} steps in one run; stages on the "
-              f"{args.curriculum_budget:,}-step schedule, "
-              + ("the final stage holding past it" if args.timesteps > args.curriculum_budget
-                 else "stopping before the schedule ends"), flush=True)
-elif args.train_to:
-    print("[TRAIN-TO] ignored on a resume: the run's config.json decides its budget", flush=True)
-if args.replay_buffer != "auto" and not (args.resume and args.algo in OFF_POLICY):
-    raise SystemExit("--replay-buffer applies to resuming an off-policy run (SAC, TQC, TD3)")
-extra = args.extra_evals
-args.extra_evals = sorted({int(x) for x in (extra.split(",") if isinstance(extra, str) else (extra or []))
-                           if str(x).strip()})
-if args.eval_safety_override:
-    # Reporting only, after the frozen config and any resume have set it: the
-    # best checkpoint is chosen on the safety-off pass whatever this says.
-    args.eval_supervisor = args.eval_safety_override
-    print(f"[EVAL] development evaluations with the safety layer: {args.eval_supervisor}", flush=True)
-if args.algo in ("ppo", "recurrent_ppo"):
-    hyperparameters = dict(PPO_HYPERPARAMS)
-elif args.algo == "td3":
-    hyperparameters = dict(TD3_HYPERPARAMS,
-                           gradient_steps=int(args.gradient_steps or args.num_envs))
-    if args.smoke:
-        hyperparameters.update(learning_starts=256, buffer_size=20_000)
-else:
-    hyperparameters = dict(SAC_HYPERPARAMS,
-                           gradient_steps=int(args.gradient_steps or args.num_envs))
-    if args.smoke:
-        hyperparameters.update(learning_starts=256, buffer_size=20_000)
-    if args.algo == "tqc":
-        hyperparameters.update(TQC_HYPERPARAMS)
-run_dir.mkdir(parents=True, exist_ok=True)
+def _evaluate(self) -> None:
+    for mode in self.supervisor_modes:
+        started = time.time()
+        self.env.estop_enabled = (mode == "on")
+        rows = [dict(run_eval_episode(self.model, self.env, built, EVAL_SEED + i),
+                     **self._labels(i, built, mode))
+                for i, built in enumerate(self.scenarios)]
+        summary = self._summarise(rows, mode, started)
+        self._record(rows, summary)
+        if mode == self.selection_mode and selection_score(summary) > self.best:
+            self.best = selection_score(summary)
+            self._save_best_model()
+        print(self._report(summary), flush=True)
 ```
 
-**Train straight through.** `--train-to` on a new frozen run sets the budget to that many steps and
-the curriculum budget to the frozen budget: the same curriculum timing as a run stopped and extended,
-without the stop. The extra evaluation points are parsed; the reporting override replaces the
-validation mode. The hyperparameters are chosen by learner (smaller buffers for a smoke run).
+</details>
 
-### 4.14 `main()`: the run record
+<a id="validation.FormulationEvalCallback._summarise"></a>
 
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 839-890</sub>
+#### `FormulationEvalCallback._summarise()`
+
+Reduce the episodes to rates and means.
 
 ```python
-config = {
-    "algorithm": ALGORITHMS[args.algo].__name__, "seed": args.seed, "timesteps": args.timesteps,
-    "algo": args.algo, "num_envs": args.num_envs, "hyperparameters": hyperparameters,
-    "torch_threads": args.torch_threads, "fixed_stage": args.fixed_stage,
-    "train_supervisor": args.train_supervisor, "eval_supervisor": args.eval_supervisor,
-    "eval_supervisor_override": args.eval_safety_override,
-    "low_speed_start_frac": args.low_speed_start_frac,
-    "eval_freq": args.eval_freq, "eval_per_class": args.eval_per_class,
-    "curriculum_budget": args.curriculum_budget, "extra_evals": args.extra_evals,
-    "r2_slowdown_test": cfg.R2_SLOWDOWN_TEST,
-    # F86: the formulation switches, so a resume can refuse changed code.
-    "switches": _formulation_switches(),
-    "platform": _platform(),
-    "baseline_config": (None if baseline is None else
-                        {"id": baseline["id"], "path": str(args.config),
-                         "formulation_digest": baseline["formulation_digest"]}),
-    # A25: 70-value schema with the encounter-context branch.  A checkpoint
-    # from an earlier schema cannot be resumed; the run records its own.
-    "observation_schema": cfg.OBSERVATION_SCHEMA_VERSION,
-    "observation_dim": int(sum(int(np.prod(space.shape))
-                               for space in observation_space().spaces.values())),
-    "init_model": str(args.init_model) if args.init_model else None,
-    "handback_starts": (None if args.start_pool is None else
-                        {"pool": str(args.start_pool), "share": args.start_share,
-                         "min_stage": args.start_min_stage, "jitter": args.start_jitter == "on"}),
-    "policy": {"features_extractor": "ASVFeaturesExtractor", "net_arch": {"pi": [256, 256], "vf": [256, 256]},
-               "activation": "ReLU"},
-    "reward_normalisation": "VecNormalize(norm_obs=False, norm_reward=True, clip_reward=10)",
-    "scenario_schedule": STAGE_SCHEDULE, "propulsion_stage": PROPULSION_STAGE,
-    "rpm_stage_params": curriculum.stage_params(PROPULSION_STAGE),
-    "constants": {"UPDATE_RATE": cfg.UPDATE_RATE, "CRUISE_RPM": cfg.CRUISE_RPM, "U_NOM": cfg.U_NOM,
-                  "MAX_EPISODE_STEPS": cfg.MAX_EPISODE_STEPS,
-                  "VESSEL_RANDOMISATION_SCALE": cfg.VESSEL_RANDOMISATION_SCALE,
-                  "BOUNDARY_POSE_NOISE_XY": cfg.BOUNDARY_POSE_NOISE_XY,
-                  "BOUNDARY_POSE_NOISE_HEADING_DEG": cfg.BOUNDARY_POSE_NOISE_HEADING_DEG,
-                  "EGO_SPEED_NOISE": cfg.EGO_SPEED_NOISE, "ESTOP_TRIGGER": cfg.ESTOP_TRIGGER,
-                  "R_ESTOP": cfg.R_ESTOP, "RUDDER_COMMAND_LIMIT": cfg.RUDDER_COMMAND_LIMIT,
-                  "MOTION_CLASSIFIER": cfg.MOTION_CLASSIFIER,
-                  "PF_OVERSPEED_TOL": cfg.PF_OVERSPEED_TOL,
-                  "PF_OVERSPEED_SPAN": cfg.PF_OVERSPEED_SPAN},
-}
-if previous is not None:
-    config = dict(previous)
-    config.setdefault("resumes", []).append(
-        {"from_steps": resume_steps, "at": time.strftime("%Y-%m-%d %H:%M:%S"),
-         "replay_buffer": "pending"})
-    if args.extend_to:
-        config["resumes"][-1]["extended_from"] = previous.get("timesteps")
-        config["timesteps"] = args.timesteps
-        config["curriculum_budget"] = args.curriculum_budget
-with open(run_dir / "config.json", "w") as fh:
-    json.dump(config, fh, indent=1, default=str)
+FormulationEvalCallback._summarise(rows, mode, started) -> Dict
 ```
 
-`config.json` records everything needed to reproduce or check the run: learner, seed, budget,
-hyperparameters, safety-layer settings, the formulation switches, platform and commit, the frozen
-config's identity and digest, the observation schema and size, the network (feature extractor, two
-hidden layers of 256 ReLU units for actor and critic), the reward normalisation, the schedule and
-selected constants. On a resume the existing record is kept and a resume entry is appended (and the new
-budget, if extended).
+**Parameters**
 
-### 4.15 `main()`: workers and normalisation
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `rows` | `List[Dict]` | one dictionary per evaluated episode |
+| `mode` | `str` | safety layer `on` or `off` |
+| `started` | `float` | time the evaluation began [s], for its duration |
 
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 892-918</sub>
+**Returns** `Dict`
+
+**How it works**
+
+The rates (goal, collision, time-out, collision by kind), the mean return and COLREGs penalty, the
+emergency stops and the **intervention rate**, the share of episodes in which the safety layer acted,
+overall and per class.
+
+**Used by** [`FormulationEvalCallback._evaluate`](#validation.FormulationEvalCallback._evaluate)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L209"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 209–227 (19 lines)</summary>
 
 ```python
-base_seed = 100_000 * (args.seed + 1)
-vec = SubprocVecEnv([make_env(i, base_seed, stage_at(0.0), cfg.VESSEL_RANDOMISATION_SCALE,
-                              1 if args.torch_threads else 0,
-                              supervisor=args.train_supervisor == "on",
-                              low_speed_start_frac=args.low_speed_start_frac,
-                              r2_slowdown_test=args.r2_slowdown_test,
-                              overlay=__import__("baseline_config").overlay_module(baseline) if baseline else False)
-                     for i in range(args.num_envs)])
-if args.start_pool is not None:
-    for i in range(args.num_envs):
-        vec.env_method("set_start_pool", str(args.start_pool), args.start_share, args.start_min_stage,
-                       args.start_jitter == "on", seed=base_seed + 7_000 + i, indices=[i])
-    print(f"[HANDBACK] {args.start_share:.0%} of episodes from stage {args.start_min_stage} start "
-          f"from {args.start_pool}", flush=True)
-# SB3 appends ".monitor.csv" unless the name already ends that way.
-monitor = "monitor.csv" if resume_steps is None else f"resume_{resume_steps}.monitor.csv"
-vec = RetryingVecMonitor(vec, filename=str(run_dir / monitor),
-                 info_keywords=("reached_goal", "collided", "scenario_class"))
-if resume_vecnorm is not None:
-    vec = VecNormalize.load(str(resume_vecnorm), vec)
-    vec.training, vec.norm_reward = True, True
-elif args.init_vecnormalize:
-    vec = VecNormalize.load(str(args.init_vecnormalize), vec)
-    vec.training, vec.norm_reward = True, True
-else:
-    vec = VecNormalize(vec, norm_obs=False, norm_reward=True, clip_reward=10.0,
-                       gamma=hyperparameters["gamma"])
+def _summarise(self, rows: List[Dict], mode: str, started: float) -> Dict:
+    summary = {"timesteps": int(self.num_timesteps), "supervisor": mode, "episodes": len(rows),
+               "goal_rate": goal_rate(rows), "collision_rate": collision_rate(rows),
+               "timeout_rate": timeout_rate(rows),
+               "mean_return": mean_of(rows, "return"),
+               "mean_colregs_integral": mean_of(rows, "colregs_integral"),
+               "estops_per_episode": mean_of(rows, "estops"),
+               "intervention_rate": intervention_rate(rows),
+               "eval_wall_s": round(time.time() - started, 1)}
+    for kind in ("boundary", "obstacle", "target"):
+        summary[f"collision_{kind}"] = collision_rate(rows, kind)
+    for encounter in EVAL_CLASSES:
+        group = [row for row in rows if row["class"] == encounter]
+        if group:
+            summary[f"{encounter}/goal"] = goal_rate(group)
+            summary[f"{encounter}/collision"] = collision_rate(group)
+            summary[f"{encounter}/colregs"] = mean_of(group, "colregs_integral")
+            summary[f"{encounter}/intervention"] = intervention_rate(group)
+    return summary
 ```
 
-The workers' seeds start at $100{,}000\,(\text{seed}+1)$, so seeds never share episodes. Each worker is a
-separate process (`SubprocVecEnv`). The hand-back start pool, when used, is set per worker with its own seed.
-The episode monitor writes `monitor.csv` (or `resume_<steps>.monitor.csv` on a resume).
+</details>
 
-`VecNormalize` scales **rewards only** (observations are already normalised by design). It divides
-each reward by the running standard deviation of the discounted return and clips the result to ±10.
-With returns of order $-300$ to $+100$, this keeps the critic's targets at a scale the network learns
-well. The statistics are saved with each checkpoint and restored on a resume, so the scaling continues
-where it stopped.
+<a id="validation.FormulationEvalCallback._record"></a>
 
-### 4.16 `main()`: the model
+#### `FormulationEvalCallback._record()`
 
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 920-989</sub>
+Write the summary and the episodes to the run folder.
 
 ```python
-if args.algo != "ppo" and args.init_model:
-    raise SystemExit("--init-model is PPO-only (Tier 2)")
-if resume_ckpt is not None:
-    model = ALGORITHMS[args.algo].load(str(resume_ckpt), env=vec, device="cpu",
-                                       tensorboard_log=str(args.runs_dir / "tensorboard"))
-    if args.algo in OFF_POLICY:
-        if args.replay_buffer == "none":
-            found = []
-        elif args.replay_buffer != "auto":
-            found = [Path(args.replay_buffer)]
-            if not found[0].exists():
-                raise SystemExit(f"replay buffer not found: {found[0]}")
-        else:
-            found = [b for b in (replay_buffer_path(run_dir, args.algo, resume_steps),
-                                 run_dir / f"{args.algo}_replay_buffer_{resume_steps}_steps.pkl")
-                     if b.exists()]
-        if found:
-            model.load_replay_buffer(str(found[0]))
-            status = f"restored ({found[0]})"
-        else:
-            # No buffer for this checkpoint (or none wanted): refill before updating
-            # again, rather than training on a nearly empty buffer.
-            model.learning_starts = model.num_timesteps + int(hyperparameters["learning_starts"])
-            status = (("not loaded (--replay-buffer none)" if args.replay_buffer == "none" else "missing")
-                      + f" -- refilled {int(hyperparameters['learning_starts']):,} steps before updating")
-        print(f"[RESUME] replay buffer {status}", flush=True)
-    else:
-        status = "n/a"
-    config["resumes"][-1]["replay_buffer"] = status
-    with open(run_dir / "config.json", "w") as fh:
-        json.dump(config, fh, indent=1, default=str)
-elif args.algo in OFF_POLICY:
-    extra = {}
-    if args.algo == "td3":
-        extra["action_noise"] = NormalActionNoise(
-            mean=np.zeros(2), sigma=TD3_ACTION_NOISE_SIGMA * np.ones(2))
-    policy_kwargs = dict(features_extractor_class=ASVFeaturesExtractor,
-                         net_arch=dict(pi=[256, 256], qf=[256, 256]),
-                         activation_fn=nn.ReLU)
-    if args.algo == "tqc":
-        policy_kwargs.update(TQC_POLICY)
-    model = ALGORITHMS[args.algo](
-        "MultiInputPolicy", vec, verbose=1, seed=args.seed, device="cpu",
-        tensorboard_log=str(args.runs_dir / "tensorboard"),
-        policy_kwargs=policy_kwargs, **hyperparameters, **extra)
-elif args.algo == "recurrent_ppo":
-    model = RecurrentPPO(
-        "MultiInputLstmPolicy", vec, verbose=1, seed=args.seed, device="cpu",
-        tensorboard_log=str(args.runs_dir / "tensorboard"),
-        policy_kwargs=dict(features_extractor_class=ASVFeaturesExtractor,
-                           net_arch=dict(pi=[256, 256], vf=[256, 256]),
-                           activation_fn=nn.ReLU, **RECURRENT_PPO_POLICY),
-        **hyperparameters)
-elif args.init_model:
-    # Tier 2: continue a trained policy on the current code.  The saved
-    # hyperparameters are replaced by today's, so a fine-tune and a fresh
-    # run differ only in their starting weights.
-    model = PPO.load(str(args.init_model), env=vec, device="cpu", seed=args.seed,
-                     tensorboard_log=str(args.runs_dir / "tensorboard"),
-                     custom_objects={k: v for k, v in PPO_HYPERPARAMS.items()
-                                     if k in ("learning_rate", "gamma", "gae_lambda",
-                                              "ent_coef", "vf_coef", "max_grad_norm",
-                                              "target_kl", "n_epochs", "batch_size")})
-else:
-    model = PPO("MultiInputPolicy", vec, verbose=1, seed=args.seed, device="cpu",
-                tensorboard_log=str(args.runs_dir / "tensorboard"),
-                policy_kwargs=dict(features_extractor_class=ASVFeaturesExtractor,
-                                   net_arch=dict(pi=[256, 256], vf=[256, 256]),
-                                   activation_fn=nn.ReLU),
-                **PPO_HYPERPARAMS)
+FormulationEvalCallback._record(rows, summary) -> None
 ```
 
-- **Resume**: the checkpoint is loaded. For an off-policy learner the replay buffer is restored
-  (automatically from the saved one, from a given file, or not at all). Without a buffer, learning
-  pauses for the usual 10,000 steps while the buffer refills, instead of training on a nearly empty
-  buffer. The outcome is recorded in the resume entry.
-- **New off-policy run** (SAC, TQC, TD3): `MultiInputPolicy` with the project's feature extractor
-  (`ASVFeaturesExtractor`) and 256×256 ReLU layers for the actor and each critic.
-- **RecurrentPPO**: the LSTM policy with the same extractor and layers.
-- **PPO**: a fine-tune from a saved model (`--init-model`, with today's hyperparameters) or a fresh
-  policy.
+**Parameters**
 
-All run on the CPU: the networks are small and the time goes into the simulation.
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `rows` | `List[Dict]` | one dictionary per evaluated episode |
+| `summary` | `Dict` | the evaluation's rates and means by name |
 
-### 4.17 `main()`: training and clean-up
+**How it works**
 
-<sub>`static_dynamic_obstacles/src/train_formulation.py`, lines 991-1037</sub>
+Appends the summary to `eval_summary.json` and every episode row to `eval_episodes.csv`, and logs the
+numbers to TensorBoard.
+
+**Used by** [`FormulationEvalCallback._evaluate`](#validation.FormulationEvalCallback._evaluate)
+
+<sub>Source: [`static_dynamic_obstacles/src/validation.py`](../asv-lidar/static_dynamic_obstacles/src/validation.py#L186), lines 186–197</sub>
 
 ```python
-eval_cb = _eval_callback(args, run_dir, resume_steps, baseline)
-eval_cb.extra_evals = [t for t in args.extra_evals if resume_steps is None or t > resume_steps]
-callbacks = CallbackList([
-    ScenarioStageCallback(args.curriculum_budget or args.timesteps, str(run_dir / "curriculum.json"),
-                          resume=resume_steps is not None),
-    CheckpointCallback(save_freq=max(args.checkpoint_every // args.num_envs, 1), save_path=str(run_dir),
-                       name_prefix=args.algo, save_vecnormalize=True),
-    # Off-policy: the replay buffer at the same checkpoints, outside the
-    # repository, so a resume continues on the same data.
-    *([ReplayBufferCheckpoint(run_dir, args.algo, max(args.checkpoint_every // args.num_envs, 1))]
-      if args.algo in OFF_POLICY else []),
-    eval_cb,
-])
-
-started = time.time()
-# A resume continues the step count (the curriculum and checkpoints read it)
-# and trains only the remainder of the original budget.
-model.learn(total_timesteps=(args.timesteps if resume_steps is None
-                             else args.timesteps - resume_steps),
-            reset_num_timesteps=resume_steps is None, callback=callbacks,
-            tb_log_name=run_dir.name, progress_bar=False)
-model.save(run_dir / "final_model.zip")
-vec.save(str(run_dir / "final_vecnormalize.pkl"))
-vec.close()
-if args.algo in OFF_POLICY:
-    folder = REPLAY_BUFFER_DIR / run_dir.name
-    keep = set()
-    if KEEP_BEST_BUFFER:
-        keep.add(best_replay_buffer_path(run_dir, args.algo))
-    if KEEP_FINAL_BUFFER:
-        steps = sorted(folder.glob(f"{args.algo}_replay_buffer_*_steps.pkl"),
-                       key=lambda p: p.stat().st_mtime) if folder.exists() else []
-        if steps:
-            keep.add(steps[-1])
-            print(f"[BUFFER] kept {steps[-1].name} so training can be continued", flush=True)
-    for f in folder.glob("*.pkl") if folder.exists() else ():
-        if f in keep:
-            continue
-        _retry(lambda f=f: f.unlink(missing_ok=True))
-    try:                             # the empty folder: best effort (OneDrive may
-        folder.rmdir()               # hold it while it syncs the deletion)
-    except OSError:
-        pass
-config["wall_clock_s"] = time.time() - started
-with open(run_dir / "config.json", "w") as fh:
-    json.dump(config, fh, indent=1, default=str)
-print(f"done in {config['wall_clock_s'] / 3600:.2f} h -> {run_dir}")
+def _record(self, rows: List[Dict], summary: Dict) -> None:
+    self.history.append(summary)
+    write_json(self.summary_path, self.history)
+    new_file = not self.episodes_path.exists()
+    with open(self.episodes_path, "a", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=["timesteps", *rows[0]])
+        if new_file:
+            writer.writeheader()
+        writer.writerows({"timesteps": int(self.num_timesteps), **row} for row in rows)
+    for key, value in summary.items():
+        if isinstance(value, (int, float)):
+            self.logger.record(f"eval_supervisor_{summary['supervisor']}/{key}", value)
 ```
 
-The callbacks are the curriculum, the model checkpoints (with the normalisation statistics), the
-replay-buffer checkpoints and the validation. `learn` continues the step count on a resume
-(`reset_num_timesteps=False`), so the curriculum and the checkpoint names follow the total count,
-and trains only the remaining steps. At the end the final model and statistics are saved, the replay
-buffers other than the kept final one are deleted, and the wall-clock time is recorded.
+<a id="validation.FormulationEvalCallback._save_best_model"></a>
+
+#### `FormulationEvalCallback._save_best_model()`
+
+Save the model with its normalisation and replay buffer.
+
+```python
+FormulationEvalCallback._save_best_model() -> None
+```
+
+**How it works**
+
+Saves `best_model.zip` with its normalisation statistics and, for off-policy learners, its replay buffer.
+
+**Used by** [`FormulationEvalCallback._evaluate`](#validation.FormulationEvalCallback._evaluate)
+
+<sub>Source: [`static_dynamic_obstacles/src/validation.py`](../asv-lidar/static_dynamic_obstacles/src/validation.py#L199), lines 199–203</sub>
+
+```python
+def _save_best_model(self) -> None:
+    self.model.save(self.run_dir / "best_model.zip")
+    self.training_env.save(str(self.run_dir / "best_vecnormalize.pkl"))
+    if getattr(self.model, "replay_buffer", None) is not None:
+        save_replay_buffer(self.model, best_replay_buffer_path(self.run_dir, self.algo))
+```
+
+<a id="validation.FieldEvalCallback"></a>
+
+#### `class FieldEvalCallback`
+
+The decoupled and the coupled validation scenarios: selected on together, reported apart (`dev/*`, `field/*`).
+
+```python
+class FieldEvalCallback(
+    run_dir, eval_freq, start_steps, supervisor_modes, algo, per_class, coupled_set=None,
+    resume_from=None)
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `run_dir` | `Path` |  | folder of the run |
+| `eval_freq` | `int` |  | steps between two evaluations |
+| `start_steps` | `int` |  | steps at the start of a fine-tuning run, where its first evaluation is made |
+| `supervisor_modes` |  |  | safety layer during the evaluation: `off`, `on` or both |
+| `algo` | `str` |  | the learner: `ppo`, `recurrent_ppo`, `sac`, `tqc` or `td3` |
+| `per_class` | `int` |  | scenarios of each encounter type |
+| `coupled_set` |  | `None` | function that builds the coupled scenarios; None takes `field_training.validation_set` |
+| `resume_from` | `Optional[int]` | `None` | steps of the checkpoint a resumed run starts from; None for a new run |
+
+**How it works**
+
+A subclass whose scenario list is the decoupled set followed by a coupled set (`coupled_set`, or
+`field_training.validation_set` by default); `n_decoupled` marks the boundary. Each row is tagged with its
+set (`dev` for decoupled, `field` for coupled) and case identifier. The summary reports the rates over all
+episodes and over each part, and the coupled goal rate per encounter. **The selection score is computed
+over all episodes together**, so a checkpoint has to do well on both families. For a fine-tune the start
+model is evaluated first and stays best unless beaten.
+
+**Used by** `finetune_field.main`, [`train_formulation.make_callbacks`](#train_formulation.make_callbacks)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L237"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 237–282 (46 lines)</summary>
+
+```python
+class FieldEvalCallback(FormulationEvalCallback):
+    """The decoupled and the coupled validation scenarios: selected on together, reported
+    apart (`dev/*`, `field/*`).
+
+    `coupled_set` builds the coupled scenarios (default `field_training.validation_set`).
+    """
+
+    def __init__(self, run_dir: Path, eval_freq: int, start_steps: int, supervisor_modes, algo: str,
+                 per_class: int, coupled_set=None, resume_from: Optional[int] = None):
+        super().__init__(run_dir, eval_freq, per_class, supervisor_modes=supervisor_modes, algo=algo,
+                         resume_from=resume_from)
+        import field_training
+        self.groups = ("NT", *field_training.ENCOUNTER_CODES)
+        self.n_decoupled = len(self.scenarios)
+        print("[FIELD] building the field evaluation scenarios ...", flush=True)
+        self.scenarios = [*self.scenarios, *(coupled_set or field_training.validation_set)()]
+        if resume_from is None:
+            self.next_eval = int(start_steps)       # a fine-tune evaluates its start model first
+
+    def _labels(self, index: int, built, mode: str) -> Dict:
+        return {"supervisor": mode, "set": "dev" if index < self.n_decoupled else "field",
+                "case_id": getattr(built, "case_id", "")}
+
+    def _summarise(self, rows: List[Dict], mode: str, started: float) -> Dict:
+        decoupled, coupled = rows[:self.n_decoupled], rows[self.n_decoupled:]
+        summary = {"timesteps": int(self.num_timesteps), "supervisor": mode, "episodes": len(rows),
+                   "goal_rate": goal_rate(rows), "collision_rate": collision_rate(rows),
+                   "timeout_rate": timeout_rate(rows),
+                   "dev/goal": goal_rate(decoupled), "dev/collision": collision_rate(decoupled),
+                   "field/goal": goal_rate(coupled), "field/collision": collision_rate(coupled),
+                   "mean_return": mean_of(rows, "return"),
+                   "intervention_rate": intervention_rate(rows),
+                   "eval_wall_s": round(time.time() - started, 1)}
+        for code in self.groups:                    # case IDs are <set>-<code>-<...>
+            group = [row for row in coupled if row["case_id"].split("-")[1:2] == [code]]
+            if group:
+                summary[f"field/{code}/goal"] = goal_rate(group)
+        return summary
+
+    def _report(self, summary: Dict) -> str:
+        by_group = " ".join(f"{code} {summary[f'field/{code}/goal']:.2f}" for code in self.groups
+                            if f"field/{code}/goal" in summary)
+        return (f"[EVAL] t={self.num_timesteps:,} safety {summary['supervisor']} "
+                f"goal {summary['goal_rate']:.2f} "
+                f"collision {summary['collision_rate']:.2f} | dev goal {summary['dev/goal']:.2f} "
+                f"| field goal {summary['field/goal']:.2f} ({by_group}) ({summary['eval_wall_s']} s)")
+```
+
+</details>
 
 ---
 
@@ -1913,7 +3209,29 @@ distance), so training never showed an encounter beside a panel. A fine-tune of 
 improved this only slowly. Baseline-v3 adds the combination to the curriculum at the point where the
 policy has learned both halves (passing panels, and handling encounters).
 
-<sub>`static_dynamic_obstacles/src/formulation_v3.py`, lines 59-87</sub>
+| Stage | From | Change from v2 |
+| --- | --- | --- |
+| 1–4 | 0 / 0.16 / 0.36 / 0.64 M | none |
+| 5 | 1.00 M | more three-panel episodes (0/1/2/3 panels at 0.10/0.20/0.30/0.40) |
+| 6 | 1.50 M | CPA guard halved (0.4 → 0.2 $T_0$); **25 %** coupled layouts, constant-velocity targets; elsewhere 1–3 panels weighted to 3 |
+| 7 | 2.00 M | CPA guard **off**; **45 %** coupled layouts, **30 %** of their targets change speed once |
+
+- `FIELD_WEIGHTS`: the encounter mix of coupled layouts (no target 20 %, head-on 20 %, crossing from
+  port and from starboard, overtaking and being overtaken 15 % each).
+- `NEAR_SHARE`: 30 % of coupled layouts are drawn near one of the three published field layouts
+  (section 6.3), never equal to one.
+- `st_feasibility`: from stage 6, every episode with a target must pass the space-time check
+  (`feasibility_st.py`, `rl_policy_world.md`): some trajectory at the own ship's top speed, waiting
+  allowed, reaches the goal before the time limit while staying clear of every panel and of the target
+  at every instant. Failing draws are redrawn (up to `ST_MAX_REDRAWS`), so no training episode is
+  impossible.
+- `FIELD_PREFETCH`: coupled scenarios are slower to draw; each worker prepares 6 ahead.
+- The budget is 2.5 M (v2: 2 M), so stages 1–5 keep v2's absolute step counts and stages 6 and 7 get
+  0.5 M each.
+- The validation constants define the coupled half of the validation set (below).
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/formulation_v3.py#L27"><code>static_dynamic_obstacles/src/formulation_v3.py</code></a>, lines 27–55 (29 lines)</summary>
 
 ```python
 ID = "baseline-v3"
@@ -1947,44 +3265,70 @@ DEV_PER_ENCOUNTER_VS = 6
 DEV_NEAR_PER_TEN = 3                    # of each dev block, items i with i % 10 < 3
 ```
 
-| Stage | From | Change from v2 |
-| --- | --- | --- |
-| 1–4 | 0 / 0.16 / 0.36 / 0.64 M | none |
-| 5 | 1.00 M | more three-panel episodes (0/1/2/3 panels at 0.10/0.20/0.30/0.40) |
-| 6 | 1.50 M | CPA guard halved (0.4 → 0.2 $T_0$); **25 %** coupled layouts, constant-velocity targets; elsewhere 1–3 panels weighted to 3 |
-| 7 | 2.00 M | CPA guard **off**; **45 %** coupled layouts, **30 %** of their targets change speed once |
+</details>
 
-- `FIELD_WEIGHTS`: the encounter mix of coupled layouts (no target 20 %, head-on 20 %, crossing from
-  port and from starboard, overtaking and being overtaken 15 % each).
-- `NEAR_SHARE`: 30 % of coupled layouts are drawn near one of the three published field layouts
-  (section 6.3), never equal to one.
-- `st_feasibility`: from stage 6, every episode with a target must pass the space-time check
-  (`feasibility_st.py`, `rl_policy_world.md`): some trajectory at the own ship's top speed, waiting
-  allowed, reaches the goal before the time limit while staying clear of every panel and of the target
-  at every instant. Failing draws are redrawn (up to `ST_MAX_REDRAWS`), so no training episode is
-  impossible.
-- `FIELD_PREFETCH`: coupled scenarios are slower to draw; each worker prepares 6 ahead.
-- The budget is 2.5 M (v2: 2 M), so stages 1–5 keep v2's absolute step counts and stages 6 and 7 get
-  0.5 M each.
-- The validation constants define the coupled half of the validation set (below).
+<a id="formulation_v3.stages"></a>
 
-<sub>`static_dynamic_obstacles/src/formulation_v3.py`, lines 90-97</sub>
+### `stages()`
+
+v2's stages with the v3 changes: stage 5 edited, stages 6 and 7 new (built on v2's stage 5).
+
+```python
+stages(cfg) -> Dict[int, dict]
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `cfg` | the `constants` module |
+
+**Returns** `Dict[int, dict]`
+
+**How it works**
+
+Copies v2's stages, then merges the overrides: stage 5 is edited, and stages 6 and 7 are built on v2's
+stage 5 plus their overrides.
+
+**Used by** [`apply`](#formulation_v3.apply)
+
+<sub>Source: [`static_dynamic_obstacles/src/formulation_v3.py`](../asv-lidar/static_dynamic_obstacles/src/formulation_v3.py#L58), lines 58–65</sub>
 
 ```python
 def stages(cfg) -> Dict[int, dict]:
     """v2's stages with the v3 changes: stage 5 edited, stages 6 and 7 new (built
     on v2's stage 5)."""
     out = copy.deepcopy(cfg.CURRICULUM_STAGES)
-    base5 = copy.deepcopy(out[5])
+    stage5_base = copy.deepcopy(out[5])
     for k, extra in STAGE_OVERRIDES.items():
-        out[k] = {**(copy.deepcopy(out.get(k, base5))), **copy.deepcopy(extra)}
+        out[k] = {**(copy.deepcopy(out.get(k, stage5_base))), **copy.deepcopy(extra)}
     return out
 ```
 
-Copies v2's stages, then merges the overrides: stage 5 is edited, and stages 6 and 7 are built on v2's
-stage 5 plus their overrides.
+<a id="formulation_v3.apply"></a>
 
-<sub>`static_dynamic_obstacles/src/formulation_v3.py`, lines 100-108</sub>
+### `apply()`
+
+Install the overlay in this process's `constants` module (idempotent).
+
+```python
+apply(cfg) -> None
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `cfg` | the `constants` module |
+
+**How it works**
+
+Installs the stages and the schedule in this process's `constants` module. It is idempotent: a second
+call does nothing.
+
+**Used by** `baseline_config.snapshot`
+
+<sub>Source: [`static_dynamic_obstacles/src/formulation_v3.py`](../asv-lidar/static_dynamic_obstacles/src/formulation_v3.py#L68), lines 68–76</sub>
 
 ```python
 def apply(cfg) -> None:
@@ -1998,10 +3342,27 @@ def apply(cfg) -> None:
     cfg.FORMULATION_OVERLAY = ID
 ```
 
-Installs the stages and the schedule in this process's `constants` module. It is idempotent: a second
-call does nothing.
+<a id="formulation_v3.snapshot"></a>
 
-<sub>`static_dynamic_obstacles/src/formulation_v3.py`, lines 111-123</sub>
+### `snapshot()`
+
+What the frozen config records for the overlay (digest-bearing).
+
+```python
+snapshot() -> dict
+```
+
+**Returns** `dict`
+
+**How it works**
+
+The overlay's parameters as recorded in the frozen config. They enter the formulation digest, so a
+changed overlay is detected by `baseline_config.check`.
+
+**Used by** `baseline_config.snapshot`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/formulation_v3.py#L79"><code>static_dynamic_obstacles/src/formulation_v3.py</code></a>, lines 79–91 (13 lines)</summary>
 
 ```python
 def snapshot() -> dict:
@@ -2019,10 +3380,32 @@ def snapshot() -> dict:
                              "distance_m": list(ft.NEAR_DISTANCE_M)}}
 ```
 
-The overlay's parameters as recorded in the frozen config. They enter the formulation digest, so a
-changed overlay is detected by `baseline_config.check`.
+</details>
 
-<sub>`static_dynamic_obstacles/src/formulation_v3.py`, lines 126-144</sub>
+<a id="formulation_v3.field_development_set"></a>
+
+### `field_development_set()`
+
+The v3 field development set (150 episodes; see the module docstring).
+
+```python
+field_development_set() -> List
+```
+
+**Returns** `List`
+
+**How it works**
+
+The **coupled half of the validation set**, 150 episodes: 20 without a target, and for each of the five
+encounters 20 with a constant-velocity target and 6 with a varying-speed one. Block $b$, item $i$ uses
+seed $360{,}000 + 1{,}000\,b + 20\,i$, a range no other set uses; items with $i \bmod 10 < 3$ (45 in all)
+are near-field-layout draws. Every episode passes the space-time check. Case identifiers have the form
+`DV3-<encounter>-<CV|VS>-<nn>`.
+
+**Used by** [`test_asv.validation_set`](rl_policy_evaluation.md#test_asv.validation_set)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/formulation_v3.py#L94"><code>static_dynamic_obstacles/src/formulation_v3.py</code></a>, lines 94–112 (19 lines)</summary>
 
 ```python
 def field_development_set() -> List:
@@ -2046,11 +3429,7 @@ def field_development_set() -> List:
     return out
 ```
 
-The **coupled half of the validation set**, 150 episodes: 20 without a target, and for each of the five
-encounters 20 with a constant-velocity target and 6 with a varying-speed one. Block $b$, item $i$ uses
-seed $360{,}000 + 1{,}000\,b + 20\,i$, a range no other set uses; items with $i \bmod 10 < 3$ (45 in all)
-are near-field-layout draws. Every episode passes the space-time check. Case identifiers have the form
-`DV3-<encounter>-<CV|VS>-<nn>`.
+</details>
 
 ---
 
@@ -2063,7 +3442,22 @@ encounters happen within 3 m of a panel.
 
 ### 6.1 Parameters
 
-<sub>`static_dynamic_obstacles/src/field_training.py`, lines 52-79</sub>
+| Parameter | Meaning |
+| --- | --- |
+| `LEG_X_RANGE`, `MAX_SLANT_DEG` | the leg runs from $y = 2$ to $y = 22$ m with both ends at $x \in [2, 8]$ m, slanted at most 14.1° |
+| `PANEL_FRACTION` | panels sit between 28 % and 85 % of the way along the leg |
+| `PANEL_WALL_M`, `PANEL_GAP_M` | each panel centre at least 0.9 m from a wall; panels at least 0.4 m apart edge to edge |
+| `GATE_HALF_GAP`, `SIDE_OFFSET`, `ONPATH_OFFSET` | the lateral offsets of gate panels, side panels and the on-path panel |
+| `MOTIFS` | the arrangements and their shares (section 6.2) |
+| `EXCLUDE_M` | a draw within 0.75 m of a published layout is rejected, so the tested layouts stay unseen |
+| `NEAR_*` | the near-layout draw (section 6.3) |
+| `P_NO_TARGET`, `ENCOUNTER_CODES`, `P_VARYING_SPEED` | the encounter mix: 20 % no target, then head-on (HO), crossing from port (CRP) or starboard (CRS), overtaking (OT), being overtaken (BO); 25 % of targets change speed once |
+| `OWN_START_PANEL_CLEAR_M` | the own ship starts at least 1.3 m from every panel centre |
+| `MAX_DRAWS` | target draws tried per layout before a new layout is drawn |
+| `VALIDATION_*` | the module's own fixed set (section 6.6) |
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_training.py#L31"><code>static_dynamic_obstacles/src/field_training.py</code></a>, lines 31–58 (28 lines)</summary>
 
 ```python
 REVISION = "1.0"
@@ -2096,29 +3490,51 @@ VALIDATION_NO_TARGET = 30
 VALIDATION_PER_ENCOUNTER = 25
 ```
 
-| Parameter | Meaning |
-| --- | --- |
-| `LEG_X_RANGE`, `MAX_SLANT_DEG` | the leg runs from $y = 2$ to $y = 22$ m with both ends at $x \in [2, 8]$ m, slanted at most 14.1° |
-| `PANEL_FRACTION` | panels sit between 28 % and 85 % of the way along the leg |
-| `PANEL_WALL_M`, `PANEL_GAP_M` | each panel centre at least 0.9 m from a wall; panels at least 0.4 m apart edge to edge |
-| `GATE_HALF_GAP`, `SIDE_OFFSET`, `ONPATH_OFFSET` | the lateral offsets of gate panels, side panels and the on-path panel |
-| `MOTIFS` | the arrangements and their shares (section 6.2) |
-| `EXCLUDE_M` | a draw within 0.75 m of a published layout is rejected, so the tested layouts stay unseen |
-| `NEAR_*` | the near-layout draw (section 6.3) |
-| `P_NO_TARGET`, `ENCOUNTER_CODES`, `P_VARYING_SPEED` | the encounter mix: 20 % no target, then head-on (HO), crossing from port (CRP) or starboard (CRS), overtaking (OT), being overtaken (BO); 25 % of targets change speed once |
-| `OWN_START_PANEL_CLEAR_M` | the own ship starts at least 1.3 m from every panel centre |
-| `MAX_DRAWS` | target draws tried per layout before a new layout is drawn |
-| `VALIDATION_*` | the module's own fixed set (section 6.6) |
+</details>
 
 ### 6.2 Layouts
 
-<sub>`static_dynamic_obstacles/src/field_training.py`, lines 142-170</sub>
+<a id="field_training.sample_layout"></a>
+
+#### `sample_layout()`
+
+One field layout, or None if this draw failed a check.
+
+```python
+sample_layout(rng, straight=False) -> Optional[dict]
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `rng` |  |  | random number generator (`numpy.random.Generator`) |
+| `straight` | `bool` | `False` | put the goal straight ahead of the start |
+
+**Returns** `Optional[dict]`
+
+**How it works**
+
+1. Draw the start $x_s$ in the leg range and the goal $x_g$ within the slant limit (or equal to $x_s$ for
+   a straight survey lane). The unit vector along the leg is $\hat t$ and the starboard normal is
+   $\hat n = (t_y, -t_x)$; a point is placed at fraction $f$ along the leg and lateral offset $o$:
+   $p = p_s + f\,L\,\hat t + o\,\hat n$.
+2. Draw a motif:
+   - **gate + on-path** (40 %): two panels either side of the leg at the same fraction, and one panel
+     on or near the leg further along;
+   - **slalom** (30 %): three panels alternating sides;
+   - **side + on-path** (30 %): one panel on the leg and one either side, in random order.
+3. Check the layout (`_checked`).
+
+**Used by** [`sample`](#field_training.sample)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_training.py#L121"><code>static_dynamic_obstacles/src/field_training.py</code></a>, lines 121–148 (28 lines)</summary>
 
 ```python
 def sample_layout(rng, straight: bool = False) -> Optional[dict]:
-    """One Paper 2-style layout, or None if this draw failed a check.  `straight`
-    (test set v3, 2026-10-03) puts the goal straight ahead of the start -- a
-    boustrophedon survey lane; the default draw and its random stream are unchanged."""
+    """One field layout, or None if this draw failed a check.  `straight` puts the goal straight ahead
+    of the start."""
     xs = float(rng.uniform(*LEG_X_RANGE))
     max_dx = 20.0 * math.tan(math.radians(MAX_SLANT_DEG))
     xg = xs if straight else float(np.clip(xs + rng.uniform(-max_dx, max_dx), *LEG_X_RANGE))
@@ -2146,18 +3562,40 @@ def sample_layout(rng, straight: bool = False) -> Optional[dict]:
     return _checked(start, goal, [tuple(map(float, c)) for c in centres], motif)
 ```
 
-1. Draw the start $x_s$ in the leg range and the goal $x_g$ within the slant limit (or equal to $x_s$ for
-   a straight survey lane). The unit vector along the leg is $\hat t$ and the starboard normal is
-   $\hat n = (t_y, -t_x)$; a point is placed at fraction $f$ along the leg and lateral offset $o$:
-   $p = p_s + f\,L\,\hat t + o\,\hat n$.
-2. Draw a motif:
-   - **gate + on-path** (40 %): two panels either side of the leg at the same fraction, and one panel
-     on or near the leg further along;
-   - **slalom** (30 %): three panels alternating sides;
-   - **side + on-path** (30 %): one panel on the leg and one either side, in random order.
-3. Check the layout (`_checked`).
+</details>
 
-<sub>`static_dynamic_obstacles/src/field_training.py`, lines 123-139</sub>
+<a id="field_training._checked"></a>
+
+#### `_checked()`
+
+Walls, panel gaps, not a near-duplicate, an A* route: the layout, or None.
+
+```python
+_checked(start, goal, centres, motif) -> Optional[dict]
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `start` | start of the path (x, y) [m] |
+| `goal` | end of the path (x, y) [m] |
+| `centres` | centres of the three panels, (x, y) [m] |
+| `motif` | name of the panel arrangement, kept with the layout |
+
+**Returns** `Optional[dict]`
+
+**How it works**
+
+Rejects a layout when a panel is too close to a wall (with extra room at the start and goal ends), two
+panels overlap or are closer than the gap, it nearly duplicates a published layout, or no A* route
+leads from start to goal around the panels (`feasibility.layout_feasible`). Otherwise returns the
+layout with the panels as square polygons.
+
+**Used by** [`sample_near_layout`](#field_training.sample_near_layout), [`sample_layout`](#field_training.sample_layout)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_training.py#L102"><code>static_dynamic_obstacles/src/field_training.py</code></a>, lines 102–118 (17 lines)</summary>
 
 ```python
 def _checked(start, goal, centres, motif) -> Optional[dict]:
@@ -2179,14 +3617,39 @@ def _checked(start, goal, centres, motif) -> Optional[dict]:
     return {"start": start, "goal": goal, "centres": centres, "panels": panels, "motif": str(motif)}
 ```
 
-Rejects a layout when a panel is too close to a wall (with extra room at the start and goal ends), two
-panels overlap or are closer than the gap, it nearly duplicates a published layout, or no A* route
-leads from start to goal around the panels (`feasibility.layout_feasible`). Otherwise returns the
-layout with the panels as square polygons.
+</details>
 
 ### 6.3 Near-layout draws
 
-<sub>`static_dynamic_obstacles/src/field_training.py`, lines 87-91</sub>
+<a id="field_training.layout_distance"></a>
+
+#### `layout_distance()`
+
+How far a layout is from deployment layout `lay`: the largest leg-end offset or panel mismatch (each deployment panel to the nearest panel).
+
+```python
+layout_distance(start, goal, centres, lay) -> float
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `start` | start of the path (x, y) [m] |
+| `goal` | end of the path (x, y) [m] |
+| `centres` | centres of the three panels, (x, y) [m] |
+| `lay` | a deployment layout: `start`, `goal` and `panels` |
+
+**Returns** `float` – the distance [m]
+
+**How it works**
+
+The distance between a layout and a published layout: the larger of the leg-end offsets and of the
+panel mismatches (each published panel to the nearest drawn panel).
+
+**Used by** [`sample_near_layout`](#field_training.sample_near_layout)
+
+<sub>Source: [`static_dynamic_obstacles/src/field_training.py`](../asv-lidar/static_dynamic_obstacles/src/field_training.py#L66), lines 66–70</sub>
 
 ```python
 def layout_distance(start, goal, centres, lay) -> float:
@@ -2196,55 +3659,129 @@ def layout_distance(start, goal, centres, lay) -> float:
     return float(max(ends, max(min(np.hypot(*np.subtract(c, q)) for q in centres) for c in lay["panels"])))
 ```
 
-The distance between a layout and a published layout: the larger of the leg-end offsets and of the
-panel mismatches (each published panel to the nearest drawn panel).
+<a id="field_training._near_deployment_layout"></a>
 
-<sub>`static_dynamic_obstacles/src/field_training.py`, lines 94-101</sub>
+#### `_near_deployment_layout()`
+
+Is the layout almost the same as a published one?
 
 ```python
-def _near_deployment_layout(start, goal, panels) -> bool:
-    for lay in p2.LAYOUTS.values():
-        if (np.hypot(*(np.subtract(start, lay["start"]))) > EXCLUDE_M
-                or np.hypot(*(np.subtract(goal, lay["goal"]))) > EXCLUDE_M):
-            continue
-        if all(min(np.hypot(*(np.subtract(c, q))) for q in panels) <= EXCLUDE_M for c in lay["panels"]):
-            return True
-    return False
+_near_deployment_layout(start, goal, panels) -> bool
 ```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `start` | start of the path (x, y) [m] |
+| `goal` | end of the path (x, y) [m] |
+| `panels` | centres of the three panels, (x, y) [m] |
+
+**Returns** `bool`
+
+**How it works**
 
 True when both leg ends and all three panels lie within `EXCLUDE_M` of one published layout: a
 near-duplicate.
 
-<sub>`static_dynamic_obstacles/src/field_training.py`, lines 104-120</sub>
+**Used by** [`_checked`](#field_training._checked)
+
+<sub>Source: [`static_dynamic_obstacles/src/field_training.py`](../asv-lidar/static_dynamic_obstacles/src/field_training.py#L73), lines 73–80</sub>
 
 ```python
-def sample_near_layout(rng) -> Optional[dict]:
-    """One layout close to a deployment layout (see the module docstring), or
-    None if this draw failed a check."""
-    key = str(rng.choice(sorted(p2.LAYOUTS)))
-    lay = p2.LAYOUTS[key]
-    max_dx = 20.0 * math.tan(math.radians(MAX_SLANT_DEG))
-    xs = float(np.clip(lay["start"][0] + rng.uniform(-NEAR_END_SHIFT_M, NEAR_END_SHIFT_M), *LEG_X_RANGE))
-    xg = float(np.clip(lay["goal"][0] + rng.uniform(-NEAR_END_SHIFT_M, NEAR_END_SHIFT_M), *LEG_X_RANGE))
-    xg = float(np.clip(xg, xs - max_dx, xs + max_dx))
-    start, goal = (xs, float(cfg.BASIN_START_Y)), (xg, float(cfg.BASIN_GOAL_Y))
-    centres = []
-    for c in lay["panels"]:
-        r, a = rng.uniform(*NEAR_PANEL_SHIFT_M), rng.uniform(0.0, 2.0 * math.pi)
-        centres.append((float(c[0] + r * math.cos(a)), float(c[1] + r * math.sin(a))))
-    if not NEAR_DISTANCE_M[0] <= layout_distance(start, goal, centres, lay) <= NEAR_DISTANCE_M[1]:
-        return None
-    return _checked(start, goal, centres, f"near-{key}")
+def _near_deployment_layout(start, goal, panels) -> bool:
+    for layout in p2.LAYOUTS.values():
+        if (np.hypot(*(np.subtract(start, layout["start"]))) > EXCLUDE_M
+                or np.hypot(*(np.subtract(goal, layout["goal"]))) > EXCLUDE_M):
+            continue
+        if all(min(np.hypot(*(np.subtract(c, q))) for q in panels) <= EXCLUDE_M for c in layout["panels"]):
+            return True
+    return False
 ```
+
+<a id="field_training.sample_near_layout"></a>
+
+#### `sample_near_layout()`
+
+One layout close to a deployment layout (see the module docstring), or None if this draw failed a check.
+
+```python
+sample_near_layout(rng) -> Optional[dict]
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `rng` | random number generator (`numpy.random.Generator`) |
+
+**Returns** `Optional[dict]`
+
+**How it works**
 
 Random coupled layouts rarely fall close to a published layout (0.4 % within 1.5 m). A near draw takes a
 published layout, moves each leg end up to 0.75 m along $x$ and each panel 0.4–1.5 m in a random
 direction, and keeps the result only if its distance from the original is 1.0–2.0 m: similar to the
 field layouts, never one of them.
 
+**Used by** [`sample`](#field_training.sample)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_training.py#L83"><code>static_dynamic_obstacles/src/field_training.py</code></a>, lines 83–99 (17 lines)</summary>
+
+```python
+def sample_near_layout(rng) -> Optional[dict]:
+    """One layout close to a deployment layout (see the module docstring), or
+    None if this draw failed a check."""
+    key = str(rng.choice(sorted(p2.LAYOUTS)))
+    layout = p2.LAYOUTS[key]
+    max_dx = 20.0 * math.tan(math.radians(MAX_SLANT_DEG))
+    xs = float(np.clip(layout["start"][0] + rng.uniform(-NEAR_END_SHIFT_M, NEAR_END_SHIFT_M), *LEG_X_RANGE))
+    xg = float(np.clip(layout["goal"][0] + rng.uniform(-NEAR_END_SHIFT_M, NEAR_END_SHIFT_M), *LEG_X_RANGE))
+    xg = float(np.clip(xg, xs - max_dx, xs + max_dx))
+    start, goal = (xs, float(cfg.BASIN_START_Y)), (xg, float(cfg.BASIN_GOAL_Y))
+    centres = []
+    for c in layout["panels"]:
+        r, a = rng.uniform(*NEAR_PANEL_SHIFT_M), rng.uniform(0.0, 2.0 * math.pi)
+        centres.append((float(c[0] + r * math.cos(a)), float(c[1] + r * math.sin(a))))
+    if not NEAR_DISTANCE_M[0] <= layout_distance(start, goal, centres, layout) <= NEAR_DISTANCE_M[1]:
+        return None
+    return _checked(start, goal, centres, f"near-{key}")
+```
+
+</details>
+
 ### 6.4 Target checks
 
-<sub>`static_dynamic_obstacles/src/field_training.py`, lines 173-187</sub>
+<a id="field_training._straight_clearance"></a>
+
+#### `_straight_clearance()`
+
+Panel clearance of a target that keeps its heading and stops at the wall box.
+
+```python
+_straight_clearance(built, panels, horizon_s) -> float
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `built` |  | the generated episode (`Scenario`) |
+| `panels` |  | static panels, each a list of corners (x, y) [m] |
+| `horizon_s` | `float` | time simulated [s] |
+
+**Returns** `float` – the smallest clearance [m]
+
+**How it works**
+
+The smallest distance between a constant-heading target hull and the panels along its track (in 0.5 s
+steps), until the hull leaves the wall box where field targets stop.
+
+**Used by** [`sample`](#field_training.sample)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_training.py#L151"><code>static_dynamic_obstacles/src/field_training.py</code></a>, lines 151–165 (15 lines)</summary>
 
 ```python
 def _straight_clearance(built, panels, horizon_s: float) -> float:
@@ -2264,10 +3801,33 @@ def _straight_clearance(built, panels, horizon_s: float) -> float:
     return best
 ```
 
-The smallest distance between a constant-heading target hull and the panels along its track (in 0.5 s
-steps), until the hull leaves the wall box where field targets stop.
+</details>
 
-<sub>`static_dynamic_obstacles/src/field_training.py`, lines 190-193</sub>
+<a id="field_training._inside_box"></a>
+
+#### `_inside_box()`
+
+Does the target start with its whole hull inside the wall box?
+
+```python
+_inside_box(built) -> bool
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `built` | the generated episode (`Scenario`) |
+
+**Returns** `bool`
+
+**How it works**
+
+True when the target hull starts inside the wall box.
+
+**Used by** [`sample`](#field_training.sample)
+
+<sub>Source: [`static_dynamic_obstacles/src/field_training.py`](../asv-lidar/static_dynamic_obstacles/src/field_training.py#L168), lines 168–171</sub>
 
 ```python
 def _inside_box(built) -> bool:
@@ -2276,11 +3836,62 @@ def _inside_box(built) -> bool:
     return box[0] <= min(xs) and max(xs) <= box[1] and box[2] <= min(ys) and max(ys) <= box[3]
 ```
 
-True when the target hull starts inside the wall box.
-
 ### 6.5 `sample()`: one coupled scenario
 
-<sub>`static_dynamic_obstacles/src/field_training.py`, lines 196-272</sub>
+<a id="field_training.sample"></a>
+
+#### `sample()`
+
+One field scenario.
+
+```python
+sample(
+    rng, namespace='training', generator=None, encounter=None, varying=None, seed_fn=None,
+    weights=None, varying_share=None, solvable_only=False, near_share=0.0, near=None,
+    straight=False, straight_share=None) -> scn.Scenario
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `rng` |  |  | random number generator (`numpy.random.Generator`) |
+| `namespace` | `str` | `'training'` | seed range: `training`, `validation` or `development`, ... |
+| `generator` | `Optional[scn.ScenarioGenerator]` | `None` | the scenario generator; None makes one for stage 5 |
+| `encounter` | `Optional[str]` | `None` | encounter code to draw, `NT` for no target; None draws it at random |
+| `varying` | `Optional[bool]` | `None` | whether the target changes speed; None draws it at random |
+| `seed_fn` |  | `None` | function giving the k-th generator seed; None draws seeds inside `namespace` |
+| `weights` | `Optional[Dict[str, float]]` | `None` | weight of `NT` and of each encounter code |
+| `varying_share` | `Optional[float]` | `None` | share of targets that change speed; None takes `P_VARYING_SPEED` |
+| `solvable_only` | `bool` | `False` | repeat a draw for which no trajectory to the goal exists |
+| `near_share` | `float` | `0.0` | share of layouts drawn close to the deployment layouts |
+| `near` | `Optional[bool]` | `None` | force (True) or exclude (False) such a layout; None uses the share |
+| `straight` | `bool` | `False` | put the goal straight ahead of the start |
+| `straight_share` | `Optional[float]` | `None` | share of the other layouts with a straight path |
+
+**Returns** `scn.Scenario`
+
+**How it works**
+
+1. Draw a layout: near (forced, or with probability `near_share`) or ordinary (straight with
+   probability `straight_share`, when given). Without these options the random stream is the one
+   earlier revisions used, so their scenarios are reproduced exactly.
+2. Choose the encounter: forced, drawn from `weights`, or no target at 20 % and the five encounters
+   evenly otherwise.
+3. **No target**: the generator builds the episode on the leg with the panels fixed.
+4. **With a target**: up to `MAX_DRAWS` generator draws of that encounter on the fixed layout, with the
+   panels in place and **no CPA guard**, so the encounter may happen beside a panel. A draw is kept when
+   the target speed is in the field range (0.20–1.10 m/s), the target starts inside the wall box, the
+   own ship starts clear of the panels, and the target's straight track clears every panel by the
+   required margin up to 10 s after the post-CPA window. A varying-speed target gets a speed profile
+   (one change, final speed kept in the field range). With `solvable_only`, the space-time check must
+   find the scenario solvable.
+5. If no draw succeeds, a new layout is drawn.
+
+**Used by** [`env_scenarios.ScenarioMixin.set_field_mix`](rl_policy_env.md#env_scenarios.ScenarioMixin.set_field_mix), [`env_scenarios.ScenarioMixin._draw_scenario`](rl_policy_env.md#env_scenarios.ScenarioMixin._draw_scenario), [`validation_set`](#field_training.validation_set), [`formulation_v3.field_development_set`](#formulation_v3.field_development_set), `test_set_builder._fs_episode`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_training.py#L174"><code>static_dynamic_obstacles/src/field_training.py</code></a>, lines 174–249 (76 lines)</summary>
 
 ```python
 def sample(rng, namespace: str = "training", generator: Optional[scn.ScenarioGenerator] = None,
@@ -2289,16 +3900,15 @@ def sample(rng, namespace: str = "training", generator: Optional[scn.ScenarioGen
            varying_share: Optional[float] = None, solvable_only: bool = False,
            near_share: float = 0.0, near: Optional[bool] = None,
            straight: bool = False, straight_share: Optional[float] = None) -> scn.Scenario:
-    """One field-layout scenario.  `encounter` / `varying` force the draw (the
-    validation set); otherwise they are drawn -- from `weights` over "NT" and the
-    encounter codes when given (finetune-field-v2's failure weighting), else no
-    target at `P_NO_TARGET` and the encounters evenly.  `seed_fn(k)` gives the
-    k-th generator seed (default: from `rng` inside `namespace`).  `varying_share`
-    overrides `P_VARYING_SPEED`; `solvable_only` (baseline-v3) redraws any target
-    scenario the space-time check (`feasibility_st.py`) finds unsolvable.
-    `near_share` (baseline-v3) draws that share of layouts near a deployment
-    layout; `near` forces it either way (the v3 development set).  With neither,
-    the draw -- and its random stream -- is v1/v2's exactly."""
+    """One field scenario.
+
+    encounter, varying   fix the draw (validation set); otherwise they are drawn
+    weights              weights over "NT" (no target) and the encounter codes
+    seed_fn(k)           k-th seed of the generator; by default drawn inside `namespace`
+    varying_share        replaces `P_VARYING_SPEED`
+    solvable_only        repeats a draw that has no collision-free trajectory (`feasibility_st.py`)
+    near_share, near     share of near layouts, or force one
+    """
     generator = generator or scn.ScenarioGenerator(stage=5, seed_namespace=namespace)
     lo_ns, hi_ns = cfg.SEED_NAMESPACES[namespace] if namespace in cfg.SEED_NAMESPACES else (0, 99_999)
     seed_fn = seed_fn or (lambda k: int(rng.integers(lo_ns, hi_ns + 1)))
@@ -2362,24 +3972,30 @@ def sample(rng, namespace: str = "training", generator: Optional[scn.ScenarioGen
             return built
 ```
 
-1. Draw a layout: near (forced, or with probability `near_share`) or ordinary (straight with
-   probability `straight_share`, when given). Without these options the random stream is the one
-   earlier revisions used, so their scenarios are reproduced exactly.
-2. Choose the encounter: forced, drawn from `weights`, or no target at 20 % and the five encounters
-   evenly otherwise.
-3. **No target**: the generator builds the episode on the leg with the panels fixed.
-4. **With a target**: up to `MAX_DRAWS` generator draws of that encounter on the fixed layout, with the
-   panels in place and **no CPA guard**, so the encounter may happen beside a panel. A draw is kept when
-   the target speed is in the field range (0.20–1.10 m/s), the target starts inside the wall box, the
-   own ship starts clear of the panels, and the target's straight track clears every panel by the
-   required margin up to 10 s after the post-CPA window. A varying-speed target gets a speed profile
-   (one change, final speed kept in the field range). With `solvable_only`, the space-time check must
-   find the scenario solvable.
-5. If no draw succeeds, a new layout is drawn.
+</details>
 
 ### 6.6 `validation_set()`
 
-<sub>`static_dynamic_obstacles/src/field_training.py`, lines 276-292</sub>
+<a id="field_training.validation_set"></a>
+
+#### `validation_set()`
+
+The fixed field validation set: `VALIDATION_NO_TARGET` no-target layouts and `VALIDATION_PER_ENCOUNTER` constant-velocity scenarios of each encounter, each on its own layout, from seeds `VALIDATION_SEED_BASE`+ (disjoint from training, development, the frozen suite and the Paper 2 set).
+
+```python
+validation_set() -> List[scn.Scenario]
+```
+
+**Returns** `List[scn.Scenario]`
+
+**How it works**
+
+A fixed coupled set of 155 episodes (30 without a target and 25 constant-velocity episodes per
+encounter) from seeds 350,000 and up, used by the baseline-v2 fine-tunes of section 7. Baseline-v3 runs
+use `formulation_v3.field_development_set` instead.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_training.py#L253"><code>static_dynamic_obstacles/src/field_training.py</code></a>, lines 253–269 (17 lines)</summary>
 
 ```python
 def validation_set() -> List[scn.Scenario]:
@@ -2401,98 +4017,48 @@ def validation_set() -> List[scn.Scenario]:
     return out
 ```
 
-A fixed coupled set of 155 episodes (30 without a target and 25 constant-velocity episodes per
-encounter) from seeds 350,000 and up, used by the baseline-v2 fine-tunes of section 7. Baseline-v3 runs
-use `formulation_v3.field_development_set` instead.
+</details>
 
 ---
 
-## 7. `finetune_field.py`: coupled validation and fine-tuning
+## 7. `finetune_field.py`: fine-tuning
 
 The script fine-tuned baseline-v2 runs from 2 M to 3 M steps with coupled layouts mixed in, before
-baseline-v3 moved those layouts into the curriculum. The deployed policy did not come from it. Its
-validation callback, however, is the one baseline-v3 training uses.
+baseline-v3 moved those layouts into the curriculum. The deployed policy did not come from it. It uses the
+validation callback of section 4.10.
 
-<sub>`static_dynamic_obstacles/src/finetune_field.py`, lines 53-116</sub>
+<a id="finetune_field.EntropyBoost"></a>
+
+### `class EntropyBoost`
+
+Raise SAC's exploration at the start of a fine-tuning run.
 
 ```python
-class FieldEvalCallback(tf.FormulationEvalCallback):
-    """The development set plus the field validation set, scored together for
-    selection and reported apart (`dev/*`, `field/*`)."""
-
-    def __init__(self, run_dir, eval_freq, start_steps, supervisor_modes, algo, per_class,
-                 extra=None, resume_from=None):
-        super().__init__(run_dir, eval_freq, per_class, supervisor_modes=supervisor_modes, algo=algo,
-                         resume_from=resume_from)
-        self.n_dev = len(self.scenarios)
-        print("[FIELD] building the field evaluation scenarios ...", flush=True)
-        self.scenarios = list(self.scenarios) + list((extra or field_training.validation_set)())
-        if resume_from is None:
-            self.next_eval = int(start_steps)        # fine-tune: evaluate the start model first
-
-    def _evaluate_mode(self, mode: str, select: bool) -> None:
-        started = time.time()
-        self.env.estop_enabled = (mode == "on")
-        rows = []
-        for i, built in enumerate(self.scenarios):
-            r = tf.run_eval_episode(self.model, self.env, built, 900_000 + i)
-            r.update(supervisor=mode, set="dev" if i < self.n_dev else "field",
-                     case_id=getattr(built, "case_id", ""))
-            rows.append(r)
-        goal = lambda rs: sum(r["outcome"] == "goal" for r in rs) / max(len(rs), 1)
-        coll = lambda rs: sum(r["outcome"].startswith("collision") for r in rs) / max(len(rs), 1)
-        dev, fld = rows[:self.n_dev], rows[self.n_dev:]
-        summary = {"timesteps": int(self.num_timesteps), "supervisor": mode, "episodes": len(rows),
-                   "goal_rate": goal(rows), "collision_rate": coll(rows),
-                   "timeout_rate": sum(r["outcome"] == "timeout" for r in rows) / len(rows),
-                   "dev/goal": goal(dev), "dev/collision": coll(dev),
-                   "field/goal": goal(fld), "field/collision": coll(fld),
-                   "mean_return": float(np.mean([r["return"] for r in rows])),
-                   "intervention_rate": float(np.mean([r["estops"] > 0 for r in rows])),
-                   "eval_wall_s": round(time.time() - started, 1)}
-        for code in ("NT",) + field_training.ENCOUNTER_CODES:
-            sel = [r for r in fld if r["case_id"].split("-")[1:2] == [code]]
-            if sel:
-                summary[f"field/{code}/goal"] = goal(sel)
-        self.history.append(summary)
-        with open(self.run_dir / "eval_summary.json", "w") as fh:
-            json.dump(self.history, fh, indent=1)
-        detail = self.run_dir / "eval_episodes.csv"
-        new = not detail.exists()
-        with open(detail, "a", newline="") as fh:
-            writer = csv.DictWriter(fh, fieldnames=["timesteps", *rows[0].keys()])
-            if new:
-                writer.writeheader()
-            for r in rows:
-                writer.writerow({"timesteps": int(self.num_timesteps), **r})
-        for key, value in summary.items():
-            if isinstance(value, (int, float)):
-                self.logger.record(f"eval_supervisor_{mode}/{key}", value)
-        score = summary["goal_rate"] - 2.0 * summary["collision_rate"]
-        if select and score > self.best:
-            self.best = score
-            self.model.save(self.run_dir / "best_model.zip")
-            self.training_env.save(str(self.run_dir / "best_vecnormalize.pkl"))
-            if getattr(self.model, "replay_buffer", None) is not None:
-                tf.save_replay_buffer(self.model, tf.best_replay_buffer_path(self.run_dir, self.algo))
-        per_code = " ".join(f"{c} {summary[f'field/{c}/goal']:.2f}" for c in ("NT",) + field_training.ENCOUNTER_CODES
-                            if f"field/{c}/goal" in summary)
-        print(f"[EVAL] t={self.num_timesteps:,} safety {mode} goal {summary['goal_rate']:.2f} "
-              f"collision {summary['collision_rate']:.2f} | dev goal {summary['dev/goal']:.2f} "
-              f"| field goal {summary['field/goal']:.2f} ({per_code}) ({summary['eval_wall_s']} s)", flush=True)
+class EntropyBoost(initial_ent_coef, target_entropy, steps)
 ```
 
-A subclass of `FormulationEvalCallback` whose scenario list is the decoupled set followed by a coupled
-set (`extra`, or `field_training.validation_set` by default); `n_dev` marks the boundary. Each row is
-tagged with its set (`dev` for decoupled, `field` for coupled) and case identifier. The summary reports
-the rates over all episodes and over each part, and the coupled goal rate per encounter. **The
-selection score is computed over all episodes together**, so a checkpoint has to do well on both
-families. For a fine-tune the start model is evaluated first and stays best unless beaten.
+**Parameters**
 
-<sub>`static_dynamic_obstacles/src/finetune_field.py`, lines 119-148</sub>
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `initial_ent_coef` | `float` | entropy coefficient at the start |
+| `target_entropy` | `float` | entropy target during the boost |
+| `steps` | `int` | length of the boost in training steps |
+
+**How it works**
+
+For the second fine-tune: after 2 M steps SAC's entropy coefficient had decayed to about 0.0025, so the
+policy barely explored the manoeuvres the coupled layouts need. The callback raises the coefficient and
+the entropy target for a number of steps, then restores the target; automatic tuning brings the
+coefficient back down.
+
+**Used by** `main`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/finetune_field.py#L44"><code>static_dynamic_obstacles/src/finetune_field.py</code></a>, lines 44–73 (30 lines)</summary>
 
 ```python
-class EntropyBoost(tf.BaseCallback):
+class EntropyBoost(BaseCallback):
     """finetune-field-v2: after 2 M steps SAC's entropy coefficient has decayed
     (0.0025 at 2.3 M), so the policy barely explores the manoeuvres the field
     layouts need.  Raise the coefficient to `initial_ent_coef` and the entropy
@@ -2524,12 +4090,14 @@ class EntropyBoost(tf.BaseCallback):
         return True
 ```
 
-For the second fine-tune: after 2 M steps SAC's entropy coefficient had decayed to about 0.0025, so the
-policy barely explored the manoeuvres the coupled layouts need. The callback raises the coefficient and
-the entropy target for a number of steps, then restores the target; automatic tuning brings the
-coefficient back down.
+</details>
 
-<sub>`static_dynamic_obstacles/src/finetune_field.py`, lines 160-205</sub>
+Reads the fine-tune specification (`configs/finetune_field_v*.json`) and the source run, checks the code
+against the source's frozen formulation, and finds the start model, its normalisation statistics and,
+for SAC or TQC, its replay buffer (from the final model, the best model or a named checkpoint).
+
+<details>
+<summary>Source: <code>main</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/finetune_field.py#L85"><code>static_dynamic_obstacles/src/finetune_field.py</code></a>, lines 85–130 (46 lines)</summary>
 
 ```python
 def main() -> None:
@@ -2538,7 +4106,7 @@ def main() -> None:
     ap.add_argument("--spec", type=Path, default=DEFAULT_SPEC)
     ap.add_argument("--smoke", action="store_true", help="4,096 steps into a _smoke folder, no evaluation")
     args = ap.parse_args()
-    tf._no_efficiency_mode()
+    support.disable_efficiency_mode()
 
     spec = json.loads(args.spec.read_text())
     source = args.source if args.source.is_absolute() else ROOT / args.source
@@ -2564,7 +4132,7 @@ def main() -> None:
             raise SystemExit(f"replay buffer not found: {buffer}")
     elif start_from == "best":
         start_model, start_vecnorm = source / "best_model.zip", source / "best_vecnormalize.pkl"
-        buffer = tf.best_replay_buffer_path(source, algo) if algo in tf.OFF_POLICY else None
+        buffer = support.best_replay_buffer_path(source, algo) if algo in tf.OFF_POLICY else None
         if buffer is not None and not buffer.exists():
             buffer = None
     else:
@@ -2580,11 +4148,14 @@ def main() -> None:
         start_steps = int(json.loads(z.read("data"))["num_timesteps"])
 ```
 
-Reads the fine-tune specification (`configs/finetune_field_v*.json`) and the source run, checks the code
-against the source's frozen formulation, and finds the start model, its normalisation statistics and,
-for SAC or TQC, its replay buffer (from the final model, the best model or a named checkpoint).
+</details>
 
-<sub>`static_dynamic_obstacles/src/finetune_field.py`, lines 207-269</sub>
+Creates a new run folder beside the source (the source is never changed), records the specification,
+starts the workers, installs the fine-tune's stage or coupled-layout mix in every worker, loads the
+model, statistics and buffer, and restores the buffer.
+
+<details>
+<summary>Source: <code>main</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/finetune_field.py#L132"><code>static_dynamic_obstacles/src/finetune_field.py</code></a>, lines 132–194 (63 lines)</summary>
 
 ```python
 if args.smoke:
@@ -2608,7 +4179,7 @@ config = {"finetune": spec, "spec_path": str(args.spec), "source_run": base_run,
           "baseline_config": {"id": base["id"], "formulation_digest": base["formulation_digest"]},
           "field_training_revision": field_training.REVISION,
           "replay_buffer": str(buffer) if buffer else None,
-          "switches": tf._formulation_switches(), "platform": tf._platform(),
+          "switches": tf.formulation_switches(), "platform": support.platform_record(),
           "observation_schema": cfg.OBSERVATION_SCHEMA_VERSION,
           "constant_overrides": overrides}
 (run_dir / "config.json").write_text(json.dumps(config, indent=1, default=str))
@@ -2622,7 +4193,7 @@ definition = spec.get("stage_definition")
 # A spec-defined stage is installed after the workers start (it does not exist
 # in `constants` yet), so they start one stage earlier.
 start_stage = int(definition["base_stage"]) if definition else stage
-vec = SubprocVecEnv([tf.make_env(i, base_seed, start_stage, cfg.VESSEL_RANDOMISATION_SCALE,
+vec = SubprocVecEnv([support.make_env(i, base_seed, start_stage, cfg.VESSEL_RANDOMISATION_SCALE,
                                  supervisor=previous.get("train_supervisor", "on") == "on",
                                  low_speed_start_frac=float(previous.get("low_speed_start_frac", 0.0)),
                                  overlay=overlay)
@@ -2640,7 +4211,7 @@ if definition:
 else:
     vec.env_method("set_field_mix", float(spec["field_share"]), spec.get("encounter_weights"),
                    int(spec.get("prefetch", 0)))
-vec = tf.RetryingVecMonitor(vec, filename=str(run_dir / "monitor.csv"),
+vec = support.RetryingVecMonitor(vec, filename=str(run_dir / "monitor.csv"),
                             info_keywords=("reached_goal", "collided", "scenario_class"))
 vec = VecNormalize.load(str(start_vecnorm), vec)
 vec.training, vec.norm_reward = True, True
@@ -2652,18 +4223,20 @@ if buffer is not None:
     print(f"[FINETUNE] replay buffer restored ({buffer.name}, {model.replay_buffer.size():,} transitions)", flush=True)
 ```
 
-Creates a new run folder beside the source (the source is never changed), records the specification,
-starts the workers, installs the fine-tune's stage or coupled-layout mix in every worker, loads the
-model, statistics and buffer, and restores the buffer.
+</details>
 
-<sub>`static_dynamic_obstacles/src/finetune_field.py`, lines 270-296</sub>
+Checkpoints, buffer checkpoints, the optional entropy boost and the coupled validation, then training
+for the remaining steps.
+
+<details>
+<summary>Source: <code>main</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/finetune_field.py#L195"><code>static_dynamic_obstacles/src/finetune_field.py</code></a>, lines 195–221 (27 lines)</summary>
 
 ```python
 every = max(int(spec["checkpoint_every"]) // num_envs, 1)
 callbacks = [CheckpointCallback(save_freq=every, save_path=str(run_dir), name_prefix=algo,
                                 save_vecnormalize=True)]
 if algo in tf.OFF_POLICY:
-    callbacks.append(tf.ReplayBufferCheckpoint(run_dir, algo, every))
+    callbacks.append(support.ReplayBufferCheckpoint(run_dir, algo, every))
 boost = spec.get("entropy_boost")
 if boost and algo in ("sac", "tqc"):
     callbacks.append(EntropyBoost(boost["initial_ent_coef"], boost["target_entropy"], boost["steps"]))
@@ -2675,7 +4248,7 @@ if not args.smoke:
         import formulation_v3
         extra_set = formulation_v3.field_development_set
     cb = FieldEvalCallback(run_dir, int(spec["eval_freq"]), start_steps, modes, algo,
-                           int(previous.get("eval_per_class", 20)), extra=extra_set)
+                           int(previous.get("eval_per_class", 20)), coupled_set=extra_set)
     callbacks.append(cb)
 started = time.time()
 model.learn(total_timesteps=extra, reset_num_timesteps=False, callback=CallbackList(callbacks),
@@ -2688,8 +4261,7 @@ config["wall_clock_s"] = time.time() - started
 print(f"done in {config['wall_clock_s'] / 3600:.2f} h -> {run_dir}", flush=True)
 ```
 
-Checkpoints, buffer checkpoints, the optional entropy boost and the coupled validation, then training
-for the remaining steps.
+</details>
 
 ---
 
@@ -2699,7 +4271,7 @@ for the remaining steps.
 
 | File | Content |
 | --- | --- |
-| `config.json` | the run record (section 4.14), with one entry per resume |
+| `config.json` | the run record (section 4.5), with one entry per resume |
 | `curriculum.json` | the step at which each stage started |
 | `monitor.csv`, `resume_<steps>.monitor.csv` | one row per training episode: return, length, time, goal, collision, class |
 | `<algo>_<steps>_steps.zip`, `<algo>_vecnormalize_<steps>_steps.pkl` | checkpoints every 250,000 steps |
@@ -2734,3 +4306,123 @@ Replay buffers are in `asv_replay_buffers/<run>/` beside the repository; TensorB
 | **validation set** | the fixed episodes that select the kept checkpoint (code: "development set") |
 | **VecNormalize** | the wrapper that scales rewards by the running spread of the discounted return |
 | **worker** | a process running one copy of the environment |
+
+---
+
+## Index
+
+Every class and function explained above, by file.
+
+**`static_dynamic_obstacles/src/train_asv.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`parse_args()`](#train_asv.parse_args) | The command-line options, checked by `argparse`. |
+| [`plan()`](#train_asv.plan) | The run a request asks for; stops on an inconsistent request. |
+| [`_plan_new()`](#train_asv._plan_new) | Complete the plan of a new run: its budget and the matching options. |
+| [`_plan_resume()`](#train_asv._plan_resume) | Complete the plan of a continued run: checkpoint, budget and replay buffer. |
+| [`main()`](#train_asv.main) | Start or continue one training run with the settings of the paper. |
+| [`_note()`](#train_asv._note) | Print a line and add it to `results/train_seed.log`. |
+| [`_keep_budget_model()`](#train_asv._keep_budget_model) | Keep the model at the frozen budget as `final_model_2500000.zip`. |
+| [`_print_next_steps()`](#train_asv._print_next_steps) | Print the commands that evaluate the finished run. |
+
+**`static_dynamic_obstacles/src/training_process.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`pin_to_cpus()`](#training_process.pin_to_cpus) | When `training` (the `train_formulation` module) starts its workers, pin them to `worker_cpus`, and this process to `learner_cpus` at AboveNormal priority. |
+| [`class ConsoleLog`](#training_process.ConsoleLog) | Copies the console output to a file while the `with` block runs. |
+| [`class _Tee`](#training_process._Tee) | A stream that writes to the console and to a file. |
+| [`running_trainings()`](#training_process.running_trainings) | Run directories that other processes are training now. |
+| [`run_name()`](#training_process.run_name) | The run directory a training command line works on; None for another program. |
+
+**`static_dynamic_obstacles/src/train_formulation.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`main()`](#train_formulation.main) | Set up the workers, the learner and the callbacks, then train. |
+| [`learner_hyperparameters()`](#train_formulation.learner_hyperparameters) | The settings of the chosen learner. |
+| [`formulation_switches()`](#train_formulation.formulation_switches) | The settings of the reward and scenario draw that a resumed run must share. |
+| [`run_record()`](#train_formulation.run_record) | `config.json`: everything needed to repeat the run. |
+| [`make_training_env()`](#train_formulation.make_training_env) | The parallel environments, monitored and with the reward normalised. |
+| [`new_model()`](#train_formulation.new_model) | Create an untrained model, or load `--init-model` (PPO only). |
+| [`resumed_model()`](#train_formulation.resumed_model) | The checkpoint's model with its replay buffer, and what happened to the buffer. |
+| [`make_callbacks()`](#train_formulation.make_callbacks) | Curriculum, checkpoints, replay buffer and evaluation. |
+
+**`static_dynamic_obstacles/src/training_support.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`disable_efficiency_mode()`](#training_support.disable_efficiency_mode) | Keep Windows from moving this process to the slow cores when it runs in the background (measured on TQC: 14 steps/s against 4-5). |
+| [`platform_record()`](#training_support.platform_record) | Software versions, machine and source commit, for the run's `config.json`. |
+| [`_git_state()`](#training_support._git_state) | The commit, and whether `src/` had uncommitted changes. |
+| [`make_env()`](#training_support.make_env) | The function that builds one worker's environment, in the worker's own process. |
+| [`class RetryingVecMonitor`](#training_support.RetryingVecMonitor) | `VecMonitor` that keeps training when OneDrive briefly locks `monitor.csv`. |
+| [`stage_at()`](#training_support.stage_at) | The curriculum stage at a fraction of the step budget. |
+| [`class ScenarioStageCallback`](#training_support.ScenarioStageCallback) | Moves every worker to the next curriculum stage when its share of `budget` is reached, and records the changes in `log_path`. |
+| [`replay_buffer_path()`](#training_support.replay_buffer_path) | File name of the buffer saved with a checkpoint. |
+| [`best_replay_buffer_path()`](#training_support.best_replay_buffer_path) | The buffer saved with `best_model.zip`. |
+| [`find_replay_buffer()`](#training_support.find_replay_buffer) | The buffer saved at a checkpoint: outside the repository, or in the run folder. |
+| [`save_replay_buffer()`](#training_support.save_replay_buffer) | Write the buffer under a temporary name, then rename it. |
+| [`class ReplayBufferCheckpoint`](#training_support.ReplayBufferCheckpoint) | Saves the replay buffer with each model checkpoint, keeping only the latest. |
+| [`clean_replay_buffers()`](#training_support.clean_replay_buffers) | After training: delete the run's buffers except those asked for. |
+| [`_retry_locked()`](#training_support._retry_locked) | Repeat a file operation while OneDrive holds the file. |
+| [`class EpisodeActor`](#training_support.EpisodeActor) | Deterministic actions of a trained policy; call `reset()` at each episode start. |
+
+**`static_dynamic_obstacles/src/training_options.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`parse_args()`](#training_options.parse_args) | The command-line options, checked by `argparse`. |
+| [`resolve()`](#training_options.resolve) | Settle the options of a new or resumed run. |
+| [`_apply_frozen_config()`](#training_options._apply_frozen_config) | Install the frozen baseline's run arguments, after checking that the code still matches it (the check also installs its overlay and curriculum schedule). |
+| [`_load_checkpoint()`](#training_options._load_checkpoint) | The run's latest checkpoint; its recorded options replace those in `args`. |
+| [`checkpoint_steps()`](#training_options.checkpoint_steps) | The step counts of a run's checkpoints, `<algo>_<steps>_steps.zip`. |
+| [`_check_same_formulation()`](#training_options._check_same_formulation) | Stop a resume if the reward or the scenarios changed since the run started. |
+| [`_extend_budget()`](#training_options._extend_budget) | Raise the step budget. |
+| [`_apply_train_to()`](#training_options._apply_train_to) | Set the step budget of a new run from `--train-to`. |
+
+**`static_dynamic_obstacles/src/validation.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`development_set()`](#validation.development_set) | The decoupled validation scenarios: `per_class` of each encounter type, stage 5. |
+| [`run_eval_episode()`](#validation.run_eval_episode) | One episode, as a row of `eval_episodes.csv`. |
+| [`FormulationEvalCallback.__init__()`](#validation.FormulationEvalCallback.__init__) | Build the validation set and the evaluation environment. |
+| [`FormulationEvalCallback._restore()`](#validation.FormulationEvalCallback._restore) | Keep the evaluations up to the checkpoint; the resumed run repeats the later ones. |
+| [`FormulationEvalCallback._on_step()`](#validation.FormulationEvalCallback._on_step) | Evaluate when the next evaluation is due. |
+| [`FormulationEvalCallback._on_training_end()`](#validation.FormulationEvalCallback._on_training_end) | Evaluate the final model. |
+| [`FormulationEvalCallback._evaluate()`](#validation.FormulationEvalCallback._evaluate) | Run the validation set and keep the model if it is the best so far. |
+| [`FormulationEvalCallback._summarise()`](#validation.FormulationEvalCallback._summarise) | Reduce the episodes to rates and means. |
+| [`FormulationEvalCallback._record()`](#validation.FormulationEvalCallback._record) | Write the summary and the episodes to the run folder. |
+| [`FormulationEvalCallback._save_best_model()`](#validation.FormulationEvalCallback._save_best_model) | Save the model with its normalisation and replay buffer. |
+| [`class FieldEvalCallback`](#validation.FieldEvalCallback) | The decoupled and the coupled validation scenarios: selected on together, reported apart (`dev/*`, `field/*`). |
+
+**`static_dynamic_obstacles/src/formulation_v3.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`stages()`](#formulation_v3.stages) | v2's stages with the v3 changes: stage 5 edited, stages 6 and 7 new (built on v2's stage 5). |
+| [`apply()`](#formulation_v3.apply) | Install the overlay in this process's `constants` module (idempotent). |
+| [`snapshot()`](#formulation_v3.snapshot) | What the frozen config records for the overlay (digest-bearing). |
+| [`field_development_set()`](#formulation_v3.field_development_set) | The v3 field development set (150 episodes; see the module docstring). |
+
+**`static_dynamic_obstacles/src/field_training.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`sample_layout()`](#field_training.sample_layout) | One field layout, or None if this draw failed a check. |
+| [`_checked()`](#field_training._checked) | Walls, panel gaps, not a near-duplicate, an A* route: the layout, or None. |
+| [`layout_distance()`](#field_training.layout_distance) | How far a layout is from deployment layout `lay`: the largest leg-end offset or panel mismatch (each deployment panel to the nearest panel). |
+| [`_near_deployment_layout()`](#field_training._near_deployment_layout) | Is the layout almost the same as a published one? |
+| [`sample_near_layout()`](#field_training.sample_near_layout) | One layout close to a deployment layout (see the module docstring), or None if this draw failed a check. |
+| [`_straight_clearance()`](#field_training._straight_clearance) | Panel clearance of a target that keeps its heading and stops at the wall box. |
+| [`_inside_box()`](#field_training._inside_box) | Does the target start with its whole hull inside the wall box? |
+| [`sample()`](#field_training.sample) | One field scenario. |
+| [`validation_set()`](#field_training.validation_set) | The fixed field validation set: `VALIDATION_NO_TARGET` no-target layouts and `VALIDATION_PER_ENCOUNTER` constant-velocity scenarios of each encounter, each on its own layout, from seeds `VALIDATION_SEED_BASE`+ (disjoint from training, development, the frozen suite and the Paper 2 set). |
+
+**`static_dynamic_obstacles/src/finetune_field.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`class EntropyBoost`](#finetune_field.EntropyBoost) | Raise SAC's exploration at the start of a fine-tuning run. |

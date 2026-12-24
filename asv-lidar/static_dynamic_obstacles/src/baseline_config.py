@@ -1,14 +1,13 @@
-"""The frozen baseline formulation (F93): what every learner in the campaign trains on.
+"""The frozen formulation: what every learner trains on.
 
-`configs/baseline_v1.json` records the formulation (every constant, the
-formulation switches, observation schema and curriculum), the run arguments
-and each learner's hyperparameters.  `train_formulation.py --config` applies the
-run arguments and refuses to start if the code no longer matches the file, so
-PPO, RecurrentPPO, TD3, SAC and TQC differ in the learner and nothing else.
+`configs/baseline_v1.json` (v2, v3) records every constant, the formulation switches, the observation
+schema, the curriculum, the run arguments and the hyperparameters.
+`train_formulation.py --config` applies the run arguments and refuses to start if the code no longer
+matches, so the learners differ in nothing else.
 
-    python src/baseline_config.py --check              # code vs the saved file
+    python src/baseline_config.py --check              # code against the saved file
     python src/baseline_config.py --verify-run runs/ppo_formulation_seed0_v11
-    python src/baseline_config.py --write              # re-freeze (a new version)
+    python src/baseline_config.py --write              # freeze a new version
 """
 from __future__ import annotations
 
@@ -25,25 +24,15 @@ from typing import Dict, List
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "configs" / "baseline_v2.json"
 CONFIG_ID = "baseline-v2"
-# baseline-v1 (`configs/baseline_v1.json`) is kept for the record: it is run 11's
-# formulation, and runs made before 2026-09-23 verify against it.
 
-# The run arguments this freezes (F93).  The CLI defaults differ (safety layer on
-# in training, 6 episodes per class), which is why the campaign reads these from
-# the file rather than from the defaults.
+# Run arguments of the frozen formulation; they differ from the command-line defaults.
 RUN_ARGS = {"timesteps": 2_000_000, "num_envs": 10, "eval_freq": 200_000,
             "eval_per_class": 20, "train_supervisor": "off", "eval_supervisor": "both",
             "low_speed_start_frac": 0.15, "checkpoint_every": 250_000}
-# TD3 dropped from the baseline set (decision, 2026-09-24).  The learner is
-# still implemented in `train_formulation.py` and can be run by hand; it is no
-# longer part of the campaign or the paper's comparison.
 ALGOS = ["ppo", "recurrent_ppo", "sac", "tqc"]
 TAG = "bl2"                        # run-directory suffix for this formulation
-SEEDS = [0, 1, 2]                  # A26: 3 seeds per learner (decision, 2026-09-24;
-                                   # was 5).  4 learners x 3 seeds = 12 runs, ~10 days.
-# A26: each seed is represented by its best development-set checkpoint (the eval
-# callback's goal - 2 x collision score, safety layer off); Tier B stays held out.
-CHECKPOINT = "best_model.zip"
+SEEDS = [0, 1, 2]
+CHECKPOINT = "best_model.zip"      # best on the validation set, safety layer off
 
 
 def _plain(value):
@@ -70,7 +59,7 @@ def _constants(cfg: ModuleType) -> Dict:
 
 
 def formulation(cfg: ModuleType, tf: ModuleType) -> Dict:
-    return _plain({"switches": tf._formulation_switches(),
+    return _plain({"switches": tf.formulation_switches(),
                    "observation_schema": cfg.OBSERVATION_SCHEMA_VERSION,
                    "curriculum_schedule": tf.STAGE_SCHEDULE,
                    "propulsion_stage": tf.PROPULSION_STAGE,
@@ -103,10 +92,9 @@ def overlay_module(saved: Dict):
 def snapshot(cfg: ModuleType, tf: ModuleType, overlay=False) -> Dict:
     """Everything the code decides; `--check` compares exactly this.
 
-    `overlay`: True or "formulation_v3" (baseline-v3): install that overlay first,
-    so the curriculum schedule is its own, and record it in the formulation block.  The constants block is read from
-    `constants.py` as written, so it is v2's either way -- an overlay changes what
-    training sees, not a constant."""
+    `overlay`: True or "formulation_v3" installs that overlay first and records it.  The constants
+    are read as written in `constants.py`, so an overlay does not change them.
+    """
     import importlib
     run_args, tag = dict(RUN_ARGS), TAG
     if overlay:
@@ -133,8 +121,7 @@ def _git(*cmd) -> str:
 
 
 def _code_dirty() -> bool:
-    """Uncommitted source changes -- not this file, and not the tracked bytecode
-    that every Python run rewrites."""
+    """True if `src/` has uncommitted changes, bytecode aside."""
     lines = _git("status", "--porcelain", "--", "src").splitlines()
     return any("__pycache__" not in line for line in lines)
 
@@ -186,7 +173,7 @@ def verify_run(run_dir: Path, saved: Dict) -> List[str]:
         problems.append(f"hyperparameters differ: {diff(learner, _plain(run['hyperparameters']))}")
     for key, value in saved["run_args"].items():
         if key == "eval_supervisor" and run.get("eval_supervisor_override"):
-            continue                     # reporting only (decision, 2026-10-07); selection is safety off
+            continue                     # affects the reports only
         if key in run and _plain(run[key]) != value:
             problems.append(f"run arg {key}: run {run[key]!r}, baseline {value!r}")
     if _plain(run.get("scenario_schedule")) != saved["formulation"]["curriculum_schedule"]:
@@ -198,8 +185,7 @@ V3_PATH = ROOT / "configs" / "baseline_v3.json"
 
 
 def write_v3(cfg: ModuleType, tf: ModuleType) -> Dict:
-    """configs/baseline_v3.json: baseline-v2 plus the `formulation_v3` overlay
-    (prepared 2026-09-28, not trained)."""
+    """Write configs/baseline_v3.json: baseline-v2 with the `formulation_v3` overlay."""
     import formulation_v3 as fv
     body = snapshot(cfg, tf, overlay=True)
     config = {

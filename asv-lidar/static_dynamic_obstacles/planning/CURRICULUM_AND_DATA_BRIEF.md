@@ -305,11 +305,13 @@ violation at close quarters costs full price.
 The widths at which each manoeuvre stops fitting are **derived** from hull beam,
 required separation and wall clearance, not chosen:
 
-$$W_{\text{crossing}} \ge 4\,(a_{\text{abeam}} + w_{\text{wall}}) = 7.60\,\text{m}, \qquad W_{\text{head-on}} \ge 2a_{\text{abeam}} + 2w_{\text{wall}} = 3.80\,\text{m}, \qquad W_{\text{overtaking}} \approx W_{\text{head-on}} + 2\rho_{\text{pose}} t_{\text{exp}} = 4.26\,\text{m}$$
+$$W_{\text{crossing}} \ge 4\,(a_{\text{abeam}} + d_{\text{wall}}) = 8.60\,\text{m}, \qquad W_{\text{head-on}} \ge 2a_{\text{abeam}} + 2d_{\text{wall}} = 4.30\,\text{m}$$
 
-with $a_{\text{abeam}} = 1.25$ m, wall clearance $w_{\text{wall}} = 0.65$ m, pose drift
-$\rho_{\text{pose}} = 0.0101$ m/s and abreast exposure $t_{\text{exp}} \approx 22.8$ s (MASTER_ARTIFACT_FACTS
-section 6.3 has the reasoning).
+with $a_{\text{abeam}} = 1.25$ m and $d_{\text{wall}} = c_{\text{wall}} + B/2 = 0.90$ m, where the wall
+clearance $c_{\text{wall}} = 0.65$ m from the hull side is an assumed value. The crossing width holds
+when the projected pass already gives half the required distance; a course that leads to contact needs
+more. A head-on target on the centreline needs 6.80 m. Overtaking needs slightly more than the head-on
+width, and no value is given (MASTER_ARTIFACT_FACTS section 6.3 has the reasoning).
 
 **Animation 12 — the shrinking channel.** Slide a width slider from 10 m down to
 3.5 m with two vessels meeting; at each threshold, grey out the manoeuvre that

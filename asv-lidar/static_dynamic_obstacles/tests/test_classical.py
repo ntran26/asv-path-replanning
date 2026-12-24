@@ -158,7 +158,7 @@ def test_vo_head_on_passes_port_to_port():
 
 
 def test_vo_side_rule_is_judged_on_the_encounter(monkeypatch):
-    """A35 (comparators v2): a head-on 0.3 m to starboard of the reciprocal.  Judged
+    """A head-on 0.3 m to starboard of the reciprocal.  Judged
     per candidate, a turn to port opens the pass beyond SIDE_FREE_DCPA_M by itself
     and is exempt; judged on the engaged encounter, it is not."""
     ob = _vessel(0.3, 10.0, 180.0, 0.5, "head_on")
@@ -174,7 +174,7 @@ def test_vo_side_rule_is_judged_on_the_encounter(monkeypatch):
 
 @pytest.mark.parametrize("side, x0, heading", [("starboard", 5.0, 270.0), ("port", -5.0, 90.0)])
 def test_vo_crossing_passes_astern_from_either_side(side, x0, heading):
-    """A17: give way from either side, and giving way means passing astern."""
+    """Give way from either side, and giving way means passing astern."""
     ob = _vessel(x0, 6.0, heading, 0.5, "crossing")
     choice = select_velocity(np.zeros(2), 0.0, U, 0.0, U, [ob])
     assert choice.feasible and not choice.released
@@ -208,8 +208,7 @@ def test_vo_stand_on_releases_when_holding_would_collide():
 
 
 def test_comparator_settings_come_from_the_staging_constants():
-    """The comparators' parameters live in `constant_temp.py` (decision,
-    2026-09-23), staged there rather than in `constants.py` so that tuning one
+    """The comparators' parameters live in `constant_temp.py`, staged there rather than in `constants.py` so that tuning one
     cannot change the frozen formulation's digest or halt a campaign.  This
     holds the modules to that single source instead of literals drifting back."""
     import constant_temp as ct
@@ -229,8 +228,7 @@ def test_comparator_settings_come_from_the_staging_constants():
 
 def test_kuwata_classifies_by_the_open_water_roles_not_this_papers_convention():
     """COLREGs-VO is the published comparator: a crossing target to **port**
-    makes the own ship stand on (Rule 17), where this paper's own convention
-    (A17) gives way from either side.  That difference is the measurement the
+    makes the own ship stand on (Rule 17), where this paper's own convention gives way from either side.  That difference is the measurement the
     Rule 9 precedence claim rests on, so it must not be quietly harmonised."""
     import numpy as np
     from classical.colregs_vo import (BEING_OVERTAKEN, CROSSING_GIVE, CROSSING_STAND,

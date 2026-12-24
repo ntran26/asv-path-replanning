@@ -1,26 +1,13 @@
-"""Render one episode of a policy to an MP4 with the built-in renderer (2026-10-04).
+"""Records one validation episode of a policy as an MP4, without opening a window.
 
-Runs the environment with the renderer (`src/render.py`) headless -- no window
-opens -- and captures the full render window every decision step: the field
-view (panels, target, tracker estimate, LiDAR, boundary, path, goal) and the
-telemetry panel with all seven blocks shown.  Written as H.264 / yuv420p, so it
-plays in browsers and common players.  One frame per 0.5 s decision, so 2 fps
-is real time.
-
-    python tools/render_episode.py --case field_dev:DV3-CRP-CV-01 \\
+    python tools/render_episode.py --case field_dev:DV3-CRP-CV-01 \
         --model runs/sac_formulation_seed0_bl3/kept_best_3M/best_model.zip
 
-Cases are keys of the development-set cache (`results/feasibility/dev_sets.pkl`,
-written by tools/diagnostics/feasibility/oracle_sets.py), with their seeds.
-Writes `results/videos/<case>_<tag>.mp4` and a per-step trace `<case>_<tag>.csv`.
+Cases are keys of `results/feasibility/dev_sets.pkl`.  Output: `results/videos/<case>_<tag>.mp4` with
+the field and all panel blocks, one frame per decision, and a trace of every step as CSV.
 
-`--update-rate HZ` runs the episode at another decision rate.  `constants.py`
-is loaded with only `UPDATE_RATE` replaced, before any other module imports it,
-so everything derived from it stays consistent: physics substeps per decision,
-the rudder command limit per step, LiDAR and tracker cadence, step-counted
-timers and the episode cap (`steps_for`), and the real-time video rate.  The
-file itself is not edited.  A policy trained at 2 Hz is then acting in a
-different closed loop from the one it learned.
+`--update-rate HZ` runs at another decision rate: `UPDATE_RATE` is replaced before any other module
+is imported, so that everything derived from it follows.
 """
 from __future__ import annotations
 
@@ -114,7 +101,7 @@ def main() -> int:
         env.render()
     grab()
     actor = tf.EpisodeActor(model)
-    from env import _polygon_gap
+    from polygon_geometry import polygon_gap
     trace = []
     while True:
         act = actor(obs)
@@ -124,7 +111,7 @@ def main() -> int:
         trace.append({"t": env.step_count * cfg.UPDATE_RATE, "x": env.asv_x, "y": env.asv_y, "heading": env.asv_h,
                       "speed": float(info["speed_mps"]), "rudder": float(act[0]), "throttle": float(act[1]),
                       "target_range": min([float(np.hypot(t.x - env.asv_x, t.y - env.asv_y)) for t in env.targets] or [np.nan]),
-                      "panel_gap": min([float(_polygon_gap(hull, o)[0]) for o in env.obstacles] or [np.nan])})
+                      "panel_gap": min([float(polygon_gap(hull, o)[0]) for o in env.obstacles] or [np.nan])})
         if term or trunc:
             break
     outcome = (f"collision:{info['collision_kind']}" if info["collided"] else

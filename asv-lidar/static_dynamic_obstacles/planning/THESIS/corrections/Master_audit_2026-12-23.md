@@ -41,6 +41,8 @@ Line numbers like "m.399" refer to the accepted master converted to Markdown (`p
 - Its saturation fraction, 0.053 (C4-3).
 - "0.15 m to port" (C4-5).
 
+**Update, 2026-12-24:** item 1 below (X2, C1-5, C3-1, C4-1) was approved after all and is closed for those passages: master log AW24 and AW25, Paper 3 log Z26.
+
 **Left for the user, in order of weight:**
 1. **X2, C1-5, C3-1, C4-1 and C5-2: where ground truth enters the reward.** *Declined by the user on 2026-12-23 ("Don't need to add the ground-truth statement"): the master's wording and Table 4.1 stay as they are. Appendix B (draft) follows the code and notes the difference.*
    - The thesis says, in Chapters 1, 3 and 4 and in Table 4.1, that the reward reads the estimated pose, or that ground truth enters only the collision and clearance terms.

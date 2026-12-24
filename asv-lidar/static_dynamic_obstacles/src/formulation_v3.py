@@ -1,55 +1,23 @@
-"""baseline-v3: baseline-v2 plus coupled-layout curriculum stages (prepared 2026-09-28).
+"""baseline-v3, the formulation of the paper: baseline-v2 with coupled layouts in training.
 
-**The deployed formulation**: the deployed policy (SAC seed 0,
-`runs/sac_formulation_seed0_bl3`, 2.5 M steps extended to 3.0 M) and the baseline
-seeds of every learner trained on it (`configs/baseline_v3.json`).  It is an
-*overlay* on baseline-v2: the reward, observation, vessel
-model, learners and stages 1-4 are v2's unchanged; what changes is what training
-sees after stage 4, and the development set that selects the checkpoint.
-`constants.py` is not touched, so baseline-v2's digest -- and every v2 run and
-check -- is unaffected; `apply(cfg)` installs the overlay in a process that
-trains or evaluates baseline-v3 (`train_formulation.py --config
-configs/baseline_v3.json` does it in the learner and every worker).
+An overlay on `constants.py`: `apply(cfg)` installs it in a process that trains or evaluates it
+(`--config configs/baseline_v3.json`).  Reward, observation, vessel model and learners are those of
+baseline-v2; only the curriculum after stage 4 and the validation set differ.
 
-Why (F105, F106): the v2 policies fail when an encounter happens beside static
-panels, because v2 keeps +-0.4 T_0 of own-ship travel around the CPA clear of
-panels in every stage; a fine-tune from 2 M improved the field layouts only
-slowly, as late additions are learned slowly.  v3 brings the combined squeeze
-into the curriculum where the policy already has both halves of it:
+| Stage | From    | Change                                                                       |
+|-------|---------|------------------------------------------------------------------------------|
+| 1-4   | 0       | none                                                                         |
+| 5     | 1.00 M  | more episodes with three panels                                              |
+| 6     | 1.50 M  | half the panel-free zone around the CPA; 25 % field layouts                  |
+| 7     | 2.00 M  | no panel-free zone; 45 % field layouts, 30 % of targets change speed         |
 
-| Stage | From (of 2.5 M) | What changes from v2 |
-|---|---|---|
-| 1-4 | 0 / 0.16 / 0.36 / 0.64 M | nothing -- v2's stages at v2's step counts |
-| 5 | 1.00 M | v2's stage 5, with more 3-panel episodes (0/1/2/3 at 0.10/0.20/0.30/0.40) |
-| 6 | 1.50 M | CPA guard halved (0.4 -> 0.2); **25 %** field layouts (three spread panels, Paper 2 style), constant-velocity targets; panels 1-3 elsewhere, weighted to 3 |
-| 7 | 2.00 M | CPA guard **off**; **45 %** field layouts, **30 %** of their targets varying speed once (`T-VS`); panels 1-3, weighted to 3 |
+Of the field layouts, `NEAR_SHARE` are near a test layout (`field_training.sample_near_layout`).
+From stage 6, an episode with a target must also have a collision-free trajectory in space and time
+(`feasibility_st.py`).
 
-**Three-panel variety** (revision 3.1).  Stages 5-7 mix three kinds of
-three-panel episode: the generator's clutter (panels anywhere -- settings unlike
-the field), the field family (Paper 2-style arrangements on a Paper 2 leg), and,
-for `NEAR_SHARE` of field layouts, **near-deployment** layouts
-(`field_training.sample_near_layout`: a deployment layout with every panel moved
-0.4-1.5 m, 1-1.5 m from it overall -- similar to the field set, never the tested
-layout).
-
-**Feasibility.** Every layout keeps F74's A* route.  From stage 6, every episode
-with a target must also pass a **space-time** check (`feasibility_st.py`): some
-trajectory -- at the own ship's top speed, waiting allowed -- reaches the goal
-before the episode ends while keeping clear of every panel and of the target at
-every instant.  Draws that fail are redrawn, so no training episode is
-impossible.  (The same check finds all 630 Paper 2 deployment-set cases
-solvable.)
-
-**Budget.** 2.5 M steps (v2: 2 M), so stages 1-5 keep v2's absolute step
-counts and the two new stages get 0.5 M each.
-
-**Validation set** (checkpoint selection; `development` in the code): v2's 120
-episodes, plus a v3 field development set -- 20 no-target field layouts and 26 per encounter (HO, CRP,
-CRS, OT, BO: 20 constant-velocity + 6 varying-speed), 150 episodes, drawn like
-stage 7 from their own seed block (360,000+), every one space-time solvable;
-3 in 10 of each block are near-deployment layouts (45 in all), from seeds
-training never uses, so they differ from the training layouts too.
-Selection is on goal - 2 x collision over all 270.
+The validation set (`development` in the code) adds 150 field episodes to the 120 of baseline-v2,
+from seeds that training never uses.  The checkpoint with the best goal rate - 2 x collision rate
+over all 270 is kept.
 """
 from __future__ import annotations
 
@@ -91,9 +59,9 @@ def stages(cfg) -> Dict[int, dict]:
     """v2's stages with the v3 changes: stage 5 edited, stages 6 and 7 new (built
     on v2's stage 5)."""
     out = copy.deepcopy(cfg.CURRICULUM_STAGES)
-    base5 = copy.deepcopy(out[5])
+    stage5_base = copy.deepcopy(out[5])
     for k, extra in STAGE_OVERRIDES.items():
-        out[k] = {**(copy.deepcopy(out.get(k, base5))), **copy.deepcopy(extra)}
+        out[k] = {**(copy.deepcopy(out.get(k, stage5_base))), **copy.deepcopy(extra)}
     return out
 
 

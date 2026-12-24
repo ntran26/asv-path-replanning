@@ -1,17 +1,4 @@
-"""The weighted sum, the group clipping, and the per-step breakdown.
-
-```
-r_t =  w_pf*r_pf + w_prog*r_prog + w_exist*r_exist + w_smooth*r_smooth
-     + w_obs*r_obs + w_bnd*r_bnd + w_dom*r_dom + w_COL*r_col + r_term
-```
-
-The object returned by one call carries every intermediate value, not just the
-scalar.  That is not instrumentation added afterwards -- `02 section 6` makes the scale
-audit mandatory and `04 section 7` reads its metric set off these keys, so a reward
-that could only report its total would have to be rebuilt to be measured.
-`RENDER_PANEL_SPEC` then makes the same struct a view rather than a second
-computation.
-"""
+"""The weighted sum of the reward terms, with every part kept for logging and the panel."""
 
 from __future__ import annotations
 
@@ -31,7 +18,7 @@ class RewardBreakdown:
     total: float = 0.0
     dense: float = 0.0
     terminal: float = 0.0
-    intervention: float = 0.0          # one-shot emergency-stop cost (A8)
+    intervention: float = 0.0            # cost of an emergency stop, once
 
     term: Dict[str, float] = field(default_factory=dict)        # pre-weight
     weighted: Dict[str, float] = field(default_factory=dict)    # post-weight
@@ -48,7 +35,7 @@ class RewardBreakdown:
     dominant: str = ""
 
     def as_info(self, prefix: str = "reward") -> Dict[str, float]:
-        """Flatten to the `02a section 10.3` logging keys."""
+        """The parts as `{key: value}` for the info dict."""
         out: Dict[str, float] = {}
         for name, value in self.term.items():
             out[f"{prefix}/term/{name}"] = float(value)
@@ -66,12 +53,7 @@ class RewardBreakdown:
 
 
 class RewardFunction:
-    """The whole reward, as one callable, with its episode accumulators.
-
-    Stateful only in the audit: the terms themselves are pure, so a leave-one-out
-    ablation is a mask over `dense_term_mask` rather than an `if` in the middle
-    of the step function.  Reset it when the episode does.
-    """
+    """The complete reward with its totals per episode; reset it with the episode."""
 
     def __init__(self, config: Optional[RewardConfig] = None) -> None:
         self.cfg = config if config is not None else RewardConfig()
@@ -82,7 +64,6 @@ class RewardFunction:
         self.audit.reset()
         self.last: Optional[RewardBreakdown] = None
 
-    # ------------------------------------------------------------------
     def __call__(self, state: T.RewardState, contexts, *,
                  collision: Optional[str] = None, reached_goal: bool = False,
                  truncated: bool = False, estop_triggered: bool = False,
@@ -101,9 +82,7 @@ class RewardFunction:
             "dom": T.r_dom(state, contexts, cfg),
             "col": -group["v_col"],
         }
-        # `R-5` suspends the existence cost while holding astern, through the
-        # weight rather than the term, so `r_exist` keeps its declared range and
-        # the ablation mask stays a mask.
+        # The time cost is suspended through its weight while holding astern in a narrow channel.
         weights = {
             "pf": cfg.w_pf, "prog": cfg.w_prog,
             "exist": cfg.w_exist * speed["w_exist_scale"],
@@ -147,18 +126,11 @@ class RewardFunction:
         self.last = out
         return out
 
-    # ------------------------------------------------------------------
     def _terminal(self, collision, reached_goal, truncated) -> float:
-        """The one-shot payoffs (02a section 5.7, 02b section 2).
+        """Reward at the end of an episode, equal for all kinds of collision.
 
-        Uniform across the three collision types: they are reported separately
-        as metrics but not weighted separately, so the reward makes no claim
-        about their relative severity that the paper would have to defend.
-
-        `r_timeout = 0` is only sound if the environment truncates rather than
-        terminating at the step limit, so SB3 bootstraps the value of the final
-        state.  That is asserted in the environment's own tests, not here --
-        a reward function cannot check how it is being called.
+        A timeout gives 0, because the environment truncates and the value of the last state is
+        bootstrapped.
         """
         if collision is not None:
             return float(self.cfg.r_collision)

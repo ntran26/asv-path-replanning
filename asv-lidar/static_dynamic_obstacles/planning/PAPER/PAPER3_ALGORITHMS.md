@@ -3,7 +3,7 @@
 Pseudocode drafts for the algorithm boxes of Paper 3, written from the frozen baseline-v3 code
 (the configuration every reported run used). Each box lists where it goes, its inputs and
 outputs, the steps, its parameters and the source files. Symbols are the draft's and
-`FORMULATION_EQUATIONS.md`'s (d_req, DCPA, TCPA, σ, ρ, ρ_pk, κ_eng, κ_rel, T_eng, N_clr, ψ_e, u_e,
+`FORMULATION_EQUATIONS.md`'s (d_req, DCPA, TCPA, σ, ρ, ρ_max, κ_eng, κ_rel, T_eng, N_clr, ψ_e, u_e,
 t_e, c_wall, R_side, A, S, S_coast, D_stop, d_clr, B, LOA, U, T_0, c, 𝒞, w_s, c_k, d, θ; and, in
 the comparator boxes, α, φ, r, v, e_y, U_nom, a_δ, a_n); every
 other quantity is named in words, so no box introduces a symbol that already means something in
@@ -35,11 +35,11 @@ in which they run. The track comes from Algorithm 3 (forward reference).
 **Require:** estimated own-ship position **p**_OS, heading ψ, velocity **v**_OS and surge u; the
 reference path's course ψ_path at the own ship's arc length s, and its present cross-track offset; the
 map boundary polygon; a confirmed moving track (**p**_TS, **v**_TS, course χ_TS); the track's
-latch (state, latched class, side, σ, ψ_e, u_e, t_e, clearing count, ρ_pk), initially idle.
+latch (state, latched class, side, σ, ψ_e, u_e, t_e, clearing count, ρ_max), initially idle.
 
 **Ensure:** encounter class (one-hot), required turn sense σ, engagement state, turn admissible
 A, slowdown clears S_coast, stop clears S, lateral deficit Δy_req, action required a_req,
-proximity gate ρ and its peak ρ_pk, in extremis, and the heading and speed changes since
+proximity gate ρ and its peak ρ_max, in extremis, and the heading and speed changes since
 engagement (the context branch of the observation; the reward gates). The runtime safety layer
 (Algorithm A3) does not read them: its filter and stop test the predicted geometry.
 
@@ -73,7 +73,7 @@ engagement (the context branch of the observation; the reward gates). The runtim
 24: if state ∈ {engaged, clearing} then class, side, σ ← the latched values           ▷ no reclassification once engaged
 25: else σ ← SENSE(held class, side)
 26: A ← A_stbd if σ = +1;  A_port if σ = −1;  1 if σ = 0
-27: ρ ← clip(1 − DCPA / (κ_eng d_req), 0, 1);  ρ_pk ← max(ρ_pk, ρ) while engaged             ▷ Eq. 9
+27: ρ ← clip(1 − DCPA / (κ_eng d_req), 0, 1);  ρ_max ← max(ρ_max, ρ) while engaged             ▷ Eq. 9
 28: in extremis ← [DCPA < d_req and 0 ≤ TCPA < 5 s]
 ```
 
@@ -262,7 +262,7 @@ initial state and behaviour, and the static panels.
  7: repeat (at most 200 attempts; on cap-out redraw the seed, at most 20 times)
  8:     if 𝒞 = null then place the target: range U[8, 15] m, bearing 20–160° to either side, course within
         ±10° of the own ship's, speed ratio 0.85–1.15; accept only if its CPA is ≥ 4 m or after the episode
- 9:     else draw the heading-crossing angle c, the speed ratio U_TS/U_OS, the time to CPA T_0 and the miss
+ 9:     else draw the heading-crossing angle C_T, the speed ratio U_TS/U_OS, the time to CPA T_0 and the miss
         distance d_0 from the class bands (being overtaken: d_0 at least the contact-free miss distance
         plus 0.35 m) and a side ± at random; solve backward, with h the unit heading vectors:
             ψ_TS = ψ_OS + c;  v_rel = U_OS h_OS − U_TS h_TS;  n̂ = ± perp(v_rel)/|v_rel|

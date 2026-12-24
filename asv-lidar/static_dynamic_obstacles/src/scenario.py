@@ -1,33 +1,17 @@
-"""The scenario generator (04a section 3): one generator, three consumers.
+"""The scenario generator, used for training, validation and testing.
 
-The training distribution, the frozen evaluation suite and the sweeps all come
-out of here, under one seed-namespace scheme (04a section 9.2).  A second generator for
-evaluation would be the single easiest way to make the two distributions differ
-in a way nobody noticed.
-
-Sampling order (04a section 3.1):
+One draw:
 
 1. encounter class
-2. corridor geometry — width profile, bend, path offset
-3. target kinematics — `CT`, speed ratio, desired `DCPA`, desired spawn `TCPA`
-4. **solve backwards** for the spawn position
-5. validate against class bands, containment and range rules; reject and resample
-6. place static obstacles subject to non-interference
-7. emit a scenario record
+2. path and channel
+3. target: heading intersection angle, speed ratio, DCPA and TCPA
+4. start of the target, solved backwards from 3
+5. checks: class, containment, spawn range; a failed draw is repeated
+6. number of static obstacles (placed by the environment)
 
-**Step 5 is not optional and step 3 is why.**  The sampled `CT` and the realised
-relative bearing `α` are independent: a fraction of draws land in a different
-encounter class than the one requested, particularly near band edges and on
-bends.  Without the round-trip check the generator would quietly mislabel them,
-and every per-class result in the paper would be computed over a contaminated
-partition.
-
-**Rejection accounting is a result, not a diagnostic** (04a section 3.5).  The rejection
-rate per `(class, width)` is an analytic feasibility measure: it says at what
-width each encounter class stops being constructible *at all*, independently of
-any policy.  Plotted against the Study 1 outcome curves it separates "the method
-fails here" from "the geometry is infeasible here" — which is the strongest
-available answer to the objection that the benchmark was designed to produce the conclusion.
+The class is computed again from the finished geometry, because the sampled angle does not fix the
+bearing, and a mislabelled scenario would spoil the results per class.  Rejections are counted per
+class and width: they show where an encounter cannot be constructed at all.
 """
 
 from __future__ import annotations
@@ -47,12 +31,13 @@ import corridor as corr
 import cpa_cri as cc
 import encounter as enc
 import targets as tgt
+from polygon_geometry import polygons_overlap
 from ship import HULL_MARGIN, VESSEL_LENGTH, VESSEL_WIDTH, ShipModel
 
 
 @dataclass
 class Scenario:
-    """One generated episode, serialisable to the 04a section 9.1 record."""
+    """One generated episode."""
 
     case_id: str
     encounter_class: str
@@ -83,7 +68,7 @@ class Scenario:
     flags: Dict[str, object] = field(default_factory=dict)
     rejection_count: int = 0
     suite_version: str = cfg.SUITE_VERSION
-    # geometry mode (06 section 6)
+    # geometry
     geometry_mode: str = "channel"
     slant_requested_deg: float = 0.0
     slant_realised_deg: float = 0.0
@@ -93,21 +78,21 @@ class Scenario:
     field_replicable: bool = True
 
     def to_record(self) -> dict:
-        """Canonical JSON-ready dict with sorted keys (04a section 9.1)."""
+        """JSON-ready dict with sorted keys."""
         record = asdict(self)
         record["obstacles"] = [[list(map(float, p)) for p in poly]
                                for poly in self.obstacles]
         return record
 
     def digest(self) -> str:
-        """SHA-256 over the canonical serialisation, for the freeze manifest."""
-        blob = json.dumps(self.to_record(), sort_keys=True, separators=(",", ":"))
-        return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+        """SHA-256 of the record, for the test-set manifest."""
+        serialised = json.dumps(self.to_record(), sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(serialised.encode("utf-8")).hexdigest()
 
 
 @dataclass
 class RejectionLog:
-    """Rejections by `(class, width_bucket, reason)` — 04a section 3.5's result."""
+    """Rejected draws by (class, width group, reason)."""
 
     counts: Counter = field(default_factory=Counter)
     attempts: Counter = field(default_factory=Counter)
@@ -140,11 +125,7 @@ class RejectionLog:
 
 
 def _width_bucket(width) -> str:
-    """04a section 4.3's three strata, cut at the section 1.1 derived thresholds.
-
-    06: a basin draw has no single width, so the generator passes the string
-    "basin" and the ledger keys it as its own stratum.
-    """
+    """Width group, cut at the predicted thresholds; "basin" is a group of its own."""
     if isinstance(width, str):
         return width
     w_cross, w_over = width_thresholds()["crossing"], width_thresholds()["overtaking"]
@@ -155,29 +136,13 @@ def _width_bucket(width) -> str:
     return "narrow"
 
 
-# ---------------------------------------------------------------------------
-# Width thresholds  (04a section 1.1)
-# ---------------------------------------------------------------------------
+# --- Width thresholds ------------------------------------------------------------------------
 def width_thresholds(a_abeam: float = None, w_wall: float = None,
                      u_nom: float = None, k: float = 0.5) -> dict:
-    """The three predicted governing-rule transitions, as formulae.
+    """Channel width [m] below which the usual manoeuvre of each class has no room.
 
-    **04a section 1.1 supersedes 02a section 2.2 for crossing**, and by 0.8 m.  02a assumes the
-    own ship has `W/2` of starboard room; 04a observes that a vessel stationed at
-    the starboard quarter-width under Rule 9(a) has only `W/4`, so
-
-        W_crossing >= 4 * (a_abeam + w_wall)
-
-    That is 02a's own N2 insight carried one step further: a vessel already
-    keeping starboard has *spent* its starboard room before the Rule 14
-    alteration becomes tight.  Both derivations are reported by
-    `constants.predicted_thresholds()`; 04a section 11 leaves reconciling them as an
-    open item owned by 02, and it is not this module's to close.
-
-    The overtaking margin is an **exposure** term: the abreast configuration is
-    held for `t_exp = (a_ahead + a_astern + Lpp)/(U_OS - U_TS)`, over which pose
-    error accumulates at `rho_pose`.  It therefore shrinks as the operating speed
-    rises, which is one more quantity F24 moves.
+    Crossing: a vessel that keeps to starboard has only a quarter of the width on that side.
+    Overtaking: the vessels lie abreast for `t_exp`, over which the pose error grows.
     """
     a = cfg.DOMAIN_LATERAL if a_abeam is None else float(a_abeam)
     w = cfg.W_WALL if w_wall is None else float(w_wall)
@@ -193,11 +158,9 @@ def width_thresholds(a_abeam: float = None, w_wall: float = None,
             "t_exp_s": t_exp}
 
 
-# ---------------------------------------------------------------------------
-# The generator
-# ---------------------------------------------------------------------------
+# --- The generator ---------------------------------------------------------------------------
 class ScenarioGenerator:
-    """Samples scenarios, validates them, and keeps the rejection ledger."""
+    """Samples and checks scenarios, and counts the rejections."""
 
     def __init__(self, *, stage: int = 5, seed_namespace: str = "training",
                  rejections: Optional[RejectionLog] = None) -> None:
@@ -206,38 +169,28 @@ class ScenarioGenerator:
         self.rejections = rejections if rejections is not None else RejectionLog()
         self._bend_debt = 0.0
 
-    # ------------------------------------------------------------------
     def sample(self, seed: int, *, case_id: str = "",
                encounter_class: Optional[str] = None,
                width: Optional[float] = None,
                behaviour: str = tgt.T_CV,
                flags: Optional[dict] = None,
                geometry_mode: Optional[str] = None) -> Optional[Scenario]:
-        """Generate one scenario, or `None` if it capped out (04a section 3.5).
+        """One scenario, or None if no draw passed the checks.
 
-        `geometry_mode` forces "basin" or "channel"; otherwise the stage's
-        `p_basin` decides (06 M-1, section 4).  A forced `width` implies a channel.
+        `geometry_mode` forces "basin" or "channel"; otherwise the stage's `p_basin` decides.  A
+        given `width` implies a channel.
         """
         rng = np.random.default_rng(int(seed))
         stage = cfg.CURRICULUM_STAGES[self.stage]
         cls = encounter_class or self._sample_class(rng, stage)
-        # A22: drawn once per sample, not per attempt -- per attempt, rejection
-        # would shrink the realised unescapable share from 20 % to about 8 %.
+        # Drawn once per scenario; drawn per attempt, rejections would shrink the realised share.
         self._want_unescapable = (cls == "crossing"
                                   and bool(rng.uniform() < cfg.CROSSING_UNESCAPABLE_FRAC))
 
-        # **The corridor is sampled once.**  04a section 3.1 puts the geometry at step 2
-        # and the target kinematics at step 3, so a rejected draw rejects the
-        # *kinematics*, not the channel.  Resampling the corridor per attempt
-        # would also bias the width distribution toward whatever widths happen
-        # to admit a target easily -- which is exactly the contamination the
-        # rejection ledger exists to measure rather than to hide.
+        # The channel is sampled once: repeating it per attempt would favour easy widths.
         flags = dict(flags or {})
-        # baseline-v4 revision (opt-in stage key `dense_straight_share`): field
-        # deployment runs boustrophedon survey lanes, so a dense draw (at least
-        # `dense_panels` panels requested) gets a straight leg with this
-        # probability.  The panel count is then drawn before the leg; a stage
-        # without the key draws exactly as before.
+        # Optional stage key `dense_straight_share`: this share of the draws with at least
+        # `dense_panels` panels gets a straight path.
         self._pre_obstacles, self._force_straight = None, False
         share = stage.get("dense_straight_share")
         if share is not None:
@@ -259,11 +212,9 @@ class ScenarioGenerator:
         return None
 
     def _sample_geometry(self, rng, stage, width, cls, geometry_mode, flags=None):
-        """Basin or channel for this episode (06 section 4).
+        """Basin or channel for this episode.
 
-        Basin draws Paper 2's leg.  Channel draws keep 03a's corridor, with the
-        narrow stratum reserved for the classes whose rules the width decides
-        (06 M-6): null and being-overtaken start at the narrow edge.
+        Null and being-overtaken targets are not drawn in the narrowest channels.
         """
         mode = geometry_mode
         if mode is None:
@@ -273,13 +224,12 @@ class ScenarioGenerator:
                     "basin" if rng.uniform() < p_basin else "channel")
         flags = flags or {}
         if mode == "basin":
-            # F75: a named basin case fixes its leg (06 section 5.2).
+            # A named case fixes its path.
             if flags.get("basin_leg"):
                 start, goal = flags["basin_leg"]
                 channel = corr.build_basin(tuple(start), tuple(goal))
+                # ... and possibly where the own ship starts on it.
                 if flags.get("own_start_s") is not None:
-                    # Test set v2 (2026-10-02): a case may fix where the own ship starts
-                    # along its leg (L1 being-overtaken otherwise starts on a panel).
                     channel.start_s_override = float(flags["own_start_s"])
                 return channel
             return corr.sample_basin(rng, slant_max_deg=(0.0 if getattr(self, "_force_straight", False)
@@ -290,28 +240,21 @@ class ScenarioGenerator:
             stage = dict(stage, width=(min(lo, hi), hi))
         channel = self._sample_corridor(rng, stage, width)
         if "offset" in flags:
-            # F75: the named offset cases (A-OFF-*) set the Rule 9(a) station.
             channel.offset_frac = float(flags["offset"])
         return channel
 
-    # ------------------------------------------------------------------
     def _sample_class(self, rng, stage) -> str:
         allowed = stage["classes"]
-        # A31: a stage may weight its classes itself (stage 3 draws crossings as
-        # often as head-ons); otherwise the global shares apply.
+        # A stage may set its own class weights.
         table = stage.get("weights") or cfg.CLASS_SAMPLE_WEIGHTS
         weights = np.array([table[c] for c in allowed], dtype=float)
         return str(rng.choice(allowed, p=weights / weights.sum()))
 
     def _sample_corridor(self, rng, stage, width):
-        """Corridor for this episode, honouring the stage and the bend quota.
+        """Channel for this episode.
 
-        The bend quota is tracked as a running debt rather than drawn
-        independently, because 04a asks for a *fraction* of episodes to carry a
-        bend and an independent Bernoulli would meet that only in expectation --
-        and F25 then clamps an unpredictable share of them to zero, so the
-        realised fraction would fall below the requirement without anything
-        reporting that it had.
+        `_bend_debt` counts how far the share of bends is behind its target, because a wide channel
+        may not leave room for the bend that was asked for.
         """
         want_bend = stage["bend"] and self._bend_debt >= 0.0
         channel = corr.sample(
@@ -324,7 +267,6 @@ class ScenarioGenerator:
         self._bend_debt += (cfg.CORRIDOR_BEND_FRACTION - (1.0 if channel.has_bend else 0.0))
         return channel
 
-    # ------------------------------------------------------------------
     def _attempt(self, rng, cls, channel, case_id, seed, behaviour, flags,
                  attempt) -> Optional[Scenario]:
         width = _ledger_key(channel)
@@ -347,8 +289,7 @@ class ScenarioGenerator:
             own_spawn=(float(own[0]), float(own[1])), own_heading=own_heading,
             target_behaviour=behaviour, flags=dict(flags),
         )
-        # The corridor itself, for the environment.  An attribute, not a field,
-        # so the 04a section 9.1 record and its hash are unchanged.
+        # An attribute rather than a field, so the record and its hash are unchanged.
         scenario.channel = channel
         _record_geometry(scenario, channel, start_s)
 
@@ -362,11 +303,8 @@ class ScenarioGenerator:
             self.rejections.record(cls, width, "spawn_unsolvable")
             return None
 
-        # --- the round-trip check (04a section 3.3) ------------------------------
-        # 04a's "null" is the classifier's `none`: a target present, tracked and
-        # observed, but in no encounter geometry.  Two vocabularies for one
-        # state, so the check maps between them rather than comparing strings --
-        # which it was doing, and which rejected every null scenario ever drawn.
+        # --- the round-trip check ------------------------------------------------------------
+        # Check the class of the finished geometry; the classifier calls a null encounter "none".
         expected = enc.NONE if cls == "null" else cls
         realised = self._classify(own, own_heading, solved)
         if realised != expected:
@@ -393,40 +331,30 @@ class ScenarioGenerator:
         scenario.dcpa_m = solved["dcpa"]
         scenario.tcpa_s = solved["tcpa"]
         scenario.spawn_range_m = solved["range"]
-        # A15's label.  An attribute, like `channel`, so the record hash is unchanged.
+        # Labels, kept out of the record
         scenario.dcpa_below_floor = solved.get("below_floor")
         scenario.dcpa_floor_m = solved.get("floor")
-        # A22's label: can a lawful escape clear this crossing?  None otherwise.
         scenario.crossing_escapable = escapable
         scenario.n_obstacles = self._obstacle_count(rng)
-        # 06 section 3.3: the clear width where the encounter happens.
+        # Clear width where the encounter happens
         scenario.w_eff_at_cpa = float(channel.width_at_s(
             start_s + cfg.U_NOM * max(float(solved.get("tcpa", 0.0)), 0.0)))
         return scenario
 
-    # ------------------------------------------------------------------
     def _backward_solve(self, rng, cls, own, own_heading, channel,
                         flags: Optional[dict] = None) -> Optional[dict]:
-        """04a section 3.3: solve for the spawn that produces the sampled `(DCPA, TCPA)`.
+        """Start of a target that produces the sampled DCPA `d0` and TCPA `t0`.
 
-        ```
-        psi_TS    = psi_OS + CT
-        v_rel     = U_OS * h_OS - U_TS * h_TS,   V = |v_rel|
-        n_hat     = sigma * perp(v_rel) / V
-        p_TS(T_0) = p_OS(0) + U_OS * T_0 * h_OS + d_0 * n_hat
-        p_TS(0)   = p_TS(T_0) - U_TS * T_0 * h_TS
-        ```
+            psi_TS    = psi_OS + CT
+            v_rel     = U_OS h_OS - U_TS h_TS
+            p_TS(t0)  = p_OS(0) + U_OS t0 h_OS + d0 n        n: unit normal of v_rel
+            p_TS(0)   = p_TS(t0) - U_TS t0 h_TS
 
-        **Sampling `DCPA` explicitly is what 02a section 11.1 calls a blocking
-        hand-off.**  Solving backwards without it puts the target on the own
-        ship's projected track in every episode, so `Dy_req = d_req` always,
-        `A_req = 1` always, and `v_r8`'s zero branch — the whole point of the
-        02 section 3.2 head-on rationale — never fires.  The agent would learn "always
-        alter" rather than "when to alter", and the M5 ablation could not tell
-        the two apart.
+        Sampling the DCPA matters: if every target passed at zero distance, the policy would learn
+        to alter always instead of when needed.
         """
         flags = flags or {}
-        # F75: named cases fix the crossing side and the speed ratio they name.
+        # Named cases may fix the crossing side and the speed ratio.
         port_share = (cfg.CROSSING_PORT_SHARE_TRAINING
                       if self.seed_namespace == "training" else None)
         ct = _sample_ct(rng, cls, side=flags.get("side"), port_share=port_share)
@@ -442,8 +370,7 @@ class ScenarioGenerator:
         if dcpa_max is None:
             d0 = float(rng.uniform(cfg.NULL_MIN_DCPA, cfg.NULL_MIN_DCPA + 3.0))
         elif cls == "being_overtaken":
-            # A15, as amended by A21: floored at hull clearance for this draw's
-            # angle and speed ratio, with a labelled Rule 17(b) fraction below.
+            # DCPA starts where the hulls cannot touch, for this angle and speed ratio.
             floor = contact_free_dcpa(ct, k) + float(cfg.BEING_OVERTAKEN_FLOOR_MARGIN)
             upper = max(float(dcpa_max), floor + float(cfg.BEING_OVERTAKEN_ABOVE_FLOOR_SPAN))
             below_floor = bool(rng.uniform() < cfg.BEING_OVERTAKEN_BELOW_FLOOR_FRAC)
@@ -476,35 +403,17 @@ class ScenarioGenerator:
                 "range": r0, "below_floor": below_floor,
                 "floor": floor if cls == "being_overtaken" else None}
 
-    # ------------------------------------------------------------------
     def _place_null(self, rng, own, own_heading) -> Optional[dict]:
-        """The null class is **placed**, not solved backwards.
+        """Place a null target: at range, on a nearly parallel course, without a close approach.
 
-        **F26 -- 04a section 3.4's null row is internally inconsistent.**  It asks for
-        no CPA in the horizon *and* a spawn range of 8-15 m.  With no CPA there
-        is no `T_0` to solve backwards from, so the backward solve degenerates to
-        `R_0 = DCPA`, which 04a caps at 4-7 m: the two windows are disjoint and
-        the class could never be constructed at all.  Every draw capped out at
-        200 attempts.
-
-        The resolution is that "no CPA in the horizon" *is* the specification:
-        a target on a similar course at a similar speed, placed at range, whose
-        projected CPA simply never arrives.  So place it at a sampled range and
-        near-parallel course, then **verify** the CPA is absent rather than
-        solving for one.
-
-        The class is mandatory and this is why: a similar-course target never
-        emerges from a class-conditional spawner but is common in practice, and
-        it is the case where a policy that has learned "target present =>
-        manoeuvre" will visibly overreact.
+        It has no CPA to solve backwards from, so it is placed and then checked.
         """
         ct = _sample_ct(rng, "null")
         k = float(rng.uniform(*cfg.CLASS_SPEED_RATIO["null"]))
         lo, hi = cfg.class_spawn_range("null")
         r0 = float(rng.uniform(lo, hi))
 
-        # Anywhere but dead ahead or dead astern, so it is a genuine neighbour
-        # rather than a degenerate head-on or overtaking geometry.
+        # Neither dead ahead nor dead astern
         bearing = float(rng.uniform(20.0, 160.0)) * float(rng.choice([-1.0, 1.0]))
         psi_ts = (own_heading + ct) % 360.0
         direction = _unit(own_heading + bearing)
@@ -514,8 +423,7 @@ class ScenarioGenerator:
         dcpa, tcpa = cc.cpa(tuple(own), u_os * _unit(own_heading),
                             tuple(spawn), u_ts * _unit(psi_ts))
 
-        # The defining property: either the CPA is beyond the horizon, or it is
-        # comfortably wide.  Either way the correct behaviour is to hold course.
+        # The CPA must lie beyond the episode or be wide.
         horizon_s = cfg.MAX_EPISODE_STEPS * cfg.UPDATE_RATE
         if dcpa < cfg.NULL_MIN_DCPA and 0.0 < tcpa < horizon_s:
             return None
@@ -524,38 +432,25 @@ class ScenarioGenerator:
                 "speed": u_ts, "k": k, "ct": ct, "dcpa": float(dcpa),
                 "tcpa": float(tcpa), "range": r0}
 
-    # ------------------------------------------------------------------
     def _classify(self, own, own_heading, solved) -> str:
-        """Forward-recompute the class from the realised state (04a section 3.3)."""
+        """Class computed from the finished geometry."""
         return enc.classify(
             (float(own[0]), float(own[1])), own_heading, cfg.U_NOM,
             (solved["x"], solved["y"]), solved["heading"], solved["speed"])
 
     def _containment_ok(self, cls, solved, channel) -> bool:
-        """Confined classes spawn inside; crossing spawns outside (03a section 5.2)."""
+        """Confined targets start and stay inside the channel; crossing targets start outside it."""
         import boundary_raycast as br
-        # 06 section 3.5: in basin mode confined traffic keeps the path band, and a
-        # crossing target is anything that starts off it.  In a channel the
-        # band is the channel.
         band = confinement_geometry(cls, channel)
         poly = band.polygon()
         inside = br.point_in_polygon(solved["x"], solved["y"], poly)
         if tgt.is_confined(cls):
-            # A21: the whole hull, along its whole track to CPA.  A point check
-            # let 75 % of being-overtaken targets breach the channel on the first
-            # step, and the clamp then re-drew the encounter (F60).
+            # The whole hull, along its track up to the CPA
             return bool(inside) and self._track_inside(cls, solved, band, poly)
-        # A crossing target under Rule 9(d) is not a channel user: it must start
-        # in open basin water outside the corridor, or it is not crossing.
+        # A crossing target (Rule 9(d)) starts in the basin but outside the channel ...
         in_basin = (0.0 <= solved["x"] <= cfg.MAP_WIDTH
                     and 0.0 <= solved["y"] <= cfg.MAP_HEIGHT)
-        # **Revision 7: the corridor is the basin**, so there is no water outside
-        # it and that rule would reject every crossing draw.  A crossing target
-        # then starts anywhere in the basin and stays unconfined -- it crosses
-        # the fairway rather than entering it from outside.
-        # Basin mode: the navigable polygon is the whole basin, so a crossing
-        # target starts anywhere in it -- and, 06 T15, its hull stays in the
-        # water up to CPA rather than crossing through a wall to get there.
+        # ... or anywhere, if the channel is the whole basin.
         if channel.mode == "basin":
             envelope = br.rectangle(cfg.MAP_WIDTH, cfg.MAP_HEIGHT)
             return bool(in_basin and self._track_inside(cls, solved, channel, envelope))
@@ -576,14 +471,14 @@ class ScenarioGenerator:
         return True
 
     def _obstacle_count(self, rng) -> int:
-        """The panel count: pre-drawn with the leg under `dense_straight_share`, else drawn here."""
+        """Number of panels: drawn with the path if `dense_straight_share` is set, else here."""
         pre = getattr(self, "_pre_obstacles", None)
         return int(pre) if pre is not None else self._sample_obstacle_count(rng)
 
     def _sample_obstacle_count(self, rng) -> int:
         stage = cfg.CURRICULUM_STAGES[self.stage]
         lo, hi = stage["clutter"]
-        weights = stage.get("clutter_weights")      # baseline-v3 only; v2 draws evenly
+        weights = stage.get("clutter_weights")  # without weights every count is equally likely
         if weights:
             counts = [int(k) for k in sorted(weights, key=int) if lo <= int(k) <= hi]
             p = np.array([float(weights[k]) for k in sorted(weights, key=int) if lo <= int(k) <= hi])
@@ -591,59 +486,34 @@ class ScenarioGenerator:
         return int(rng.integers(lo, hi + 1))
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
+# --- Helpers ---------------------------------------------------------------------------------
 def own_start_s(encounter_class: str, channel) -> float:
-    """How far along the corridor the own ship starts, metres.
+    """Distance along the corridor at which the own ship starts [m].
 
-    **F27 -- being-overtaken does not fit the corridor as specified.**  04a section 3.4
-    puts the target 4-6 m astern of the own ship and "inside" the channel, while
-    Section 3.2 sets the corridor at 25 m and the reference path at 20 m.  Starting the
-    own ship at the corridor mouth leaves 5 m astern, so a 6 m spawn is outside
-    the water and every draw was rejected on containment.  20 + 6 = 26 > 25.
-
-    The own ship therefore starts **`astern_room` metres along** for this class,
-    which costs nothing — the reference path still has its full 20 m — and the
-    spawn window is capped at what the channel actually provides.  The class is
-    the one 04a section 1.4 already identifies as most likely to fail in the field for
-    perception rather than policy reasons, so losing it to a metre of geometry
-    would be an expensive accident.
+    When it is overtaken, it starts further along, so that the target has water astern.
     """
     override = getattr(channel, "start_s_override", None)
     if override is not None:
-        return float(override)                  # a case that fixes its start (flag `own_start_s`)
+        return float(override)           # a case that fixes its start
     if getattr(channel, "mode", "channel") == "basin":
-        # 06: the leg starts at Paper 2's start y, already clear of the wall.
-        # Being overtaken starts further along it, for water astern.
+        # The path starts clear of the walls.
         if encounter_class != "being_overtaken":
             return 0.0
         return float(min(cfg.BASIN_BEING_OVERTAKEN_START_S, 0.5 * channel.length))
-    # F35: never closer to the corridor's end edge than `SPAWN_INSET_M`, or the
-    # stern starts inside the boundary penalty band.
+    # The stern must start clear of the boundary penalty.
     if encounter_class != "being_overtaken":
         return float(cfg.SPAWN_INSET_M)
-    # F49: the far end needs an inset too.  Taking all of `length - 20` as
-    # astern room put the path end -- and so the goal -- on the corridor's end
-    # edge: the bow crossed it inside the step that reached the goal, and 34 %
-    # of being-overtaken training episodes scored a boundary collision there.
-    # `GOAL_END_INSET_M` rather than `SPAWN_INSET_M`: the full spawn inset
-    # leaves too little astern room and cut the class's yield from 200 to 129
-    # in 200 draws.
+    # The goal, too, must stay clear of the end edge.
     spare = max(0.0, channel.length - cfg.REF_PATH_LENGTH_M - cfg.GOAL_END_INSET_M)
     return float(max(cfg.SPAWN_INSET_M,
                      min(spare, cfg.class_spawn_range("being_overtaken")[1])))
 
 
 def confinement_geometry(encounter_class: str, channel):
-    """The water a confined target keeps to (06 section 3.5, as amended in F74).
+    """The water a confined target keeps to.
 
-    Channel mode: the channel.  Basin mode: **the whole navigable basin**, which
-    at 10 m is already narrow water -- except head-on traffic, which keeps the
-    path band, because Rule 9(a) with Rule 14 is about each vessel keeping to
-    its own side of the fairway the leg defines.  06 section 3.5 banded every confined
-    class; on a 2-3 m band null traffic could not be placed at all (37 of 40
-    draws capped out) and overtaking traffic had nowhere to pass.
+    Channel mode: the channel.  Basin mode: the whole basin, except that head-on targets keep to
+    the strip along the path.
     """
     if getattr(channel, "mode", "channel") == "basin" and str(encounter_class) != "head_on":
         return channel
@@ -651,12 +521,12 @@ def confinement_geometry(encounter_class: str, channel):
 
 
 def _ledger_key(channel):
-    """Rejection-ledger stratum: a width for a channel, "basin" for a basin."""
+    """Width of a channel, or "basin": the key under which rejections are counted."""
     return "basin" if getattr(channel, "mode", "channel") == "basin" else channel.nominal_width
 
 
 def _record_geometry(scenario: Scenario, channel, start_s: float) -> None:
-    """06 section 6's record fields, and 06 M-8's field-replicable flag."""
+    """Fill in the geometry fields of the record."""
     scenario.geometry_mode = getattr(channel, "mode", "channel")
     if scenario.geometry_mode == "basin":
         scenario.slant_requested_deg = float(channel.slant_requested_deg)
@@ -693,7 +563,7 @@ def _contact_free_dcpa_cached(ct_rounded: float, k_rounded: float) -> float:
     def touches(d: float) -> bool:
         for s in np.arange(-reach, reach, 0.02):
             p = d * n + s * v
-            if _convex_overlap(own, tgt.hull_polygon(float(p[0]), float(p[1]), ct_rounded)):
+            if polygons_overlap(own, tgt.hull_polygon(float(p[0]), float(p[1]), ct_rounded)):
                 return True
         return False
 
@@ -708,47 +578,27 @@ def _contact_free_dcpa_cached(ct_rounded: float, k_rounded: float) -> float:
 
 
 def contact_free_dcpa(ct_deg: float, k: float) -> float:
-    """Smallest centre DCPA at which an overtaker's hull never touches the own
-    ship's (collision hulls, margins included), for relative course `ct_deg`
-    and speed ratio `k`.  A21.  Cached on 0.5 deg and 0.05 of speed ratio,
-    rounded up in the conservative direction of the angle."""
+    """Smallest DCPA at which the two hulls (with margin) never touch.
+
+    For a relative course `ct_deg` and speed ratio `k`, rounded to 0.5 deg and 0.05 for the cache.
+    """
     ct = ((float(ct_deg) + 180.0) % 360.0) - 180.0
     ct_r = math.copysign(math.ceil(abs(ct) * 2.0) / 2.0, ct)
     k_r = round(float(k) * 20.0) / 20.0
     return float(_contact_free_dcpa_cached(ct_r, k_r))
 
 
-def _convex_overlap(poly_a, poly_b) -> bool:
-    """Separating-axis test for two convex polygons (as `env._overlaps`)."""
-    for poly in (poly_a, poly_b):
-        for i in range(len(poly)):
-            x1, y1 = poly[i]
-            x2, y2 = poly[(i + 1) % len(poly)]
-            ax, ay = -(y2 - y1), x2 - x1
-            a = [p[0] * ax + p[1] * ay for p in poly_a]
-            b = [p[0] * ax + p[1] * ay for p in poly_b]
-            if max(a) < min(b) or max(b) < min(a):
-                return False
-    return True
-
-
 def crossing_escape_feasible(own, own_heading: float, solved: dict, channel) -> bool:
-    """A22: does either lawful escape clear this crossing in the own ship's physics?
+    """Can the own ship still avoid this crossing by a lawful action?
 
-    The own ship starts where the environment starts it -- on the path, at
-    `U_NOM`, nominal hull -- holds course for `CROSSING_ESCAPE_DELAY_S`, then
-    either coasts to a stop or makes a committed `CROSSING_ESCAPE_TURN_DEG`
-    alteration in the A17 compliant sense (starboard for a target from
-    starboard, port from port).  The target is constant-velocity and
-    unconfined, as a crossing target is.  An escape counts only if the hulls
-    never touch and the own hull stays inside the corridor, up to
-    `CROSSING_ESCAPE_TAIL_S` past the drawn TCPA.
+    It holds course for `CROSSING_ESCAPE_DELAY_S`, then either coasts to a stop or turns by
+    `CROSSING_ESCAPE_TURN_DEG` to pass astern, on the nominal hull.  An action works if the hulls
+    never touch and the own ship stays inside the boundary until `CROSSING_ESCAPE_TAIL_S` after
+    the TCPA.
     """
     import boundary_raycast as br
     full = channel.polygon()
-    # The wall test runs every physics step; a straight corridor's outline at
-    # every 8th station (0.4 m) is exact to well under a centimetre.  Basin
-    # mode's `P_nav` has four corners and is used as it is.
+    # A coarser outline of a straight corridor is exact enough and much faster.
     poly = (list(full[::8]) + ([full[-1]] if (len(full) - 1) % 8 else [])
             if len(full) > 16 else list(full))
     sense = -1.0 if float(solved["ct"]) < 180.0 else +1.0
@@ -776,15 +626,15 @@ def crossing_escape_feasible(own, own_heading: float, solved: dict, channel) -> 
         for i in range(int(math.ceil(horizon / dt))):
             t = (i + 1) * dt
             if i % per_decision == 0:
-                # Commands at the environment's decision rate, held for the step.
+                # Commands change at the decision rate.
                 responding = t > float(cfg.CROSSING_ESCAPE_DELAY_S)
-                want = float(own_heading)
+                required = float(own_heading)
                 rpm = float(cfg.CRUISE_RPM)
                 if responding and response == "turn":
-                    want = float(own_heading) + sense * float(cfg.CROSSING_ESCAPE_TURN_DEG)
+                    required = float(own_heading) + sense * float(cfg.CROSSING_ESCAPE_TURN_DEG)
                 if responding and response == "stop":
                     rpm = float(cfg.CROSSING_ESCAPE_STOP_RPM)
-                error = ((want - heading) + 180.0) % 360.0 - 180.0
+                error = ((required - heading) + 180.0) % 360.0 - 180.0
                 rudder = float(np.clip(error / 20.0, -1.0, 1.0)) * 100.0
             dx, dy, heading, _ = model.update(rpm, rudder, dt)
             x += dx
@@ -792,12 +642,12 @@ def crossing_escape_feasible(own, own_heading: float, solved: dict, channel) -> 
             hull = own_hull(x, y, heading)
             tx = float(solved["x"]) + float(t_vel[0]) * t
             ty = float(solved["y"]) + float(t_vel[1]) * t
-            if _convex_overlap(hull, tgt.hull_polygon(tx, ty, t_heading)):
+            if polygons_overlap(hull, tgt.hull_polygon(tx, ty, t_heading)):
                 clear = False
                 break
             rng_now = math.hypot(tx - x, ty - y)
             if t > float(solved.get("tcpa", 0.0)) and rng_now > 3.0 and rng_now > last_range:
-                break                        # passed and opening: nothing left to hit
+                break                    # passed and opening
             last_range = rng_now
             xs = np.array([p[0] for p in hull])
             ys = np.array([p[1] for p in hull])
@@ -812,14 +662,12 @@ def crossing_escape_feasible(own, own_heading: float, solved: dict, channel) -> 
 def _sample_ct(rng, cls: str, side: Optional[str] = None,
                port_share: Optional[float] = None) -> float:
     if cls in cfg.CONFINED_CT_CLASSES:
-        # A21: channel users run near-parallel to a straight fairway.
+        # Users of the channel run nearly parallel to it.
         half = float(cfg.CONFINED_CT_HALF_DEG)
         return float(rng.uniform(-half, half))
     band = cfg.CLASS_CT_DEG[cls]
     if cls == "crossing":
-        # The first band (CT < 180) crosses from port, the second from starboard.
-        # A27 option 2: training draws port at `port_share`; every other
-        # namespace keeps the even integer draw, so its scenarios are unchanged.
+        # First band: from port; second band: from starboard.
         index = (int(rng.integers(0, 2)) if port_share is None
                  else (0 if rng.uniform() < float(port_share) else 1))
         if side in ("port", "starboard"):
@@ -830,7 +678,7 @@ def _sample_ct(rng, cls: str, side: Optional[str] = None,
 
 
 def seed_for(namespace: str, index: int) -> int:
-    """A seed inside a namespace, so the five uses can never collide (04a section 9.2)."""
+    """The seed with this index in a namespace."""
     lo, hi = cfg.SEED_NAMESPACES[namespace]
     span = hi - lo + 1
     return int(lo + (int(index) % span))

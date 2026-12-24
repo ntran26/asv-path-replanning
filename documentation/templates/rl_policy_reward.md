@@ -13,6 +13,17 @@ Code reference for the reward the policy was trained on, the package
 The constants are explained in `rl_policy_constants.md` (section 2.14), and the encounter context the
 COLREGs terms read in `rl_policy_perception.md` (section 5).
 
+**At a glance**
+
+| Item | Description |
+| --- | --- |
+| **Purpose** | Score every decision during training. |
+| **Input** | one `RewardState`: the true state, the path errors and the encounter contexts |
+| **Output** | the reward, and its value term by term |
+| **Used by** | the environment; the deployed policy never reads it |
+| **Read first** | [rl_policy_perception.md](rl_policy_perception.md) |
+| **Read next** | [rl_policy_env.md](rl_policy_env.md) |
+
 ## Contents
 
 1. The reward at a glance
@@ -55,7 +66,7 @@ term can be read, tested and switched off (ablated) in isolation.
 
 ## 2. Configuration and its checks (`config.py`)
 
-@code static_dynamic_obstacles/src/reward/config.py::RewardConfig:1-102
+@code static_dynamic_obstacles/src/reward/config.py::RewardConfig | @dataclass | log_per_term
 
 A **frozen** dataclass: its fields cannot be changed after creation, so an ablation is a modified
 copy (`with_(...)`) rather than a change that could leak between runs. Every default comes from
@@ -289,7 +300,7 @@ It is clipped to 1 **before** the group weight, so no combination of violations 
 one step and the group can never outrank the safety terms. With several targets, the worst target
 counts, not the sum. A mask can switch individual sub-terms off.
 
-@code static_dynamic_obstacles/src/reward/terms.py:761-808
+@code static_dynamic_obstacles/src/reward/terms.py | def r_col
 
 The dense-term table, each term's declared range (checked by a test), and small helpers.
 
@@ -331,7 +342,7 @@ instead of treating it as a terminal outcome.
 
 ## 8. The audit (`audit.py`)
 
-@code static_dynamic_obstacles/src/reward/audit.py:24-39
+@code static_dynamic_obstacles/src/reward/audit.py | # A term | HIERARCHY_FLOOR
 
 The detectors' thresholds:
 
@@ -355,7 +366,7 @@ Accumulates every term over an episode, and reports:
   times off its share;
 - one row per term (sum, range, flat), and an episode summary.
 
-@code static_dynamic_obstacles/src/reward/audit.py:197-245
+@code static_dynamic_obstacles/src/reward/audit.py | # --- Table | return problems
 
 **The scale audit.** Each term's episode integral at a nominal success was predicted in advance:
 progress +53.8, path −27, obstacles −26, existence −15, smoothness −1.5, and zero for the rest.

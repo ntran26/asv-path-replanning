@@ -1,12 +1,6 @@
-"""`RewardConfig`: the coefficients, and the assertions that fail at build time.
+"""`RewardConfig`: the coefficients of the reward, with checks when it is created.
 
-02a section 9 is explicit about *when* these should fail: "fail at construction, not at
-step 10,000".  A reward whose hierarchy is silently violated does not crash --
-it trains, for a week, and produces a policy whose behaviour nobody can explain.
-
-Defaults come from `constants.py` section 13, which is the single source of truth.
-Nothing here writes a number down that lives there; a config that duplicated the
-values would be a second place for them to drift.
+The defaults come from `constants.py`, Section 13.
 """
 
 from __future__ import annotations
@@ -19,13 +13,13 @@ import constants as cfg
 
 @dataclass(frozen=True)
 class RewardConfig:
-    """Weights, geometry and thresholds for one reward instance.
+    """Weights, geometry and thresholds of one reward.
 
-    Frozen, so an ablation is `replace(cfg, colregs_terms_enabled=False)` rather
-    than a mutation that leaks between runs.
+    Frozen: a variant is made with `replace(cfg, colregs_terms_enabled=False)`.
     """
 
-    # --- weights (02a section 7) --------------------------------------------------
+    # --- weights -----------------------------------------------------------------------------
+    # Weights
     w_pf: float = cfg.W_PF
     w_prog: float = cfg.W_PROG
     w_exist: float = cfg.W_EXIST
@@ -35,14 +29,14 @@ class RewardConfig:
     w_dom: float = cfg.W_DOM
     w_col: float = cfg.W_COL
 
-    # --- terminal ----------------------------------------------------------
+    # --- terminal ----------------------------------------------------------------------------
     r_goal: float = cfg.R_GOAL
     r_collision: float = cfg.R_COLLISION
     r_timeout: float = cfg.R_TIMEOUT
     r_estop: float = cfg.R_ESTOP
     timeout_bootstrap: bool = True
 
-    # --- path following ----------------------------------------------------
+    # --- path following ----------------------------------------------------------------------
     gamma_e: float = cfg.PF_GAMMA_E
     w_e: float = cfg.PF_W_E
     omega_la: float = cfg.PF_OMEGA_LA
@@ -51,7 +45,7 @@ class RewardConfig:
     overspeed_tol: float = cfg.PF_OVERSPEED_TOL
     overspeed_span: float = cfg.PF_OVERSPEED_SPAN
 
-    # --- safety geometry ---------------------------------------------------
+    # --- safety geometry ---------------------------------------------------------------------
     d_safe: float = cfg.D_SAFE
     c_wall: float = cfg.HEAD_ON_WALL_CLEARANCE
     d_oa: float = cfg.D_OA
@@ -59,36 +53,36 @@ class RewardConfig:
     obs_swath_deg: float = cfg.OBS_SWATH_HALF_DEG
     breadth: float = cfg.BREADTH
 
-    # --- ship domain (provisional; final from 05) --------------------------
+    # --- ship domain (provisional; final from 05) --------------------------------------------
     dom_fore: float = cfg.DOMAIN_FORE
     dom_aft: float = cfg.DOMAIN_AFT
     dom_abeam: float = cfg.DOMAIN_LATERAL
 
-    # --- progress ----------------------------------------------------------
+    # --- progress ----------------------------------------------------------------------------
     n_ref_prog: float = cfg.N_REF_PROG
 
-    # --- smoothness --------------------------------------------------------
+    # --- smoothness --------------------------------------------------------------------------
     kappa_delta: float = cfg.KAPPA_DELTA
     kappa_n: float = cfg.KAPPA_N
     w_n: float = cfg.SMOOTH_W_N
     sigma_enc: float = cfg.SIGMA_ENC
     n_free: int = cfg.N_FREE_STEPS
 
-    # --- encounter state machine -------------------------------------------
+    # --- encounter state machine -------------------------------------------------------------
     t_engage: float = cfg.T_ENGAGE
     kappa_eng: float = cfg.KAPPA_ENG
     kappa_rel: float = cfg.KAPPA_REL
     n_clear: int = cfg.N_CLEAR_STEPS
     n_switch: int = cfg.N_SWITCH_STEPS
 
-    # --- COLREGs sub-weights -----------------------------------------------
+    # --- COLREGs sub-weights -----------------------------------------------------------------
     w_port: float = cfg.V_PORT_W
     w_bow: float = cfg.V_BOW_W
     w_side: float = cfg.V_SIDE_W
     w_hold: float = cfg.V_HOLD_W
     w_r8: float = cfg.V_R8_W
 
-    # --- COLREGs thresholds ------------------------------------------------
+    # --- COLREGs thresholds ------------------------------------------------------------------
     r_ref: float = cfg.R_REF
     r_dead: float = cfg.R_DEAD
     v_port_heading_dead_deg: float = cfg.V_PORT_HEADING_DEAD_DEG
@@ -102,15 +96,18 @@ class RewardConfig:
     du_min: float = cfg.DU_MIN
     t_act: float = cfg.T_ACT
 
-    # --- propulsion (03 section 6 -- reverse unverified) --------------------------
+    # --- propulsion --------------------------------------------------------------------------
+    # Propulsion
     reverse_available: bool = cfg.REVERSE_AVAILABLE
     u_min_reachable: float = cfg.U_MIN_REACHABLE
 
-    # --- open-water fallback (`R-10`) --------------------------------------
+    # --- open-water fallback ----------------------------------------------------------------
+    # Open water: no channel boundary
     open_water_mode: bool = False
     w_ref_open_water: float = cfg.W_REF_OPEN_WATER
 
-    # --- ablation switches (00 section 4.3) ---------------------------------------
+    # --- ablation switches -------------------------------------------------------------------
+    # Ablation switches
     colregs_terms_enabled: bool = True
     encounter_feature_enabled: bool = True
     colregs_term_mask: Tuple[str, ...] = ("port", "bow", "side", "hold", "r8")
@@ -119,7 +116,6 @@ class RewardConfig:
 
     log_per_term: bool = True
 
-    # ------------------------------------------------------------------
     def __post_init__(self) -> None:
         self.validate()
 
@@ -137,31 +133,23 @@ class RewardConfig:
         combination the assertions would have rejected."""
         return replace(self, **changes)
 
-    # ------------------------------------------------------------------
     def validate(self) -> None:
-        """02a section 9's assertions, plus 02b section 3.1's floor.  Raises, deliberately."""
-        # 02b section 3.1.  The domain must not sit inside the sensor's blind zone:
-        # `r_dom` is evaluated on ground truth per `R-1`, so a domain the
-        # sensor cannot resolve would penalise the agent for intrusions it is
-        # physically incapable of perceiving, and the term stops being a
-        # shaping signal.
+        """Raise if the coefficients break the design of the reward."""
+        # The domain must be larger than the sensor's dead zone, or intrusions could not be seen.
         if self.dom_abeam < cfg.DOMAIN_ABEAM_FLOOR:
             raise ValueError(
                 f"d_abeam {self.dom_abeam:.3f} m is below the sensor-resolution "
                 f"floor {cfg.DOMAIN_ABEAM_FLOOR:.3f} m "
                 f"(= LIDAR_MIN_RANGE + B/2); r_dom would be unlearnable (02b section 3.1)")
 
-        # 02a section 2.  Otherwise the geometry that *defines* a compliant
-        # narrow-channel manoeuvre would itself trigger the boundary penalty --
-        # the reward would punish the behaviour the paper exists to elicit.
+        # The compliant manoeuvre in a narrow channel must not itself be penalised.
         ceiling = self.c_wall - 0.5 * self.breadth
         if not self.d_safe < ceiling:
             raise ValueError(
                 f"d_safe {self.d_safe:.3f} m must be below c_wall - B/2 = "
                 f"{ceiling:.3f} m (02a section 2 invariant)")
 
-        # The 02a section 7 hierarchy, as an assertion rather than as a table anyone
-        # has to keep in their head.
+        # The order of the weights
         order = [("w_bnd", self.w_bnd), ("w_dom", self.w_dom),
                  ("w_obs", self.w_obs), ("w_col", self.w_col),
                  ("w_pf", self.w_pf), ("w_prog", self.w_prog),
@@ -171,15 +159,14 @@ class RewardConfig:
                 raise ValueError(f"coefficient ordering violated: {n_hi}={hi} "
                                  f"must exceed {n_lo}={lo} (02a section 7)")
 
-        # 02 section 5: a COLREGs-compliant collision must be worse than a maximally
-        # non-compliant episode that avoids one.
+        # A collision must be worse than the least compliant episode without one.
         if not abs(self.r_collision) > self.w_col * self.max_encounter_steps:
             raise ValueError(
                 f"|r_collision| {abs(self.r_collision)} must exceed "
                 f"w_col * max_encounter_steps = "
                 f"{self.w_col * self.max_encounter_steps} (02 section 5, `R-7`)")
 
-        # A stop must cost something and must always beat a collision (A8).
+        # A stop must cost something, but less than a collision.
         if not (self.r_collision < self.r_estop <= 0.0):
             raise ValueError(f"r_estop {self.r_estop} must lie in (r_collision, 0] = "
                              f"({self.r_collision}, 0]: a stop is never free and never "
@@ -192,7 +179,7 @@ class RewardConfig:
         if not self.d_cut > self.d_oa:
             raise ValueError(f"d_cut {self.d_cut} must exceed d_oa {self.d_oa}")
 
-        # Engagement must fire before the obligation does -- watch, then act.
+        # An encounter must be active before an obligation applies.
         if not self.kappa_eng > 1.0:
             raise ValueError(f"kappa_eng {self.kappa_eng} must exceed 1.0, or "
                              f"engagement fires at the compliant separation "

@@ -45,3 +45,9 @@ python archive/tools/diagnostics/safety/reachability_containment.py
 
 Archived modules import the project's own (`src/`); `archive/pytest.ini` puts both on the path.
 To bring a file back into use, `git mv` it to its original path.
+
+## 2026-12-24: code revision
+
+| Original path | Now | What it is |
+| --- | --- | --- |
+| `src/curriculum.py` (the training callbacks) | `archive/src/rpm_curriculum.py` | the propulsion curriculum of the archived Paper 2 trainers; `src/curriculum.py` keeps the stage functions that the live code uses |

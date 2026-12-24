@@ -1,4 +1,4 @@
-"""The target behaviour models (A34, F99): what the frozen suite's reactive and
+"""The target behaviour models: what the frozen suite's reactive and
 non-compliant cells rely on.
 
 Suite 3.1 labelled the cells `re` / `nc`, names no model recognised, so every
@@ -79,7 +79,7 @@ def test_non_compliant_head_on_alters_to_port():
 
 
 def test_side_rule_judged_on_the_encounter_forbids_the_port_escape():
-    """A35: per candidate, a port turn that opens the pass past the side-free
+    """Per candidate, a port turn that opens the pass past the side-free
     distance counts as compliant; judged on the encounter it does not."""
     import math
     from classical import colregs_vo as kvo

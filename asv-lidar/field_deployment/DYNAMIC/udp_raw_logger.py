@@ -227,7 +227,6 @@ def record(args, *, on_bound=None, stop_event=None, out=sys.stdout):
     except OSError as exc:
         say("[RAW] cannot listen on %s:%d (%s).  Another program holds the port: close the other bridge "
             "or viewer, or give --local-port." % (args.bind_ip, args.local_port, exc))
-        sock.close()
         return None
     local_port = sock.getsockname()[1]
     if on_bound is not None:

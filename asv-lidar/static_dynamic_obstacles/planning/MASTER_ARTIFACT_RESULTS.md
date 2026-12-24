@@ -265,7 +265,7 @@ From `results/baseline_v3/paper_table.csv`. Runs pooled per method: SAC: sacs0_b
 ## 16. Notes
 
 - RecurrentPPO seed 1 collapsed mid-training: between 1.0 and 2.4 M steps, 258 of 273 updates stopped at the first epoch on the KL limit, the validation-set score fell to -0.91 at 2.0 M, and it recovered after 2.4 M. No defect was found, so the seed is kept and reported beside seeds 0 and 2, which show none of it (seed retention, skeleton S16; planning/PAPER3_CLAIMS_AND_TABLES.md).
-- Decoupled channel cells: recorded nominal widths 6.9-10.6 m (median 8.7 m); 16 of 240 below 7.60 m.
+- Decoupled channel cells: recorded nominal widths 6.9-10.6 m (median 8.7 m); 110 of 240 below 8.60 m.
 
 ## 17. Reward scale audit of the deployed policy (Table R7)
 

@@ -34,7 +34,7 @@ def _basin_draws(n, *, cls=None, stage=5, base=0):
 
 
 # ---------------------------------------------------------------------------
-# T13 -- the leg
+# The leg
 # ---------------------------------------------------------------------------
 def test_t13_basin_legs_start_and_end_clear_of_the_walls_and_record_their_slant():
     nav = corr.nav_polygon()
@@ -60,7 +60,7 @@ def test_t13_a_stage_slant_cap_clamps_and_records_both_slants():
 
 
 def test_clearances_are_affine_with_opposite_slopes_on_a_slanted_leg():
-    """06 section 3.3: the property the boundary branch needs."""
+    """The property the boundary branch needs."""
     leg = corr.build_basin((2.5, cfg.BASIN_START_Y), (7.5, cfg.BASIN_GOAL_Y))
     s = np.linspace(2.0, leg.length - 2.0, 5)
     hp = np.array([leg.clearances_at_s(v)[0] for v in s])
@@ -71,7 +71,7 @@ def test_clearances_are_affine_with_opposite_slopes_on_a_slanted_leg():
 
 
 # ---------------------------------------------------------------------------
-# T14 -- channel mode is unchanged
+# Channel mode is unchanged
 # ---------------------------------------------------------------------------
 def test_t14_channel_normalisation_is_exactly_the_half_width():
     channel = corr.rectangle(6.0)
@@ -99,7 +99,7 @@ def test_basin_normalises_on_the_side_of_the_deviation():
 
 
 # ---------------------------------------------------------------------------
-# T15 -- both hulls stay in the water
+# Both hulls stay in the water
 # ---------------------------------------------------------------------------
 def test_t15_basin_targets_stay_inside_the_basin_envelope():
     """06 section 8 asks for 1000 episodes; 120 draws cover every class here."""
@@ -147,7 +147,7 @@ def test_t15_confined_basin_traffic_stays_in_the_basin_through_an_episode():
 
 
 # ---------------------------------------------------------------------------
-# T3 per mode (06 section 8, amended)
+# T3 per mode
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize("mode", ["basin", "channel"])
 def test_t3_boundary_rays_decorrelate_in_each_mode(mode):

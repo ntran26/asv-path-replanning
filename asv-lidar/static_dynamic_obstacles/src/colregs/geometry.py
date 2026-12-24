@@ -1,21 +1,10 @@
-"""CPA products, the ship domain, and the Rule 8 admissibility predicate.
+"""Geometry of an encounter: the CPA and the room to turn.
 
-`02 section 3.2` fixes the structure of the precedence table and defers the width
-thresholds to Study 1.  The reward therefore needs a **per-step geometric
-predicate**, not a width lookup: one predicate drives every row of the table,
-and the width thresholds fall out of the sweep as *results* rather than going in
-as inputs.  That is what makes Study 1 a measurement instead of a restatement.
+    Dy_req = max(0, d_req - DCPA)          lateral distance still needed
+    r_side = d_bnd_side - B/2 - c_wall     usable room on that side
+    A_side = r_side >= Dy_req              the turn to that side is possible
 
-```
-Dy_req  = max(0, d_req - DCPA)              # lateral deficit
-r_stbd  = d_bnd_stbd - B/2 - c_wall         # usable room to starboard
-r_port  = d_bnd_port - B/2 - c_wall         # usable room to port
-A_stbd  = (r_stbd >= Dy_req)                # starboard alteration admissible
-A_port  = (r_port >= Dy_req)                # port alteration admissible
-```
-
-Everything here is a pure function.  The hysteresis band on `r_* - Dy_req` is
-stateful and lives in `context.py`.
+All functions are pure; the hysteresis on the room is in `context.py`.
 """
 
 from __future__ import annotations
@@ -36,23 +25,13 @@ _ROOM_SAMPLES = 9
 
 
 def d_req(d_abeam: float = None) -> float:
-    """Required separation for two identical vessels abeam, metres.
-
-    `2 * d_abeam` -- each vessel keeps its own abeam domain clear, so a
-    compliant pass leaves twice the abeam semi-axis between the two centres.
-    Centre-to-centre, matching `cpa()` and the engagement gate.
-    """
+    """Required distance between the centres of two vessels abeam [m]: `2 * d_abeam`."""
     d = cfg.DOMAIN_LATERAL if d_abeam is None else float(d_abeam)
     return 2.0 * d
 
 
 def body_offset(p_from, heading_deg: float, p_to) -> Tuple[float, float]:
-    """`p_to` in the body frame of a vessel at `p_from`, as (ahead, starboard).
-
-    Headings are compass-style: 0 deg is +y and rotation is clockwise, so the
-    forward unit vector is `(sin psi, cos psi)` and starboard is `(cos psi,
-    -sin psi)`.
-    """
+    """`p_to` in the body frame of a vessel at `p_from`, as (ahead, to starboard)."""
     a = math.radians(float(heading_deg))
     dx = float(p_to[0]) - float(p_from[0])
     dy = float(p_to[1]) - float(p_from[1])
@@ -63,19 +42,10 @@ def body_offset(p_from, heading_deg: float, p_to) -> Tuple[float, float]:
 
 def cpa_products(p_os, v_os, heading_os_deg: float,
                  p_ts, v_ts, heading_ts_deg: float) -> dict:
-    """DCPA, TCPA and the two geometry products evaluated *at* the CPA.
+    """DCPA, TCPA and two quantities at the predicted CPA.
 
-    `y_rel_cpa` is the lateral offset of the target from the own ship at the
-    projected CPA, in the own ship's body frame, **positive when the target is
-    to starboard**.  `beta_cpa` is the bearing of the own ship from the target
-    at that same moment -- near zero means the own ship is crossing the
-    target's bow.
-
-    Both are evaluated at the constant-velocity projected CPA rather than now,
-    consistently with DCPA and TCPA, because the question a passing-side term
-    has to answer is which side the vessels *will* pass on.  A realised version
-    measured at actual minimum range is a reported metric (02a section 6.3) and must
-    not be fed back into the reward -- it only exists after the fact.
+    `y_rel_cpa`: lateral position of the target in the own ship's frame, positive to starboard.
+    `beta_cpa`: bearing of the own ship from the target; near zero means crossing its bow.
     """
     dcpa, tcpa = cc.cpa(p_os, v_os, p_ts, v_ts)
 
@@ -99,16 +69,9 @@ def cpa_products(p_os, v_os, heading_os_deg: float,
 
 
 def sigma_bow(beta_cpa_deg: float, beta_bow_deg: float = cfg.BETA_BOW_DEG) -> float:
-    """Severity of crossing ahead, smooth in the bearing (02a section 6.3).
+    """Severity of crossing ahead: 1 dead ahead of the target, falling to 0 at the bow arc.
 
-    ```
-    sigma_bow = clip( (cos beta_CPA - cos beta_bow) / (1 - cos beta_bow), 0, 1 )
-    ```
-
-    1 when the own ship sits dead ahead of the target at the CPA, tapering to 0
-    at the edge of the bow arc.  Deliberately smooth rather than a beam test:
-    a step at 90 deg would put a discontinuity in the reward exactly where
-    crossing geometries cluster.
+        clip((cos beta_CPA - cos beta_bow) / (1 - cos beta_bow), 0, 1)
     """
     cos_bow = math.cos(math.radians(float(beta_bow_deg)))
     denom = 1.0 - cos_bow
@@ -118,27 +81,13 @@ def sigma_bow(beta_cpa_deg: float, beta_bow_deg: float = cfg.BETA_BOW_DEG) -> fl
     return float(np.clip(value, 0.0, 1.0))
 
 
-# ---------------------------------------------------------------------------
-# Channel room, and the admissibility predicate
-# ---------------------------------------------------------------------------
+# --- Channel room, and the admissibility predicate -------------------------------------------
 def channel_room(path, polygon, s_from: float, s_to: float, cross_track: float,
                  *, samples: int = _ROOM_SAMPLES) -> Tuple[float, float]:
-    """Beam-on distance to the channel limits, minimised over the passage.
+    """Distance to the channel limits abeam, `(starboard, port)` [m], from the map.
 
-    Returns `(d_bnd_stbd, d_bnd_port)` in metres, measured from the own ship's
-    centre to the boundary polygon abeam, from the **map** -- ground truth,
-    per `R-1`, because this is a physical fact about where the vessel fits.
-
-    **Minimised over the along-path interval from now to the projected CPA**,
-    not evaluated instantaneously.  The instantaneous value would let the agent
-    commit to an alteration that fits where it starts and stops fitting before
-    the CPA arrives, which is the manoeuvre Rule 8(b) exists to prevent.  While
-    the corridor is a straight inset rectangle the two agree; 03's generator is
-    what makes the distinction bite.
-
-    The vessel's current cross-track offset is carried forward along the
-    passage rather than assuming it returns to the path, so the room reported
-    is the room available to a vessel where it actually is.
+    The minimum over the stretch from now to the CPA, so that a turn that fits only at its start
+    does not count.  The present cross-track offset is kept along the stretch.
     """
     lo, hi = (float(s_from), float(s_to)) if s_to >= s_from else (float(s_to), float(s_from))
     lo = float(np.clip(lo, 0.0, path.length))
@@ -161,17 +110,11 @@ def channel_room(path, polygon, s_from: float, s_to: float, cross_track: float,
 
 def obstacle_room(path, points, s_from: float, s_to: float, cross_track: float,
                   *, pad: float = None) -> Tuple[float, float]:
-    """Beam-on distance to perceived static obstacles on each side, over the passage.
+    """Distance to static obstacles on each side, `(starboard, port)` [m]; inf where clear.
 
-    Fix 1 (2026-10-01, `ADMISSIBILITY_STATIC`): `channel_room` sees only the
-    map boundary, so a static obstacle beside the passage never made the
-    compliant turn inadmissible.  `points` are the static LiDAR returns (world
-    frame; the tracked target's own returns removed, as the classical
-    comparators do).  Each is placed on the path (arc length `s`, lateral offset
-    positive to starboard); those along the passage from `s_from` to `s_to`,
-    padded by half a hull length, limit the room on their side, measured from
-    the own ship's present lateral station `cross_track`.  Returns
-    `(d_stbd, d_port)` in metres, `inf` where nothing is in the way.
+    `points` are static LiDAR returns in the world frame.  Each is placed on the path (arc length
+    and lateral offset); those between `s_from` and `s_to`, extended by half a hull length, limit
+    the room on their side, measured from the own ship's lateral position `cross_track`.
     """
     if points is None or len(points) == 0:
         return float("inf"), float("inf")
@@ -185,9 +128,9 @@ def obstacle_room(path, points, s_from: float, s_to: float, cross_track: float,
     if not np.any(keep):
         return float("inf"), float("inf")
     pts, idx = pts[keep], idx[keep]
-    nxt = np.clip(idx + 1, 0, len(ref) - 1)
-    prv = np.clip(idx - 1, 0, len(ref) - 1)
-    tan = ref[nxt] - ref[prv]
+    next_idx = np.clip(idx + 1, 0, len(ref) - 1)
+    prev_idx = np.clip(idx - 1, 0, len(ref) - 1)
+    tan = ref[next_idx] - ref[prev_idx]
     tan /= np.maximum(np.linalg.norm(tan, axis=1, keepdims=True), 1e-9)
     off = pts - ref[idx]
     lateral = -(tan[:, 0] * off[:, 1] - tan[:, 1] * off[:, 0])     # positive to starboard
@@ -206,11 +149,6 @@ def usable_room(d_bnd: float, *, c_wall: float = None, breadth: float = None) ->
 
 
 def lateral_deficit(dcpa: float, d_required: float = None) -> float:
-    """`Dy_req = max(0, d_req - DCPA)`: how much lateral offset is still owed.
-
-    Zero when the projected pass already clears the required separation -- the
-    case `02 section 3.2` calls the normal one in a channel, where Rule 9(a)
-    compliance satisfies Rule 14 without any alteration at all.
-    """
+    """`max(0, d_req - DCPA)`: lateral distance still needed; 0 if the pass is already clear."""
     d_required = d_req() if d_required is None else float(d_required)
     return max(0.0, d_required - float(dcpa))

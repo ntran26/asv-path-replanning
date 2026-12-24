@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from classical import common as cc
-from env import _overlaps, _polygon_gap
+from polygon_geometry import polygon_gap, polygons_overlap
 from safety_v3 import SafetyFilterV3
 from tools.diagnostics.safety.oracle import install_oracle, polygon_clearance, true_snapshot
 
@@ -96,10 +96,10 @@ def test_vectorized_polygons_agree_with_environment_geometry():
                  y + f * math.cos(h) - s * math.sin(h))
                 for f, s in [(cc.HALF_L, cc.HALF_W), (cc.HALF_L, -cc.HALF_W),
                              (-cc.HALF_L, -cc.HALF_W), (-cc.HALF_L, cc.HALF_W)]]
-        if _overlaps(hull, polygon):
+        if polygons_overlap(hull, polygon):
             assert actual[index] <= 0.0
         else:
-            assert actual[index] == pytest.approx(_polygon_gap(hull, polygon)[0], abs=1e-12)
+            assert actual[index] == pytest.approx(polygon_gap(hull, polygon)[0], abs=1e-12)
 
 
 def test_oracle_evaluation_preserves_static_gap_and_terminal_extension():

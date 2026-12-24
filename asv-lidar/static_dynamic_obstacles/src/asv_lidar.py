@@ -1,33 +1,8 @@
-"""Simulated RPLidar C1: 360 deg raycast against obstacle polygons.
+"""Simulated RPLidar C1: 720 beams over 360 deg, cast against obstacles and target hulls.
 
-Carried over from Paper 2 with **one substantive change**: this sensor sees
-obstacles only.  The `map_border` argument and every border-visibility mode are
-gone.  Channel boundaries reach the policy through `boundary_raycast.py`
-instead, computed from the map rather than the sensor (01 section 3, decision D5).
-
-The raycast maths itself is unchanged from Paper 2's vectorised implementation.
-
-Two sensor properties are modelled here that Paper 2 did not have:
-
-* **360 deg / 720 beams at 0.5 deg.**  Paper 2 simulated 225 beams over 270 deg
-  (1.205 deg).  The full sweep is required so the tracker can see overtaking
-  vessels approaching from astern (Rule 13); the pooled `c_t` still uses only
-  the forward +/-135 deg.
-* **A 1 m minimum range.**  The C1 returns nothing closer than 1 m -- confirmed
-  across all 30 field logs, where the smallest non-zero value is 10 dm.  Paper 2
-  reported ranges down to 0.  Modelling it matters: with the sensor at the bow
-  of a 1.57 m hull, a target alongside inside 1 m is invisible to the real
-  sensor, and a policy trained without the dead zone would rely on returns that
-  never arrive.  Collision termination stays geometric and is unaffected.
-* **An aft self-occlusion mask.**  A 360 deg scanner on a hull with
-  superstructure has a blind or degraded arc astern.  It is not detectable in
-  the existing logs (see `constants.py` section 4), so the mask half-width is 0.0 until
-  a static-spin recording settles it -- but the hook is on the path, because
-  this arc gates the **being-overtaken** class.  Train the tracker to see astern
-  when the real mount cannot, and Rule 17 behaviour fails in the field for
-  reasons that have nothing to do with the policy.
-* **Per-beam dropout.**  A Study 2 axis and a stand-in for the no-return process
-  the field logs show.  Nominal 0.0.
+Channel limits are invisible to it (see `boundary_raycast.py`).  Modelled properties of the real
+sensor: nothing is returned from closer than 1 m, and optionally a masked arc astern and a random
+loss of beams.  A missing return reads as the maximum range, as on the vessel.
 """
 
 from __future__ import annotations
@@ -44,13 +19,12 @@ FEASIBILITY_SAFE_WIDTH = float(VESSEL_WIDTH + 2.0 * HULL_MARGIN)
 
 
 class Lidar:
-    """Ray-cast LiDAR over obstacle polygons, with sector pooling applied.
+    """LiDAR with sector pooling.
 
-    Attributes:
-        bearings          (720,) beam bearings in the body frame, deg
-        ranges            (720,) raw beam ranges, m.  `cfg.LIDAR_RANGE` = no return.
-        sector_ranges     (27,)  pooled feasible ranges, m
-        sector_closeness  (27,)  pooled closeness in [0, 1], the `lidar` branch
+    bearings          (720,) beam bearings in the body frame [deg]
+    ranges            (720,) ranges [m]; `cfg.LIDAR_RANGE` = no return
+    sector_ranges     (27,)  pooled ranges [m]
+    sector_closeness  (27,)  pooled closeness in [0, 1], the `lidar` branch
     """
 
     def __init__(self, *, aft_mask_half_deg: float = cfg.LIDAR_AFT_MASK_HALF_DEG,
@@ -83,25 +57,12 @@ class Lidar:
         )
 
     def repool(self, ranges) -> None:
-        """Adopt gated ranges and re-pool the sector branch from them.
-
-        The pooled `c_t` branch must be built from the **post-gate** scan
-        (01 section 3.1).  Until 03a section 1.2 put facility walls in the raw scan there was
-        nothing for the gate to remove, so pooling from the raw ranges gave an
-        identical answer and the ordering error was invisible -- the walls then
-        flooded 624 of 720 beams straight into the obstacle branch, and the
-        policy would have learned to treat the basin as an obstacle field.
-        """
+        """Take over the gated ranges and pool them again, so that walls do not reach the policy."""
         self.ranges = np.asarray(ranges, dtype=np.float64).copy()
         self._pool()
 
     def scan(self, pos, heading_deg: float, obstacles=None) -> np.ndarray:
-        """Cast all 720 beams from `pos` against `obstacles`, then repool.
-
-        `obstacles` is a sequence of polygons, each a sequence of (x, y).  Both
-        static obstacles and target-ship hulls go in here -- the tracker
-        separates them by estimated speed, not by how they were drawn.
-        """
+        """Cast all beams from `pos` against `obstacles` (panels and target hulls), then pool."""
         self.heading = float(heading_deg)
         heading_rad = np.radians(self.heading)
         # The sensor is mounted forward of the vessel origin.
@@ -142,12 +103,7 @@ class Lidar:
         return self.ranges
 
     def _degrade(self, ranges: np.ndarray) -> np.ndarray:
-        """Apply the aft occlusion mask and per-beam dropout.
-
-        Both produce no-returns, which are indistinguishable from "nothing out
-        there" and therefore read as max range -- deliberately the
-        unsafe-looking choice, because it is what the hardware does.
-        """
+        """Apply the masked arc astern and the random loss of beams."""
         r = np.asarray(ranges, dtype=np.float64)
         if np.any(self.aft_mask):
             r = np.where(self.aft_mask, cfg.LIDAR_RANGE, r)
@@ -159,16 +115,7 @@ class Lidar:
 
 def apply_min_range(ranges, min_range: float = cfg.LIDAR_MIN_RANGE,
                     max_range: float = cfg.LIDAR_RANGE) -> np.ndarray:
-    """Model the sensor's near dead zone.
-
-    A real return closer than `min_range` is not reported at all, so it becomes
-    a no-return -- which is indistinguishable from "nothing out there" and
-    therefore maps to max range.  That is deliberately the unsafe-looking
-    choice: it is what the hardware does, and hiding it in simulation would
-    train the policy to trust returns it will not get.
-
-    Set `cfg.LIDAR_MIN_RANGE = 0.0` to disable.
-    """
+    """Returns closer than `min_range` are lost, i.e. read as the maximum range."""
     r = np.asarray(ranges, dtype=np.float64)
     if min_range <= 0.0:
         return r

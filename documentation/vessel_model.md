@@ -1,4 +1,4 @@
-<!-- Built by documentation/tools/build_code_docs.py from templates/vessel_model.md; edit the template, not this file. -->
+<!-- Built by documentation/tools/build_code_docs.py from templates/vessel_model.md and the source code; edit the template or templates/descriptions, not this file. -->
 # The vessel model: identification, validation and use
 
 Code explanation for the Bluefin's manoeuvring model: how it was identified from the July 2026
@@ -30,24 +30,36 @@ The written records beside the code: `bluefin/REPORT.md` (the identification),
 model for a ship-manoeuvring reader), `bluefin/feb2026/REPORT_FEB2026.md` and
 `bluefin/CALIBRATION_FIT_INPUTS.md` (what the calibration-session fit will read).
 
+**At a glance**
+
+| Item | Description |
+| --- | --- |
+| **Purpose** | Obtain the vessel's equations of motion from field logs, and check them. |
+| **Input** | the logs of 2 and 3 July 2026: poses and commands |
+| **Output** | `bluefin/ship_model_v3.py`: the parameters and their uncertainty |
+| **Used by** | `src/ship.py`, the simulator's vessel |
+| **Read first** | [rl_policy_vessel_sensors.md](rl_policy_vessel_sensors.md), sections 1 and 2 |
+| **Related** | [field_trials_manoeuvre.md](field_trials_manoeuvre.md): the calibration sessions |
+
 ## Contents
 
-1. The pipeline at a glance
-2. The data (`build_dataset.py`)
-3. The equations of motion (`dynamics.py`)
-4. Replay and the objective (`simulate.py`)
-5. The optimiser and the first fit (`fit_model.py`)
-6. The final fit (`fit_final.py`)
-7. The previous model as a baseline (`baseline_v2.py`)
-8. Validation (`validate.py`)
-9. The model file (`make_model.py`, `ship_model_v3.py`)
-10. The control-rate wrapper and the acceptance tests (`vessel_sim.py`, `acceptance.py`)
-11. Where the model is used
-12. Refit v4 (`refit_v4/refit_v4.py`)
-13. The February 2026 logs (`feb2026/`)
-14. Derived numbers and figures (`explain/explain_numbers.py`, `figures.py`)
-15. Known limits
-16. Glossary
+- [1. The pipeline at a glance](#1-the-pipeline-at-a-glance)
+- [2. The data (`build_dataset.py`)](#2-the-data-build_datasetpy)
+- [3. The equations of motion (`dynamics.py`)](#3-the-equations-of-motion-dynamicspy)
+- [4. Replay and the objective (`simulate.py`)](#4-replay-and-the-objective-simulatepy)
+- [5. The optimiser and the first fit (`fit_model.py`)](#5-the-optimiser-and-the-first-fit-fit_modelpy)
+- [6. The final fit (`fit_final.py`)](#6-the-final-fit-fit_finalpy)
+- [7. The previous model as a baseline (`baseline_v2.py`)](#7-the-previous-model-as-a-baseline-baseline_v2py)
+- [8. Validation (`validate.py`)](#8-validation-validatepy)
+- [9. The model file (`make_model.py`, `ship_model_v3.py`)](#9-the-model-file-make_modelpy-ship_model_v3py)
+- [10. The control-rate wrapper and the acceptance tests (`vessel_sim.py`, `acceptance.py`)](#10-the-control-rate-wrapper-and-the-acceptance-tests-vessel_simpy-acceptancepy)
+- [11. Where the model is used](#11-where-the-model-is-used)
+- [12. Refit v4 (`refit_v4/refit_v4.py`)](#12-refit-v4-refit_v4refit_v4py)
+- [13. The February 2026 logs (`feb2026/`)](#13-the-february-2026-logs-feb2026)
+- [14. Derived numbers and figures (`explain/explain_numbers.py`, `figures.py`)](#14-derived-numbers-and-figures-explainexplain_numberspy-figurespy)
+- [15. Known limits](#15-known-limits)
+- [16. Glossary](#16-glossary)
+- [Index](#index)
 
 ---
 
@@ -102,7 +114,12 @@ The module docstring records what inspecting the July logs established:
 - one log file can hold several bridge launches, each restarting the pose at the origin, so
   files are split at clock gaps.
 
-<sub>`static_dynamic_obstacles/bluefin/build_dataset.py`, lines 42-55</sub>
+The patterns for a `key=value` record and for the transmitted command, the pose line (in the July
+layout the decoder reads, y and yaw negated), the pose quantisation, the nominal interval, the
+gap that marks a new launch (5 s) and the shortest usable segment (20 samples).
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/build_dataset.py#L42"><code>static_dynamic_obstacles/bluefin/build_dataset.py</code></a>, lines 42–55 (14 lines)</summary>
 
 ```python
 _SPLIT = re.compile(r",(?=[A-Za-z_][A-Za-z_0-9]*=)")
@@ -121,11 +138,44 @@ SPLIT_GAP_S = 5.0          # clock gap that indicates a new bridge launch
 MIN_SAMPLES = 20
 ```
 
-The patterns for a `key=value` record and for the transmitted command, the pose line (in the July
-layout the decoder reads, y and yaw negated), the pose quantisation, the nominal interval, the
-gap that marks a new launch (5 s) and the shortest usable segment (20 samples).
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/build_dataset.py`, lines 58-94</sub>
+<a id="build_dataset.Run"></a>
+
+### `class Run`
+
+One continuous field run.
+
+```python
+class Run(
+    name, session, t, x, y, yaw, tc, rudder_cmd, rpm_cmd, meta=field(default_factory=dict))
+```
+
+**Fields**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | `str` |  | name of the log and segment |
+| `session` | `str` |  | date of the session |
+| `t` | `np.ndarray` |  | s from run start |
+| `x`, `y` | `np.ndarray` |  | m |
+| `yaw` | `np.ndarray` |  | deg, unwrapped |
+| `tc` | `np.ndarray` |  | s from run start |
+| `rudder_cmd` | `np.ndarray` |  | percent, transmitted ($CMD field 1) |
+| `rpm_cmd` | `np.ndarray` |  | commanded propeller rpm |
+| `meta` | `Dict` | `field(default_factory=dict)` | settings and times found in the log |
+
+**How it works**
+
+One continuous run: the pose stream (time from the run's start, x, y, unwrapped yaw) and the
+command stream (its own times, the transmitted rudder percent, the propeller setting), each on
+its own clock. `rudder_at` and `rpm_at` give the command in force at any time (zero-order hold:
+a command holds until the next one). `path_length` sums the pose steps.
+
+**Used by** [`load_segments`](#build_dataset.load_segments), [`open_loop.bluefin_run`](field_trial_analysis.md#open_loop.bluefin_run)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/build_dataset.py#L58"><code>static_dynamic_obstacles/bluefin/build_dataset.py</code></a>, lines 58–94 (37 lines)</summary>
 
 ```python
 @dataclass
@@ -167,12 +217,35 @@ class Run:
         return float(np.sum(np.hypot(np.diff(self.x), np.diff(self.y))))
 ```
 
-One continuous run: the pose stream (time from the run's start, x, y, unwrapped yaw) and the
-command stream (its own times, the transmitted rudder percent, the propeller setting), each on
-its own clock. `rudder_at` and `rpm_at` give the command in force at any time (zero-order hold:
-a command holds until the next one). `path_length` sums the pose steps.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/build_dataset.py`, lines 97-100</sub>
+**`_ts_to_seconds` and `_parse_kv`**
+
+A `[HH:MM:SS.ffffff]` stamp in seconds of the day, and a `#CONFIG` or `#ACTION` body as a
+dictionary. The split is at a comma followed by `name=`, so a value with commas inside it (the
+`$CMD` text) stays whole.
+
+<a id="build_dataset._ts_to_seconds"></a>
+
+### `_ts_to_seconds()`
+
+Time stamp to seconds of the day.
+
+```python
+_ts_to_seconds(ts) -> float
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `ts` | `str` | time stamp, `HH:MM:SS.ffffff` |
+
+**Returns** `float`
+
+**Used by** [`load_segments`](#build_dataset.load_segments)
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/build_dataset.py`](../asv-lidar/static_dynamic_obstacles/bluefin/build_dataset.py#L97), lines 97–100</sub>
 
 ```python
 def _ts_to_seconds(ts: str) -> float:
@@ -181,7 +254,27 @@ def _ts_to_seconds(ts: str) -> float:
     return int(hh) * 3600 + int(mm) * 60 + int(ss) + int(us) / 1e6
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/build_dataset.py`, lines 103-109</sub>
+<a id="build_dataset._parse_kv"></a>
+
+### `_parse_kv()`
+
+A `#CONFIG` or `#ACTION` line as a dictionary.
+
+```python
+_parse_kv(body) -> Dict[str, str]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `body` | `str` | the line after its tag |
+
+**Returns** `Dict[str, str]`
+
+**Used by** [`load_segments`](#build_dataset.load_segments)
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/build_dataset.py`](../asv-lidar/static_dynamic_obstacles/bluefin/build_dataset.py#L103), lines 103–109</sub>
 
 ```python
 def _parse_kv(body: str) -> Dict[str, str]:
@@ -193,11 +286,38 @@ def _parse_kv(body: str) -> Dict[str, str]:
     return out
 ```
 
-A `[HH:MM:SS.ffffff]` stamp in seconds of the day, and a `#CONFIG` or `#ACTION` body as a
-dictionary. The split is at a comma followed by `name=`, so a value with commas inside it (the
-`$CMD` text) stays whole.
+<a id="build_dataset.load_segments"></a>
 
-<sub>`static_dynamic_obstacles/bluefin/build_dataset.py`, lines 112-182</sub>
+### `load_segments()`
+
+Cut one log into continuous runs.
+
+```python
+load_segments(path) -> List[Run]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `path` | `str` | the log file |
+
+**Returns** `List[Run]`
+
+**How it works**
+
+1. Every line is read: `#CONFIG` keeps the bridge's settings; `#ACTION` gives a command sample
+   (the `$CMD` rudder if present, else `limited_rudder`, else `rudder`, with its rpm); a pose
+   line gives a pose sample with y and yaw negated.
+2. The pose stream is cut wherever the clock jumps by more than 5 s or goes backwards.
+3. Each segment with at least 20 poses, and at least 20 commands within it (±1 s), becomes a
+   `Run` named `<session>/<file>`, with `#k` when a file holds several. Times count from the
+   segment's first pose.
+
+**Used by** [`load_all`](#build_dataset.load_all)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/build_dataset.py#L112"><code>static_dynamic_obstacles/bluefin/build_dataset.py</code></a>, lines 112–182 (71 lines)</summary>
 
 ```python
 def load_segments(path: str) -> List[Run]:
@@ -273,15 +393,38 @@ def load_segments(path: str) -> List[Run]:
     return runs
 ```
 
-1. Every line is read: `#CONFIG` keeps the bridge's settings; `#ACTION` gives a command sample
-   (the `$CMD` rudder if present, else `limited_rudder`, else `rudder`, with its rpm); a pose
-   line gives a pose sample with y and yaw negated.
-2. The pose stream is cut wherever the clock jumps by more than 5 s or goes backwards.
-3. Each segment with at least 20 poses, and at least 20 commands within it (±1 s), becomes a
-   `Run` named `<session>/<file>`, with `#k` when a file holds several. Times count from the
-   segment's first pose.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/build_dataset.py`, lines 185-190</sub>
+**`load_all` and `classify`**
+
+Every log of the two sessions, and the label of each run. A run is **moving** when it leaves a
+1 m square and travels more than 2 m. The calibration file holds a long period held at the bench
+with the rudder pinned: no dynamics, so it is labelled static and left out of the fit. The
+identification uses 14 moving runs of 2026-07-02 and holds out 6 of 2026-07-03: a different day,
+so a different set-up, battery and water, the strongest split the data allows.
+
+<a id="build_dataset.load_all"></a>
+
+### `load_all()`
+
+Every run of the chosen sessions.
+
+```python
+load_all(data_dir='data', sessions=('2026-07-02', '2026-07-03')) -> List[Run]
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `data_dir` | `str` | `'data'` | folder with one subfolder per session |
+| `sessions` |  | `('2026-07-02', '2026-07-03')` | names of the sessions |
+
+**Returns** `List[Run]`
+
+**Used by** `figures.main`, [`fit_final.cmd_start`](#fit_final.cmd_start), [`fit_final.cmd_boot`](#fit_final.cmd_boot), [`fit_final.main`](#fit_final.main), [`fit_model.main`](#fit_model.main) and 2 more
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/build_dataset.py`](../asv-lidar/static_dynamic_obstacles/bluefin/build_dataset.py#L185), lines 185–190</sub>
 
 ```python
 def load_all(data_dir: str = "data", sessions=("2026-07-02", "2026-07-03")) -> List[Run]:
@@ -292,7 +435,27 @@ def load_all(data_dir: str = "data", sessions=("2026-07-02", "2026-07-03")) -> L
     return runs
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/build_dataset.py`, lines 193-201</sub>
+<a id="build_dataset.classify"></a>
+
+### `classify()`
+
+Label a run 'moving' or 'static'.
+
+```python
+classify(run) -> str
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `run` | `Run` | one field run (`Run`) |
+
+**Returns** `str`
+
+**Used by** `figures.main`, [`fit_final.cmd_start`](#fit_final.cmd_start), [`fit_final.cmd_boot`](#fit_final.cmd_boot), [`fit_final.main`](#fit_final.main), [`fit_model.main`](#fit_model.main) and 2 more
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/build_dataset.py`](../asv-lidar/static_dynamic_obstacles/bluefin/build_dataset.py#L193), lines 193–201</sub>
 
 ```python
 def classify(run: Run) -> str:
@@ -305,12 +468,6 @@ def classify(run: Run) -> str:
     span = max(run.x.max() - run.x.min(), run.y.max() - run.y.min())
     return "moving" if (span > 1.0 and run.path_length() > 2.0) else "static"
 ```
-
-Every log of the two sessions, and the label of each run. A run is **moving** when it leaves a
-1 m square and travels more than 2 m. The calibration file holds a long period held at the bench
-with the rudder pinned: no dynamics, so it is labelled static and left out of the fit. The
-identification uses 14 moving runs of 2026-07-02 and holds out 6 of 2026-07-03: a different day,
-so a different set-up, battery and water, the strongest split the data allows.
 
 ---
 
@@ -355,7 +512,20 @@ position (m). Every function works on arrays of shape (7, N), N vessels at once.
 
 ### 3.2 Constants and parameters
 
-<sub>`static_dynamic_obstacles/bluefin/dynamics.py`, lines 107-154</sub>
+- **Geometry** used by the simulator for collisions and the sensor: hull 1.725 × 0.50 m, collision
+  margin 0.15 m, LiDAR half a length ahead of the origin.
+- **Kept from `Blue02.m`:** mass 64.55 kg, added masses (surge 3.66 kg, sway 62.7 kg), yaw inertia
+  with added inertia 10.23 kg m², draft. The effective masses are
+  $m_{11} = 68.2$ kg, $m_{22} = 127.3$ kg, $m_{33} = 10.23$ kg m².
+- **Rudder:** area 0.0091 m², lift slope 2.69, wake fraction 0.22, its position for the inflow.
+- **Rudder to hull, held fixed:** the hull's amplification of the rudder's sway force $a_H$ and
+  the lever arm $x_{arm} = |x_R + a_H x_H| = 1.207$ m. Letting these float as well made the fit
+  degenerate (it produced yaw through sway instead of through the rudder's moment), so rudder
+  effectiveness is carried by the single gain `k_R`.
+- Full rudder is 40°; numerical guards bound the flow speed and the states.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/dynamics.py#L107"><code>static_dynamic_obstacles/bluefin/dynamics.py</code></a>, lines 107–154 (48 lines)</summary>
 
 ```python
 # ---------------------------------------------------------------------------
@@ -408,22 +578,23 @@ MAX_SWAY_SPEED = 3.0
 MAX_YAW_RATE_RAD = np.deg2rad(160.0)
 ```
 
-- **Geometry** used by the simulator for collisions and the sensor: hull 1.725 × 0.50 m, collision
-  margin 0.15 m, LiDAR half a length ahead of the origin.
-- **Kept from `Blue02.m`:** mass 64.55 kg, added masses (surge 3.66 kg, sway 62.7 kg), yaw inertia
-  with added inertia 10.23 kg m², draft. The effective masses are
-  $m_{11} = 68.2$ kg, $m_{22} = 127.3$ kg, $m_{33} = 10.23$ kg m².
-- **Rudder:** area 0.0091 m², lift slope 2.69, wake fraction 0.22, its position for the inflow.
-- **Rudder to hull, held fixed:** the hull's amplification of the rudder's sway force $a_H$ and
-  the lever arm $x_{arm} = |x_R + a_H x_H| = 1.207$ m. Letting these float as well made the fit
-  degenerate (it produced yaw through sway instead of through the rudder's moment), so rudder
-  effectiveness is carried by the single gain `k_R`.
-- Full rudder is 40°; numerical guards bound the flow speed and the states.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/dynamics.py`, lines 157-202</sub>
+| Group | Parameters | Meaning |
+| --- | --- | --- |
+| Thrust | `T12`, `t_boost`, `u_boost` | thrust at 12 rpm units; a low-speed boost (fixed at 0 in the fit) |
+| Surge damping | `X_uu`, `X_vv`, `X_rr`, `X_delta` | quadratic drag; cross-flow drag from sway and from yaw; rudder drag |
+| Sway damping | `Y_v`, `Y_vv` | speed-dependent and quadratic |
+| Rudder | `k_R`, `k_race` | rudder effectiveness; propeller-race inflow at 12 rpm units |
+| Yaw damping | `N_r`, `N_rr`, `N_uv` | speed-dependent, quadratic, and the drift-induced moment |
+| Actuator | `rud_rate`, `rud_tau`, `rud_delay` | servo rate limit, first-order lag, transport delay |
+
+`DEFAULT_PARAMS` is only a starting point for the optimiser.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/dynamics.py#L158"><code>static_dynamic_obstacles/bluefin/dynamics.py</code></a>, lines 158–202 (45 lines)</summary>
 
 ```python
-# ---------------------------------------------------------------------------
 # Parameters
 # ---------------------------------------------------------------------------
 # Identified on 2026-07-02 (see fit_model.py); values below are the defaults
@@ -471,37 +642,109 @@ DEFAULT_PARAMS: Dict[str, float] = {
 }
 ```
 
-| Group | Parameters | Meaning |
+</details>
+
+**`as_vector` and `as_dict`**
+
+Between a parameter dictionary and a vector in `PARAM_NAMES` order, the form the optimiser works
+on.
+
+<a id="dynamics.as_vector"></a>
+
+#### `as_vector()`
+
+Parameters as a vector, in the order of `PARAM_NAMES`.
+
+```python
+as_vector(p) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
 | --- | --- | --- |
-| Thrust | `T12`, `t_boost`, `u_boost` | thrust at 12 rpm units; a low-speed boost (fixed at 0 in the fit) |
-| Surge damping | `X_uu`, `X_vv`, `X_rr`, `X_delta` | quadratic drag; cross-flow drag from sway and from yaw; rudder drag |
-| Sway damping | `Y_v`, `Y_vv` | speed-dependent and quadratic |
-| Rudder | `k_R`, `k_race` | rudder effectiveness; propeller-race inflow at 12 rpm units |
-| Yaw damping | `N_r`, `N_rr`, `N_uv` | speed-dependent, quadratic, and the drift-induced moment |
-| Actuator | `rud_rate`, `rud_tau`, `rud_delay` | servo rate limit, first-order lag, transport delay |
+| `p` | `Dict[str, float]` | model parameters by name (`PARAM_NAMES`); None takes the identified ones |
 
-`DEFAULT_PARAMS` is only a starting point for the optimiser.
+**Returns** `np.ndarray`
 
-<sub>`static_dynamic_obstacles/bluefin/dynamics.py`, lines 205-206</sub>
+**Used by** [`fit_final.multistart`](#fit_final.multistart), [`fit_final.cmd_start`](#fit_final.cmd_start), [`simulate.simulate`](#simulate.simulate), [`simulate.objective`](#simulate.objective), `calibration_report.Windows.errors` and 5 more
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/dynamics.py`](../asv-lidar/static_dynamic_obstacles/bluefin/dynamics.py#L205), lines 205–206</sub>
 
 ```python
 def as_vector(p: Dict[str, float]) -> np.ndarray:
     return np.array([p[k] for k in PARAM_NAMES], dtype=float)
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/dynamics.py`, lines 209-210</sub>
+<a id="dynamics.as_dict"></a>
+
+#### `as_dict()`
+
+A parameter vector as a dictionary by name.
+
+```python
+as_dict(v) -> Dict[str, float]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `v` | `np.ndarray` | the parameter vector |
+
+**Returns** `Dict[str, float]`
+
+**Used by** [`fit_final.main`](#fit_final.main), [`fit_model.main`](#fit_model.main)
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/dynamics.py`](../asv-lidar/static_dynamic_obstacles/bluefin/dynamics.py#L209), lines 209–210</sub>
 
 ```python
 def as_dict(v: np.ndarray) -> Dict[str, float]:
     return {k: float(x) for k, x in zip(PARAM_NAMES, v)}
 ```
 
-Between a parameter dictionary and a vector in `PARAM_NAMES` order, the form the optimiser works
-on.
-
 ### 3.3 Forces
 
-<sub>`static_dynamic_obstacles/bluefin/dynamics.py`, lines 216-238</sub>
+<a id="dynamics.rudder_normal_force"></a>
+
+#### `rudder_normal_force()`
+
+Rudder normal force (N), positive for positive angle of attack.
+
+```python
+rudder_normal_force(u, v, r, delta, rpm, p) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `u` | `np.ndarray` | surge speed [m/s] |
+| `v` | `np.ndarray` | sway speed [m/s] |
+| `r` | `np.ndarray` | yaw rate [rad/s] |
+| `delta` | `np.ndarray` | rudder angle [rad] |
+| `rpm` | `np.ndarray` | propeller command [rpm-units] |
+| `p` | `Dict[str, float]` | model parameters by name (`PARAM_NAMES`); None takes the identified ones |
+
+**Returns** `np.ndarray`
+
+**How it works**
+
+$$u_R = \max\bigl(0.05,\ (1 - w_R)\,u + k_{race}\sqrt{n/12}\bigr),\qquad
+\alpha_R = \delta - \operatorname{atan2}(v + l_R r,\ u_R),\qquad
+F_N = \tfrac12\rho A_R f_\alpha u_R^2 \sin\alpha_R$$
+
+- The inflow at the rudder is the hull's slowed flow plus the **propeller race**, which keeps the
+  rudder effective at low speed (every July run starts from rest with the rudder hard over). The
+  race scales with the square root of the command (momentum theory), and `n` is the command on
+  its 0–24 scale, not shaft rpm.
+- The angle of attack is the rudder angle minus the local flow angle; the pressure uses the axial
+  inflow only (change 8).
+
+**Used by** [`derivatives`](#dynamics.derivatives)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/dynamics.py#L216"><code>static_dynamic_obstacles/bluefin/dynamics.py</code></a>, lines 216–238 (23 lines)</summary>
 
 ```python
 def rudder_normal_force(u: np.ndarray, v: np.ndarray, r: np.ndarray,
@@ -529,18 +772,46 @@ def rudder_normal_force(u: np.ndarray, v: np.ndarray, r: np.ndarray,
     return 0.5 * RHO * A_R * F_ALPHA * (u_r * u_r) * np.sin(alpha)
 ```
 
-$$u_R = \max\bigl(0.05,\ (1 - w_R)\,u + k_{race}\sqrt{n/12}\bigr),\qquad
-\alpha_R = \delta - \operatorname{atan2}(v + l_R r,\ u_R),\qquad
-F_N = \tfrac12\rho A_R f_\alpha u_R^2 \sin\alpha_R$$
+</details>
 
-- The inflow at the rudder is the hull's slowed flow plus the **propeller race**, which keeps the
-  rudder effective at low speed (every July run starts from rest with the rudder hard over). The
-  race scales with the square root of the command (momentum theory), and `n` is the command on
-  its 0–24 scale, not shaft rpm.
-- The angle of attack is the rudder angle minus the local flow angle; the pressure uses the axial
-  inflow only (change 8).
+<a id="dynamics.thrust"></a>
 
-<sub>`static_dynamic_obstacles/bluefin/dynamics.py`, lines 241-255</sub>
+#### `thrust()`
+
+Propeller thrust (N).
+
+```python
+thrust(rpm, u, p) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `rpm` | `np.ndarray` | propeller command [rpm-units] |
+| `u` | `np.ndarray` | surge speed [m/s] |
+| `p` | `Dict[str, float]` | model parameters by name (`PARAM_NAMES`); None takes the identified ones |
+
+**Returns** `np.ndarray`
+
+**Example**
+
+```python
+>>> round(float(thrust(np.array([12.0]), np.array([1.0]), {"T12": 5.0, "t_boost": 0.0, "u_boost": 0.5})[0]), 3)
+5.0
+```
+
+**How it works**
+
+$$T = T_{12}\,(n/12)^2\,\bigl(1 + t_{boost}\,e^{-u/u_{boost}}\bigr)$$
+
+Anchored at 12 rpm units because 18 of the 20 usable runs held that setting; the square law is
+assumed, not identified, and negative commands give no thrust.
+
+**Used by** [`ship.forward_thrust`](rl_policy_vessel_sensors.md#ship.forward_thrust), [`derivatives`](#dynamics.derivatives)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/dynamics.py#L241"><code>static_dynamic_obstacles/bluefin/dynamics.py</code></a>, lines 241–255 (15 lines)</summary>
 
 ```python
 def thrust(rpm: np.ndarray, u: np.ndarray, p: Dict[str, float]) -> np.ndarray:
@@ -560,14 +831,53 @@ def thrust(rpm: np.ndarray, u: np.ndarray, p: Dict[str, float]) -> np.ndarray:
     return p["T12"] * ratio * ratio * boost
 ```
 
-$$T = T_{12}\,(n/12)^2\,\bigl(1 + t_{boost}\,e^{-u/u_{boost}}\bigr)$$
-
-Anchored at 12 rpm units because 18 of the 20 usable runs held that setting; the square law is
-assumed, not identified, and negative commands give no thrust.
+</details>
 
 ### 3.4 Equations of motion
 
-<sub>`static_dynamic_obstacles/bluefin/dynamics.py`, lines 258-300</sub>
+<a id="dynamics.derivatives"></a>
+
+#### `derivatives()`
+
+Rate of change of the vessel's state: the equations of motion.
+
+```python
+derivatives(s, rpm, delta_cmd, p) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `s` | `np.ndarray` | state u, v, r, psi, rudder angle, x, y, one column per vessel |
+| `rpm` | `np.ndarray` | propeller command [rpm-units] |
+| `delta_cmd` | `np.ndarray` | commanded rudder angle [rad] |
+| `p` | `Dict[str, float]` | model parameters by name (`PARAM_NAMES`); None takes the identified ones |
+
+**Returns** `np.ndarray`
+
+**How it works**
+
+With $u^+ = \max(u, 0)$:
+
+$$m_{11}\dot u = T - X_{uu}u^+|u^+| - X_{vv}v^2 - X_{rr}(Lr)^2 - X_\delta|F_N||\sin\delta| + m_{22}vr$$
+
+$$m_{22}\dot v = -Y_v u^+ v - Y_{vv}v|v| - (1 + a_H)\,k_R F_N\cos\delta - m_{11}u^+ r$$
+
+$$m_{33}\dot r = -N_r u^+ r - N_{rr} r|r| - N_{uv}u^+ v + (m_{11} - m_{22})u^+ v - x_{arm}k_R F_N\cos\delta$$
+
+$$\dot x = u^+\sin\psi + v\cos\psi,\qquad \dot y = u^+\cos\psi - v\sin\psi,\qquad \dot\psi = r$$
+
+- The cross-flow drag takes even powers ($v^2$, $(Lr)^2$) so it always resists forward motion; an
+  odd form ($v|v|$) became a 100 N thrust when drifting to port.
+- $m_{22}vr$ and $-m_{11}ur$ are the Coriolis terms; $(m_{11} - m_{22})uv \approx -59.1\,uv$ is
+  the Munk moment, destabilising, which the identified yaw damping must exceed.
+- The rudder's derivative is zero: it is advanced separately.
+
+**Used by** [`rk4_step`](#dynamics.rk4_step)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/dynamics.py#L258"><code>static_dynamic_obstacles/bluefin/dynamics.py</code></a>, lines 258–300 (43 lines)</summary>
 
 ```python
 def derivatives(s: np.ndarray, rpm: np.ndarray, delta_cmd: np.ndarray,
@@ -615,23 +925,39 @@ def derivatives(s: np.ndarray, rpm: np.ndarray, delta_cmd: np.ndarray,
     return np.stack([du, dv, dr, r, np.zeros_like(u), dx, dy])
 ```
 
-With $u^+ = \max(u, 0)$:
+</details>
 
-$$m_{11}\dot u = T - X_{uu}u^+|u^+| - X_{vv}v^2 - X_{rr}(Lr)^2 - X_\delta|F_N||\sin\delta| + m_{22}vr$$
+<a id="dynamics.advance_rudder"></a>
 
-$$m_{22}\dot v = -Y_v u^+ v - Y_{vv}v|v| - (1 + a_H)\,k_R F_N\cos\delta - m_{11}u^+ r$$
+#### `advance_rudder()`
 
-$$m_{33}\dot r = -N_r u^+ r - N_{rr} r|r| - N_{uv}u^+ v + (m_{11} - m_{22})u^+ v - x_{arm}k_R F_N\cos\delta$$
+Exact first-order approach to the command, clamped by the rate limit.
 
-$$\dot x = u^+\sin\psi + v\cos\psi,\qquad \dot y = u^+\cos\psi - v\sin\psi,\qquad \dot\psi = r$$
+```python
+advance_rudder(delta, delta_cmd, p, dt) -> np.ndarray
+```
 
-- The cross-flow drag takes even powers ($v^2$, $(Lr)^2$) so it always resists forward motion; an
-  odd form ($v|v|$) became a 100 N thrust when drifting to port.
-- $m_{22}vr$ and $-m_{11}ur$ are the Coriolis terms; $(m_{11} - m_{22})uv \approx -59.1\,uv$ is
-  the Munk moment, destabilising, which the identified yaw damping must exceed.
-- The rudder's derivative is zero: it is advanced separately.
+**Parameters**
 
-<sub>`static_dynamic_obstacles/bluefin/dynamics.py`, lines 303-316</sub>
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `delta` | `np.ndarray` | rudder angle [rad] |
+| `delta_cmd` | `np.ndarray` | commanded rudder angle [rad] |
+| `p` | `Dict[str, float]` | model parameters by name (`PARAM_NAMES`); None takes the identified ones |
+| `dt` | `float` | time step [s] |
+
+**Returns** `np.ndarray`
+
+**How it works**
+
+$$\delta \leftarrow \operatorname{clip}\Bigl(\delta + \operatorname{clip}\bigl((\delta_c - \delta)(1 - e^{-\Delta t/\tau}),\ \pm\dot\delta_{max}\Delta t\bigr),\ \pm 40^\circ\Bigr)$$
+
+The exact solution of a first-order lag over one step, limited by the rate limit.
+
+**Used by** [`rk4_step`](#dynamics.rk4_step), [`calibration_report.simulate`](field_trials_manoeuvre.md#calibration_report.simulate)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/dynamics.py#L303"><code>static_dynamic_obstacles/bluefin/dynamics.py</code></a>, lines 303–316 (14 lines)</summary>
 
 ```python
 def advance_rudder(delta: np.ndarray, delta_cmd: np.ndarray,
@@ -650,11 +976,42 @@ def advance_rudder(delta: np.ndarray, delta_cmd: np.ndarray,
     return np.clip(delta + step, -max_rud, max_rud)
 ```
 
-$$\delta \leftarrow \operatorname{clip}\Bigl(\delta + \operatorname{clip}\bigl((\delta_c - \delta)(1 - e^{-\Delta t/\tau}),\ \pm\dot\delta_{max}\Delta t\bigr),\ \pm 40^\circ\Bigr)$$
+</details>
 
-The exact solution of a first-order lag over one step, limited by the rate limit.
+<a id="dynamics.rk4_step"></a>
 
-<sub>`static_dynamic_obstacles/bluefin/dynamics.py`, lines 319-337</sub>
+#### `rk4_step()`
+
+Advance the vessel by one time step.
+
+```python
+rk4_step(s, rpm, delta_cmd, p, dt) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `s` | `np.ndarray` | state u, v, r, psi, rudder angle, x, y, one column per vessel |
+| `rpm` | `np.ndarray` | propeller command [rpm-units] |
+| `delta_cmd` | `np.ndarray` | commanded rudder angle [rad] |
+| `p` | `Dict[str, float]` | model parameters by name (`PARAM_NAMES`); None takes the identified ones |
+| `dt` | `float` | time step [s] |
+
+**Returns** `np.ndarray`
+
+**How it works**
+
+1. The rudder is advanced first; the body sees its mid-step value.
+2. The other states advance by classical Runge–Kutta:
+   $s + \tfrac{\Delta t}{6}(k_1 + 2k_2 + 2k_3 + k_4)$.
+3. Surge is clipped to [0, 5] m/s (the model has no astern motion), sway to ±3 m/s and yaw rate
+   to ±160°/s.
+
+**Used by** [`ship.ShipModel.update`](rl_policy_vessel_sensors.md#ship.ShipModel.update), `ship_model_v3.ShipModel.update`, [`simulate.simulate_pop`](#simulate.simulate_pop), [`simulate.steady_turn`](#simulate.steady_turn), [`calibration_report.simulate`](field_trials_manoeuvre.md#calibration_report.simulate) and 1 more
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/dynamics.py#L319"><code>static_dynamic_obstacles/bluefin/dynamics.py</code></a>, lines 319–337 (19 lines)</summary>
 
 ```python
 def rk4_step(s: np.ndarray, rpm: np.ndarray, delta_cmd: np.ndarray,
@@ -678,13 +1035,33 @@ def rk4_step(s: np.ndarray, rpm: np.ndarray, delta_cmd: np.ndarray,
     return s1
 ```
 
-1. The rudder is advanced first; the body sees its mid-step value.
-2. The other states advance by classical Runge–Kutta:
-   $s + \tfrac{\Delta t}{6}(k_1 + 2k_2 + 2k_3 + k_4)$.
-3. Surge is clipped to [0, 5] m/s (the model has no astern motion), sway to ±3 m/s and yaw rate
-   to ±160°/s.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/dynamics.py`, lines 340-348</sub>
+<a id="dynamics.cmd_percent_to_angle"></a>
+
+#### `cmd_percent_to_angle()`
+
+Map a *transmitted* `$CMD` rudder percent to commanded rudder angle (rad).
+
+```python
+cmd_percent_to_angle(cmd_percent) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `cmd_percent` | `np.ndarray` | transmitted rudder command [%] |
+
+**Returns** `np.ndarray`
+
+**How it works**
+
+A transmitted command, ±100 %, to a commanded angle, ±40°.
+
+**Used by** [`ship.ShipModel.update`](rl_policy_vessel_sensors.md#ship.ShipModel.update), `ship_model_v3.ShipModel.update`, [`simulate.simulate_pop`](#simulate.simulate_pop), [`calibration_report.simulate`](field_trials_manoeuvre.md#calibration_report.simulate), [`open_loop.simulate_from_state`](field_trial_analysis.md#open_loop.simulate_from_state)
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/dynamics.py`](../asv-lidar/static_dynamic_obstacles/bluefin/dynamics.py#L340), lines 340–348</sub>
 
 ```python
 def cmd_percent_to_angle(cmd_percent: np.ndarray) -> np.ndarray:
@@ -697,8 +1074,6 @@ def cmd_percent_to_angle(cmd_percent: np.ndarray) -> np.ndarray:
     c = np.clip(cmd_percent, -100.0, 100.0)
     return c / 100.0 * np.deg2rad(MAX_RUD_ANGLE_DEG)
 ```
-
-A transmitted command, ±100 %, to a commanded angle, ±40°.
 
 ---
 
@@ -715,7 +1090,11 @@ The residual is always heading and position. Velocities derived from the 0.1 m /
 (a local quadratic gives yaw rate to about 0.5°/s) are used only to start a window, never as a
 target.
 
-<sub>`static_dynamic_obstacles/bluefin/simulate.py`, lines 38-41</sub>
+The simulation step (0.05 s) and the scales that make heading and position errors comparable:
+10° counts as much as 1 m, and free-run errors, about four times the windowed ones, are divided
+by 4.
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/simulate.py`](../asv-lidar/static_dynamic_obstacles/bluefin/simulate.py#L38), lines 38–41</sub>
 
 ```python
 DT_SIM = 0.05
@@ -724,13 +1103,49 @@ POS_SCALE = 1.0    # m
 FREE_SCALE = 4.0   # free-run residuals are ~4x windowed ones
 ```
 
-The simulation step (0.05 s) and the scales that make heading and position errors comparable:
-10° counts as much as 1 m, and free-run errors, about four times the windowed ones, are divided
-by 4.
-
 ### 4.2 Batches
 
-<sub>`static_dynamic_obstacles/bluefin/simulate.py`, lines 44-68</sub>
+<a id="simulate.Batch"></a>
+
+#### `class Batch`
+
+Pre-gridded runs, ready for repeated simulation.
+
+```python
+class Batch(
+    runs, dt, cmd, rpm, idx, psi0, meas_psi, meas_x, meas_y, mpsi_f=field(default=None),
+    mx_f=field(default=None), my_f=field(default=None), mr_f=field(default=None),
+    mu_f=field(default=None))
+```
+
+**Fields**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `runs` | `List[Run]` |  | field runs (`Run`) |
+| `dt` | `float` |  | step of the common time grid [s] |
+| `cmd` | `np.ndarray` |  | (R, F) rudder command percent on the fine grid |
+| `rpm` | `np.ndarray` |  | propeller command [rpm-units], (R, F) |
+| `idx` | `List[np.ndarray]` |  | per run: fine-grid index of each pose sample |
+| `psi0` | `np.ndarray` |  | (R,) initial heading (rad) |
+| `meas_psi` | `List[np.ndarray]` |  | measured heading at the pose times [rad], one array per run |
+| `meas_x`, `meas_y` | `List[np.ndarray]` |  | measured position at the pose times [m], one array per run |
+| `mpsi_f` | `np.ndarray` | `field(default=None)` | measured heading on the time grid [rad], (R, F) |
+| `mx_f`, `my_f` | `np.ndarray` | `field(default=None)` | measured position on the time grid [m], (R, F) |
+| `mr_f` | `np.ndarray` | `field(default=None)` | measured yaw rate (rad/s) |
+| `mu_f` | `np.ndarray` | `field(default=None)` | measured speed along track (m/s) |
+
+**How it works**
+
+Runs laid on one fine time grid, ready to be simulated many times: the rudder and rpm commands
+per grid step, the grid index of each pose sample, the initial heading, the measurements at
+their own times and interpolated onto the grid, and the measured yaw rate and along-track speed
+(for window resets).
+
+**Used by** [`make_batch`](#simulate.make_batch)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/simulate.py#L44"><code>static_dynamic_obstacles/bluefin/simulate.py</code></a>, lines 44–68 (25 lines)</summary>
 
 ```python
 @dataclass
@@ -760,12 +1175,36 @@ class Batch:
         return self.cmd.shape[1]
 ```
 
-Runs laid on one fine time grid, ready to be simulated many times: the rudder and rpm commands
-per grid step, the grid index of each pose sample, the initial heading, the measurements at
-their own times and interpolated onto the grid, and the measured yaw rate and along-track speed
-(for window resets).
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/simulate.py`, lines 71-83</sub>
+<a id="simulate._smooth_derivative"></a>
+
+#### `_smooth_derivative()`
+
+Derivative of z(t) from a local quadratic fit over +/- `half` samples.
+
+```python
+_smooth_derivative(t, z, half=2) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `t` | `np.ndarray` |  | time [s] |
+| `z` | `np.ndarray` |  | the signal |
+| `half` | `int` | `2` | samples used on each side |
+
+**Returns** `np.ndarray`
+
+**How it works**
+
+The derivative from a quadratic fitted over ±2 samples around each point.
+
+**Used by** [`make_batch`](#simulate.make_batch), [`validate.naive_heading`](#validate.naive_heading)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/simulate.py#L71"><code>static_dynamic_obstacles/bluefin/simulate.py</code></a>, lines 71–83 (13 lines)</summary>
 
 ```python
 def _smooth_derivative(t: np.ndarray, z: np.ndarray, half: int = 2) -> np.ndarray:
@@ -783,9 +1222,37 @@ def _smooth_derivative(t: np.ndarray, z: np.ndarray, half: int = 2) -> np.ndarra
     return out
 ```
 
-The derivative from a quadratic fitted over ±2 samples around each point.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/simulate.py`, lines 86-121</sub>
+<a id="simulate.make_batch"></a>
+
+#### `make_batch()`
+
+Put the runs on one common time grid.
+
+```python
+make_batch(runs, dt=DT_SIM) -> Batch
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `runs` | `Sequence[Run]` |  | field runs (`Run`) |
+| `dt` | `float` | `DT_SIM` | time step [s] |
+
+**Returns** `Batch`
+
+**How it works**
+
+For each run: the commands held onto the grid (rpm 12 where missing), the pose samples' grid
+indices, the measurements on the grid, the measured yaw rate and the speed along the track
+(clipped to 0–3 m/s).
+
+**Used by** `figures.main`, [`fit_final.bootstrap`](#fit_final.bootstrap), [`fit_final.cmd_start`](#fit_final.cmd_start), [`fit_final.cmd_boot`](#fit_final.cmd_boot), [`fit_final.main`](#fit_final.main) and 4 more
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/simulate.py#L86"><code>static_dynamic_obstacles/bluefin/simulate.py</code></a>, lines 86–121 (36 lines)</summary>
 
 ```python
 def make_batch(runs: Sequence[Run], dt: float = DT_SIM) -> Batch:
@@ -826,11 +1293,34 @@ def make_batch(runs: Sequence[Run], dt: float = DT_SIM) -> Batch:
                  mpsi_f=mpsi_f, mx_f=mx_f, my_f=my_f, mr_f=mr_f, mu_f=mu_f)
 ```
 
-For each run: the commands held onto the grid (rpm 12 where missing), the pose samples' grid
-indices, the measurements on the grid, the measured yaw rate and the speed along the track
-(clipped to 0–3 m/s).
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/simulate.py`, lines 124-129</sub>
+<a id="simulate._tile_params"></a>
+
+#### `_tile_params()`
+
+theta: (P, n_params) -> dict of (P*R,) arrays, run index fastest.
+
+```python
+_tile_params(theta, R) -> Dict[str, np.ndarray]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `theta` | `np.ndarray` | parameter vectors in the order of `PARAM_NAMES`, one candidate per row |
+| `R` | `int` | number of runs |
+
+**Returns** `Dict[str, np.ndarray]`
+
+**How it works**
+
+Repeats each candidate's parameters once per run, so P candidates × R runs become P·R vessels.
+
+**Used by** [`simulate_pop`](#simulate.simulate_pop), [`open_loop.simulate_from_state`](field_trial_analysis.md#open_loop.simulate_from_state)
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/simulate.py`](../asv-lidar/static_dynamic_obstacles/bluefin/simulate.py#L124), lines 124–129</sub>
 
 ```python
 def _tile_params(theta: np.ndarray, R: int) -> Dict[str, np.ndarray]:
@@ -841,9 +1331,44 @@ def _tile_params(theta: np.ndarray, R: int) -> Dict[str, np.ndarray]:
     return out
 ```
 
-Repeats each candidate's parameters once per run, so P candidates × R runs become P·R vessels.
+<a id="simulate.simulate_pop"></a>
 
-<sub>`static_dynamic_obstacles/bluefin/simulate.py`, lines 132-187</sub>
+#### `simulate_pop()`
+
+Simulate P candidate parameter vectors over all runs.
+
+```python
+simulate_pop(batch, theta, reset_every=None, reset_state=True)
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `batch` | `Batch` |  | the runs on a common time grid (`Batch`) |
+| `theta` | `np.ndarray` |  | parameter vectors in the order of `PARAM_NAMES`, one candidate per row |
+| `reset_every` | `Optional[float]` | `None` | return to the measured state after this time [s]; None never returns (free run) |
+| `reset_state` | `bool` | `True` | return yaw rate and surge speed too, not only position and heading |
+
+**Returns** headings [rad] and x and y [m], each (candidates, runs, times)
+
+**How it works**
+
+The core: P candidates over R runs in one vectorised integration.
+
+1. **Transport delay** as a shift of the command series by `rud_delay / dt` steps, per candidate.
+2. Commands to angles; every vessel starts at rest at the origin with the run's first heading.
+3. Each step: one RK4 step for all P·R vessels. At a window boundary, heading and position are
+   reset to the measurement, and with `reset_state` the yaw rate and surge too. Sway is never
+   observable and is carried on from the simulation.
+4. Returns heading, x and y histories of shape (P, R, F).
+
+A whole optimiser population costs about the same as one candidate.
+
+**Used by** [`simulate`](#simulate.simulate), [`objective_pop`](#simulate.objective_pop), [`objective_multi`](#simulate.objective_multi)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/simulate.py#L132"><code>static_dynamic_obstacles/bluefin/simulate.py</code></a>, lines 132–187 (56 lines)</summary>
 
 ```python
 def simulate_pop(batch: Batch, theta: np.ndarray,
@@ -904,18 +1429,38 @@ def simulate_pop(batch: Batch, theta: np.ndarray,
     return (psi_h.reshape(P, R, F), x_h.reshape(P, R, F), y_h.reshape(P, R, F))
 ```
 
-The core: P candidates over R runs in one vectorised integration.
+</details>
 
-1. **Transport delay** as a shift of the command series by `rud_delay / dt` steps, per candidate.
-2. Commands to angles; every vessel starts at rest at the origin with the run's first heading.
-3. Each step: one RK4 step for all P·R vessels. At a window boundary, heading and position are
-   reset to the measurement, and with `reset_state` the yaw rate and surge too. Sway is never
-   observable and is carried on from the simulation.
-4. Returns heading, x and y histories of shape (P, R, F).
+**`simulate`, `residuals` and `rms`**
 
-A whole optimiser population costs about the same as one candidate.
+One candidate, sampled at the pose times; the heading and position errors against the
+measurement (optionally dropping the sample at each reset); the pooled root mean square.
 
-<sub>`static_dynamic_obstacles/bluefin/simulate.py`, lines 190-202</sub>
+<a id="simulate.simulate"></a>
+
+#### `simulate()`
+
+Single-candidate convenience wrapper, sampled at pose times.
+
+```python
+simulate(batch, params, reset_every=None, reset_state=True) -> Dict[str, List[np.ndarray]]
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `batch` | `Batch` |  | the runs on a common time grid (`Batch`) |
+| `params` | `Dict[str, float]` |  | model parameters by name (`PARAM_NAMES`); None takes the identified ones |
+| `reset_every` | `Optional[float]` | `None` | return to the measured state after this time [s]; None never returns (free run) |
+| `reset_state` | `bool` | `True` | return yaw rate and surge speed too, not only position and heading |
+
+**Returns** `Dict[str, List[np.ndarray]]`
+
+**Used by** `figures.main`, [`report`](#simulate.report), [`validate.model_errors`](#validate.model_errors), [`validate.v4_turn_rates`](#validate.v4_turn_rates), [`validate.v5_path`](#validate.v5_path) and 1 more
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/simulate.py#L190"><code>static_dynamic_obstacles/bluefin/simulate.py</code></a>, lines 190–202 (13 lines)</summary>
 
 ```python
 def simulate(batch: Batch, params: Dict[str, float],
@@ -933,7 +1478,31 @@ def simulate(batch: Batch, params: Dict[str, float],
     return {"psi": out_psi, "x": out_x, "y": out_y}
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/simulate.py`, lines 205-216</sub>
+</details>
+
+<a id="simulate.residuals"></a>
+
+#### `residuals()`
+
+Heading and position errors against the measurement.
+
+```python
+residuals(batch, pred, skip_after_reset=0)
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `batch` | `Batch` |  | the runs on a common time grid (`Batch`) |
+| `pred` | `Dict[str, List[np.ndarray]]` |  | the prediction, from `simulate()` |
+| `skip_after_reset` | `int` | `0` | number of samples left out at the start of every run |
+
+**Returns** heading errors [deg] and position errors [m], one array per run
+
+**Used by** [`baseline_v2.report_v2`](#baseline_v2.report_v2), [`report`](#simulate.report), [`validate.model_errors`](#validate.model_errors), [`open_loop.horizon_table`](field_trial_analysis.md#open_loop.horizon_table), [`open_loop.per_run_table`](field_trial_analysis.md#open_loop.per_run_table)
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/simulate.py`](../asv-lidar/static_dynamic_obstacles/bluefin/simulate.py#L205), lines 205–216</sub>
 
 ```python
 def residuals(batch: Batch, pred: Dict[str, List[np.ndarray]],
@@ -950,7 +1519,34 @@ def residuals(batch: Batch, pred: Dict[str, List[np.ndarray]],
     return e_psi, e_pos
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/simulate.py`, lines 219-221</sub>
+<a id="simulate.rms"></a>
+
+#### `rms()`
+
+Root mean square over several arrays.
+
+```python
+rms(seq) -> float
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `seq` | the arrays |
+
+**Returns** `float`
+
+**Example**
+
+```python
+>>> rms([np.array([3.0, 4.0]), np.array([0.0])])
+2.886751345948129
+```
+
+**Used by** [`baseline_v2.report_v2`](#baseline_v2.report_v2), [`report`](#simulate.report), [`validate.naive_rms`](#validate.naive_rms), [`validate.v1_horizon_table`](#validate.v1_horizon_table), [`open_loop.horizon_table`](field_trial_analysis.md#open_loop.horizon_table) and 1 more
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/simulate.py`](../asv-lidar/static_dynamic_obstacles/bluefin/simulate.py#L219), lines 219–221</sub>
 
 ```python
 def rms(seq) -> float:
@@ -958,12 +1554,40 @@ def rms(seq) -> float:
     return float(np.sqrt(np.mean(a ** 2)))
 ```
 
-One candidate, sampled at the pose times; the heading and position errors against the
-measurement (optionally dropping the sample at each reset); the pooled root mean square.
-
 ### 4.3 The objective
 
-<sub>`static_dynamic_obstacles/bluefin/simulate.py`, lines 224-247</sub>
+<a id="simulate.objective_pop"></a>
+
+#### `objective_pop()`
+
+Prediction error for each candidate; `window=None` means free run.
+
+```python
+objective_pop(batch, theta, window=3.0, w_pos=1.0, run_weights=None) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `batch` | `Batch` |  | the runs on a common time grid (`Batch`) |
+| `theta` | `np.ndarray` |  | parameter vectors in the order of `PARAM_NAMES`, one candidate per row |
+| `window` | `Optional[float]` | `3.0` | prediction window [s]; None is a free run |
+| `w_pos` | `float` | `1.0` | weight of the position error against the heading error |
+| `run_weights` | `Optional[np.ndarray]` | `None` | weight of every run; None weighs them equally |
+
+**Returns** `np.ndarray`
+
+**How it works**
+
+$$J_H = \frac{1}{\sum w_i}\sum_i w_i\left(\frac{\mathrm{RMS}(\Delta\psi_i)}{10^\circ \cdot s} + \frac{\mathrm{RMS}(\Delta p_i)}{1\ \mathrm{m}\cdot s}\right),\qquad s = 1 \text{ (window)},\ 4 \text{ (free run)}$$
+
+per candidate; a non-finite value (a diverged candidate) scores $10^6$.
+
+**Used by** [`fit_model.fit`](#fit_model.fit), [`objective_multi`](#simulate.objective_multi), [`objective`](#simulate.objective)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/simulate.py#L224"><code>static_dynamic_obstacles/bluefin/simulate.py</code></a>, lines 224–247 (24 lines)</summary>
 
 ```python
 def objective_pop(batch: Batch, theta: np.ndarray, window: Optional[float] = 3.0,
@@ -992,17 +1616,41 @@ def objective_pop(batch: Batch, theta: np.ndarray, window: Optional[float] = 3.0
     return j / max(np.sum(w), 1e-9)
 ```
 
-$$J_H = \frac{1}{\sum w_i}\sum_i w_i\left(\frac{\mathrm{RMS}(\Delta\psi_i)}{10^\circ \cdot s} + \frac{\mathrm{RMS}(\Delta p_i)}{1\ \mathrm{m}\cdot s}\right),\qquad s = 1 \text{ (window)},\ 4 \text{ (free run)}$$
+</details>
 
-per candidate; a non-finite value (a diverged candidate) scores $10^6$.
+**`turn_rate_stats` and `measured_turn_rate_p90`**
 
-<sub>`static_dynamic_obstacles/bluefin/simulate.py`, lines 250-250</sub>
+The 90th percentile of |yaw rate|, simulated (per candidate) and measured, from heading steps at
+the log's own times.
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/simulate.py`](../asv-lidar/static_dynamic_obstacles/bluefin/simulate.py#L250), lines 250–250</sub>
 
 ```python
 HORIZONS = (3.0, 10.0)
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/simulate.py`, lines 253-263</sub>
+<a id="simulate.turn_rate_stats"></a>
+
+#### `turn_rate_stats()`
+
+Pooled p90 of |yaw rate| (deg/s) per candidate, sampled as the log is.
+
+```python
+turn_rate_stats(batch, psi_hist) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `batch` | `Batch` | the runs on a common time grid (`Batch`) |
+| `psi_hist` | `np.ndarray` | simulated headings, (candidates, runs, times) [rad] |
+
+**Returns** `np.ndarray`
+
+**Used by** [`objective_multi`](#simulate.objective_multi)
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/simulate.py`](../asv-lidar/static_dynamic_obstacles/bluefin/simulate.py#L253), lines 253–263</sub>
 
 ```python
 def turn_rate_stats(batch: Batch, psi_hist: np.ndarray) -> np.ndarray:
@@ -1018,7 +1666,27 @@ def turn_rate_stats(batch: Batch, psi_hist: np.ndarray) -> np.ndarray:
     return np.percentile(allr, 90, axis=1)
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/simulate.py`, lines 266-268</sub>
+<a id="simulate.measured_turn_rate_p90"></a>
+
+#### `measured_turn_rate_p90()`
+
+The same percentile of the measured yaw rate [deg/s].
+
+```python
+measured_turn_rate_p90(batch) -> float
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `batch` | `Batch` | the runs on a common time grid (`Batch`) |
+
+**Returns** `float`
+
+**Used by** [`objective_multi`](#simulate.objective_multi)
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/simulate.py`](../asv-lidar/static_dynamic_obstacles/bluefin/simulate.py#L266), lines 266–268</sub>
 
 ```python
 def measured_turn_rate_p90(batch: Batch) -> float:
@@ -1026,10 +1694,37 @@ def measured_turn_rate_p90(batch: Batch) -> float:
     return float(np.percentile(np.concatenate(allr), 90))
 ```
 
-The 90th percentile of |yaw rate|, simulated (per candidate) and measured, from heading steps at
-the log's own times.
+**`drift_iqr` and `measured_drift_iqr`**
 
-<sub>`static_dynamic_obstacles/bluefin/simulate.py`, lines 271-293</sub>
+The interquartile range of the **drift angle** (course over ground minus heading) where the speed
+exceeds 0.5 m/s. The interquartile range rather than the standard deviation: near-stationary
+samples wrap around and inflate the standard deviation (36° on the training day against 6° on
+the holdout).
+
+<a id="simulate.drift_iqr"></a>
+
+#### `drift_iqr()`
+
+Pooled interquartile range of the drift angle (course minus heading).
+
+```python
+drift_iqr(batch, psi_hist, x_hist, y_hist) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `batch` | `Batch` | the runs on a common time grid (`Batch`) |
+| `psi_hist` |  | simulated headings, (candidates, runs, times) [rad] |
+| `x_hist`, `y_hist` |  | simulated positions, (candidates, runs, times) [m] |
+
+**Returns** `np.ndarray`
+
+**Used by** [`objective_multi`](#simulate.objective_multi)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/simulate.py#L271"><code>static_dynamic_obstacles/bluefin/simulate.py</code></a>, lines 271–293 (23 lines)</summary>
 
 ```python
 def drift_iqr(batch: Batch, psi_hist, x_hist, y_hist) -> np.ndarray:
@@ -1057,7 +1752,29 @@ def drift_iqr(batch: Batch, psi_hist, x_hist, y_hist) -> np.ndarray:
     return q[1] - q[0]
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/simulate.py`, lines 296-306</sub>
+</details>
+
+<a id="simulate.measured_drift_iqr"></a>
+
+#### `measured_drift_iqr()`
+
+The same range of the measured drift angle [deg].
+
+```python
+measured_drift_iqr(batch) -> float
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `batch` | `Batch` | the runs on a common time grid (`Batch`) |
+
+**Returns** `float`
+
+**Used by** [`objective_multi`](#simulate.objective_multi)
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/simulate.py`](../asv-lidar/static_dynamic_obstacles/bluefin/simulate.py#L296), lines 296–306</sub>
 
 ```python
 def measured_drift_iqr(batch: Batch) -> float:
@@ -1073,14 +1790,17 @@ def measured_drift_iqr(batch: Batch) -> float:
     return float(np.percentile(v, 75) - np.percentile(v, 25))
 ```
 
-The interquartile range of the **drift angle** (course over ground minus heading) where the speed
-exceeds 0.5 m/s. The interquartile range rather than the standard deviation: near-stationary
-samples wrap around and inflate the standard deviation (36° on the training day against 6° on
-the holdout).
-
 ### 4.4 Manoeuvring priors
 
-<sub>`static_dynamic_obstacles/bluefin/simulate.py`, lines 309-323</sub>
+The July runs hold **no sustained turn**: the policy oscillated the rudder throughout. An
+unconstrained fit extrapolated badly into steady turns (turn rate falling as the rudder grew, the
+vessel stalling at full helm), and training episodes do hold the rudder. These bands are
+**priors** from standard expectations for a hull with a 2.7 % rudder area ratio, not
+measurements: at full rudder a steady yaw rate of 10–20°/s, a turning radius of 1.5–4 hull
+lengths, and a speed 0.55–0.85 of the straight-line speed.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/simulate.py#L309"><code>static_dynamic_obstacles/bluefin/simulate.py</code></a>, lines 309–323 (15 lines)</summary>
 
 ```python
 # --- manoeuvring priors -----------------------------------------------------
@@ -1100,14 +1820,39 @@ PRIOR_RADIUS_BAND_L = (1.5, 4.0)   # steady turning radius, in vessel lengths
 PRIOR_SPEED_RATIO = (0.55, 0.85)   # speed at full helm / straight-line speed
 ```
 
-The July runs hold **no sustained turn**: the policy oscillated the rudder throughout. An
-unconstrained fit extrapolated badly into steady turns (turn rate falling as the rudder grew, the
-vessel stalling at full helm), and training episodes do hold the rudder. These bands are
-**priors** from standard expectations for a hull with a 2.7 % rudder area ratio, not
-measurements: at full rudder a steady yaw rate of 10–20°/s, a turning radius of 1.5–4 hull
-lengths, and a speed 0.55–0.85 of the straight-line speed.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/simulate.py`, lines 326-340</sub>
+<a id="simulate.steady_turn"></a>
+
+#### `steady_turn()`
+
+Steady-state surge speed and yaw rate for each candidate at each helm.
+
+```python
+steady_turn(theta, rudders=TURN_RUDDERS, rpm=12.0, T=30.0, dt=0.1)
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `theta` | `np.ndarray` |  | parameter vectors in the order of `PARAM_NAMES`, one candidate per row |
+| `rudders` |  | `TURN_RUDDERS` | rudder commands to hold [%] |
+| `rpm` | `float` | `12.0` | propeller command [rpm-units] |
+| `T` | `float` | `30.0` | time simulated [s] |
+| `dt` | `float` | `0.1` | time step [s] |
+
+**Returns** surge speed [m/s] and yaw rate [deg/s], each (candidates, rudders)
+
+**How it works**
+
+Each candidate held at 0, 25, 50, 75 and 100 % rudder for 30 s at rpm 12: the settled surge and
+yaw rate.
+
+**Used by** [`prior_penalty`](#simulate.prior_penalty), [`coverage.quantities`](field_trial_analysis.md#coverage.quantities)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/simulate.py#L326"><code>static_dynamic_obstacles/bluefin/simulate.py</code></a>, lines 326–340 (15 lines)</summary>
 
 ```python
 def steady_turn(theta: np.ndarray, rudders=TURN_RUDDERS, rpm: float = 12.0,
@@ -1127,10 +1872,40 @@ def steady_turn(theta: np.ndarray, rudders=TURN_RUDDERS, rpm: float = 12.0,
     return s[0].reshape(P, K), np.rad2deg(s[2]).reshape(P, K)
 ```
 
-Each candidate held at 0, 25, 50, 75 and 100 % rudder for 30 s at rpm 12: the settled surge and
-yaw rate.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/simulate.py`, lines 343-373</sub>
+<a id="simulate.prior_penalty"></a>
+
+#### `prior_penalty()`
+
+Penalty for unphysical steady-turn behaviour.
+
+```python
+prior_penalty(theta) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `theta` | `np.ndarray` | parameter vectors in the order of `PARAM_NAMES`, one candidate per row |
+
+**Returns** `np.ndarray`
+
+**How it works**
+
+Zero inside every band; otherwise a penalty for each of:
+
+0. a helm that turns the other way from full helm;
+1. turn rate not growing with helm;
+2. full-helm yaw rate outside 10–20°/s;
+3. turning radius outside 1.5–4 L;
+4. speed ratio in the turn outside 0.55–0.85.
+
+**Used by** [`objective_multi`](#simulate.objective_multi)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/simulate.py#L343"><code>static_dynamic_obstacles/bluefin/simulate.py</code></a>, lines 343–373 (31 lines)</summary>
 
 ```python
 def prior_penalty(theta: np.ndarray) -> np.ndarray:
@@ -1166,15 +1941,53 @@ def prior_penalty(theta: np.ndarray) -> np.ndarray:
     return pen
 ```
 
-Zero inside every band; otherwise a penalty for each of:
+</details>
 
-0. a helm that turns the other way from full helm;
-1. turn rate not growing with helm;
-2. full-helm yaw rate outside 10–20°/s;
-3. turning radius outside 1.5–4 L;
-4. speed ratio in the turn outside 0.55–0.85.
+<a id="simulate.objective_multi"></a>
 
-<sub>`static_dynamic_obstacles/bluefin/simulate.py`, lines 376-444</sub>
+#### `objective_multi()`
+
+Prediction error pooled over horizons, plus a turn-rate distribution term.
+
+```python
+objective_multi(
+    batch, theta, w_pos=1.0, horizons=HORIZONS, w_free=1.0, w_dist=1.0, w_drift=1.0,
+    w_prior=10.0) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `batch` | `Batch` |  | the runs on a common time grid (`Batch`) |
+| `theta` | `np.ndarray` |  | parameter vectors in the order of `PARAM_NAMES`, one candidate per row |
+| `w_pos` | `float` | `1.0` | weight of the position error against the heading error |
+| `horizons` |  | `HORIZONS` | prediction windows [s] |
+| `w_free` | `float` | `1.0` | weight of the free run |
+| `w_dist` | `float` | `1.0` | weight of the yaw-rate percentile |
+| `w_drift` | `float` | `1.0` | weight of the drift range |
+| `w_prior` | `float` | `10.0` | weight of the steady-turn penalty |
+
+**Returns** `np.ndarray`
+
+**How it works**
+
+The objective of the final fit, the mean of:
+
+- $J_H$ at 3 s and 10 s, and the free run: pooling horizons stops one parameter set trading long
+  horizons for short ones (a 3 s fit reached 14° windowed but 55° free run);
+- the turn-rate term $|p_{90,sim} - p_{90,meas}| / p_{90,meas}$: a pure error fit to a partly
+  unpredictable response **under-turns** (3.5°/s mean |r| against 8.7 measured), and a simulator
+  that under-turns trains a policy that over-commands the rudder, the Paper 2 field symptom;
+- the drift term $|IQR_{sim} - IQR_{meas}| / IQR_{meas}$: sway is visible only through drift, and
+  the first fit over-drifted (14° against 8.5°);
+- the priors with weight 10, which makes them a constraint: at a weight comparable to the data
+  terms, the optimiser paid the penalty and kept an unusable steady turn.
+
+**Used by** [`fit_final.fit_once`](#fit_final.fit_once), [`fit_final.cmd_boot`](#fit_final.cmd_boot)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/simulate.py#L376"><code>static_dynamic_obstacles/bluefin/simulate.py</code></a>, lines 376–444 (69 lines)</summary>
 
 ```python
 def objective_multi(batch: Batch, theta: np.ndarray, w_pos: float = 1.0,
@@ -1248,19 +2061,35 @@ def objective_multi(batch: Batch, theta: np.ndarray, w_pos: float = 1.0,
     return j / n
 ```
 
-The objective of the final fit, the mean of:
+</details>
 
-- $J_H$ at 3 s and 10 s, and the free run: pooling horizons stops one parameter set trading long
-  horizons for short ones (a 3 s fit reached 14° windowed but 55° free run);
-- the turn-rate term $|p_{90,sim} - p_{90,meas}| / p_{90,meas}$: a pure error fit to a partly
-  unpredictable response **under-turns** (3.5°/s mean |r| against 8.7 measured), and a simulator
-  that under-turns trains a policy that over-commands the rudder, the Paper 2 field symptom;
-- the drift term $|IQR_{sim} - IQR_{meas}| / IQR_{meas}$: sway is visible only through drift, and
-  the first fit over-drifted (14° against 8.5°);
-- the priors with weight 10, which makes them a constraint: at a weight comparable to the data
-  terms, the optimiser paid the penalty and kept an unusable steady turn.
+**`objective` and `report`**
 
-<sub>`static_dynamic_obstacles/bluefin/simulate.py`, lines 447-449</sub>
+One candidate's windowed (5 s) objective, and a report of windowed and free-run heading and
+position errors per run and pooled.
+
+<a id="simulate.objective"></a>
+
+#### `objective()`
+
+The windowed prediction error of one parameter set.
+
+```python
+objective(batch, params, window=5.0, w_pos=1.0) -> float
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `batch` | `Batch` |  | the runs on a common time grid (`Batch`) |
+| `params` | `Dict[str, float]` |  | model parameters by name (`PARAM_NAMES`); None takes the identified ones |
+| `window` | `float` | `5.0` | prediction window [s]; None is a free run |
+| `w_pos` | `float` | `1.0` | weight of the position error against the heading error |
+
+**Returns** `float`
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/simulate.py`](../asv-lidar/static_dynamic_obstacles/bluefin/simulate.py#L447), lines 447–449</sub>
 
 ```python
 def objective(batch: Batch, params: Dict[str, float], window: float = 5.0,
@@ -1268,7 +2097,30 @@ def objective(batch: Batch, params: Dict[str, float], window: float = 5.0,
     return float(objective_pop(batch, dyn.as_vector(params)[None, :], window, w_pos)[0])
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/simulate.py`, lines 452-475</sub>
+<a id="simulate.report"></a>
+
+#### `report()`
+
+Heading and position errors of one parameter set, per run and pooled.
+
+```python
+report(batch, params, window=5.0) -> Dict
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `batch` | `Batch` |  | the runs on a common time grid (`Batch`) |
+| `params` | `Dict[str, float]` |  | model parameters by name (`PARAM_NAMES`); None takes the identified ones |
+| `window` | `float` | `5.0` | prediction window [s]; None is a free run |
+
+**Returns** `Dict`
+
+**Used by** [`fit_final.main`](#fit_final.main), [`fit_model.main`](#fit_model.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/simulate.py#L452"><code>static_dynamic_obstacles/bluefin/simulate.py</code></a>, lines 452–475 (24 lines)</summary>
 
 ```python
 def report(batch: Batch, params: Dict[str, float], window: float = 5.0) -> Dict:
@@ -1297,14 +2149,17 @@ def report(batch: Batch, params: Dict[str, float], window: float = 5.0) -> Dict:
     }
 ```
 
-One candidate's windowed (5 s) objective, and a report of windowed and free-run heading and
-position errors per run and pooled.
+</details>
 
 ---
 
 ## 5. The optimiser and the first fit (`fit_model.py`)
 
-<sub>`static_dynamic_obstacles/bluefin/fit_model.py`, lines 33-57</sub>
+The search box of each parameter. `t_boost` and `u_boost` are fixed (the fit drove the boost to
+zero, which left its speed undefined); `X_vv` is capped, being the surge part of cross-flow drag.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/fit_model.py#L33"><code>static_dynamic_obstacles/bluefin/fit_model.py</code></a>, lines 33–57 (25 lines)</summary>
 
 ```python
 # (low, high) per parameter, in PARAM_NAMES order
@@ -1334,10 +2189,49 @@ LO = np.array([BOUNDS[k][0] for k in dyn.PARAM_NAMES])
 HI = np.array([BOUNDS[k][1] for k in dyn.PARAM_NAMES])
 ```
 
-The search box of each parameter. `t_boost` and `u_boost` are fixed (the fit drove the boost to
-zero, which left its speed undefined); `X_vv` is capped, being the surge part of cross-flow drag.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/fit_model.py`, lines 60-86</sub>
+<a id="fit_model.differential_evolution"></a>
+
+### `differential_evolution()`
+
+Vectorised DE/rand/1/bin.
+
+```python
+differential_evolution(
+    fun, lo, hi, popsize=64, iters=300, F=0.7, CR=0.9, seed=0, x0=None, verbose=True)
+```
+
+**Parameters**
+
+| Name | Default | Meaning |
+| --- | --- | --- |
+| `fun` |  | function to minimise: takes (candidates, parameters), returns one value per candidate |
+| `lo`, `hi` |  | lower and upper bound of every parameter |
+| `popsize` | `64` | number of candidates tried at once |
+| `iters` | `300` | number of generations |
+| `F` | `0.7` | step length of a mutation |
+| `CR` | `0.9` | probability that a parameter is taken from the mutant |
+| `seed` | `0` | seed of the random numbers |
+| `x0` | `None` | starting point; None starts at random |
+| `verbose` | `True` | print the progress |
+
+**Returns** the best vector and its objective value
+
+**How it works**
+
+**Differential evolution** (DE/rand/1/bin), the whole population evaluated in one call:
+
+1. A random population inside the box (with `x0` as its first member, if given).
+2. Each generation, every member gets a trial vector: a mutant $a + F(b - c)$ from three random
+   members ($F$ = 0.7), crossed with the member gene by gene with probability 0.9 (one gene
+   always from the mutant), clipped to the box.
+3. A trial that scores better replaces its member.
+
+**Used by** [`fit_final.fit_once`](#fit_final.fit_once), [`fit`](#fit_model.fit)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/fit_model.py#L60"><code>static_dynamic_obstacles/bluefin/fit_model.py</code></a>, lines 60–86 (27 lines)</summary>
 
 ```python
 def differential_evolution(fun, lo, hi, popsize=64, iters=300, F=0.7, CR=0.9,
@@ -1369,15 +2263,41 @@ def differential_evolution(fun, lo, hi, popsize=64, iters=300, F=0.7, CR=0.9,
     return pop[best].copy(), float(fit[best])
 ```
 
-**Differential evolution** (DE/rand/1/bin), the whole population evaluated in one call:
+</details>
 
-1. A random population inside the box (with `x0` as its first member, if given).
-2. Each generation, every member gets a trial vector: a mutant $a + F(b - c)$ from three random
-   members ($F$ = 0.7), crossed with the member gene by gene with probability 0.9 (one gene
-   always from the mutant), clipped to the box.
-3. A trial that scores better replaces its member.
+<a id="fit_model.polish"></a>
 
-<sub>`static_dynamic_obstacles/bluefin/fit_model.py`, lines 89-104</sub>
+### `polish()`
+
+Shrinking-bounds random search around the incumbent.
+
+```python
+polish(fun, x, lo, hi, rounds=6, popsize=64, seed=1, verbose=True)
+```
+
+**Parameters**
+
+| Name | Default | Meaning |
+| --- | --- | --- |
+| `fun` |  | function to minimise: takes (candidates, parameters), returns one value per candidate |
+| `x` |  | where the search starts |
+| `lo`, `hi` |  | lower and upper bound of every parameter |
+| `rounds` | `6` | number of rounds; the search range halves after each |
+| `popsize` | `64` | number of candidates tried at once |
+| `seed` | `1` | seed of the random numbers |
+| `verbose` | `True` | print the progress |
+
+**Returns** the best vector and its objective value
+
+**How it works**
+
+A local refinement: Gaussian candidates around the best, with a spread of 10 % of each box width,
+halved each round; the incumbent is always kept as a candidate.
+
+**Used by** [`fit_final.fit_once`](#fit_final.fit_once), [`fit_final.cmd_boot`](#fit_final.cmd_boot), [`fit`](#fit_model.fit)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/fit_model.py#L89"><code>static_dynamic_obstacles/bluefin/fit_model.py</code></a>, lines 89–104 (16 lines)</summary>
 
 ```python
 def polish(fun, x, lo, hi, rounds=6, popsize=64, seed=1, verbose=True):
@@ -1398,10 +2318,40 @@ def polish(fun, x, lo, hi, rounds=6, popsize=64, seed=1, verbose=True):
     return best, fbest
 ```
 
-A local refinement: Gaussian candidates around the best, with a spread of 10 % of each box width,
-halved each round; the incumbent is always kept as a candidate.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/fit_model.py`, lines 107-112</sub>
+**`fit` and `main`**
+
+The first fit (written to `out/params_v3.json`): a 3 s windowed objective, evolution then
+polish, a report on both days. Superseded by `fit_final.py`, whose starts and bootstrap reuse
+these two optimisers.
+
+<a id="fit_model.fit"></a>
+
+### `fit()`
+
+Fit the model to the runs with the windowed objective.
+
+```python
+fit(batch, seed=0, iters=300, popsize=64, x0=None, verbose=True)
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `batch` | `Batch` |  | the runs on a common time grid (`Batch`) |
+| `seed` |  | `0` | seed of the random numbers |
+| `iters` |  | `300` | number of generations |
+| `popsize` |  | `64` | number of candidates tried at once |
+| `x0` |  | `None` | starting point; None starts at random |
+| `verbose` |  | `True` | print the progress |
+
+**Returns** the best vector and its objective value
+
+**Used by** [`main`](#fit_model.main)
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/fit_model.py`](../asv-lidar/static_dynamic_obstacles/bluefin/fit_model.py#L107), lines 107–112</sub>
 
 ```python
 def fit(batch: Batch, seed=0, iters=300, popsize=64, x0=None, verbose=True):
@@ -1412,7 +2362,14 @@ def fit(batch: Batch, seed=0, iters=300, popsize=64, x0=None, verbose=True):
     return x, f
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/fit_model.py`, lines 115-144</sub>
+<a id="fit_model.main"></a>
+
+### `main()`
+
+Fit the model once to the first day of logs.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/fit_model.py#L115"><code>static_dynamic_obstacles/bluefin/fit_model.py</code></a>, lines 115–144 (30 lines)</summary>
 
 ```python
 def main():
@@ -1447,9 +2404,7 @@ def main():
     print("\nwrote out/params_v3.json")
 ```
 
-The first fit (written to `out/params_v3.json`): a 3 s windowed objective, evolution then
-polish, a report on both days. Superseded by `fit_final.py`, whose starts and bootstrap reuse
-these two optimisers.
+</details>
 
 ---
 
@@ -1460,7 +2415,10 @@ the holdout: the pooled objective, `N_r` bounded away from zero, three starts, a
 bootstrap. It also says `N_rr` is fixed at zero; its bounds allow [0, 60], a discrepancy
 `REVIEW.md` section 8.2 found (v3 landed at 0.017 by itself).
 
-<sub>`static_dynamic_obstacles/bluefin/fit_final.py`, lines 37-63</sub>
+The bounds, and a physics-anchored starting point.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/fit_final.py#L37"><code>static_dynamic_obstacles/bluefin/fit_final.py</code></a>, lines 37–63 (27 lines)</summary>
 
 ```python
 BOUNDS: Dict[str, tuple] = {
@@ -1492,9 +2450,40 @@ PHYSICS_ANCHOR.update(T12=11.0, t_boost=1.0, u_boost=0.5, X_uu=5.0, X_vv=30.0,
                       rud_tau=0.3, rud_delay=0.4)
 ```
 
-The bounds, and a physics-anchored starting point.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/fit_final.py`, lines 66-72</sub>
+**`fit_once` and `multistart`**
+
+One fit (evolution and polish on `objective_multi`), and the best of three starts: random, the
+physics anchor and the previous solution. Different starts reaching the same optimum show it is
+not an artefact of initialisation.
+
+<a id="fit_final.fit_once"></a>
+
+### `fit_once()`
+
+One fit: differential evolution, then `polish()`.
+
+```python
+fit_once(batch, seed=0, iters=200, popsize=64, x0=None, verbose=True)
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `batch` | `Batch` |  | the runs on a common time grid (`Batch`) |
+| `seed` | `int` | `0` | seed of the random numbers |
+| `iters` | `int` | `200` | number of generations |
+| `popsize` | `int` | `64` | number of candidates tried at once |
+| `x0` |  | `None` | starting point; None starts at random |
+| `verbose` | `bool` | `True` | print the progress |
+
+**Returns** the best vector and its objective value
+
+**Used by** [`multistart`](#fit_final.multistart), [`bootstrap`](#fit_final.bootstrap), [`cmd_start`](#fit_final.cmd_start)
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/fit_final.py`](../asv-lidar/static_dynamic_obstacles/bluefin/fit_final.py#L66), lines 66–72</sub>
 
 ```python
 def fit_once(batch: Batch, seed: int = 0, iters: int = 200, popsize: int = 64,
@@ -1506,7 +2495,28 @@ def fit_once(batch: Batch, seed: int = 0, iters: int = 200, popsize: int = 64,
     return x, f
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/fit_final.py`, lines 75-90</sub>
+<a id="fit_final.multistart"></a>
+
+### `multistart()`
+
+The best of several fits from different starting points.
+
+```python
+multistart(batch, iters=200, verbose=True)
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `batch` | `Batch` |  | the runs on a common time grid (`Batch`) |
+| `iters` | `int` | `200` | number of generations |
+| `verbose` | `bool` | `True` | print the progress |
+
+**Returns** the best vector and its objective value
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/fit_final.py#L75"><code>static_dynamic_obstacles/bluefin/fit_final.py</code></a>, lines 75–90 (16 lines)</summary>
 
 ```python
 def multistart(batch: Batch, iters: int = 200, verbose: bool = True):
@@ -1527,11 +2537,37 @@ def multistart(batch: Batch, iters: int = 200, verbose: bool = True):
     return best_x, best_f
 ```
 
-One fit (evolution and polish on `objective_multi`), and the best of three starts: random, the
-physics anchor and the previous solution. Different starts reaching the same optimum show it is
-not an artefact of initialisation.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/fit_final.py`, lines 93-105</sub>
+**`bootstrap`, `load_best` and `save_best`**
+
+A run-level bootstrap with a global search per resample (the earlier form), and the incumbent's
+file `out/best.json`, kept across chunked runs.
+
+<a id="fit_final.bootstrap"></a>
+
+### `bootstrap()`
+
+Refit on resampled runs.
+
+```python
+bootstrap(batch_runs, n_boot=24, iters=90, x0=None, seed=0) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `batch_runs` | `List` |  | the runs to draw from |
+| `n_boot` | `int` | `24` | number of resamples |
+| `iters` | `int` | `90` | number of generations |
+| `x0` |  | `None` | starting point; None starts at random |
+| `seed` | `int` | `0` | seed of the random numbers |
+
+**Returns** `np.ndarray`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/fit_final.py#L93"><code>static_dynamic_obstacles/bluefin/fit_final.py</code></a>, lines 93–105 (13 lines)</summary>
 
 ```python
 def bootstrap(batch_runs: List, n_boot: int = 24, iters: int = 90, x0=None,
@@ -1549,7 +2585,19 @@ def bootstrap(batch_runs: List, n_boot: int = 24, iters: int = 90, x0=None,
     return np.array(out)
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/fit_final.py`, lines 108-113</sub>
+</details>
+
+<a id="fit_final.load_best"></a>
+
+### `load_best()`
+
+Best solution found so far across chunked runs.
+
+**Returns** the vector and its objective value, or (None, inf)
+
+**Used by** [`cmd_start`](#fit_final.cmd_start), [`cmd_boot`](#fit_final.cmd_boot), [`main`](#fit_final.main)
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/fit_final.py`](../asv-lidar/static_dynamic_obstacles/bluefin/fit_final.py#L108), lines 108–113</sub>
 
 ```python
 def load_best():
@@ -1560,17 +2608,60 @@ def load_best():
     return None, np.inf
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/fit_final.py`, lines 116-117</sub>
+<a id="fit_final.save_best"></a>
+
+### `save_best()`
+
+Keep a vector as the best so far.
+
+```python
+save_best(x, f)
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `x` | parameter vector |
+| `f` | its objective value |
+
+**Used by** [`cmd_start`](#fit_final.cmd_start)
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/fit_final.py`](../asv-lidar/static_dynamic_obstacles/bluefin/fit_final.py#L116), lines 116–117</sub>
 
 ```python
 def save_best(x, f):
     json.dump({"x": list(map(float, x)), "J": float(f)}, open("out/best.json", "w"))
 ```
 
-A run-level bootstrap with a global search per resample (the earlier form), and the incumbent's
-file `out/best.json`, kept across chunked runs.
+<a id="fit_final.cmd_start"></a>
 
-<sub>`static_dynamic_obstacles/bluefin/fit_final.py`, lines 120-143</sub>
+### `cmd_start()`
+
+One optimiser start.
+
+```python
+cmd_start(k, iters, popsize=48)
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `k` | `int` |  | the start: 0 physics anchor, 1 best so far, 2 random |
+| `iters` | `int` |  | number of generations |
+| `popsize` | `int` | `48` | number of candidates tried at once |
+
+**Raises** `SystemExit`
+
+**How it works**
+
+`fit_final start k iters`: start 0 from the physics anchor, start 1 from the incumbent, start 2
+random, on the training day only. The result replaces `out/best.json` only if it is better.
+Chunked, so each call fits a wall-clock budget.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/fit_final.py#L120"><code>static_dynamic_obstacles/bluefin/fit_final.py</code></a>, lines 120–143 (24 lines)</summary>
 
 ```python
 def cmd_start(k: int, iters: int, popsize: int = 48):
@@ -1599,11 +2690,36 @@ def cmd_start(k: int, iters: int, popsize: int = 48):
         print("  -> new best")
 ```
 
-`fit_final start k iters`: start 0 from the physics anchor, start 1 from the incumbent, start 2
-random, on the training day only. The result replaces `out/best.json` only if it is better.
-Chunked, so each call fits a wall-clock budget.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/fit_final.py`, lines 146-166</sub>
+<a id="fit_final.cmd_boot"></a>
+
+### `cmd_boot()`
+
+Bootstrap resamples [n0, n1).
+
+```python
+cmd_boot(n0, n1, rounds=8, popsize=64)
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `n0` | `int` |  | first resample |
+| `n1` | `int` |  | resample to stop before |
+| `rounds` | `int` | `8` | rounds of `polish()` |
+| `popsize` | `int` | `64` | number of candidates tried at once |
+
+**How it works**
+
+`fit_final boot n0 n1`: bootstrap resamples n0 to n1 − 1. Each resample draws the 14 training
+runs with replacement (a fixed seed, so resample b is always the same), and is **polished from
+the full-data optimum** (8 rounds) rather than searched globally, the usual treatment when a
+global search per resample is not affordable. 28 resamples give the 28 parameter vectors.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/fit_final.py#L146"><code>static_dynamic_obstacles/bluefin/fit_final.py</code></a>, lines 146–166 (21 lines)</summary>
 
 ```python
 def cmd_boot(n0: int, n1: int, rounds: int = 8, popsize: int = 64):
@@ -1629,12 +2745,26 @@ def cmd_boot(n0: int, n1: int, rounds: int = 8, popsize: int = 64):
         print(f"  resample {b}: J = {f:.4f}")
 ```
 
-`fit_final boot n0 n1`: bootstrap resamples n0 to n1 − 1. Each resample draws the 14 training
-runs with replacement (a fixed seed, so resample b is always the same), and is **polished from
-the full-data optimum** (8 rounds) rather than searched globally, the usual treatment when a
-global search per resample is not affordable. 28 resamples give the 28 parameter vectors.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/fit_final.py`, lines 169-213</sub>
+<a id="fit_final.main"></a>
+
+### `main()`
+
+Collect the fits and the bootstrap into the final parameters.
+
+**Raises** `SystemExit`
+
+**How it works**
+
+Prints the parameters (flagging any within 1 % of a bound) and the training and holdout errors,
+then the bootstrap's 5th and 95th percentiles, and writes `params_final.json`: parameters, the
+90 % intervals, every bootstrap vector, the run names and the bounds. The intervals are a
+deliverable: they set the training randomisation. They are a lower bound on the uncertainty,
+being one day's runs re-optimised locally.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/fit_final.py#L169"><code>static_dynamic_obstacles/bluefin/fit_final.py</code></a>, lines 169–213 (45 lines)</summary>
 
 ```python
 def main():
@@ -1684,11 +2814,7 @@ def main():
     print("\nwrote out/params_final.json")
 ```
 
-Prints the parameters (flagging any within 1 % of a bound) and the training and holdout errors,
-then the bootstrap's 5th and 95th percentiles, and writes `params_final.json`: parameters, the
-90 % intervals, every bootstrap vector, the run names and the bounds. The intervals are a
-deliverable: they set the training randomisation. They are a lower bound on the uncertainty,
-being one day's runs re-optimised locally.
+</details>
 
 ---
 
@@ -1698,7 +2824,35 @@ Every v3 claim is measured against v2, replayed exactly as the simulator used it
 `update(rpm, rud, dt)` with the simulator percent, the command held between samples, no
 transport delay, from rest at the measured heading.
 
-<sub>`static_dynamic_obstacles/bluefin/baseline_v2.py`, lines 29-66</sub>
+<a id="baseline_v2.simulate_v2"></a>
+
+### `simulate_v2()`
+
+Replay the runs through the previous model.
+
+```python
+simulate_v2(batch, reset_every=None) -> Dict[str, List[np.ndarray]]
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `batch` | `Batch` |  | the runs on a common time grid (`Batch`) |
+| `reset_every` | `Optional[float]` | `None` | return to the measured state after this time [s]; None never returns (free run) |
+
+**Returns** `Dict[str, List[np.ndarray]]`
+
+**How it works**
+
+The logged command is the negative of the simulator percent, so the replay passes `-cmd`; with
+`+cmd` the model turns the wrong way and scores worse than one that never turns. Window resets
+put heading and position back to the measurement, as for v3.
+
+**Used by** [`report_v2`](#baseline_v2.report_v2), `figures.main`, [`validate.model_errors`](#validate.model_errors), [`validate.v4_turn_rates`](#validate.v4_turn_rates), [`validate.v5_path`](#validate.v5_path) and 1 more
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/baseline_v2.py#L29"><code>static_dynamic_obstacles/bluefin/baseline_v2.py</code></a>, lines 29–66 (38 lines)</summary>
 
 ```python
 def simulate_v2(batch: Batch, reset_every: Optional[float] = None) -> Dict[str, List[np.ndarray]]:
@@ -1741,11 +2895,33 @@ def simulate_v2(batch: Batch, reset_every: Optional[float] = None) -> Dict[str, 
     return {"psi": out_psi, "x": out_x, "y": out_y}
 ```
 
-The logged command is the negative of the simulator percent, so the replay passes `-cmd`; with
-`+cmd` the model turns the wrong way and scores worse than one that never turns. Window resets
-put heading and position back to the measurement, as for v3.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/baseline_v2.py`, lines 69-92</sub>
+<a id="baseline_v2.report_v2"></a>
+
+### `report_v2()`
+
+The errors of the previous model, as in `report()`.
+
+```python
+report_v2(batch, window=5.0) -> Dict
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `batch` | `Batch` |  | the runs on a common time grid (`Batch`) |
+| `window` | `float` | `5.0` | prediction window [s]; None is a free run |
+
+**Returns** `Dict`
+
+**How it works**
+
+The same report as `simulate.report`, so both models are compared on identical footing.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/baseline_v2.py#L69"><code>static_dynamic_obstacles/bluefin/baseline_v2.py</code></a>, lines 69–92 (24 lines)</summary>
 
 ```python
 def report_v2(batch: Batch, window: float = 5.0) -> Dict:
@@ -1774,7 +2950,7 @@ def report_v2(batch: Batch, window: float = 5.0) -> Dict:
     }
 ```
 
-The same report as `simulate.report`, so both models are compared on identical footing.
+</details>
 
 ---
 
@@ -1784,7 +2960,35 @@ Six tests fixed before the holdout was looked at. Each reports v2, v3 and at lea
 predictor, because "better than the old model" is weak if the old model is worse than assuming
 the vessel does not turn.
 
-<sub>`static_dynamic_obstacles/bluefin/validate.py`, lines 44-57</sub>
+**`naive_heading` and `naive_rms`**
+
+Two naive predictors with the same window resets: **freeze** (heading held at its value at the
+window's start) and **constant rate** (heading extrapolated at the yaw rate measured there).
+
+<a id="validate.naive_heading"></a>
+
+### `naive_heading()`
+
+Predicted heading (deg) under a naive rule with the same window resets.
+
+```python
+naive_heading(run, H, mode) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `run` | `Run` | one field run (`Run`) |
+| `H` | `float` | length of the window [s] |
+| `mode` | `str` | `freeze` keeps the heading of the window's start, `constr` its yaw rate too |
+
+**Returns** `np.ndarray`
+
+**Used by** [`naive_rms`](#validate.naive_rms)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/validate.py#L44"><code>static_dynamic_obstacles/bluefin/validate.py</code></a>, lines 44–57 (14 lines)</summary>
 
 ```python
 def naive_heading(run: Run, H: float, mode: str) -> np.ndarray:
@@ -1803,7 +3007,31 @@ def naive_heading(run: Run, H: float, mode: str) -> np.ndarray:
     return out
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/validate.py`, lines 60-65</sub>
+</details>
+
+<a id="validate.naive_rms"></a>
+
+### `naive_rms()`
+
+RMS heading error of a naive rule [deg].
+
+```python
+naive_rms(runs, H, mode) -> float
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `runs` | `List[Run]` | field runs (`Run`) |
+| `H` | `float` | length of the window [s] |
+| `mode` | `str` | `freeze` keeps the heading of the window's start, `constr` its yaw rate too |
+
+**Returns** `float`
+
+**Used by** [`v1_horizon_table`](#validate.v1_horizon_table), [`open_loop.horizon_table`](field_trial_analysis.md#open_loop.horizon_table)
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/validate.py`](../asv-lidar/static_dynamic_obstacles/bluefin/validate.py#L60), lines 60–65</sub>
 
 ```python
 def naive_rms(runs: List[Run], H: float, mode: str) -> float:
@@ -1814,10 +3042,34 @@ def naive_rms(runs: List[Run], H: float, mode: str) -> float:
     return rms(errs)
 ```
 
-Two naive predictors with the same window resets: **freeze** (heading held at its value at the
-window's start) and **constant rate** (heading extrapolated at the yaw rate measured there).
+**`model_errors` and `v1_horizon_table`**
 
-<sub>`static_dynamic_obstacles/bluefin/validate.py`, lines 71-77</sub>
+**V1:** heading and position error against the prediction horizon (1, 2, 3, 5, 10 s and free
+run), for v2, v3 and both naive predictors.
+
+<a id="validate.model_errors"></a>
+
+### `model_errors()`
+
+Errors of the previous model and of this one, at one window.
+
+```python
+model_errors(batch, params, H)
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `batch` | `Batch` | the runs on a common time grid (`Batch`) |
+| `params` | `Dict[str, float]` | model parameters by name (`PARAM_NAMES`); None takes the identified ones |
+| `H` |  | prediction window [s] |
+
+**Returns** for each of the two models: heading errors [deg] and position errors [m]
+
+**Used by** [`v1_horizon_table`](#validate.v1_horizon_table), [`v3_paired`](#validate.v3_paired)
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/validate.py`](../asv-lidar/static_dynamic_obstacles/bluefin/validate.py#L71), lines 71–77</sub>
 
 ```python
 def model_errors(batch: Batch, params: Dict[str, float], H):
@@ -1829,7 +3081,30 @@ def model_errors(batch: Batch, params: Dict[str, float], H):
     return (e2_psi, e2_pos), (e3_psi, e3_pos)
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/validate.py`, lines 80-96</sub>
+<a id="validate.v1_horizon_table"></a>
+
+### `v1_horizon_table()`
+
+V1: errors against the length of the prediction.
+
+```python
+v1_horizon_table(batch, runs, params) -> List[Dict]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `batch` | `Batch` | the runs on a common time grid (`Batch`) |
+| `runs` | `List[Run]` | field runs (`Run`) |
+| `params` |  | model parameters by name (`PARAM_NAMES`); None takes the identified ones |
+
+**Returns** `List[Dict]`
+
+**Used by** [`main`](#validate.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/validate.py#L80"><code>static_dynamic_obstacles/bluefin/validate.py</code></a>, lines 80–96 (17 lines)</summary>
 
 ```python
 def v1_horizon_table(batch: Batch, runs: List[Run], params) -> List[Dict]:
@@ -1851,10 +3126,36 @@ def v1_horizon_table(batch: Batch, runs: List[Run], params) -> List[Dict]:
     return rows
 ```
 
-**V1:** heading and position error against the prediction horizon (1, 2, 3, 5, 10 s and free
-run), for v2, v3 and both naive predictors.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/validate.py`, lines 99-108</sub>
+<a id="validate.v3_paired"></a>
+
+### `v3_paired()`
+
+Per-run paired comparison and a signed-rank test.
+
+```python
+v3_paired(batch, params, H=3.0)
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `batch` | `Batch` |  | the runs on a common time grid (`Batch`) |
+| `params` | `Dict[str, float]` |  | model parameters by name (`PARAM_NAMES`); None takes the identified ones |
+| `H` | `float` | `3.0` | prediction window [s] |
+
+**Returns** RMS heading error per run of the previous model and of this one [deg], and the p-value
+
+**How it works**
+
+**V3:** per-run heading error at 3 s, v2 against v3, and a one-sided Wilcoxon signed-rank test (a
+paired test on ranks, which assumes no distribution).
+
+**Used by** [`main`](#validate.main)
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/validate.py`](../asv-lidar/static_dynamic_obstacles/bluefin/validate.py#L99), lines 99–108</sub>
 
 ```python
 def v3_paired(batch: Batch, params: Dict[str, float], H: float = 3.0):
@@ -1869,10 +3170,36 @@ def v3_paired(batch: Batch, params: Dict[str, float], H: float = 3.0):
     return a, b, float(p)
 ```
 
-**V3:** per-run heading error at 3 s, v2 against v3, and a one-sided Wilcoxon signed-rank test (a
-paired test on ranks, which assumes no distribution).
+**`v4_turn_rates`, `v5_path` and `v6_drift`**
 
-<sub>`static_dynamic_obstacles/bluefin/validate.py`, lines 111-125</sub>
+**V4:** the distribution of yaw rate in free run against the measured one, by the two-sample
+Kolmogorov–Smirnov distance (the largest gap between the two cumulative distributions).
+**V5:** free-run path length against the measured. **V6:** the drift-angle distribution above
+0.5 m/s. (V2 is the trajectory figure, in `figures.py`.)
+
+<a id="validate.v4_turn_rates"></a>
+
+### `v4_turn_rates()`
+
+V4: distribution of the yaw rate, measured and simulated.
+
+```python
+v4_turn_rates(batch, params)
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `batch` | `Batch` | the runs on a common time grid (`Batch`) |
+| `params` | `Dict[str, float]` | model parameters by name (`PARAM_NAMES`); None takes the identified ones |
+
+**Returns** the yaw rates [deg/s] and the Kolmogorov-Smirnov distance of each model
+
+**Used by** `figures.main`, [`main`](#validate.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/validate.py#L111"><code>static_dynamic_obstacles/bluefin/validate.py</code></a>, lines 111–125 (15 lines)</summary>
 
 ```python
 def v4_turn_rates(batch: Batch, params: Dict[str, float]):
@@ -1892,7 +3219,30 @@ def v4_turn_rates(batch: Batch, params: Dict[str, float]):
     }
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/validate.py`, lines 128-137</sub>
+</details>
+
+<a id="validate.v5_path"></a>
+
+### `v5_path()`
+
+V5: length of the path travelled, measured and simulated.
+
+```python
+v5_path(batch, params)
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `batch` | `Batch` | the runs on a common time grid (`Batch`) |
+| `params` | `Dict[str, float]` | model parameters by name (`PARAM_NAMES`); None takes the identified ones |
+
+**Returns** one row per run with the lengths [m]
+
+**Used by** [`main`](#validate.main)
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/validate.py`](../asv-lidar/static_dynamic_obstacles/bluefin/validate.py#L128), lines 128–137</sub>
 
 ```python
 def v5_path(batch: Batch, params: Dict[str, float]):
@@ -1907,7 +3257,29 @@ def v5_path(batch: Batch, params: Dict[str, float]):
     return rows
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/validate.py`, lines 140-157</sub>
+<a id="validate.v6_drift"></a>
+
+### `v6_drift()`
+
+Drift angle = course over ground minus heading, where speed is adequate.
+
+```python
+v6_drift(batch, params)
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `batch` | `Batch` | the runs on a common time grid (`Batch`) |
+| `params` | `Dict[str, float]` | model parameters by name (`PARAM_NAMES`); None takes the identified ones |
+
+**Returns** the drift angles [deg]: measured, previous model, this model
+
+**Used by** [`main`](#validate.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/validate.py#L140"><code>static_dynamic_obstacles/bluefin/validate.py</code></a>, lines 140–157 (18 lines)</summary>
 
 ```python
 def v6_drift(batch: Batch, params: Dict[str, float]):
@@ -1930,12 +3302,34 @@ def v6_drift(batch: Batch, params: Dict[str, float]):
     return (np.concatenate(dm), np.concatenate(d2), np.concatenate(d3))
 ```
 
-**V4:** the distribution of yaw rate in free run against the measured one, by the two-sample
-Kolmogorov–Smirnov distance (the largest gap between the two cumulative distributions).
-**V5:** free-run path length against the measured. **V6:** the drift-angle distribution above
-0.5 m/s. (V2 is the trajectory figure, in `figures.py`.)
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/validate.py`, lines 161-220</sub>
+<a id="validate.main"></a>
+
+### `main()`
+
+Run the validation tests, with the second day of logs held out.
+
+**How it works**
+
+Runs every test on both days and writes `validation.json`. The recorded holdout results
+(`REPORT.md` section 6), heading error:
+
+| Horizon | Freeze | Constant rate | v2 | v3 |
+| --- | --- | --- | --- | --- |
+| 1 s | 4.10° | 1.22° | 2.43° | 1.31° |
+| 3 s | 12.87° | 10.04° | 9.40° | 7.90° |
+| 10 s | 20.13° | 31.43° | 19.80° | 13.82° |
+| free run | 22.94° | 30.32° | 33.17° | 23.53° |
+
+v3 is better than v2 at every horizon in heading and position (3 s position 0.26 m against
+0.50 m), better per run in 6 of 6 (p = 0.016), with turn-rate KS 0.171 against 0.243 and
+free-run path-length error −0.79 m against −3.89 m. The review (`REVIEW.md` section 3) qualified
+the report: at 2 s too a naive predictor beats v3, and v3's free-run heading (23.5°) is worse
+than assuming the vessel never turns (22.9°).
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/validate.py#L161"><code>static_dynamic_obstacles/bluefin/validate.py</code></a>, lines 161–220 (60 lines)</summary>
 
 ```python
 def main():
@@ -2000,34 +3394,53 @@ def main():
     print("\nwrote out/validation.json")
 ```
 
-Runs every test on both days and writes `validation.json`. The recorded holdout results
-(`REPORT.md` section 6), heading error:
-
-| Horizon | Freeze | Constant rate | v2 | v3 |
-| --- | --- | --- | --- | --- |
-| 1 s | 4.10° | 1.22° | 2.43° | 1.31° |
-| 3 s | 12.87° | 10.04° | 9.40° | 7.90° |
-| 10 s | 20.13° | 31.43° | 19.80° | 13.82° |
-| free run | 22.94° | 30.32° | 33.17° | 23.53° |
-
-v3 is better than v2 at every horizon in heading and position (3 s position 0.26 m against
-0.50 m), better per run in 6 of 6 (p = 0.016), with turn-rate KS 0.171 against 0.243 and
-free-run path-length error −0.79 m against −3.89 m. The review (`REVIEW.md` section 3) qualified
-the report: at 2 s too a naive predictor beats v3, and v3's free-run heading (23.5°) is worse
-than assuming the vessel never turns (22.9°).
+</details>
 
 ---
 
 ## 9. The model file (`make_model.py`, `ship_model_v3.py`)
 
-<sub>`static_dynamic_obstacles/bluefin/make_model.py`, lines 219-220</sub>
+**`fmt` and `main`**
+
+`ship_model_v3.py` is **generated**, not edited: `make_model.py` fills a template with the values
+of `params_final.json` and the headline numbers of `validation.json`, so the model file has no
+run-time dependency on the fit and its numbers cannot drift from the fit that produced them.
+
+<a id="make_model.fmt"></a>
+
+### `fmt()`
+
+Write a dictionary as Python source.
+
+```python
+fmt(d)
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `d` | the dictionary |
+
+**Returns** the text
+
+**Used by** [`main`](#make_model.main)
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/make_model.py`](../asv-lidar/static_dynamic_obstacles/bluefin/make_model.py#L219), lines 219–220</sub>
 
 ```python
 def fmt(d):
     return "{\n" + "".join(f'    "{k}": {v:.6g},\n' for k, v in d.items()) + "}"
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/make_model.py`, lines 223-250</sub>
+<a id="make_model.main"></a>
+
+### `main()`
+
+Write `ship_model_v3.py` from the final parameters.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/make_model.py#L223"><code>static_dynamic_obstacles/bluefin/make_model.py</code></a>, lines 223–250 (28 lines)</summary>
 
 ```python
 def main():
@@ -2060,11 +3473,16 @@ def main():
     print("wrote out/ship_model_v3.py")
 ```
 
-`ship_model_v3.py` is **generated**, not edited: `make_model.py` fills a template with the values
-of `params_final.json` and the headline numbers of `validation.json`, so the model file has no
-run-time dependency on the fit and its numbers cannot drift from the fit that produced them.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/ship_model_v3.py`, lines 67-88</sub>
+The identified parameters. `CI_LOW` and `CI_HIGH` below them hold the 90 % bootstrap intervals,
+and `BOOTSTRAP` the 28 whole parameter vectors (one line each), in `PARAM_ORDER`. Some values sit
+at a bound: `rud_rate` (about 3,000°/s, so the rate limit is inactive and the servo is the lag
+and the delay), and `N_r` and `X_rr` near zero; `REPORT.md` section 8 advises against quoting
+individual values, because correlated parameters trade off within the bootstrap.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/ship_model_v3.py#L67"><code>static_dynamic_obstacles/bluefin/ship_model_v3.py</code></a>, lines 67–88 (22 lines)</summary>
 
 ```python
 # ---------------------------------------------------------------------------
@@ -2091,13 +3509,44 @@ IDENTIFIED: Dict[str, float] = {
 }
 ```
 
-The identified parameters. `CI_LOW` and `CI_HIGH` below them hold the 90 % bootstrap intervals,
-and `BOOTSTRAP` the 28 whole parameter vectors (one line each), in `PARAM_ORDER`. Some values sit
-at a bound: `rud_rate` (about 3,000°/s, so the rate limit is inactive and the servo is the lag
-and the delay), and `N_r` and `X_rr` near zero; `REPORT.md` section 8 advises against quoting
-individual values, because correlated parameters trade off within the bootstrap.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/ship_model_v3.py`, lines 137-171</sub>
+<a id="ship_model_v3.sample_params"></a>
+
+### `sample_params()`
+
+Draw a parameter set for domain randomisation.
+
+```python
+sample_params(rng=None, scale=1.0, jitter=0.05) -> Dict[str, float]
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `rng` |  | `None` | random number generator (`numpy.random.Generator`) |
+| `scale` | `float` | `1.0` | spread of the draws about the mean |
+| `jitter` | `float` | `0.05` | extra random spread, as a share of each parameter's standard deviation |
+
+**Returns** `Dict[str, float]`
+
+**How it works**
+
+A **new vessel for one training episode**:
+
+$$\theta = \bar\theta + s\bigl(w\,\theta_i + (1 - w)\,\theta_k - \bar\theta\bigr) + \epsilon,\qquad w \sim \mathcal U(0, 1),\ \ \epsilon_j \sim \mathcal N\bigl(0, (0.05\,s\,\sigma_j)^2\bigr)$$
+
+with $\theta_i, \theta_k$ two random bootstrap vectors, $\bar\theta$ and $\sigma_j$ the bootstrap
+mean and standard deviation, $s$ the spread scale (1.0 in training), and each parameter kept on
+the sign of its mean. Whole vectors are blended because `k_R`, `N_r` and `N_uv` all scale the yaw
+response: independent draws would land off the solution and give vessels that are unstable or
+turn the wrong way. Draws are not checked here; acceptance test A5 checks a sample.
+
+**Used by** [`acceptance.a5_randomisation`](#acceptance.a5_randomisation), `vessel_sim.VesselSim.randomised`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/ship_model_v3.py#L137"><code>static_dynamic_obstacles/bluefin/ship_model_v3.py</code></a>, lines 137–171 (35 lines)</summary>
 
 ```python
 def sample_params(rng=None, scale: float = 1.0, jitter: float = 0.05) -> Dict[str, float]:
@@ -2137,17 +3586,42 @@ def sample_params(rng=None, scale: float = 1.0, jitter: float = 0.05) -> Dict[st
     return {k2: float(v) for k2, v in zip(PARAM_ORDER, vec)}
 ```
 
-A **new vessel for one training episode**:
+</details>
 
-$$\theta = \bar\theta + s\bigl(w\,\theta_i + (1 - w)\,\theta_k - \bar\theta\bigr) + \epsilon,\qquad w \sim \mathcal U(0, 1),\ \ \epsilon_j \sim \mathcal N\bigl(0, (0.05\,s\,\sigma_j)^2\bigr)$$
+<a id="ship_model_v3.ShipModel"></a>
 
-with $\theta_i, \theta_k$ two random bootstrap vectors, $\bar\theta$ and $\sigma_j$ the bootstrap
-mean and standard deviation, $s$ the spread scale (1.0 in training), and each parameter kept on
-the sign of its mean. Whole vectors are blended because `k_R`, `N_r` and `N_uv` all scale the yaw
-response: independent draws would land off the solution and give vessels that are unstable or
-turn the wrong way. Draws are not checked here; acceptance test A5 checks a sample.
+### `class ShipModel`
 
-<sub>`static_dynamic_obstacles/bluefin/ship_model_v3.py`, lines 174-236</sub>
+3-DOF manoeuvring model with an explicit actuator path.
+
+```python
+class ShipModel(params=None, dt_hint=0.05)
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `params` | `Dict[str, float]` | `None` | model parameters by name (`PARAM_NAMES`); None takes the identified ones |
+| `dt_hint` | `float` | `0.05` | usual time step [s]; stored, but not used |
+
+**How it works**
+
+- `ShipModel(params)`: the identified parameters or a draw; the same interface as v2,
+  `update(rpm, rud, dt)` returning the position change, heading and yaw rate.
+- `_delayed_command`: the transport delay as a first-in-first-out queue of
+  `round(rud_delay / dt)` commands, rebuilt when `dt` changes.
+- `update`: the simulator percent is negated to the transmitted convention, turned into an angle,
+  delayed, then one RK4 step.
+
+`src/ship.py` wraps this class for training (sub-steps of at most 0.05 s, reverse braking,
+cached parameters); its forward-thrust trajectories are bit-identical to this class
+(`tests/test_vessel_model.py`).
+
+**Used by** `vessel_sim.VesselSim.__init__`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/ship_model_v3.py#L174"><code>static_dynamic_obstacles/bluefin/ship_model_v3.py</code></a>, lines 174–236 (63 lines)</summary>
 
 ```python
 class ShipModel:
@@ -2215,16 +3689,7 @@ class ShipModel:
         return dx, dy, heading_deg, yaw_rate_degps
 ```
 
-- `ShipModel(params)`: the identified parameters or a draw; the same interface as v2,
-  `update(rpm, rud, dt)` returning the position change, heading and yaw rate.
-- `_delayed_command`: the transport delay as a first-in-first-out queue of
-  `round(rud_delay / dt)` commands, rebuilt when `dt` changes.
-- `update`: the simulator percent is negated to the transmitted convention, turned into an angle,
-  delayed, then one RK4 step.
-
-`src/ship.py` wraps this class for training (sub-steps of at most 0.05 s, reverse braking,
-cached parameters); its forward-thrust trajectories are bit-identical to this class
-(`tests/test_vessel_model.py`).
+</details>
 
 ---
 
@@ -2239,7 +3704,41 @@ identified delay, and an observation one control step stale. The training enviro
 8 of the 19 July runs never had it and v3 predicts them as well (`REVIEW.md` section 8.4). The
 acceptance tests use it.
 
-<sub>`static_dynamic_obstacles/bluefin/vessel_sim.py`, lines 42-57</sub>
+**`VesselState` and `VesselSim`**
+
+- `randomised`: a simulator with drawn parameters.
+- `reset`: pose, speed and the last command; the observation buffer filled with the start state.
+- `step(action)`: action in [−1, 1] to percent, rate-limited (at most 25 % per 0.5 s), then
+  `control_dt / sub_dt` model updates.
+- `observe` returns the state one step old; `truth` the current one.
+
+<a id="vessel_sim.VesselState"></a>
+
+#### `class VesselState`
+
+The vessel's state after a control step.
+
+```python
+class VesselState(x, y, heading_deg, u, v, yaw_rate_degps, speed, rudder_deg, t)
+```
+
+**Fields**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `x`, `y` | `float` | position [m] |
+| `heading_deg` | `float` | heading [deg], clockwise from +y |
+| `u` | `float` | surge speed [m/s] |
+| `v` | `float` | sway speed [m/s] |
+| `yaw_rate_degps` | `float` | yaw rate [deg/s] |
+| `speed` | `float` | speed over ground [m/s] |
+| `rudder_deg` | `float` | rudder angle [deg] |
+| `t` | `float` | time [s] |
+
+**Used by** `VesselSim._state`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/vessel_sim.py#L42"><code>static_dynamic_obstacles/bluefin/vessel_sim.py</code></a>, lines 42–57 (16 lines)</summary>
 
 ```python
 @dataclass
@@ -2260,7 +3759,44 @@ class VesselState:
                     speed=self.speed, rudder_deg=self.rudder_deg, t=self.t)
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/vessel_sim.py`, lines 60-150</sub>
+</details>
+
+<a id="vessel_sim.VesselSim"></a>
+
+#### `class VesselSim`
+
+Vessel plant at the deployment control rate.
+
+```python
+class VesselSim(
+    params=None, control_dt=0.5, sub_dt=0.05, command_rate_pct_s=50.0, obs_delay_steps=1,
+    rpm=NOMINAL_RPM)
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `params` | `Optional[Dict[str, float]]` | `None` | model parameters by name (`PARAM_NAMES`); None takes the identified ones |
+| `control_dt` | `float` | `0.5` | time between two commands [s] |
+| `sub_dt` | `float` | `0.05` | integration step [s] |
+| `command_rate_pct_s` | `Optional[float]` | `50.0` | fastest change of the rudder command [%/s]; None sets no limit |
+| `obs_delay_steps` | `int` | `1` | age of the state shown, in control steps |
+| `rpm` | `float` | `NOMINAL_RPM` | propeller command [rpm-units] |
+
+**Methods**
+
+| Name | Purpose |
+| --- | --- |
+| `randomised` | A simulator with parameters drawn for domain randomisation. |
+| `step` | Advance one control interval. |
+| `observe` | Pose as the controller sees it, one control step stale by default. |
+| `truth` | Ground-truth pose, for reward shaping and logging — not for the policy. |
+
+**Used by** [`acceptance.a1_bounded`](#acceptance.a1_bounded), [`acceptance.a2_steady_turn`](#acceptance.a2_steady_turn), [`acceptance.a3_timestep`](#acceptance.a3_timestep), [`acceptance.a4_determinism`](#acceptance.a4_determinism), [`acceptance.a7_actuator_parity`](#acceptance.a7_actuator_parity)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/vessel_sim.py#L60"><code>static_dynamic_obstacles/bluefin/vessel_sim.py</code></a>, lines 60–150 (91 lines)</summary>
 
 ```python
 class VesselSim:
@@ -2356,13 +3892,37 @@ class VesselSim:
         return self._state()
 ```
 
-- `randomised`: a simulator with drawn parameters.
-- `reset`: pose, speed and the last command; the observation buffer filled with the start state.
-- `step(action)`: action in [−1, 1] to percent, rate-limited (at most 25 % per 0.5 s), then
-  `control_dt / sub_dt` model updates.
-- `observe` returns the state one step old; `truth` the current one.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/vessel_sim.py`, lines 153-167</sub>
+<a id="vessel_sim.turning_circle"></a>
+
+#### `turning_circle()`
+
+Hold helm and report the settled turn.
+
+```python
+turning_circle(sim, helm=1.0, duration=60.0)
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `sim` | `VesselSim` |  | the vessel |
+| `helm` | `float` | `1.0` | rudder command in [-1, 1] |
+| `duration` | `float` | `60.0` | time the rudder is held [s] |
+
+**Returns** speed before and in the turn, yaw rate, radius and speed ratio
+
+**How it works**
+
+20 s straight to reach cruise, then the helm held for 60 s: the settled speed, yaw rate, radius
+(u/r, also in hull lengths) and the speed ratio to the straight run.
+
+**Used by** [`acceptance.a2_steady_turn`](#acceptance.a2_steady_turn)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/vessel_sim.py#L153"><code>static_dynamic_obstacles/bluefin/vessel_sim.py</code></a>, lines 153–167 (15 lines)</summary>
 
 ```python
 def turning_circle(sim: VesselSim, helm: float = 1.0, duration: float = 60.0):
@@ -2382,15 +3942,39 @@ def turning_circle(sim: VesselSim, helm: float = 1.0, duration: float = 60.0):
                 speed_ratio=st.u / max(u0, 1e-6))
 ```
 
-20 s straight to reach cruise, then the helm held for 60 s: the settled speed, yaw rate, radius
-(u/r, also in hull lengths) and the speed ratio to the straight run.
+</details>
 
 ### 10.2 The seven checks
 
 Each check corresponds to a failure that occurred while identifying the model and was silent: the
 simulator kept producing numbers and a policy would quietly learn the artefact.
 
-<sub>`static_dynamic_obstacles/bluefin/acceptance.py`, lines 35-37</sub>
+**`check` and `a1_bounded`**
+
+**A1:** for helm −1 to 1 and rpm 6 to 24, 120 s held: every state finite, surge ≤ 4 m/s, sway
+≤ 2.5 m/s, yaw rate ≤ 120°/s.
+
+<a id="acceptance.check"></a>
+
+#### `check()`
+
+Print and record the result of one test.
+
+```python
+check(name, ok, detail='') -> None
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | `str` |  | name of the test |
+| `ok` | `bool` |  | whether it passed |
+| `detail` | `str` | `''` | the measured values |
+
+**Used by** [`a1_bounded`](#acceptance.a1_bounded), [`a2_steady_turn`](#acceptance.a2_steady_turn), [`a3_timestep`](#acceptance.a3_timestep), [`a4_determinism`](#acceptance.a4_determinism), [`a5_randomisation`](#acceptance.a5_randomisation) and 2 more
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/acceptance.py`](../asv-lidar/static_dynamic_obstacles/bluefin/acceptance.py#L35), lines 35–37</sub>
 
 ```python
 def check(name: str, ok: bool, detail: str = "") -> None:
@@ -2398,7 +3982,29 @@ def check(name: str, ok: bool, detail: str = "") -> None:
     print(f"  [{'PASS' if ok else 'FAIL'}] {name}" + (f" — {detail}" if detail else ""))
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/acceptance.py`, lines 41-59</sub>
+<a id="acceptance.a1_bounded"></a>
+
+#### `a1_bounded()`
+
+States stay finite and inside physical limits over the action envelope.
+
+```python
+a1_bounded(params=None, quiet=False) -> bool
+```
+
+**Parameters**
+
+| Name | Default | Meaning |
+| --- | --- | --- |
+| `params` | `None` | model parameters by name (`PARAM_NAMES`); None takes the identified ones |
+| `quiet` | `False` | do not print the result |
+
+**Returns** `bool`
+
+**Used by** [`a5_randomisation`](#acceptance.a5_randomisation), [`main`](#acceptance.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/acceptance.py#L41"><code>static_dynamic_obstacles/bluefin/acceptance.py</code></a>, lines 41–59 (19 lines)</summary>
 
 ```python
 def a1_bounded(params=None, quiet=False) -> bool:
@@ -2422,10 +4028,36 @@ def a1_bounded(params=None, quiet=False) -> bool:
     return ok
 ```
 
-**A1:** for helm −1 to 1 and rpm 6 to 24, 120 s held: every state finite, surge ≤ 4 m/s, sway
-≤ 2.5 m/s, yaw rate ≤ 120°/s.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/acceptance.py`, lines 62-81</sub>
+<a id="acceptance.a2_steady_turn"></a>
+
+#### `a2_steady_turn()`
+
+Turn rate grows with helm, keeps one sign, and the circle is plausible.
+
+```python
+a2_steady_turn(params=None, quiet=False) -> bool
+```
+
+**Parameters**
+
+| Name | Default | Meaning |
+| --- | --- | --- |
+| `params` | `None` | model parameters by name (`PARAM_NAMES`); None takes the identified ones |
+| `quiet` | `False` | do not print the result |
+
+**Returns** `bool`
+
+**How it works**
+
+**A2:** turn rate grows with helm (25–100 %), keeps one sign, a full-helm radius of 1–6 L and a
+speed ratio of 0.4–0.95.
+
+**Used by** [`a5_randomisation`](#acceptance.a5_randomisation), [`main`](#acceptance.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/acceptance.py#L62"><code>static_dynamic_obstacles/bluefin/acceptance.py</code></a>, lines 62–81 (20 lines)</summary>
 
 ```python
 def a2_steady_turn(params=None, quiet=False) -> bool:
@@ -2450,10 +4082,36 @@ def a2_steady_turn(params=None, quiet=False) -> bool:
     return ok
 ```
 
-**A2:** turn rate grows with helm (25–100 %), keeps one sign, a full-helm radius of 1–6 L and a
-speed ratio of 0.4–0.95.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/acceptance.py`, lines 84-104</sub>
+<a id="acceptance.a3_timestep"></a>
+
+#### `a3_timestep()`
+
+Trajectory must not depend materially on the integration substep.
+
+```python
+a3_timestep(params=None, quiet=False) -> bool
+```
+
+**Parameters**
+
+| Name | Default | Meaning |
+| --- | --- | --- |
+| `params` | `None` | model parameters by name (`PARAM_NAMES`); None takes the identified ones |
+| `quiet` | `False` | do not print the result |
+
+**Returns** `bool`
+
+**How it works**
+
+**A3:** the trajectory under a sinusoidal helm agrees within 0.25 (m and °) at sub-steps of 0.01,
+0.02 and 0.05 s. A 0.1 s step drifts about 0.5 m, which is why the simulator sub-steps.
+
+**Used by** [`a5_randomisation`](#acceptance.a5_randomisation), [`main`](#acceptance.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/acceptance.py#L84"><code>static_dynamic_obstacles/bluefin/acceptance.py</code></a>, lines 84–104 (21 lines)</summary>
 
 ```python
 def a3_timestep(params=None, quiet=False) -> bool:
@@ -2479,10 +4137,27 @@ def a3_timestep(params=None, quiet=False) -> bool:
     return ok
 ```
 
-**A3:** the trajectory under a sinusoidal helm agrees within 0.25 (m and °) at sub-steps of 0.01,
-0.02 and 0.05 s. A 0.1 s step drifts about 0.5 m, which is why the simulator sub-steps.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/acceptance.py`, lines 107-118</sub>
+<a id="acceptance.a4_determinism"></a>
+
+#### `a4_determinism()`
+
+Two identical runs must give identical results.
+
+```python
+a4_determinism() -> bool
+```
+
+**Returns** `bool`
+
+**How it works**
+
+**A4:** two identical runs give identical results.
+
+**Used by** [`main`](#acceptance.main)
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/acceptance.py`](../asv-lidar/static_dynamic_obstacles/bluefin/acceptance.py#L107), lines 107–118</sub>
 
 ```python
 def a4_determinism() -> bool:
@@ -2499,9 +4174,33 @@ def a4_determinism() -> bool:
     return ok
 ```
 
-**A4:** two identical runs give identical results.
+<a id="acceptance.a5_randomisation"></a>
 
-<sub>`static_dynamic_obstacles/bluefin/acceptance.py`, lines 121-132</sub>
+#### `a5_randomisation()`
+
+Every domain-randomisation draw must itself be a usable simulator.
+
+```python
+a5_randomisation(n=12, scale=1.0) -> bool
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `n` | `int` | `12` | number of draws |
+| `scale` | `float` | `1.0` | spread of the draws about the mean |
+
+**Returns** `bool`
+
+**How it works**
+
+**A5:** 12 draws of `sample_params` (seed 0) each pass A1 to A3. Rerun whenever the scale
+changes.
+
+**Used by** [`main`](#acceptance.main)
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/acceptance.py`](../asv-lidar/static_dynamic_obstacles/bluefin/acceptance.py#L121), lines 121–132</sub>
 
 ```python
 def a5_randomisation(n: int = 12, scale: float = 1.0) -> bool:
@@ -2518,10 +4217,28 @@ def a5_randomisation(n: int = 12, scale: float = 1.0) -> bool:
     return ok
 ```
 
-**A5:** 12 draws of `sample_params` (seed 0) each pass A1 to A3. Rerun whenever the scale
-changes.
+<a id="acceptance.a6_field_regression"></a>
 
-<sub>`static_dynamic_obstacles/bluefin/acceptance.py`, lines 135-157</sub>
+#### `a6_field_regression()`
+
+Guard against edits that quietly undo the identification.
+
+```python
+a6_field_regression() -> bool
+```
+
+**Returns** `bool`
+
+**How it works**
+
+**A6:** `validation.json` still shows v3 better than v2 on the holdout (free-run and 10 s heading,
+free-run position, turn-rate KS, path length), guarding against edits that undo the
+identification.
+
+**Used by** [`main`](#acceptance.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/acceptance.py#L135"><code>static_dynamic_obstacles/bluefin/acceptance.py</code></a>, lines 135–157 (23 lines)</summary>
 
 ```python
 def a6_field_regression() -> bool:
@@ -2549,11 +4266,29 @@ def a6_field_regression() -> bool:
     return ok
 ```
 
-**A6:** `validation.json` still shows v3 better than v2 on the holdout (free-run and 10 s heading,
-free-run position, turn-rate KS, path length), guarding against edits that undo the
-identification.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/acceptance.py`, lines 160-185</sub>
+<a id="acceptance.a7_actuator_parity"></a>
+
+#### `a7_actuator_parity()`
+
+The bridge's command rate limit must be reproduced in training.
+
+```python
+a7_actuator_parity() -> bool
+```
+
+**Returns** `bool`
+
+**How it works**
+
+**A7:** the wrapper's rate limit acts and can be switched off, the transport delay is non-zero,
+and the observation is stale.
+
+**Used by** [`main`](#acceptance.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/acceptance.py#L160"><code>static_dynamic_obstacles/bluefin/acceptance.py</code></a>, lines 160–185 (26 lines)</summary>
 
 ```python
 def a7_actuator_parity() -> bool:
@@ -2584,10 +4319,26 @@ def a7_actuator_parity() -> bool:
     return ok
 ```
 
-**A7:** the wrapper's rate limit acts and can be switched off, the transport delay is non-zero,
-and the observation is stale.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/acceptance.py`, lines 188-200</sub>
+<a id="acceptance.main"></a>
+
+#### `main()`
+
+Run the seven acceptance tests.
+
+```python
+main() -> int
+```
+
+**Returns** `int`
+
+**How it works**
+
+Runs all seven; the exit code is non-zero if any fails, so it can gate a training job.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/acceptance.py#L188"><code>static_dynamic_obstacles/bluefin/acceptance.py</code></a>, lines 188–200 (13 lines)</summary>
 
 ```python
 def main() -> int:
@@ -2605,7 +4356,7 @@ def main() -> int:
     return 1 if n_fail else 0
 ```
 
-Runs all seven; the exit code is non-zero if any fails, so it can gate a training job.
+</details>
 
 ---
 
@@ -2628,7 +4379,12 @@ vessel being hauled back (on `trial_2` the bridge's display shows −0.60 m/s su
 thrust is commanded), and `N_uv` within 2 % of its lower bound. The refit trims those windows by
 a rule fixed in advance, widens the `N_uv` bound, and otherwise repeats `fit_final.py`.
 
-<sub>`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`, lines 68-92</sub>
+The data folder, the output folder per variant, the trim rule's constants (a step of at least
+0.15 m, three in a row), the **adoption tolerance** (5 %), the widened `N_uv` bound, and variant
+"b", added **after** variant "a" failed, with `N_rr` fixed at zero as `fit_final.py` documents.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L68"><code>static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py</code></a>, lines 68–92 (25 lines)</summary>
 
 ```python
 DATA_DIR = BLUEFIN.parent.parent / "field_deployment" / "STATIC"
@@ -2658,11 +4414,35 @@ START_POPSIZE = 48
 N_BOOT = 28
 ```
 
-The data folder, the output folder per variant, the trim rule's constants (a step of at least
-0.15 m, three in a row), the **adoption tolerance** (5 %), the widened `N_uv` bound, and variant
-"b", added **after** variant "a" failed, with `N_rr` fixed at zero as `fit_final.py` documents.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`, lines 98-111</sub>
+**`against_heading_start` and `trim`**
+
+A pose step is **against the heading** when it covers at least 0.15 m with a course more than 90°
+from the mid-step heading. Three in a row mark motion the vessel cannot produce (the bridge clips
+propulsion at zero, so it cannot reverse under its own power), and the run is cut there. The rule
+fired on exactly the three suspect segments, all at 18.5 s, and on nothing in the holdout.
+
+<a id="refit_v4.against_heading_start"></a>
+
+### `against_heading_start()`
+
+Pose index where sustained motion against the heading begins, or -1.
+
+```python
+against_heading_start(run) -> int
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `run` | `Run` | one field run (`Run`) |
+
+**Returns** `int`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L98"><code>static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py</code></a>, lines 98–111 (14 lines)</summary>
 
 ```python
 def against_heading_start(run: Run) -> int:
@@ -2681,7 +4461,28 @@ def against_heading_start(run: Run) -> int:
     return -1
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`, lines 114-126</sub>
+</details>
+
+<a id="refit_v4.trim"></a>
+
+### `trim()`
+
+Cut a run where the vessel starts to move against its heading.
+
+```python
+trim(run) -> Tuple[Run, Dict]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `run` | `Run` | one field run (`Run`) |
+
+**Returns** `Tuple[Run, Dict]` – the run, and what was cut (empty when nothing was)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L114"><code>static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py</code></a>, lines 114–126 (13 lines)</summary>
 
 ```python
 def trim(run: Run) -> Tuple[Run, Dict]:
@@ -2699,12 +4500,24 @@ def trim(run: Run) -> Tuple[Run, Dict]:
                      "samples_removed": int(run.n - trimmed.n)}
 ```
 
-A pose step is **against the heading** when it covers at least 0.15 m with a course more than 90°
-from the mid-step heading. Three in a row mark motion the vessel cannot produce (the bridge clips
-propulsion at zero, so it cannot reverse under its own power), and the run is cut there. The rule
-fired on exactly the three suspect segments, all at 18.5 s, and on nothing in the holdout.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`, lines 129-145</sub>
+**`datasets`, `fit_once`, `cmd_dry` and `cmd_fit`**
+
+`dry` reports the trims and times one evaluation; `fit` runs three starts (physics anchor, v3,
+random; 110 generations of 48) and 28 bootstrap resamples polished from the best, and writes
+`params_v4.json`.
+
+<a id="refit_v4.datasets"></a>
+
+### `datasets()`
+
+The July runs, split into training and test, before and after `trim()`.
+
+**Returns** training runs untrimmed and trimmed, test runs untrimmed and trimmed, and the cuts
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L129"><code>static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py</code></a>, lines 129–145 (17 lines)</summary>
 
 ```python
 def datasets():
@@ -2726,7 +4539,31 @@ def datasets():
     return train_raw, train, test_raw, test_trim, trims
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`, lines 151-155</sub>
+</details>
+
+<a id="refit_v4.fit_once"></a>
+
+### `fit_once()`
+
+One fit: differential evolution, then `polish()`.
+
+```python
+fit_once(batch, seed, iters, popsize, x0)
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `batch` | the runs on a common time grid (`Batch`) |
+| `seed` | seed of the random numbers |
+| `iters` | number of generations |
+| `popsize` | number of candidates tried at once |
+| `x0` | starting point; None starts at random |
+
+**Returns** the best vector and its objective value
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`](../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L151), lines 151–155</sub>
 
 ```python
 def fit_once(batch, seed, iters, popsize, x0):
@@ -2736,7 +4573,13 @@ def fit_once(batch, seed, iters, popsize, x0):
     return polish(fun, x, LO, HI, popsize=popsize, verbose=False)
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`, lines 158-169</sub>
+<a id="refit_v4.cmd_dry"></a>
+
+### `cmd_dry()`
+
+Report the cuts and time one evaluation of the objective.
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`](../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L158), lines 158–169</sub>
 
 ```python
 def cmd_dry():
@@ -2753,7 +4596,14 @@ def cmd_dry():
     print(f"J(v3) on the untrimmed training set = {j_raw:.5f}")
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`, lines 172-214</sub>
+<a id="refit_v4.cmd_fit"></a>
+
+### `cmd_fit()`
+
+Fit from three starts and save the best.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L172"><code>static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py</code></a>, lines 172–214 (43 lines)</summary>
 
 ```python
 def cmd_fit():
@@ -2801,11 +4651,45 @@ def cmd_fit():
     print("wrote out/params_v4.json")
 ```
 
-`dry` reports the trims and times one evaluation; `fit` runs three starts (physics anchor, v3,
-random; 110 generations of 48) and 28 bootstrap resamples polished from the best, and writes
-`params_v4.json`.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`, lines 220-230</sub>
+**`naive_rms`, `metrics`, `sample_from` and `cmd_report`**
+
+The adoption decision, fixed before the fit: v4 replaces v3 only if, on the untrimmed holdout,
+none of free-run heading, 10 s heading, free-run position, turn-rate KS and mean absolute
+path-length error is more than 5 % worse than v3's, **and** A1 to A3 pass on v4 and on 12 draws of
+its bootstrap (A5). `sample_from` is `sample_params` over any bootstrap.
+
+**Outcome** (`REVIEW.md` sections 8.2 and 8.3): v4 improved every windowed horizon from 2 s and
+position, but only 11 of 12 draws were usable, with six parameters within 3 % of a bound. v4b
+(post hoc) was the first model to beat the freeze baseline in free run (21.1°), but its
+path-length error was 37 % worse than v3's, beyond tolerance, and again 11 of 12 draws passed.
+**Neither was adopted; the simulator keeps v3.** What the refit showed: removing 41 samples moved
+the yaw and actuator parameters by more than their own bootstrap intervals, so the identification
+is not robust to data selection, and the calibration sessions' servo steps and turning circles
+are what separate the traded terms.
+
+<a id="refit_v4.naive_rms"></a>
+
+### `naive_rms()`
+
+RMS heading error of a naive rule [deg].
+
+```python
+naive_rms(runs, H, mode) -> float
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `runs` | `List[Run]` | field runs (`Run`) |
+| `H` | `float` | length of the window [s] |
+| `mode` | `str` | `freeze` keeps the heading of the window's start, `constr` its yaw rate too |
+
+**Returns** `float`
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`](../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L220), lines 220–230</sub>
 
 ```python
 def naive_rms(runs: List[Run], H: float, mode: str) -> float:
@@ -2821,7 +4705,27 @@ def naive_rms(runs: List[Run], H: float, mode: str) -> float:
     return rms(errs)
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`, lines 233-263</sub>
+<a id="refit_v4.metrics"></a>
+
+### `metrics()`
+
+All error measures of one parameter set over the runs.
+
+```python
+metrics(runs, params) -> Dict
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `runs` | `List[Run]` | field runs (`Run`) |
+| `params` | `Dict[str, float]` | model parameters by name (`PARAM_NAMES`); None takes the identified ones |
+
+**Returns** `Dict`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L233"><code>static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py</code></a>, lines 233–263 (31 lines)</summary>
 
 ```python
 def metrics(runs: List[Run], params: Dict[str, float]) -> Dict:
@@ -2857,7 +4761,30 @@ def metrics(runs: List[Run], params: Dict[str, float]) -> Dict:
     return row
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`, lines 266-277</sub>
+</details>
+
+<a id="refit_v4.sample_from"></a>
+
+### `sample_from()`
+
+`ship_model_v3.sample_params`, over an arbitrary bootstrap.
+
+```python
+sample_from(bootstrap, rng, scale=1.0, jitter=0.05) -> Dict[str, float]
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `bootstrap` | `np.ndarray` |  | the bootstrap solutions, one per row |
+| `rng` |  |  | random number generator (`numpy.random.Generator`) |
+| `scale` |  | `1.0` | spread of the draws about the mean |
+| `jitter` |  | `0.05` | extra random spread, as a share of each parameter's standard deviation |
+
+**Returns** `Dict[str, float]`
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`](../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L266), lines 266–277</sub>
 
 ```python
 def sample_from(bootstrap: np.ndarray, rng, scale=1.0, jitter=0.05) -> Dict[str, float]:
@@ -2874,7 +4801,14 @@ def sample_from(bootstrap: np.ndarray, rng, scale=1.0, jitter=0.05) -> Dict[str,
     return dict(zip(dyn.PARAM_NAMES, map(float, vec)))
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`, lines 280-350</sub>
+<a id="refit_v4.cmd_report"></a>
+
+### `cmd_report()`
+
+Compare the refit with the present model on the test runs.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L280"><code>static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py</code></a>, lines 280–350 (71 lines)</summary>
 
 ```python
 def cmd_report():
@@ -2950,19 +4884,7 @@ def cmd_report():
               f"[{fit['ci_low'][k]:.3f}, {fit['ci_high'][k]:.3f}]   bounds {BOUNDS[k]}")
 ```
 
-The adoption decision, fixed before the fit: v4 replaces v3 only if, on the untrimmed holdout,
-none of free-run heading, 10 s heading, free-run position, turn-rate KS and mean absolute
-path-length error is more than 5 % worse than v3's, **and** A1 to A3 pass on v4 and on 12 draws of
-its bootstrap (A5). `sample_from` is `sample_params` over any bootstrap.
-
-**Outcome** (`REVIEW.md` sections 8.2 and 8.3): v4 improved every windowed horizon from 2 s and
-position, but only 11 of 12 draws were usable, with six parameters within 3 % of a bound. v4b
-(post hoc) was the first model to beat the freeze baseline in free run (21.1°), but its
-path-length error was 37 % worse than v3's, beyond tolerance, and again 11 of 12 draws passed.
-**Neither was adopted; the simulator keeps v3.** What the refit showed: removing 41 samples moved
-the yaw and actuator parameters by more than their own bootstrap intervals, so the identification
-is not robust to data selection, and the calibration sessions' servo steps and turning circles
-are what separate the traded terms.
+</details>
 
 ---
 
@@ -2974,7 +4896,13 @@ its behaviour came from priors.
 
 ### 13.1 Reading the logs (`feb_logs.py`)
 
-<sub>`static_dynamic_obstacles/bluefin/feb2026/feb_logs.py`, lines 36-51</sub>
+The data folder (`field_deployment/STATIC/data/test_1.log` … `test_4.log`), the receiver's
+neutral and end values, and the line patterns. The receiver channels, established from the logs:
+**S1 is the throttle** (neutral 1511 µs, reverse below) and **S2 the rudder** (neutral 1467,
+ends 1000 and 1967), the reverse of what the `log_parser.py` docstring said.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_logs.py#L36"><code>static_dynamic_obstacles/bluefin/feb2026/feb_logs.py</code></a>, lines 36–51 (16 lines)</summary>
 
 ```python
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -2995,12 +4923,35 @@ _RE_HDG = re.compile(r"^\[(\d{2}):(\d{2}):(\d{2})\.(\d{6})\]\[(\d+)\]\s*HDG:([-+
 _RE_LIDAR = re.compile(r"^\[(\d{2}):(\d{2}):(\d{2})\.(\d{6})\]\[\s*\d")
 ```
 
-The data folder (`field_deployment/STATIC/data/test_1.log` … `test_4.log`), the receiver's
-neutral and end values, and the line patterns. The receiver channels, established from the logs:
-**S1 is the throttle** (neutral 1511 µs, reverse below) and **S2 the rudder** (neutral 1467,
-ends 1000 and 1967), the reverse of what the `log_parser.py` docstring said.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/feb2026/feb_logs.py`, lines 58-96</sub>
+**`load` and `kinematics`**
+
+Pose at 10 Hz and receiver samples at about 1 Hz; then a uniform 0.1 s grid with Savitzky–Golay
+derivatives (a quadratic fitted over 11 samples): velocities, yaw rate, body-frame surge and sway,
+course and drift, with the receiver channels held onto the grid.
+
+<a id="feb_logs.load"></a>
+
+#### `load()`
+
+Parse `test_<k>.log`.
+
+```python
+load(k, data_dir=DATA_DIR) -> Dict
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `k` | `int` |  | number of the log |
+| `data_dir` | `str` | `DATA_DIR` | folder of the logs |
+
+**Returns** `Dict`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_logs.py#L58"><code>static_dynamic_obstacles/bluefin/feb2026/feb_logs.py</code></a>, lines 58–96 (39 lines)</summary>
 
 ```python
 def load(k: int, data_dir: str = DATA_DIR) -> Dict:
@@ -3044,7 +4995,30 @@ def load(k: int, data_dir: str = DATA_DIR) -> Dict:
     }
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/feb2026/feb_logs.py`, lines 99-120</sub>
+</details>
+
+<a id="feb_logs.kinematics"></a>
+
+#### `kinematics()`
+
+Uniform grid and Savitzky-Golay derivatives (quadratic, `win` samples).
+
+```python
+kinematics(d, dt=0.1, win=11) -> Dict
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `d` | `Dict` |  | one log, from `load()` |
+| `dt` | `float` | `0.1` | time step [s] |
+| `win` | `int` | `11` | samples in the smoothing window |
+
+**Returns** `Dict`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_logs.py#L99"><code>static_dynamic_obstacles/bluefin/feb2026/feb_logs.py</code></a>, lines 99–120 (22 lines)</summary>
 
 ```python
 def kinematics(d: Dict, dt: float = 0.1, win: int = 11) -> Dict:
@@ -3071,11 +5045,42 @@ def kinematics(d: Dict, dt: float = 0.1, win: int = 11) -> Dict:
     return out
 ```
 
-Pose at 10 Hz and receiver samples at about 1 Hz; then a uniform 0.1 s grid with Savitzky–Golay
-derivatives (a quadratic fitted over 11 samples): velocities, yaw rate, body-frame surge and sway,
-course and drift, with the receiver channels held onto the grid.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/feb2026/feb_logs.py`, lines 123-130</sub>
+**`zoh` and `rudder_cmd_from_s2`**
+
+S2 to the transmitted `$CMD` percent, **assuming** the receiver's end points equal ±100 % of
+`$CMD`. The logs cannot establish this; the vessel program's mapping from `$CMD` to pulse width
+decides it.
+
+<a id="feb_logs.zoh"></a>
+
+#### `zoh()`
+
+Zero-order hold of a sampled channel; NaN before its first sample.
+
+```python
+zoh(t_src, val, t) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `t_src` | `np.ndarray` | times of the samples [s] |
+| `val` | `np.ndarray` | the samples |
+| `t` | `np.ndarray` | times wanted [s] |
+
+**Returns** `np.ndarray`
+
+**Example**
+
+```python
+>>> zoh(np.array([0.0, 1.0]), np.array([5, 7]), np.array([-0.5, 0.2, 1.5]))
+array([nan,  5.,  7.])
+```
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/feb2026/feb_logs.py`](../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_logs.py#L123), lines 123–130</sub>
 
 ```python
 def zoh(t_src: np.ndarray, val: np.ndarray, t: np.ndarray) -> np.ndarray:
@@ -3088,7 +5093,25 @@ def zoh(t_src: np.ndarray, val: np.ndarray, t: np.ndarray) -> np.ndarray:
     return out
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/feb2026/feb_logs.py`, lines 133-138</sub>
+<a id="feb_logs.rudder_cmd_from_s2"></a>
+
+#### `rudder_cmd_from_s2()`
+
+S2 to the transmitted `$CMD` rudder percent, assuming receiver end points = +/-100 %.
+
+```python
+rudder_cmd_from_s2(s2) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `s2` | receiver channel S2 |
+
+**Returns** `np.ndarray`
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/feb2026/feb_logs.py`](../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_logs.py#L133), lines 133–138</sub>
 
 ```python
 def rudder_cmd_from_s2(s2) -> np.ndarray:
@@ -3099,11 +5122,30 @@ def rudder_cmd_from_s2(s2) -> np.ndarray:
     return np.clip(np.where(s2 <= S2_NEUTRAL, neg, pos), -100.0, 100.0)
 ```
 
-S2 to the transmitted `$CMD` percent, **assuming** the receiver's end points equal ±100 % of
-`$CMD`. The logs cannot establish this; the vessel program's mapping from `$CMD` to pulse width
-decides it.
+<a id="feb_logs.ThrottleMap"></a>
 
-<sub>`static_dynamic_obstacles/bluefin/feb2026/feb_logs.py`, lines 141-161</sub>
+#### `class ThrottleMap`
+
+S1 to an equivalent rpm-unit, through the measured straight-line speed.
+
+```python
+class ThrottleMap(points, speed_per_rpm)
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `points` |  | pairs (S1, speed [m/s]) |
+| `speed_per_rpm` | `float` | steady speed per rpm-unit [m/s] |
+
+**How it works**
+
+S1 to an equivalent rpm unit through the measured straight-line speed and the identified surge
+balance (0.0930 m/s per rpm unit); well below neutral, −24 (full reverse).
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_logs.py#L141"><code>static_dynamic_obstacles/bluefin/feb2026/feb_logs.py</code></a>, lines 141–161 (21 lines)</summary>
 
 ```python
 class ThrottleMap:
@@ -3129,10 +5171,37 @@ class ThrottleMap:
         return np.where(s1 < S1_NEUTRAL - 50.0, -24.0, fwd)
 ```
 
-S1 to an equivalent rpm unit through the measured straight-line speed and the identified surge
-balance (0.0930 m/s per rpm unit); well below neutral, −24 (full reverse).
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/feb2026/feb_logs.py`, lines 164-181</sub>
+<a id="feb_logs.as_run"></a>
+
+#### `as_run()`
+
+A `build_dataset.Run` over [t_start, t_end], pose decimated to `rate` Hz (July rate).
+
+```python
+as_run(d, t_start, t_end, throttle, rate=2.0, name=None)
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `d` | `Dict` |  | one log, from `load()` |
+| `t_start` | `float` |  | start of the segment [s] |
+| `t_end` | `float` |  | end of the segment [s] |
+| `throttle` | `ThrottleMap` |  | the map from S1 to rpm-units |
+| `rate` | `float` | `2.0` | pose samples per second |
+| `name` | `Optional[str]` | `None` | name of the run; None makes one from the log and times |
+
+**Returns** the segment (`Run`)
+
+**How it works**
+
+A segment as a July-style `Run` at 2 Hz, so the July replay machinery applies.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_logs.py#L164"><code>static_dynamic_obstacles/bluefin/feb2026/feb_logs.py</code></a>, lines 164–181 (18 lines)</summary>
 
 ```python
 def as_run(d: Dict, t_start: float, t_end: float, throttle: ThrottleMap, rate: float = 2.0,
@@ -3155,7 +5224,7 @@ def as_run(d: Dict, t_start: float, t_end: float, throttle: ThrottleMap, rate: f
                meta={"path": d["path"], "t_abs_start": float(t_start)})
 ```
 
-A segment as a July-style `Run` at 2 Hz, so the July replay machinery applies.
+</details>
 
 ### 13.2 The analysis (`feb_analysis.py`)
 
@@ -3164,7 +5233,29 @@ speed; settled full-rudder turns, measured and on v3 at the same speed; crash st
 after centring the rudder; coast-downs; and a windowed replay of the forward segments (the July V1
 test on February data). The measurement functions:
 
-<sub>`static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py`, lines 48-53</sub>
+<a id="feb_analysis.kasa"></a>
+
+#### `kasa()`
+
+Algebraic circle fit: radius and rms residual.
+
+```python
+kasa(x, y)
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `x`, `y` | positions on the circle [m] |
+
+**Returns** the radius and the RMS distance from the circle [m]
+
+**How it works**
+
+An algebraic least-squares circle fit through the track: the turning radius.
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py`](../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py#L48), lines 48–53</sub>
 
 ```python
 def kasa(x, y):
@@ -3175,9 +5266,33 @@ def kasa(x, y):
     return R, float(np.sqrt(np.mean((np.hypot(x - c[0], y - c[1]) - R) ** 2)))
 ```
 
-An algebraic least-squares circle fit through the track: the turning radius.
+<a id="feb_analysis.measure_turns"></a>
 
-<sub>`static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py`, lines 151-181</sub>
+#### `measure_turns()`
+
+Segments with S2 held at an end point; first 2 s dropped.
+
+```python
+measure_turns(logs, kin, bias) -> List[Dict]
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `logs` | the February logs by number, from `load()` |
+| `kin` | their motion by number, from `kinematics()` |
+| `bias` | drift angle measured on straight runs [deg], subtracted |
+
+**Returns** `List[Dict]`
+
+**How it works**
+
+Segments with S2 held at an end point, the first 2 s dropped, at speed: mean speed, yaw rate,
+radius (u/r and the circle fit for at least half a turn) and drift.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py#L151"><code>static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py</code></a>, lines 151–181 (31 lines)</summary>
 
 ```python
 def measure_turns(logs, kin, bias) -> List[Dict]:
@@ -3213,10 +5328,39 @@ def measure_turns(logs, kin, bias) -> List[Dict]:
     return turns
 ```
 
-Segments with S2 held at an end point, the first 2 s dropped, at speed: mean speed, yaw rate,
-radius (u/r and the circle fit for at least half a turn) and drift.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py`, lines 184-225</sub>
+<a id="feb_analysis.measure_stops"></a>
+
+#### `measure_stops()`
+
+Receiver sample S1 < 1300 after one >= 1490, at U > 0.6 m/s.
+
+```python
+measure_stops(logs, kin) -> List[Dict]
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `logs` | the February logs by number, from `load()` |
+| `kin` | their motion by number, from `kinematics()` |
+
+**Returns** `List[Dict]`
+
+**How it works**
+
+A receiver sample below 1300 µs after one at neutral or above, at more than 0.6 m/s. The reverse
+force is taken only where reverse is certain:
+
+$$F = m_{11}\,\frac{u_a - u_b}{t_b - t_a} - \overline{X_{uu}u^2}$$
+
+then the time to stop, the head reach (distance along the initial heading) and the heading
+change.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py#L184"><code>static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py</code></a>, lines 184–225 (42 lines)</summary>
 
 ```python
 def measure_stops(logs, kin) -> List[Dict]:
@@ -3263,15 +5407,36 @@ def measure_stops(logs, kin) -> List[Dict]:
     return stops
 ```
 
-A receiver sample below 1300 µs after one at neutral or above, at more than 0.6 m/s. The reverse
-force is taken only where reverse is certain:
+</details>
 
-$$F = m_{11}\,\frac{u_a - u_b}{t_b - t_a} - \overline{X_{uu}u^2}$$
+<a id="feb_analysis.model_stop"></a>
 
-then the time to stop, the head reach (distance along the initial heading) and the heading
-change.
+#### `model_stop()`
 
-<sub>`static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py`, lines 228-250</sub>
+The same manoeuvre on the model: settled at the measured speed (in a full-helm turn if the measured stop began in one), then rudder centred and a reverse force F (after `onset` s).
+
+```python
+model_stop(stop, F, onset=0.0, params=None)
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `stop` | `Dict` |  | the measured stop, one entry of `measure_stops()` |
+| `F` | `float` |  | reverse force [N] |
+| `onset` | `float` | `0.0` | delay before the force acts [s] |
+| `params` |  | `None` | model parameters by name (`PARAM_NAMES`); None takes the identified ones |
+
+**Returns** time to stop [s], distance [m] and heading changes [deg]
+
+**How it works**
+
+The same stop on the model: settled at the measured speed (in a full-helm turn if the stop began
+in one), then the rudder centred and a reverse force F.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py#L228"><code>static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py</code></a>, lines 228–250 (23 lines)</summary>
 
 ```python
 def model_stop(stop: Dict, F: float, onset: float = 0.0, params=None):
@@ -3299,10 +5464,42 @@ def model_stop(stop: Dict, F: float, onset: float = 0.0, params=None):
             "r_zero": rec.get("r_zero", float("nan"))}
 ```
 
-The same stop on the model: settled at the measured speed (in a full-helm turn if the stop began
-in one), then the rudder centred and a reverse force F.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py`, lines 307-335</sub>
+<a id="feb_analysis.replay_pop"></a>
+
+#### `replay_pop()`
+
+`simulate.simulate_pop`, except that every run starts from its measured state (position, heading, surge and yaw rate at t = 0; sway zero).
+
+```python
+replay_pop(batch, theta, reset_every=None)
+```
+
+**Parameters**
+
+| Name | Default | Meaning |
+| --- | --- | --- |
+| `batch` |  | the runs on a common time grid (`Batch`) |
+| `theta` |  | parameter vectors in the order of `PARAM_NAMES`, one candidate per row |
+| `reset_every` | `None` | return to the measured state after this time [s]; None never returns (free run) |
+
+**Returns** headings [rad] and x and y [m], each (candidates, runs, times)
+
+**How it works**
+
+As `simulate_pop`, but each run starts from its measured state (the February segments start
+under way; the July runs start from rest).
+
+**Findings** (`REPORT_FEB2026.md` section 1): v3 turns too slowly at full helm, by 2.2 (port)
+and 1.4 (starboard) in yaw rate at the same speed (radius 5.3 m against 2.4 and 3.9 m), if a full
+receiver deflection equals ±100 % `$CMD`. The real vessel almost stops turning when it stops (0.6–2.9°/s left), where v3 keeps
+about 10°/s at zero surge (no yaw damping without speed). Reverse thrust exists: 15–19 N at full
+reverse, 0.26 of v3's forward T(24), the weak end of the safety layer's braking bracket. The pose
+behaves as a point near the bow.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py#L307"><code>static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py</code></a>, lines 307–335 (29 lines)</summary>
 
 ```python
 def replay_pop(batch, theta, reset_every=None):
@@ -3336,19 +5533,19 @@ def replay_pop(batch, theta, reset_every=None):
     return psi_h.reshape(Pn, R, F), x_h.reshape(Pn, R, F), y_h.reshape(Pn, R, F)
 ```
 
-As `simulate_pop`, but each run starts from its measured state (the February segments start
-under way; the July runs start from rest).
-
-**Findings** (`REPORT_FEB2026.md` section 1): v3 turns too slowly at full helm, by 2.2 (port)
-and 1.4 (starboard) in yaw rate at the same speed (radius 5.3 m against 2.4 and 3.9 m), if a full
-receiver deflection equals ±100 % `$CMD`. The real vessel almost stops turning when it stops (0.6–2.9°/s left), where v3 keeps
-about 10°/s at zero surge (no yaw damping without speed). Reverse thrust exists: 15–19 N at full
-reverse, 0.26 of v3's forward T(24), the weak end of the safety layer's braking bracket. The pose
-behaves as a point near the bow.
+</details>
 
 ### 13.3 The analysis refit v3f (`refit_feb.py`) and the July full commands
 
-<sub>`static_dynamic_obstacles/bluefin/feb2026/refit_feb.py`, lines 55-72</sub>
+An **analysis model**, not a training plant: only the turn-regime parameters are free
+(`X_vv`, `X_rr`, `X_delta`, `Y_v`, `Y_vv`, `k_R`, `k_race`, `N_r`, `N_uv`); thrust, surge drag
+and the actuator stay at v3. `N_rr` is **tied** to `Y_vv` by strip theory,
+$N_{rr} = Y_{vv}L^3/32$, the yaw moment of the same cross-flow drag, which gives a yaw damping
+that does not vanish with speed. `W_FEB` makes the two data sets weigh the same at the v3
+solution.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/refit_feb.py#L55"><code>static_dynamic_obstacles/bluefin/feb2026/refit_feb.py</code></a>, lines 55–72 (18 lines)</summary>
 
 ```python
 OUT = os.path.join(HERE, "out")
@@ -3371,14 +5568,38 @@ HI = np.array([BOUNDS[k][1] for k in dyn.PARAM_NAMES])
 I_NRR, I_YVV = dyn.PARAM_NAMES.index("N_rr"), dyn.PARAM_NAMES.index("Y_vv")
 ```
 
-An **analysis model**, not a training plant: only the turn-regime parameters are free
-(`X_vv`, `X_rr`, `X_delta`, `Y_v`, `Y_vv`, `k_R`, `k_race`, `N_r`, `N_uv`); thrust, surge drag
-and the actuator stay at v3. `N_rr` is **tied** to `Y_vv` by strip theory,
-$N_{rr} = Y_{vv}L^3/32$, the yaw moment of the same cross-flow drag, which gives a yaw damping
-that does not vanish with speed. `W_FEB` makes the two data sets weigh the same at the v3
-solution.
+</details>
 
-<sub>`static_dynamic_obstacles/bluefin/feb2026/refit_feb.py`, lines 75-78</sub>
+**`tie`, `datasets`, `feb_objective`, `structural`, `make_objective` and `cmd_fit`**
+
+The objective: v3's pooled July objective without its steady-turn bands (the February turns
+replace them), plus the February 3 s and 10 s windowed errors, plus the two structural priors
+(one turn sign, turn rate growing with helm) as a constraint. Two starts (v3 and random), each
+evolution then polish.
+
+**Outcome:** v3f predicts the July holdout better than v3 from 2 s to 10 s (6.48° against 7.90°
+at 3 s) but worse at 1 s and in free run, and worse than v4b from 2 s. It is a sensitivity
+bracket for the sim-to-field comparison, loaded only through `ship.ShipModel(params=...)`.
+
+<a id="refit_feb.tie"></a>
+
+#### `tie()`
+
+Set the yaw damping `N_rr` as a fixed multiple of the sway damping `Y_vv`.
+
+```python
+tie(theta)
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `theta` | parameter vectors in the order of `PARAM_NAMES`, one candidate per row |
+
+**Returns** the parameter vectors with the tie applied
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/feb2026/refit_feb.py`](../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/refit_feb.py#L75), lines 75–78</sub>
 
 ```python
 def tie(theta):
@@ -3387,7 +5608,15 @@ def tie(theta):
     return theta
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/feb2026/refit_feb.py`, lines 81-87</sub>
+<a id="refit_feb.datasets"></a>
+
+#### `datasets()`
+
+The July runs and the February segments.
+
+**Returns** July training runs, July test runs, February segments, and the cuts
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/feb2026/refit_feb.py`](../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/refit_feb.py#L81), lines 81–87</sub>
 
 ```python
 def datasets():
@@ -3399,7 +5628,28 @@ def datasets():
     return train, test_raw, feb, trims
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/feb2026/refit_feb.py`, lines 90-103</sub>
+<a id="refit_feb.feb_objective"></a>
+
+#### `feb_objective()`
+
+Prediction error on the February segments.
+
+```python
+feb_objective(batch, theta, H)
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `batch` | the runs on a common time grid (`Batch`) |
+| `theta` | parameter vectors in the order of `PARAM_NAMES`, one candidate per row |
+| `H` | prediction window [s] |
+
+**Returns** one value per candidate
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/refit_feb.py#L90"><code>static_dynamic_obstacles/bluefin/feb2026/refit_feb.py</code></a>, lines 90–103 (14 lines)</summary>
 
 ```python
 def feb_objective(batch, theta, H):
@@ -3418,7 +5668,27 @@ def feb_objective(batch, theta, H):
     return j / batch.R
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/feb2026/refit_feb.py`, lines 106-112</sub>
+</details>
+
+<a id="refit_feb.structural"></a>
+
+#### `structural()`
+
+Penalty for a turn that reverses or weakens as the rudder increases.
+
+```python
+structural(theta)
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `theta` | parameter vectors in the order of `PARAM_NAMES`, one candidate per row |
+
+**Returns** one value per candidate, 0 when the behaviour is sound
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/feb2026/refit_feb.py`](../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/refit_feb.py#L106), lines 106–112</sub>
 
 ```python
 def structural(theta):
@@ -3430,7 +5700,26 @@ def structural(theta):
     return pen
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/feb2026/refit_feb.py`, lines 115-123</sub>
+<a id="refit_feb.make_objective"></a>
+
+#### `make_objective()`
+
+The objective of the joint fit, as one function.
+
+```python
+make_objective(b_tr, b_feb)
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `b_tr` | the July training runs (`Batch`) |
+| `b_feb` | the February segments (`Batch`) |
+
+**Returns** the function to minimise
+
+<sub>Source: [`static_dynamic_obstacles/bluefin/feb2026/refit_feb.py`](../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/refit_feb.py#L115), lines 115–123</sub>
 
 ```python
 def make_objective(b_tr, b_feb):
@@ -3444,7 +5733,25 @@ def make_objective(b_tr, b_feb):
     return fun
 ```
 
-<sub>`static_dynamic_obstacles/bluefin/feb2026/refit_feb.py`, lines 126-149</sub>
+<a id="refit_feb.cmd_fit"></a>
+
+#### `cmd_fit()`
+
+Fit to the July and February data together.
+
+```python
+cmd_fit(iters=60, popsize=32)
+```
+
+**Parameters**
+
+| Name | Default | Meaning |
+| --- | --- | --- |
+| `iters` | `60` | number of generations |
+| `popsize` | `32` | number of candidates tried at once |
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/refit_feb.py#L126"><code>static_dynamic_obstacles/bluefin/feb2026/refit_feb.py</code></a>, lines 126–149 (24 lines)</summary>
 
 ```python
 def cmd_fit(iters=60, popsize=32):
@@ -3473,16 +5780,22 @@ def cmd_fit(iters=60, popsize=32):
     print(f"wrote {os.path.join(OUT, 'candidate.json')}  ({time.time() - t0:.0f} s)")
 ```
 
-The objective: v3's pooled July objective without its steady-turn bands (the February turns
-replace them), plus the February 3 s and 10 s windowed errors, plus the two structural priors
-(one turn sign, turn rate growing with helm) as a constraint. Two starts (v3 and random), each
-evolution then polish.
+</details>
 
-**Outcome:** v3f predicts the July holdout better than v3 from 2 s to 10 s (6.48° against 7.90°
-at 3 s) but worse at 1 s and in free run, and worse than v4b from 2 s. It is a sensitivity
-bracket for the sim-to-field comparison, loaded only through `ship.ShipModel(params=...)`.
+<a id="july_full_command.main"></a>
 
-<sub>`static_dynamic_obstacles/bluefin/feb2026/july_full_command.py`, lines 28-66</sub>
+#### `main()`
+
+Measure the yaw rate the vessel reached under full rudder commands in the July logs.
+
+**How it works**
+
+The comparison point for the February turns: the yaw rate July reached while the transmitted
+rudder was held near ±100 %. If a full receiver deflection and a ±100 % `$CMD` moved the rudder
+equally, these should be of the February size, allowing for the July holds being short.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/july_full_command.py#L28"><code>static_dynamic_obstacles/bluefin/feb2026/july_full_command.py</code></a>, lines 28–66 (39 lines)</summary>
 
 ```python
 def main():
@@ -3526,15 +5839,50 @@ def main():
         print(f"\nholds at mean U >= 0.9 m/s: {len(fast)}; peak |r| {pk.min():.1f} .. {pk.max():.1f} deg/s (median {np.median(pk):.1f})")
 ```
 
-The comparison point for the February turns: the yaw rate July reached while the transmitted
-rudder was held near ±100 %. If a full receiver deflection and a ±100 % `$CMD` moved the rudder
-equally, these should be of the February size, allowing for the July holds being short.
+</details>
 
 ---
 
 ## 14. Derived numbers and figures (`explain/explain_numbers.py`, `figures.py`)
 
-<sub>`static_dynamic_obstacles/bluefin/explain/explain_numbers.py`, lines 42-67</sub>
+<a id="explain_numbers.forces"></a>
+
+### `forces()`
+
+Force and moment components at state s (7, 1), as in dynamics.derivatives.
+
+```python
+forces(s, rpm, p=PA)
+```
+
+**Parameters**
+
+| Name | Default | Meaning |
+| --- | --- | --- |
+| `s` |  | state u, v, r, psi, rudder angle, x, y, one column per vessel |
+| `rpm` |  | propeller command [rpm-units] |
+| `p` | `PA` | model parameters by name (`PARAM_NAMES`); None takes the identified ones |
+
+**Returns** every force [N] and moment [N m] by name
+
+**How it works**
+
+Every force and moment component at a state, exactly as `derivatives` computes them, so the
+steady-turn force balance can be printed term by term.
+
+`explain_numbers.py` (output in `explain_numbers.txt`) derives the numbers `MODEL_EXPLAINED.md`
+quotes from the frozen model: the mass matrix and Coriolis coefficients, the rudder geometry and
+lever arm, the equivalent nondimensional (MMG) derivatives, steady speeds, the force balance in a
+full-helm turn with its drift angle at midship and at the bow, a first-order Nomoto fit of the yaw
+response at cruise, the yaw decay with the rudder centred, and the bootstrap spread of the
+randomisation. It sits in a subfolder so that it does not change the bridge's stopping-table
+fingerprint.
+
+`figures.py` draws the report's five figures: free-run trajectories, heading against time, error
+against horizon, the turn-rate distributions and the bootstrap spread (`fig1` … `fig5`).
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/explain/explain_numbers.py#L42"><code>static_dynamic_obstacles/bluefin/explain/explain_numbers.py</code></a>, lines 42–67 (26 lines)</summary>
 
 ```python
 def forces(s, rpm, p=PA):
@@ -3565,19 +5913,7 @@ def forces(s, rpm, p=PA):
     return out
 ```
 
-Every force and moment component at a state, exactly as `derivatives` computes them, so the
-steady-turn force balance can be printed term by term.
-
-`explain_numbers.py` (output in `explain_numbers.txt`) derives the numbers `MODEL_EXPLAINED.md`
-quotes from the frozen model: the mass matrix and Coriolis coefficients, the rudder geometry and
-lever arm, the equivalent nondimensional (MMG) derivatives, steady speeds, the force balance in a
-full-helm turn with its drift angle at midship and at the bow, a first-order Nomoto fit of the yaw
-response at cruise, the yaw decay with the rudder centred, and the bootstrap spread of the
-randomisation. It sits in a subfolder so that it does not change the bridge's stopping-table
-fingerprint.
-
-`figures.py` draws the report's five figures: free-run trajectories, heading against time, error
-against horizon, the turn-rate distributions and the bootstrap spread (`fig1` … `fig5`).
+</details>
 
 ---
 
@@ -3623,3 +5959,194 @@ formats (pose layout, the vessel's IMU and servo lines) differ from July's `#ACT
 | Wilcoxon signed-rank test | a paired test on the ranks of the differences |
 | domain randomisation | training on vessels drawn from the identified uncertainty, so the policy does not over-fit one estimate |
 | v2, v3, v4, v4b, v3f | the Paper 2 model; the identified training plant; the two refits not adopted; the February analysis candidate |
+
+---
+
+## Index
+
+Every class and function explained above, by file.
+
+**`static_dynamic_obstacles/bluefin/build_dataset.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`class Run`](#build_dataset.Run) | One continuous field run. |
+| [`_ts_to_seconds()`](#build_dataset._ts_to_seconds) | Time stamp to seconds of the day. |
+| [`_parse_kv()`](#build_dataset._parse_kv) | A `#CONFIG` or `#ACTION` line as a dictionary. |
+| [`load_segments()`](#build_dataset.load_segments) | Cut one log into continuous runs. |
+| [`load_all()`](#build_dataset.load_all) | Every run of the chosen sessions. |
+| [`classify()`](#build_dataset.classify) | Label a run 'moving' or 'static'. |
+
+**`static_dynamic_obstacles/bluefin/dynamics.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`as_vector()`](#dynamics.as_vector) | Parameters as a vector, in the order of `PARAM_NAMES`. |
+| [`as_dict()`](#dynamics.as_dict) | A parameter vector as a dictionary by name. |
+| [`rudder_normal_force()`](#dynamics.rudder_normal_force) | Rudder normal force (N), positive for positive angle of attack. |
+| [`thrust()`](#dynamics.thrust) | Propeller thrust (N). |
+| [`derivatives()`](#dynamics.derivatives) | Rate of change of the vessel's state: the equations of motion. |
+| [`advance_rudder()`](#dynamics.advance_rudder) | Exact first-order approach to the command, clamped by the rate limit. |
+| [`rk4_step()`](#dynamics.rk4_step) | Advance the vessel by one time step. |
+| [`cmd_percent_to_angle()`](#dynamics.cmd_percent_to_angle) | Map a *transmitted* `$CMD` rudder percent to commanded rudder angle (rad). |
+
+**`static_dynamic_obstacles/bluefin/simulate.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`class Batch`](#simulate.Batch) | Pre-gridded runs, ready for repeated simulation. |
+| [`_smooth_derivative()`](#simulate._smooth_derivative) | Derivative of z(t) from a local quadratic fit over +/- `half` samples. |
+| [`make_batch()`](#simulate.make_batch) | Put the runs on one common time grid. |
+| [`_tile_params()`](#simulate._tile_params) | theta: (P, n_params) -> dict of (P*R,) arrays, run index fastest. |
+| [`simulate_pop()`](#simulate.simulate_pop) | Simulate P candidate parameter vectors over all runs. |
+| [`simulate()`](#simulate.simulate) | Single-candidate convenience wrapper, sampled at pose times. |
+| [`residuals()`](#simulate.residuals) | Heading and position errors against the measurement. |
+| [`rms()`](#simulate.rms) | Root mean square over several arrays. |
+| [`objective_pop()`](#simulate.objective_pop) | Prediction error for each candidate; `window=None` means free run. |
+| [`turn_rate_stats()`](#simulate.turn_rate_stats) | Pooled p90 of |yaw rate| (deg/s) per candidate, sampled as the log is. |
+| [`measured_turn_rate_p90()`](#simulate.measured_turn_rate_p90) | The same percentile of the measured yaw rate [deg/s]. |
+| [`drift_iqr()`](#simulate.drift_iqr) | Pooled interquartile range of the drift angle (course minus heading). |
+| [`measured_drift_iqr()`](#simulate.measured_drift_iqr) | The same range of the measured drift angle [deg]. |
+| [`steady_turn()`](#simulate.steady_turn) | Steady-state surge speed and yaw rate for each candidate at each helm. |
+| [`prior_penalty()`](#simulate.prior_penalty) | Penalty for unphysical steady-turn behaviour. |
+| [`objective_multi()`](#simulate.objective_multi) | Prediction error pooled over horizons, plus a turn-rate distribution term. |
+| [`objective()`](#simulate.objective) | The windowed prediction error of one parameter set. |
+| [`report()`](#simulate.report) | Heading and position errors of one parameter set, per run and pooled. |
+
+**`static_dynamic_obstacles/bluefin/fit_model.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`differential_evolution()`](#fit_model.differential_evolution) | Vectorised DE/rand/1/bin. |
+| [`polish()`](#fit_model.polish) | Shrinking-bounds random search around the incumbent. |
+| [`fit()`](#fit_model.fit) | Fit the model to the runs with the windowed objective. |
+| [`main()`](#fit_model.main) | Fit the model once to the first day of logs. |
+
+**`static_dynamic_obstacles/bluefin/fit_final.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`fit_once()`](#fit_final.fit_once) | One fit: differential evolution, then `polish()`. |
+| [`multistart()`](#fit_final.multistart) | The best of several fits from different starting points. |
+| [`bootstrap()`](#fit_final.bootstrap) | Refit on resampled runs. |
+| [`load_best()`](#fit_final.load_best) | Best solution found so far across chunked runs. |
+| [`save_best()`](#fit_final.save_best) | Keep a vector as the best so far. |
+| [`cmd_start()`](#fit_final.cmd_start) | One optimiser start. |
+| [`cmd_boot()`](#fit_final.cmd_boot) | Bootstrap resamples [n0, n1). |
+| [`main()`](#fit_final.main) | Collect the fits and the bootstrap into the final parameters. |
+
+**`static_dynamic_obstacles/bluefin/baseline_v2.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`simulate_v2()`](#baseline_v2.simulate_v2) | Replay the runs through the previous model. |
+| [`report_v2()`](#baseline_v2.report_v2) | The errors of the previous model, as in `report()`. |
+
+**`static_dynamic_obstacles/bluefin/validate.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`naive_heading()`](#validate.naive_heading) | Predicted heading (deg) under a naive rule with the same window resets. |
+| [`naive_rms()`](#validate.naive_rms) | RMS heading error of a naive rule [deg]. |
+| [`model_errors()`](#validate.model_errors) | Errors of the previous model and of this one, at one window. |
+| [`v1_horizon_table()`](#validate.v1_horizon_table) | V1: errors against the length of the prediction. |
+| [`v3_paired()`](#validate.v3_paired) | Per-run paired comparison and a signed-rank test. |
+| [`v4_turn_rates()`](#validate.v4_turn_rates) | V4: distribution of the yaw rate, measured and simulated. |
+| [`v5_path()`](#validate.v5_path) | V5: length of the path travelled, measured and simulated. |
+| [`v6_drift()`](#validate.v6_drift) | Drift angle = course over ground minus heading, where speed is adequate. |
+| [`main()`](#validate.main) | Run the validation tests, with the second day of logs held out. |
+
+**`static_dynamic_obstacles/bluefin/make_model.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`fmt()`](#make_model.fmt) | Write a dictionary as Python source. |
+| [`main()`](#make_model.main) | Write `ship_model_v3.py` from the final parameters. |
+
+**`static_dynamic_obstacles/bluefin/ship_model_v3.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`sample_params()`](#ship_model_v3.sample_params) | Draw a parameter set for domain randomisation. |
+| [`class ShipModel`](#ship_model_v3.ShipModel) | 3-DOF manoeuvring model with an explicit actuator path. |
+
+**`static_dynamic_obstacles/bluefin/vessel_sim.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`class VesselState`](#vessel_sim.VesselState) | The vessel's state after a control step. |
+| [`class VesselSim`](#vessel_sim.VesselSim) | Vessel plant at the deployment control rate. |
+| [`turning_circle()`](#vessel_sim.turning_circle) | Hold helm and report the settled turn. |
+
+**`static_dynamic_obstacles/bluefin/acceptance.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`check()`](#acceptance.check) | Print and record the result of one test. |
+| [`a1_bounded()`](#acceptance.a1_bounded) | States stay finite and inside physical limits over the action envelope. |
+| [`a2_steady_turn()`](#acceptance.a2_steady_turn) | Turn rate grows with helm, keeps one sign, and the circle is plausible. |
+| [`a3_timestep()`](#acceptance.a3_timestep) | Trajectory must not depend materially on the integration substep. |
+| [`a4_determinism()`](#acceptance.a4_determinism) | Two identical runs must give identical results. |
+| [`a5_randomisation()`](#acceptance.a5_randomisation) | Every domain-randomisation draw must itself be a usable simulator. |
+| [`a6_field_regression()`](#acceptance.a6_field_regression) | Guard against edits that quietly undo the identification. |
+| [`a7_actuator_parity()`](#acceptance.a7_actuator_parity) | The bridge's command rate limit must be reproduced in training. |
+| [`main()`](#acceptance.main) | Run the seven acceptance tests. |
+
+**`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`against_heading_start()`](#refit_v4.against_heading_start) | Pose index where sustained motion against the heading begins, or -1. |
+| [`trim()`](#refit_v4.trim) | Cut a run where the vessel starts to move against its heading. |
+| [`datasets()`](#refit_v4.datasets) | The July runs, split into training and test, before and after `trim()`. |
+| [`fit_once()`](#refit_v4.fit_once) | One fit: differential evolution, then `polish()`. |
+| [`cmd_dry()`](#refit_v4.cmd_dry) | Report the cuts and time one evaluation of the objective. |
+| [`cmd_fit()`](#refit_v4.cmd_fit) | Fit from three starts and save the best. |
+| [`naive_rms()`](#refit_v4.naive_rms) | RMS heading error of a naive rule [deg]. |
+| [`metrics()`](#refit_v4.metrics) | All error measures of one parameter set over the runs. |
+| [`sample_from()`](#refit_v4.sample_from) | `ship_model_v3.sample_params`, over an arbitrary bootstrap. |
+| [`cmd_report()`](#refit_v4.cmd_report) | Compare the refit with the present model on the test runs. |
+
+**`static_dynamic_obstacles/bluefin/feb2026/feb_logs.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`load()`](#feb_logs.load) | Parse `test_<k>.log`. |
+| [`kinematics()`](#feb_logs.kinematics) | Uniform grid and Savitzky-Golay derivatives (quadratic, `win` samples). |
+| [`zoh()`](#feb_logs.zoh) | Zero-order hold of a sampled channel; NaN before its first sample. |
+| [`rudder_cmd_from_s2()`](#feb_logs.rudder_cmd_from_s2) | S2 to the transmitted `$CMD` rudder percent, assuming receiver end points = +/-100 %. |
+| [`class ThrottleMap`](#feb_logs.ThrottleMap) | S1 to an equivalent rpm-unit, through the measured straight-line speed. |
+| [`as_run()`](#feb_logs.as_run) | A `build_dataset.Run` over [t_start, t_end], pose decimated to `rate` Hz (July rate). |
+
+**`static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`kasa()`](#feb_analysis.kasa) | Algebraic circle fit: radius and rms residual. |
+| [`measure_turns()`](#feb_analysis.measure_turns) | Segments with S2 held at an end point; first 2 s dropped. |
+| [`measure_stops()`](#feb_analysis.measure_stops) | Receiver sample S1 < 1300 after one >= 1490, at U > 0.6 m/s. |
+| [`model_stop()`](#feb_analysis.model_stop) | The same manoeuvre on the model: settled at the measured speed (in a full-helm turn if the measured stop began in one), then rudder centred and a reverse force F (after `onset` s). |
+| [`replay_pop()`](#feb_analysis.replay_pop) | `simulate.simulate_pop`, except that every run starts from its measured state (position, heading, surge and yaw rate at t = 0; sway zero). |
+
+**`static_dynamic_obstacles/bluefin/feb2026/refit_feb.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`tie()`](#refit_feb.tie) | Set the yaw damping `N_rr` as a fixed multiple of the sway damping `Y_vv`. |
+| [`datasets()`](#refit_feb.datasets) | The July runs and the February segments. |
+| [`feb_objective()`](#refit_feb.feb_objective) | Prediction error on the February segments. |
+| [`structural()`](#refit_feb.structural) | Penalty for a turn that reverses or weakens as the rudder increases. |
+| [`make_objective()`](#refit_feb.make_objective) | The objective of the joint fit, as one function. |
+| [`cmd_fit()`](#refit_feb.cmd_fit) | Fit to the July and February data together. |
+
+**`static_dynamic_obstacles/bluefin/feb2026/july_full_command.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`main()`](#july_full_command.main) | Measure the yaw rate the vessel reached under full rudder commands in the July logs. |
+
+**`static_dynamic_obstacles/bluefin/explain/explain_numbers.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`forces()`](#explain_numbers.forces) | Force and moment components at state s (7, 1), as in dynamics.derivatives. |

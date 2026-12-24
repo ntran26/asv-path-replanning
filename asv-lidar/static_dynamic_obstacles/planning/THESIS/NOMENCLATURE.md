@@ -14,6 +14,8 @@
 
 **Algorithm symbols as in Paper 3 (AW7, 2026-12-13):** Algorithm 5.1 writes the held state as $\mathcal{H}$ and the release count as $n_{clr}$ (they were H, which Algorithm 5.2 uses for the actuator history, and n, the propeller setting); Algorithm 5.2 writes the recovery as $a_2$, the continuation as $\zeta$ and the reverse-thrust model as $\mu$ (they were r, the yaw rate, k, the sector index, and m, the mass). These follow `PAPER/PAPER3_NOMENCLATURE.md` (block V).
 
+**Three symbols renamed (AW26, 2026-12-24), as in Paper 3 (Z27):** the heading-crossing angle is $C_T$ (it was $c$), as in Waltz and Okhrin; the peak proximity weight is $\rho_{max}$ (it was $\rho_\mathrm{pk}$); the give-way action term is $v_{act}$ (it was $v_\mathrm{r8}$). The code keeps its names. Capital C has three typefaces, one meaning each: italic $C_T$ (a scalar, like the other values of the observation), script $\mathcal{C}$ (the encounter class, a label) and bold $\mathbf{C}$ (the Coriolis matrix); Algorithm 5.1 follows this since AW27.
+
 # Nomenclature
 
 The following symbols are used in this thesis, in the order in which they are introduced. Where a symbol is reused, each meaning is listed with the place where it is defined, so that the intended quantity is unambiguous at each point of use.
@@ -57,7 +59,7 @@ The following symbols are used in this thesis, in the order in which they are in
 | $U_\mathrm{ref}$ | Reference speed, 0.558 m/s at the cruise setting of 6 RPM | Section 3.2 |
 | $L_{pp}$, $B$ | Length between perpendiculars, 1.57 m; beam, 0.50 m | Table 3.1 |
 | $\gamma$ | Discount factor, 0.951 per decision | Table 3.1 |
-| $c$ | Heading-crossing angle, $(\psi_{TS} - \psi) \bmod 360°$, 180° for reciprocal courses | Sections 3.6, 5.2 |
+| $C_T$ | Heading-crossing angle, $(\psi_{TS} - \psi) \bmod 360°$, 180° for reciprocal courses | Sections 3.6, 5.2 |
 | $\mathbf{p}_{OS}$, $\mathbf{p}_{TS}$, $\mathbf{v}_{OS}$, $\mathbf{v}_{TS}$ | Positions and velocities of the own vessel and the target | Eqs. (3.9), (5.1) |
 | $U_{OS}$, $U_{TS}$ | Speeds of the own vessel and the target | Eq. (3.9) |
 | $T_0$, $d_0$ | Time to the closest point of approach and miss distance drawn for an encounter | Eq. (3.9), Table 3.2 |
@@ -77,6 +79,7 @@ The following symbols are used in this thesis, in the order in which they are in
 | $d$ | Candidate range in feasibility pooling, one of the beam ranges $d_i$ of the sector | Eq. (4.2) |
 | $\bar{d}_k$ | Pooled range of sector k | Eq. (4.2) |
 | $w_s$ | Safe width: the beam B with 0.15 m added on each side | Eq. (4.2) |
+| $\Theta_k$ | Angular width of sector k | Section 4.2 |
 | $c_k$, $R_\mathrm{max}$ | Closeness of sector k; maximum range of the encoding, 16 m | Eq. (4.3) |
 | $\beta_i$, $\ell_i$, $b_i$ | Relative bearing, length and encoded value of boundary ray i | Eq. (4.4) |
 | $\mathbf{x}_{OS}$, $\mathbf{x}_\mathrm{path}$ | Own-vessel motion features and path features of the observation | Eqs. (4.5)–(4.6) |
@@ -109,15 +112,17 @@ The following symbols are used in this thesis, in the order in which they are in
 | $\sigma$ | Required turn sense: +1 starboard, −1 port, 0 none | Table 5.1 |
 | $\psi_e$, $u_e$, $t_e$ | Heading, surge speed and time held at engagement | Section 5.3 |
 | $\Delta y_{req}$ | Lateral offset still required | Eq. (5.6) |
-| $\rho$, $\rho_{pk}$ | Proximity weight of the engaged encounter; its peak since engagement | Eq. (5.7) |
+| $\rho$, $\rho_{max}$ | Proximity weight of the engaged encounter; its peak since engagement | Eq. (5.7) |
 | $R_{side}$, $d_{side}(s)$, $c_{wall}$ | Room on the side of the required turn; beam-on map distance to the boundary on that side; wall clearance, 0.65 m | Eq. (5.8) |
+| $d_{wall}$ | Least distance between a vessel's track and the wall | Section 5.4 |
+| $W$ | Channel width | Section 5.4 |
 | $\mathcal{P}$, $s_0$ | Passage over which the room is assessed; its start on the path | Eq. (5.8) |
 | $A$, $A_{side}$, $A_{stbd}$, $A_{port}$ | Feasibility of the required turn, overall and by side | Eq. (5.9) |
 | $D_{stop}$, $\mathbf{p}_b(\tau)$ | Least distance between the target and the braking own vessel; position of the braking own vessel at time τ | Eq. (5.10) |
 | $d_{clr}$, $d_{safe}$ | Clearance required by the stopping test, 1.76 m; safety margin, 0.35 m | Eq. (5.10) |
 | $S$, $S_{stop}$, $S_{coast}$ | Stopping test; with the full-astern stop; when coasting at zero RPM | Eq. (5.10) |
 | $v_{col}$ | COLREGs violation, $r_{col} = -v_{col}$ | Eq. (5.12) |
-| $v_{port}$, $v_{bow}$, $v_{side}$, $v_{hold}$, $v_{r8}$ | Violation terms: wrong-way turn or heading, bow crossing, wrong side, hold course and speed, late or insufficient give-way action | Eqs. (5.13)–(5.17) |
+| $v_{port}$, $v_{bow}$, $v_{side}$, $v_{hold}$, $v_{act}$ | Violation terms: wrong-way turn or heading, bow crossing, wrong side, hold course and speed, late or insufficient give-way action | Eqs. (5.13)–(5.17) |
 | $r_p$ | Yaw rate needed to track the path | Eq. (5.13) |
 | $m_r$, $m_\psi$ | Wrong-way yaw rate and heading change beyond their deadbands | Eq. (5.13) |
 | $\beta_{CPA}$, $\omega_{bow}$ | Bearing of the own vessel from the target at the projected closest point of approach; bow-cone weight | Eq. (5.14) |
@@ -134,6 +139,7 @@ The following symbols are used in this thesis, in the order in which they are in
 | $\mathbf{a}_2$, $\mathcal{R}$ | Recovery manoeuvre; the set of recoveries | Algorithm 5.2, Table F.1 |
 | $c_{tol}$ | Clearance tolerance in the selection of the filter's command | Table F.1 |
 | $\mathcal{A}'$, $\zeta$, $\mathcal{K}$ | First commands of the stopping check; a continuation; the continuations | Algorithm 5.2, Table F.1 |
+| $\mathcal{G}$ | Candidate commands of LOS-DWA (it was $\mathcal{C}$, which is the encounter class) | Algorithm F.2 |
 | $\mu$, $t_c$ | Reverse-thrust model of the stopping check; time to contact | Algorithm 5.2 |
 
 # Abbreviations

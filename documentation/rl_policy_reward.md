@@ -1,4 +1,4 @@
-<!-- Built by documentation/tools/build_code_docs.py from templates/rl_policy_reward.md; edit the template, not this file. -->
+<!-- Built by documentation/tools/build_code_docs.py from templates/rl_policy_reward.md and the source code; edit the template or templates/descriptions, not this file. -->
 # RL policy: the reward
 
 Code reference for the reward the policy was trained on, the package
@@ -14,17 +14,29 @@ Code reference for the reward the policy was trained on, the package
 The constants are explained in `rl_policy_constants.md` (section 2.14), and the encounter context the
 COLREGs terms read in `rl_policy_perception.md` (section 5).
 
+**At a glance**
+
+| Item | Description |
+| --- | --- |
+| **Purpose** | Score every decision during training. |
+| **Input** | one `RewardState`: the true state, the path errors and the encounter contexts |
+| **Output** | the reward, and its value term by term |
+| **Used by** | the environment; the deployed policy never reads it |
+| **Read first** | [rl_policy_perception.md](rl_policy_perception.md) |
+| **Read next** | [rl_policy_env.md](rl_policy_env.md) |
+
 ## Contents
 
-1. The reward at a glance
-2. Configuration and its checks (`config.py`)
-3. The state the terms read (`RewardState`)
-4. The speed reference and its two exceptions
-5. Task and safety terms
-6. COLREGs terms
-7. The weighted sum (`reward.py`)
-8. The audit (`audit.py`)
-9. Glossary
+- [1. The reward at a glance](#1-the-reward-at-a-glance)
+- [2. Configuration and its checks (`config.py`)](#2-configuration-and-its-checks-configpy)
+- [3. The state the terms read (`RewardState`)](#3-the-state-the-terms-read-rewardstate)
+- [4. The speed reference and its two exceptions](#4-the-speed-reference-and-its-two-exceptions)
+- [5. Task and safety terms](#5-task-and-safety-terms)
+- [6. COLREGs terms](#6-colregs-terms)
+- [7. The weighted sum (`reward.py`)](#7-the-weighted-sum-rewardpy)
+- [8. The audit (`audit.py`)](#8-the-audit-auditpy)
+- [9. Glossary](#9-glossary)
+- [Index](#index)
 
 ---
 
@@ -56,112 +68,6 @@ term can be read, tested and switched off (ablated) in isolation.
 
 ## 2. Configuration and its checks (`config.py`)
 
-<sub>`static_dynamic_obstacles/src/reward/config.py`, lines 20-120</sub>
-
-```python
-@dataclass(frozen=True)
-class RewardConfig:
-    """Weights, geometry and thresholds for one reward instance.
-
-    Frozen, so an ablation is `replace(cfg, colregs_terms_enabled=False)` rather
-    than a mutation that leaks between runs.
-    """
-
-    # --- weights (02a section 7) --------------------------------------------------
-    w_pf: float = cfg.W_PF
-    w_prog: float = cfg.W_PROG
-    w_exist: float = cfg.W_EXIST
-    w_smooth: float = cfg.W_SMOOTH
-    w_obs: float = cfg.W_OBS
-    w_bnd: float = cfg.W_BND
-    w_dom: float = cfg.W_DOM
-    w_col: float = cfg.W_COL
-
-    # --- terminal ----------------------------------------------------------
-    r_goal: float = cfg.R_GOAL
-    r_collision: float = cfg.R_COLLISION
-    r_timeout: float = cfg.R_TIMEOUT
-    r_estop: float = cfg.R_ESTOP
-    timeout_bootstrap: bool = True
-
-    # --- path following ----------------------------------------------------
-    gamma_e: float = cfg.PF_GAMMA_E
-    w_e: float = cfg.PF_W_E
-    omega_la: float = cfg.PF_OMEGA_LA
-    u_ref: float = cfg.U_REF
-    u_ref_slow_factor: float = cfg.U_REF_SLOW_FACTOR
-    overspeed_tol: float = cfg.PF_OVERSPEED_TOL
-    overspeed_span: float = cfg.PF_OVERSPEED_SPAN
-
-    # --- safety geometry ---------------------------------------------------
-    d_safe: float = cfg.D_SAFE
-    c_wall: float = cfg.HEAD_ON_WALL_CLEARANCE
-    d_oa: float = cfg.D_OA
-    d_cut: float = cfg.D_CUT
-    obs_swath_deg: float = cfg.OBS_SWATH_HALF_DEG
-    breadth: float = cfg.BREADTH
-
-    # --- ship domain (provisional; final from 05) --------------------------
-    dom_fore: float = cfg.DOMAIN_FORE
-    dom_aft: float = cfg.DOMAIN_AFT
-    dom_abeam: float = cfg.DOMAIN_LATERAL
-
-    # --- progress ----------------------------------------------------------
-    n_ref_prog: float = cfg.N_REF_PROG
-
-    # --- smoothness --------------------------------------------------------
-    kappa_delta: float = cfg.KAPPA_DELTA
-    kappa_n: float = cfg.KAPPA_N
-    w_n: float = cfg.SMOOTH_W_N
-    sigma_enc: float = cfg.SIGMA_ENC
-    n_free: int = cfg.N_FREE_STEPS
-
-    # --- encounter state machine -------------------------------------------
-    t_engage: float = cfg.T_ENGAGE
-    kappa_eng: float = cfg.KAPPA_ENG
-    kappa_rel: float = cfg.KAPPA_REL
-    n_clear: int = cfg.N_CLEAR_STEPS
-    n_switch: int = cfg.N_SWITCH_STEPS
-
-    # --- COLREGs sub-weights -----------------------------------------------
-    w_port: float = cfg.V_PORT_W
-    w_bow: float = cfg.V_BOW_W
-    w_side: float = cfg.V_SIDE_W
-    w_hold: float = cfg.V_HOLD_W
-    w_r8: float = cfg.V_R8_W
-
-    # --- COLREGs thresholds ------------------------------------------------
-    r_ref: float = cfg.R_REF
-    r_dead: float = cfg.R_DEAD
-    v_port_heading_dead_deg: float = cfg.V_PORT_HEADING_DEAD_DEG
-    beta_bow_deg: float = cfg.BETA_BOW_DEG
-    r_hold: float = cfg.R_HOLD
-    du_hold: float = cfg.DU_HOLD
-    v_hold_excess_span: float = cfg.V_HOLD_EXCESS_SPAN
-    v_hold_cap: float = cfg.V_HOLD_CAP
-    t_extremis: float = cfg.T_EXTREMIS
-    dpsi_min_deg: float = cfg.DPSI_MIN_DEG
-    du_min: float = cfg.DU_MIN
-    t_act: float = cfg.T_ACT
-
-    # --- propulsion (03 section 6 -- reverse unverified) --------------------------
-    reverse_available: bool = cfg.REVERSE_AVAILABLE
-    u_min_reachable: float = cfg.U_MIN_REACHABLE
-
-    # --- open-water fallback (`R-10`) --------------------------------------
-    open_water_mode: bool = False
-    w_ref_open_water: float = cfg.W_REF_OPEN_WATER
-
-    # --- ablation switches (00 section 4.3) ---------------------------------------
-    colregs_terms_enabled: bool = True
-    encounter_feature_enabled: bool = True
-    colregs_term_mask: Tuple[str, ...] = ("port", "bow", "side", "hold", "r8")
-    dense_term_mask: Tuple[str, ...] = ("pf", "prog", "exist", "smooth",
-                                        "obs", "bnd", "dom", "col")
-
-    log_per_term: bool = True
-```
-
 A **frozen** dataclass: its fields cannot be changed after creation, so an ablation is a modified
 copy (`with_(...)`) rather than a change that could leak between runs. Every default comes from
 `constants.py`, so no value is written down twice. The groups are:
@@ -176,33 +82,169 @@ copy (`with_(...)`) rather than a change that could leak between runs. Every def
 - the switches: open water, the COLREGs terms on or off, and masks selecting which COLREGs and dense
   terms are active.
 
-<sub>`static_dynamic_obstacles/src/reward/config.py`, lines 141-215</sub>
+<details>
+<summary>Source: <code>RewardConfig</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/reward/config.py#L14"><code>static_dynamic_obstacles/src/reward/config.py</code></a>, lines 14–117 (104 lines)</summary>
+
+```python
+@dataclass(frozen=True)
+class RewardConfig:
+    """Weights, geometry and thresholds of one reward.
+
+    Frozen: a variant is made with `replace(cfg, colregs_terms_enabled=False)`.
+    """
+
+    # --- weights -----------------------------------------------------------------------------
+    # Weights
+    w_pf: float = cfg.W_PF
+    w_prog: float = cfg.W_PROG
+    w_exist: float = cfg.W_EXIST
+    w_smooth: float = cfg.W_SMOOTH
+    w_obs: float = cfg.W_OBS
+    w_bnd: float = cfg.W_BND
+    w_dom: float = cfg.W_DOM
+    w_col: float = cfg.W_COL
+
+    # --- terminal ----------------------------------------------------------------------------
+    r_goal: float = cfg.R_GOAL
+    r_collision: float = cfg.R_COLLISION
+    r_timeout: float = cfg.R_TIMEOUT
+    r_estop: float = cfg.R_ESTOP
+    timeout_bootstrap: bool = True
+
+    # --- path following ----------------------------------------------------------------------
+    gamma_e: float = cfg.PF_GAMMA_E
+    w_e: float = cfg.PF_W_E
+    omega_la: float = cfg.PF_OMEGA_LA
+    u_ref: float = cfg.U_REF
+    u_ref_slow_factor: float = cfg.U_REF_SLOW_FACTOR
+    overspeed_tol: float = cfg.PF_OVERSPEED_TOL
+    overspeed_span: float = cfg.PF_OVERSPEED_SPAN
+
+    # --- safety geometry ---------------------------------------------------------------------
+    d_safe: float = cfg.D_SAFE
+    c_wall: float = cfg.HEAD_ON_WALL_CLEARANCE
+    d_oa: float = cfg.D_OA
+    d_cut: float = cfg.D_CUT
+    obs_swath_deg: float = cfg.OBS_SWATH_HALF_DEG
+    breadth: float = cfg.BREADTH
+
+    # --- ship domain (provisional; final from 05) --------------------------------------------
+    dom_fore: float = cfg.DOMAIN_FORE
+    dom_aft: float = cfg.DOMAIN_AFT
+    dom_abeam: float = cfg.DOMAIN_LATERAL
+
+    # --- progress ----------------------------------------------------------------------------
+    n_ref_prog: float = cfg.N_REF_PROG
+
+    # --- smoothness --------------------------------------------------------------------------
+    kappa_delta: float = cfg.KAPPA_DELTA
+    kappa_n: float = cfg.KAPPA_N
+    w_n: float = cfg.SMOOTH_W_N
+    sigma_enc: float = cfg.SIGMA_ENC
+    n_free: int = cfg.N_FREE_STEPS
+
+    # --- encounter state machine -------------------------------------------------------------
+    t_engage: float = cfg.T_ENGAGE
+    kappa_eng: float = cfg.KAPPA_ENG
+    kappa_rel: float = cfg.KAPPA_REL
+    n_clear: int = cfg.N_CLEAR_STEPS
+    n_switch: int = cfg.N_SWITCH_STEPS
+
+    # --- COLREGs sub-weights -----------------------------------------------------------------
+    w_port: float = cfg.V_PORT_W
+    w_bow: float = cfg.V_BOW_W
+    w_side: float = cfg.V_SIDE_W
+    w_hold: float = cfg.V_HOLD_W
+    w_r8: float = cfg.V_R8_W
+
+    # --- COLREGs thresholds ------------------------------------------------------------------
+    r_ref: float = cfg.R_REF
+    r_dead: float = cfg.R_DEAD
+    v_port_heading_dead_deg: float = cfg.V_PORT_HEADING_DEAD_DEG
+    beta_bow_deg: float = cfg.BETA_BOW_DEG
+    r_hold: float = cfg.R_HOLD
+    du_hold: float = cfg.DU_HOLD
+    v_hold_excess_span: float = cfg.V_HOLD_EXCESS_SPAN
+    v_hold_cap: float = cfg.V_HOLD_CAP
+    t_extremis: float = cfg.T_EXTREMIS
+    dpsi_min_deg: float = cfg.DPSI_MIN_DEG
+    du_min: float = cfg.DU_MIN
+    t_act: float = cfg.T_ACT
+
+    # --- propulsion --------------------------------------------------------------------------
+    # Propulsion
+    reverse_available: bool = cfg.REVERSE_AVAILABLE
+    u_min_reachable: float = cfg.U_MIN_REACHABLE
+
+    # --- open-water fallback ----------------------------------------------------------------
+    # Open water: no channel boundary
+    open_water_mode: bool = False
+    w_ref_open_water: float = cfg.W_REF_OPEN_WATER
+
+    # --- ablation switches -------------------------------------------------------------------
+    # Ablation switches
+    colregs_terms_enabled: bool = True
+    encounter_feature_enabled: bool = True
+    colregs_term_mask: Tuple[str, ...] = ("port", "bow", "side", "hold", "r8")
+    dense_term_mask: Tuple[str, ...] = ("pf", "prog", "exist", "smooth",
+                                        "obs", "bnd", "dom", "col")
+
+    log_per_term: bool = True
+```
+
+</details>
+
+<a id="config.RewardConfig.validate"></a>
+
+### `RewardConfig.validate()`
+
+Raise if the coefficients break the design of the reward.
+
+```python
+RewardConfig.validate() -> None
+```
+
+**Raises** `ValueError`
+
+**How it works**
+
+The reward is checked **when it is built**, so a broken reward fails at once instead of training for
+a week. It refuses:
+
+- a ship domain inside the sensor's blind zone (the abeam extent below 1.25 m);
+- `d_safe` not below c_wall − B/2: the geometry of a compliant narrow-channel manoeuvre must not
+  itself trigger the boundary penalty;
+- weights out of the priority order;
+- a collision payoff not larger than a whole encounter of maximal COLREGs penalty
+  (300 > 9 × 20), so a compliant collision is always worse than a non-compliant near miss;
+- an emergency-stop cost that is free or worse than a collision;
+- urgency before engagement (`t_act ≥ t_engage`), engagement at or below the compliant separation
+  (`kappa_eng ≤ 1`), or clearing at the engagement range (`kappa_rel ≤ kappa_eng`);
+- a missing smoothness scale, or unknown names in the term masks.
+
+**Used by** `RewardConfig.__post_init__`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/reward/config.py#L136"><code>static_dynamic_obstacles/src/reward/config.py</code></a>, lines 136–202 (67 lines)</summary>
 
 ```python
 def validate(self) -> None:
-    """02a section 9's assertions, plus 02b section 3.1's floor.  Raises, deliberately."""
-    # 02b section 3.1.  The domain must not sit inside the sensor's blind zone:
-    # `r_dom` is evaluated on ground truth per `R-1`, so a domain the
-    # sensor cannot resolve would penalise the agent for intrusions it is
-    # physically incapable of perceiving, and the term stops being a
-    # shaping signal.
+    """Raise if the coefficients break the design of the reward."""
+    # The domain must be larger than the sensor's dead zone, or intrusions could not be seen.
     if self.dom_abeam < cfg.DOMAIN_ABEAM_FLOOR:
         raise ValueError(
             f"d_abeam {self.dom_abeam:.3f} m is below the sensor-resolution "
             f"floor {cfg.DOMAIN_ABEAM_FLOOR:.3f} m "
             f"(= LIDAR_MIN_RANGE + B/2); r_dom would be unlearnable (02b section 3.1)")
 
-    # 02a section 2.  Otherwise the geometry that *defines* a compliant
-    # narrow-channel manoeuvre would itself trigger the boundary penalty --
-    # the reward would punish the behaviour the paper exists to elicit.
+    # The compliant manoeuvre in a narrow channel must not itself be penalised.
     ceiling = self.c_wall - 0.5 * self.breadth
     if not self.d_safe < ceiling:
         raise ValueError(
             f"d_safe {self.d_safe:.3f} m must be below c_wall - B/2 = "
             f"{ceiling:.3f} m (02a section 2 invariant)")
 
-    # The 02a section 7 hierarchy, as an assertion rather than as a table anyone
-    # has to keep in their head.
+    # The order of the weights
     order = [("w_bnd", self.w_bnd), ("w_dom", self.w_dom),
              ("w_obs", self.w_obs), ("w_col", self.w_col),
              ("w_pf", self.w_pf), ("w_prog", self.w_prog),
@@ -212,15 +254,14 @@ def validate(self) -> None:
             raise ValueError(f"coefficient ordering violated: {n_hi}={hi} "
                              f"must exceed {n_lo}={lo} (02a section 7)")
 
-    # 02 section 5: a COLREGs-compliant collision must be worse than a maximally
-    # non-compliant episode that avoids one.
+    # A collision must be worse than the least compliant episode without one.
     if not abs(self.r_collision) > self.w_col * self.max_encounter_steps:
         raise ValueError(
             f"|r_collision| {abs(self.r_collision)} must exceed "
             f"w_col * max_encounter_steps = "
             f"{self.w_col * self.max_encounter_steps} (02 section 5, `R-7`)")
 
-    # A stop must cost something and must always beat a collision (A8).
+    # A stop must cost something, but less than a collision.
     if not (self.r_collision < self.r_estop <= 0.0):
         raise ValueError(f"r_estop {self.r_estop} must lie in (r_collision, 0] = "
                          f"({self.r_collision}, 0]: a stop is never free and never "
@@ -233,7 +274,7 @@ def validate(self) -> None:
     if not self.d_cut > self.d_oa:
         raise ValueError(f"d_cut {self.d_cut} must exceed d_oa {self.d_oa}")
 
-    # Engagement must fire before the obligation does -- watch, then act.
+    # An encounter must be active before an obligation applies.
     if not self.kappa_eng > 1.0:
         raise ValueError(f"kappa_eng {self.kappa_eng} must exceed 1.0, or "
                          f"engagement fires at the compliant separation "
@@ -256,77 +297,53 @@ def validate(self) -> None:
         raise ValueError(f"unknown dense terms in the mask: {sorted(unknown)}")
 ```
 
-The reward is checked **when it is built**, so a broken reward fails at once instead of training for
-a week. It refuses:
-
-- a ship domain inside the sensor's blind zone (the abeam extent below 1.25 m);
-- `d_safe` not below c_wall − B/2: the geometry of a compliant narrow-channel manoeuvre must not
-  itself trigger the boundary penalty;
-- weights out of the priority order;
-- a collision payoff not larger than a whole encounter of maximal COLREGs penalty
-  (300 > 9 × 20), so a compliant collision is always worse than a non-compliant near miss;
-- an emergency-stop cost that is free or worse than a collision;
-- urgency before engagement (`t_act ≥ t_engage`), engagement at or below the compliant separation
-  (`kappa_eng ≤ 1`), or clearing at the engagement range (`kappa_rel ≤ kappa_eng`);
-- a missing smoothness scale, or unknown names in the term masks.
+</details>
 
 ---
 
 ## 3. The state the terms read (`RewardState`)
 
-<sub>`static_dynamic_obstacles/src/reward/terms.py`, lines 38-86</sub>
+<a id="terms.RewardState"></a>
+
+### `class RewardState`
+
+The own ship and the scene in one step, except what belongs to a single target.
 
 ```python
-@dataclass
-class RewardState:
-    """The own ship and the scene, as one step's worth of facts.
-
-    Everything a term needs that is *not* about a specific target.  Assembled by
-    the environment, which is the only object holding both the simulated truth
-    and the map.
-    """
-
-    # --- own-ship motion (ground truth; the physical terms read it) --------
-    u: float = 0.0                     # surge, m/s
-    v: float = 0.0                     # sway, m/s
-    r: float = 0.0                     # yaw rate, **rad/s**
-    heading_deg: float = 0.0
-
-    # --- perceived motion, for terms compared with a perceived latch (A25) ----
-    # None keeps the physical value, for isolated reward callers and old tests.
-    perceived_heading_deg: Optional[float] = None
-    perceived_u: Optional[float] = None
-
-    # --- path errors -------------------------------------------------------
-    e_y: float = 0.0                   # cross-track error, m, +ve to starboard
-    chi: float = 0.0                   # course error, rad
-    chi_la: float = 0.0                # lookahead course error, rad
-    w_local: float = cfg_mod.MAP_WIDTH  # local channel width, m
-    r_path: float = 0.0                # yaw rate required to track the path, rad/s
-
-    # --- progress ----------------------------------------------------------
-    ds: float = 0.0                    # along-path advance this step, m
-    l_path: float = 1.0                # total path length, m
-
-    # --- clearances (ground truth, from the map and the true geometry) -----
-    d_bnd: float = float("inf")        # hull to channel boundary, m
-    d_clear: float = float("inf")      # hull to nearest static obstacle in swath, m
-    # Deepest ship-domain intrusion over the **true** targets, as a fraction of
-    # the domain radius at each one's bearing.  0 when clear, 1 at the centre.
-    # Carried on the state rather than read off the contexts, because contexts
-    # are perceived and this term is not (F29).
-    dom_intrusion: float = 0.0
-
-    # --- action ------------------------------------------------------------
-    d_rudder: float = 0.0              # change in normalised rudder command
-    d_throttle: float = 0.0            # change in normalised throttle command
-
-    # --- bookkeeping -------------------------------------------------------
-    step_index: int = 0
-    open_water: bool = False
-    # The emergency-stop latch holds this step (revision 8, A8).
-    estop_active: bool = False
+class RewardState(
+    u=0.0, v=0.0, r=0.0, heading_deg=0.0, perceived_heading_deg=None, perceived_u=None,
+    e_y=0.0, chi=0.0, chi_la=0.0, w_local=cfg_mod.MAP_WIDTH, r_path=0.0, ds=0.0, l_path=1.0,
+    d_bnd=float('inf'), d_clear=float('inf'), dom_intrusion=0.0, d_rudder=0.0, d_throttle=0.0,
+    step_index=0, open_water=False, estop_active=False)
 ```
+
+**Fields**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `u` | `float` | `0.0` | surge, m/s |
+| `v` | `float` | `0.0` | sway, m/s |
+| `r` | `float` | `0.0` | yaw rate, **rad/s** |
+| `heading_deg` | `float` | `0.0` | heading [deg], clockwise from +y |
+| `perceived_heading_deg` | `Optional[float]` | `None` | heading as perceived [deg], for comparison with the heading at engagement; None uses the true one |
+| `perceived_u` | `Optional[float]` | `None` | surge speed as perceived [m/s]; None uses the true one |
+| `e_y` | `float` | `0.0` | cross-track error, m, +ve to starboard |
+| `chi` | `float` | `0.0` | course error, rad |
+| `chi_la` | `float` | `0.0` | lookahead course error, rad |
+| `w_local` | `float` | `cfg_mod.MAP_WIDTH` | local channel width, m |
+| `r_path` | `float` | `0.0` | yaw rate required to track the path, rad/s |
+| `ds` | `float` | `0.0` | along-path advance this step, m |
+| `l_path` | `float` | `1.0` | total path length, m |
+| `d_bnd` | `float` | `float('inf')` | hull to channel boundary, m |
+| `d_clear` | `float` | `float('inf')` | hull to nearest static obstacle in swath, m |
+| `dom_intrusion` | `float` | `0.0` | deepest intrusion of a true target into the ship domain: 0 clear, 1 at the centre |
+| `d_rudder` | `float` | `0.0` | change in normalised rudder command |
+| `d_throttle` | `float` | `0.0` | change in normalised throttle command |
+| `step_index` | `int` | `0` | number of the step in the episode |
+| `open_water` | `bool` | `False` | there is no channel |
+| `estop_active` | `bool` | `False` | the emergency stop holds the vessel in this step |
+
+**How it works**
 
 Everything about the own ship and the scene that is not about a particular target, assembled by the
 environment:
@@ -340,54 +357,144 @@ environment:
 - the changes in rudder and throttle;
 - the step index, open water, and whether an emergency stop is holding.
 
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/reward/terms.py#L25"><code>static_dynamic_obstacles/src/reward/terms.py</code></a>, lines 25–66 (42 lines)</summary>
+
+```python
+@dataclass
+class RewardState:
+    """The own ship and the scene in one step, except what belongs to a single target."""
+
+    # --- own-ship motion (ground truth; the physical terms read it) --------------------------
+    u: float = 0.0                     # surge, m/s
+    v: float = 0.0                     # sway, m/s
+    r: float = 0.0                     # yaw rate, **rad/s**
+    heading_deg: float = 0.0
+
+    # --- perceived motion, for terms compared with a perceived latch -------------------------
+    # Perceived heading, compared with the perceived heading at the start of an encounter; None uses
+    # the physical one.
+    perceived_heading_deg: Optional[float] = None
+    perceived_u: Optional[float] = None
+
+    # --- path errors -------------------------------------------------------------------------
+    e_y: float = 0.0                   # cross-track error, m, +ve to starboard
+    chi: float = 0.0                   # course error, rad
+    chi_la: float = 0.0                # lookahead course error, rad
+    w_local: float = cfg_mod.MAP_WIDTH  # local channel width, m
+    r_path: float = 0.0                # yaw rate required to track the path, rad/s
+
+    # --- progress ----------------------------------------------------------------------------
+    ds: float = 0.0                    # along-path advance this step, m
+    l_path: float = 1.0                # total path length, m
+
+    # --- clearances (ground truth, from the map and the true geometry) -----------------------
+    d_bnd: float = float("inf")        # hull to channel boundary, m
+    d_clear: float = float("inf")      # hull to nearest static obstacle in swath, m
+    # Deepest intrusion of a *true* target into the ship domain: 0 clear, 1 at the centre.
+    dom_intrusion: float = 0.0
+
+    # --- action ------------------------------------------------------------------------------
+    d_rudder: float = 0.0              # change in normalised rudder command
+    d_throttle: float = 0.0            # change in normalised throttle command
+
+    # --- bookkeeping -------------------------------------------------------------------------
+    step_index: int = 0
+    open_water: bool = False
+    # The emergency stop holds the vessel in this step.
+    estop_active: bool = False
+```
+
+</details>
+
 ---
 
 ## 4. The speed reference and its two exceptions
 
-<sub>`static_dynamic_obstacles/src/reward/terms.py`, lines 92-95</sub>
+**`_slowing_clears` and `effective_speed_reference`**
+
+The path term rewards moving at the reference speed $U_{ref}$. Two situations make the lawful action
+a slowdown, and the reward must not punish it:
+
+- **While an emergency stop holds**, the speed gate is suspended (inside `r_pf`); the vessel is
+  stopping because it was told to.
+- **R-5, narrow-channel overtaking where the port pass does not fit:** the lawful fallback is to
+  hold astern of the target at its speed. The reference becomes the target's speed (at least the
+  lowest reachable speed), and the existence cost is suspended, because holding station is not
+  wandering.
+- **R-2, a give-way encounter whose compliant turn is inadmissible:** Rule 8(e) says to slow
+  down. The reference drops to 40 % of $U_{ref}$, but only if slowing actually clears the target. A
+  head-on target runs onto a stopped ship, so there the answer is lateral room, not a stop.
+
+<a id="terms._slowing_clears"></a>
+
+### `_slowing_clears()`
+
+Would slowing down let the target pass clear? (`R2_SLOWDOWN_TEST` chooses the test.)
+
+```python
+_slowing_clears(ctx) -> bool
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `ctx` | the encounter with one target (`EncounterContext`) |
+
+**Returns** `bool`
+
+**Used by** [`effective_speed_reference`](#terms.effective_speed_reference), [`r8_parts`](#terms.r8_parts)
+
+<sub>Source: [`static_dynamic_obstacles/src/reward/terms.py`](../asv-lidar/static_dynamic_obstacles/src/reward/terms.py#L70), lines 70–73</sub>
 
 ```python
 def _slowing_clears(ctx) -> bool:
-    """R-2's and the Rule 8 credit's "does slowing clear" test (F70 switch)."""
+    """Would slowing down let the target pass clear?  (`R2_SLOWDOWN_TEST` chooses the test.)"""
     name = "stop_clears" if cfg_mod.R2_SLOWDOWN_TEST == "stop" else "slowdown_clears"
     return bool(getattr(ctx, name, True))
 ```
 
-<sub>`static_dynamic_obstacles/src/reward/terms.py`, lines 98-155</sub>
+<a id="terms.effective_speed_reference"></a>
+
+### `effective_speed_reference()`
+
+Speed reference of the path term and scale of the time cost, with the reason for each.
+
+```python
+effective_speed_reference(state, contexts, cfg) -> dict
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `state` | `RewardState` | the own ship and the scene in this step (`RewardState`) |
+| `contexts` |  | the encounter contexts by track id (`EncounterContext`) |
+| `cfg` |  | the reward's coefficients (`RewardConfig`) |
+
+**Returns** `dict` – `u_ref_eff` [m/s], `w_exist_scale`, `reason` and `rule`
+
+**Used by** [`r_pf`](#terms.r_pf)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/reward/terms.py#L76"><code>static_dynamic_obstacles/src/reward/terms.py</code></a>, lines 76–113 (38 lines)</summary>
 
 ```python
 def effective_speed_reference(state: RewardState, contexts, cfg) -> dict:
-    """`U_ref_eff` and the existence-cost scale, with the reason for each.
+    """Speed reference of the path term and scale of the time cost, with the reason for each.
 
-    Two carve-outs, and both exist because the default terms make the compliant
-    action unaffordable rather than merely costly:
+    Two cases in which the correct action is to slow down:
 
-    * **`R-2`** -- a give-way obligation whose compliant alteration is
-      inadmissible discharges under Rule 8(e) by slackening speed.  The path
-      term's speed gate would charge full penalty for exactly that action, so
-      8(e) would be structurally unlearnable.  `U_ref_eff` drops to
-      `0.4 * U_ref` and the legal slowdown costs nothing.
-    * **`R-5`** -- narrow-channel overtaking where the port pass does not fit.
-      `02 section 3.2` fixes the fallback as "hold astern at reduced speed", which
-      under the default terms earns no progress, full path penalty and an
-      accruing existence cost, then times out.  Matching the target's speed
-      satisfies the gate and the existence cost is suspended, because holding
-      station is not wandering.
-
-    Without `R-5` the narrow overtaking case is not a test of COLREGs reasoning
-    but a test of whether the agent tolerates an unwinnable reward -- and it
-    would resolve it by overtaking anyway.  This is the one place the existence
-    cost is suspended, and the suspension is gated on a *geometric* predicate
-    rather than on CRI, which keeps it consistent with `R-6` and avoids the
-    degenerate-policy risk 02 section 4.4 warns about.
+    * the own ship gives way but has no room to turn (Rule 8(e)): the reference drops to
+      `U_REF_SLOW_FACTOR * U_REF`;
+    * it overtakes in a channel too narrow to pass: the reference is the target's speed, and the
+      time cost is suspended while it stays astern.
     """
     result = {"u_ref_eff": float(cfg.u_ref), "w_exist_scale": 1.0,
               "reason": "nominal", "rule": ""}
 
-    # The stop latch outranks both carve-outs: while it holds, the vessel is
-    # stopping because the safety layer or an operator said so, and `r_pf` must
-    # not charge the policy's speed gate for it.  `r_pf` reads the flag itself;
-    # this only reports why.
+    # During an emergency stop only the geometry counts, not the speed.
     if getattr(state, "estop_active", False):
         return {"u_ref_eff": float(cfg.u_ref), "w_exist_scale": 1.0,
                 "reason": "emergency stop latched: speed gate suspended",
@@ -403,9 +510,7 @@ def effective_speed_reference(state: RewardState, contexts, cfg) -> dict:
                     "rule": "R-5"}
 
     for ctx in _iter(contexts):
-        # A18: the slowdown is the paid 8(e) answer only if slowing can clear.
-        # Against a reciprocal head-on it cannot, and paying for it taught the
-        # agent to stop in the target's path; there the lateral room is the answer.
+        # Slowing down is accepted only if the target then passes clear.
         if (ctx.engaged and ctx.gives_way and not ctx.turn_admissible
                 and _slowing_clears(ctx)):
             result = {"u_ref_eff": float(cfg.u_ref) * float(cfg.u_ref_slow_factor),
@@ -416,27 +521,43 @@ def effective_speed_reference(state: RewardState, contexts, cfg) -> dict:
     return result
 ```
 
-The path term rewards moving at the reference speed $U_{ref}$. Two situations make the lawful action
-a slowdown, and the reward must not punish it:
+</details>
 
-- **While an emergency stop holds**, the speed gate is suspended (inside `r_pf`); the vessel is
-  stopping because it was told to.
-- **R-5, narrow-channel overtaking where the port pass does not fit:** the lawful fallback is to
-  hold astern of the target at its speed. The reference becomes the target's speed (at least the
-  lowest reachable speed), and the existence cost is suspended, because holding station is not
-  wandering.
-- **R-2, a give-way encounter whose compliant turn is inadmissible:** Rule 8(e) says to slow
-  down. The reference drops to 40 % of $U_{ref}$, but only if slowing actually clears the target. A
-  head-on target runs onto a stopped ship, so there the answer is lateral room, not a stop.
+<a id="terms.overspeed_gate"></a>
 
-<sub>`static_dynamic_obstacles/src/reward/terms.py`, lines 158-167</sub>
+### `overspeed_gate()`
+
+1 up to `u_ref * (1 + tol)`, then falling linearly to 0 over `u_ref * span`.
+
+```python
+overspeed_gate(u, u_ref, cfg) -> float
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `u` | `float` | surge speed [m/s] |
+| `u_ref` | `float` | speed reference [m/s] |
+| `cfg` |  | the reward's coefficients (`RewardConfig`) |
+
+**Returns** `float` – factor from 0 to 1
+
+**How it works**
+
+The speed gate also falls for **speeding**: 1 up to 1.2 × $U_{ref}$, then linearly to 0 at
+1.7 × $U_{ref}$. It always uses the nominal $U_{ref}$, so the exceptions above make slowing free
+without making cruising costly.
+
+**Used by** [`r_pf`](#terms.r_pf)
+
+<sub>Source: [`static_dynamic_obstacles/src/reward/terms.py`](../asv-lidar/static_dynamic_obstacles/src/reward/terms.py#L116), lines 116–124</sub>
 
 ```python
 def overspeed_gate(u: float, u_ref: float, cfg) -> float:
-    """`[0, 1]`: 1 up to `u_ref * (1 + tol)`, then linear to 0 over `u_ref * span`.
+    """1 up to `u_ref * (1 + tol)`, then falling linearly to 0 over `u_ref * span`.
 
-    F50.  Called with the **nominal** `u_ref`: the carve-outs lower `U_ref_eff`
-    so that slowing is free, and gating against it would make cruising costly.
+    Uses the nominal reference, so that a lowered one does not penalise cruising.
     """
     tol = float(getattr(cfg, "overspeed_tol", float("inf")))
     span = max(float(getattr(cfg, "overspeed_span", 1.0)), 1e-6)
@@ -444,60 +565,32 @@ def overspeed_gate(u: float, u_ref: float, cfg) -> float:
     return float(np.clip(1.0 - excess, 0.0, 1.0))
 ```
 
-The speed gate also falls for **speeding**: 1 up to 1.2 × $U_{ref}$, then linearly to 0 at
-1.7 × $U_{ref}$. It always uses the nominal $U_{ref}$, so the exceptions above make slowing free
-without making cruising costly.
-
 ---
 
 ## 5. Task and safety terms
 
-<sub>`static_dynamic_obstacles/src/reward/terms.py`, lines 173-214</sub>
+<a id="terms.r_pf"></a>
+
+### `r_pf()`
+
+Path-following term, from -1 (far from the path, off course or slow) to 0.
 
 ```python
-def r_pf(state: RewardState, contexts, cfg, u_ref_eff: float = None) -> float:
-    """Unified path following, `[-1, 0]` (02a section 5.1).
-
-    ```
-    e~_y = e_y / (W_local/2)
-    chi~* = omega_LA*chi~_LA + (1 - omega_LA)*chi~
-    q_t  = w_e*exp(-gamma_e * e~_y^2) + (1 - w_e)*(1 + cos chi~*)/2
-    g_u  = clip(max(u,0)/U_ref_eff, 0, 1)
-    r_pf = -(1 - g_u * q_t)
-    ```
-
-    **Width normalisation is load-bearing**, and it is the term's whole reason
-    for existing in this form.  Paper 2 used `exp(-0.05*|e_y|)`, inherited from
-    a 60 x 150 m map; over a 10 m channel that varies by under 10% of its own
-    value -- a constant offset wearing a shaping term's costume.  Normalising by
-    the local half-width fixes that *and* holds the term's range constant across
-    the Study 1 sweep, so the path-following gradient does not change with
-    corridor width and confound the study.
-
-    **Penalty form, so the speed gate pushes the right way**: stopping gives
-    `g_u = 0` and therefore maximum penalty, rather than a stationary vessel
-    collecting a perfect path score for sitting exactly on the line.
-    """
-    if u_ref_eff is None:
-        u_ref_eff = effective_speed_reference(state, contexts, cfg)["u_ref_eff"]
-
-    width = float(cfg.w_ref_open_water) if state.open_water else float(state.w_local)
-    half = max(0.5 * width, 1e-6)
-    e_tilde = float(np.clip(state.e_y / half, -1.0, 1.0))
-
-    chi_star = cfg.omega_la * state.chi_la + (1.0 - cfg.omega_la) * state.chi
-    q = (cfg.w_e * math.exp(-cfg.gamma_e * e_tilde * e_tilde)
-         + (1.0 - cfg.w_e) * 0.5 * (1.0 + math.cos(chi_star)))
-
-    # Suspended while the emergency-stop latch holds (A8): the vessel is at
-    # rest because it was stopped, and the path term then judges geometry only.
-    if getattr(state, "estop_active", False):
-        g_u = 1.0
-    else:
-        g_u = float(np.clip(max(state.u, 0.0) / max(u_ref_eff, 1e-6), 0.0, 1.0))
-        g_u *= overspeed_gate(state.u, cfg.u_ref, cfg)
-    return float(np.clip(-(1.0 - g_u * q), -1.0, 0.0))
+r_pf(state, contexts, cfg, u_ref_eff=None) -> float
 ```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `state` | `RewardState` |  | the own ship and the scene in this step (`RewardState`) |
+| `contexts` |  |  | the encounter contexts by track id (`EncounterContext`) |
+| `cfg` |  |  | the reward's coefficients (`RewardConfig`) |
+| `u_ref_eff` | `float` | `None` | speed reference of this step [m/s] |
+
+**Returns** `float`
+
+**How it works**
 
 **Path following**, in [−1, 0]:
 
@@ -513,20 +606,77 @@ $$r_{pf} = -(1 - g_u\,q_t)$$
 - The cross-track error is divided by the **local half-width**, so the term's gradient is the same
   in every channel width.
 
-<sub>`static_dynamic_obstacles/src/reward/terms.py`, lines 217-234</sub>
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/reward/terms.py#L128"><code>static_dynamic_obstacles/src/reward/terms.py</code></a>, lines 128–157 (30 lines)</summary>
+
+```python
+def r_pf(state: RewardState, contexts, cfg, u_ref_eff: float = None) -> float:
+    """Path following, [-1, 0].
+
+        e  = e_y / (W_local / 2)
+        chi* = omega_LA chi_LA + (1 - omega_LA) chi
+        q  = w_e exp(-gamma_e e^2) + (1 - w_e) (1 + cos chi*) / 2
+        g  = clip(u / U_ref, 0, 1)
+        r_pf = -(1 - g q)
+
+    Dividing by the local half-width keeps the range of the term equal in all channels.  A vessel
+    at rest gets the full penalty, even on the path.
+    """
+    if u_ref_eff is None:
+        u_ref_eff = effective_speed_reference(state, contexts, cfg)["u_ref_eff"]
+
+    width = float(cfg.w_ref_open_water) if state.open_water else float(state.w_local)
+    half = max(0.5 * width, 1e-6)
+    e_tilde = float(np.clip(state.e_y / half, -1.0, 1.0))
+
+    chi_star = cfg.omega_la * state.chi_la + (1.0 - cfg.omega_la) * state.chi
+    q = (cfg.w_e * math.exp(-cfg.gamma_e * e_tilde * e_tilde)
+         + (1.0 - cfg.w_e) * 0.5 * (1.0 + math.cos(chi_star)))
+
+    # During an emergency stop the speed is not judged.
+    if getattr(state, "estop_active", False):
+        g_u = 1.0
+    else:
+        g_u = float(np.clip(max(state.u, 0.0) / max(u_ref_eff, 1e-6), 0.0, 1.0))
+        g_u *= overspeed_gate(state.u, cfg.u_ref, cfg)
+    return float(np.clip(-(1.0 - g_u * q), -1.0, 0.0))
+```
+
+</details>
+
+<a id="terms.r_bnd"></a>
+
+### `r_bnd()`
+
+Distance to the channel boundary, [-1, 0]: `-max(0, 1 - d_b / d_safe)^2`.
+
+```python
+r_bnd(state, contexts, cfg) -> float
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `state` | `RewardState` | the own ship and the scene in this step (`RewardState`) |
+| `contexts` |  | the encounter contexts by track id (`EncounterContext`) |
+| `cfg` |  | the reward's coefficients (`RewardConfig`) |
+
+**Returns** `float`
+
+**How it works**
+
+**Boundary**, in [−1, 0]: $r_{bnd} = -\bigl[\max(0,\ 1 - d_b/d_{safe})\bigr]^2$, with $d_b$ the true
+hull-to-boundary distance and $d_{safe}$ = 0.35 m. It is zero in open water. It carries the
+largest weight, so slowing always beats touching the boundary.
+
+<sub>Source: [`static_dynamic_obstacles/src/reward/terms.py`](../asv-lidar/static_dynamic_obstacles/src/reward/terms.py#L160), lines 160–170</sub>
 
 ```python
 def r_bnd(state: RewardState, contexts, cfg) -> float:
-    """Channel boundary, `[-1, 0]` (02a section 5.2).
+    """Distance to the channel boundary, [-1, 0]: `-max(0, 1 - d_b / d_safe)^2`.
 
-    `r_bnd = -[max(0, 1 - d_b/d_safe)]^2`, with `d_b` the hull-to-boundary
-    distance from the map -- ground truth, per `R-1`, because running aground is
-    a physical fact and not a matter of what the sensor saw.
-
-    The boundary stays a **hard constraint** per `02 section 4.4`: `w_bnd` is the
-    largest dense weight, above the COLREGs group, so slackening speed always
-    dominates violating the boundary.  `R-10` zeroes the term in open water,
-    where there is no boundary to violate.
+    `d_b` is measured from the hull on the map.  Zero in open water.
     """
     if state.open_water:
         return 0.0
@@ -536,53 +686,72 @@ def r_bnd(state: RewardState, contexts, cfg) -> float:
     return float(np.clip(-(excess ** 2), -1.0, 0.0))
 ```
 
-**Boundary**, in [−1, 0]: $r_{bnd} = -\bigl[\max(0,\ 1 - d_b/d_{safe})\bigr]^2$, with $d_b$ the true
-hull-to-boundary distance and $d_{safe}$ = 0.35 m. It is zero in open water. It carries the
-largest weight, so slowing always beats touching the boundary.
+**`r_dom` and `domain_intrusion`**
 
-<sub>`static_dynamic_obstacles/src/reward/terms.py`, lines 237-262</sub>
+**Ship domain**, in [−1, 0]: $r_{dom} = -\bigl[\max(0,\ 1 - d_{TS}/d_{dom}(\beta))\bigr]^2$, the deepest
+intrusion over the **true** targets. $d_{dom}(\beta)$ is the domain radius at the target's bearing.
+It is computed from simulated truth, never from tracks: a target the sensor missed must not be free
+to be close.
+
+<a id="terms.r_dom"></a>
+
+### `r_dom()`
+
+Intrusion of a true target into the ship domain, [-1, 0].
+
+```python
+r_dom(state, contexts, cfg) -> float
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `state` | `RewardState` | the own ship and the scene in this step (`RewardState`) |
+| `contexts` |  | the encounter contexts by track id (`EncounterContext`) |
+| `cfg` |  | the reward's coefficients (`RewardConfig`) |
+
+**Returns** `float`
+
+<sub>Source: [`static_dynamic_obstacles/src/reward/terms.py`](../asv-lidar/static_dynamic_obstacles/src/reward/terms.py#L173), lines 173–180</sub>
 
 ```python
 def r_dom(state: RewardState, contexts, cfg) -> float:
-    """Target ship-domain intrusion, `[-1, 0]` (02a section 5.3).
+    """Intrusion of a true target into the ship domain, [-1, 0].
 
-    `r_dom = -[max(0, 1 - d_TS/d_dom(beta_TS))]^2`, evaluated on **ground
-    truth** and with the asymmetric domain taken at the target's actual bearing.
+        r_dom = -max(0, 1 - d_TS / d_dom(beta_TS))^2
 
-    **Addition beyond the doc's eleven terms, and not optional.**  `00 section 4.2`
-    reports ship-domain intrusion rate and depth, but nothing in the six carried
-    terms or the five COLREGs terms supplies a dense signal for target
-    proximity: the only feedback would be the terminal collision penalty.  A
-    reported metric with no corresponding reward signal is precisely the pattern
-    that produced Paper 2's concessions.
-
-    Reads `state.dom_intrusion`, which the environment computes over its **true**
-    targets.  See `domain_intrusion` below for why that is not a detail.
-
-    **Measured centre-to-centre, not hull-to-hull as section 5.3's wording says.**  The
-    same document defines `d_req = 2*d_abeam` as the centre separation of two
-    vessels passing abeam, and `kappa_eng * d_req` gates engagement against
-    `cpa()`, which is centre-to-centre throughout.  Reading `d_dom` as a
-    standoff from the hull in this one term would put the domain on a different
-    datum from `d_req`, `rho_t` and the observation's `distance_to_domain`, and
-    the four would disagree about what a compliant pass is.  One datum, and it
-    is the one the rest of the specification already uses.
+    Measured between the centres, like DCPA and the required distance `d_req`.
     """
     return float(np.clip(-(float(state.dom_intrusion) ** 2), -1.0, 0.0))
 ```
 
-<sub>`static_dynamic_obstacles/src/reward/terms.py`, lines 265-283</sub>
+<a id="terms.domain_intrusion"></a>
+
+### `domain_intrusion()`
+
+Deepest intrusion into the ship domain over the true targets, in [0, 1].
+
+```python
+domain_intrusion(p_os, heading_os_deg, true_targets, cfg) -> float
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `p_os` |  | own position (x, y) [m] |
+| `heading_os_deg` | `float` | own heading [deg], clockwise from +y |
+| `true_targets` |  | the targets' true states |
+| `cfg` |  | the reward's coefficients (`RewardConfig`) |
+
+**Returns** `float` – 0 clear, 1 at the centre of the domain
+
+<sub>Source: [`static_dynamic_obstacles/src/reward/terms.py`](../asv-lidar/static_dynamic_obstacles/src/reward/terms.py#L183), lines 183–194</sub>
 
 ```python
 def domain_intrusion(p_os, heading_os_deg: float, true_targets, cfg) -> float:
-    """Deepest ship-domain intrusion over the true targets, in `[0, 1]`.
-
-    **Computed from the simulated truth, never from the tracks** (`R-1`, and
-    F29).  Routing it through the tracked contexts made an unperceived target
-    inside the domain free, which is the opposite of what `R-1` says and would
-    have made the single most safety-relevant dense term degrade *with*
-    perception under Study 2.
-    """
+    """Deepest intrusion into the ship domain over the true targets, in [0, 1]."""
     worst = 0.0
     for target in true_targets or ():
         dx = float(target.x) - float(p_os[0])
@@ -595,35 +764,47 @@ def domain_intrusion(p_os, heading_os_deg: float, true_targets, cfg) -> float:
     return float(np.clip(worst, 0.0, 1.0))
 ```
 
-**Ship domain**, in [−1, 0]: $r_{dom} = -\bigl[\max(0,\ 1 - d_{TS}/d_{dom}(\beta))\bigr]^2$, the deepest
-intrusion over the **true** targets. $d_{dom}(\beta)$ is the domain radius at the target's bearing.
-It is computed from simulated truth, never from tracks: a target the sensor missed must not be free
-to be close.
+<a id="terms.r_obs"></a>
 
-<sub>`static_dynamic_obstacles/src/reward/terms.py`, lines 286-313</sub>
+### `r_obs()`
+
+Distance to static obstacles, [-1, 0]; zero beyond `d_cut`.
+
+```python
+r_obs(state, contexts, cfg) -> float
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `state` | `RewardState` | the own ship and the scene in this step (`RewardState`) |
+| `contexts` |  | the encounter contexts by track id (`EncounterContext`) |
+| `cfg` |  | the reward's coefficients (`RewardConfig`) |
+
+**Returns** `float`
+
+**How it works**
+
+**Static obstacles**, in [−1, 0], a shifted exponential that is exactly zero beyond 2 m:
+
+$$\varepsilon = e^{-d_{cut}/d_{oa}},\qquad r_{obs} = -\operatorname{clip}\!\left(\frac{e^{-d/d_{oa}} - \varepsilon}{1 - \varepsilon},\ 0,\ 1\right)$$
+
+with d the true hull-to-hull clearance to the nearest obstacle within ±135° of the bow. An unshifted
+exponential would leave a constant background penalty with no gradient.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/reward/terms.py#L197"><code>static_dynamic_obstacles/src/reward/terms.py</code></a>, lines 197–211 (15 lines)</summary>
 
 ```python
 def r_obs(state: RewardState, contexts, cfg) -> float:
-    """Static obstacle proximity, `[-1, 0]` (02a section 5.4).
+    """Distance to static obstacles, [-1, 0]; zero beyond `d_cut`.
 
-    A **shifted** exponential: exponential in shape as the source spec asks, but
-    exactly zero beyond a cut-off rather than carrying a constant background.
+        eps = exp(-d_cut / d_oa)
+        r_obs = -clip((exp(-d_clear / d_oa) - eps) / (1 - eps), 0, 1)
 
-    ```
-    eps_cut = exp(-d_cut/d_oa)
-    r_obs   = -clip( (exp(-d_clear/d_oa) - eps_cut) / (1 - eps_cut), 0, 1 )
-    ```
-
-    The unshifted form was rejected on arithmetic: at `d_oa = 0.8 m` it reads
-    -0.08 at 2 m, integrating to about -53 over 300 steps at `w_obs = 2.2` --
-    larger than the path term, constant, and carrying no gradient.  That is
-    Paper 2's failure mode running in the opposite direction, and the `range(ep)`
-    column of the audit exists to catch exactly it.
-
-    `d_clear` is the minimum hull-to-hull clearance over static obstacles
-    **within +/-135 deg**, matching the `c_t` swath, so the agent is never
-    charged for proximity it cannot observe and an obstacle passed astern
-    generates no signal against an action space with no reverse.
+    `d_clear` is the smallest hull clearance within the arc that the pooled LiDAR covers, so an
+    obstacle that cannot be observed is not charged.
     """
     d = float(state.d_clear)
     if not np.isfinite(d):
@@ -633,96 +814,150 @@ def r_obs(state: RewardState, contexts, cfg) -> float:
     return float(np.clip(-raw, -1.0, 0.0))
 ```
 
-**Static obstacles**, in [−1, 0], a shifted exponential that is exactly zero beyond 2 m:
+</details>
 
-$$\varepsilon = e^{-d_{cut}/d_{oa}},\qquad r_{obs} = -\operatorname{clip}\!\left(\frac{e^{-d/d_{oa}} - \varepsilon}{1 - \varepsilon},\ 0,\ 1\right)$$
+<a id="terms.r_prog"></a>
 
-with d the true hull-to-hull clearance to the nearest obstacle within ±135° of the bow. An unshifted
-exponential would leave a constant background penalty with no gradient.
+### `r_prog()`
 
-<sub>`static_dynamic_obstacles/src/reward/terms.py`, lines 316-344</sub>
+Progress along the path, [-1, 1]: `clip(N_ref (s_t - s_{t-1}) / L_path, -1, 1)`.
 
 ```python
-def r_prog(state: RewardState, contexts, cfg) -> float:
-    """Progress along the path, `[-1, +1]` (02a section 5.5, 02b C3).
-
-    ```
-    r_prog = clip( N_ref * (s_t - s_{t-1}) / L_path, -1, +1 )
-    ```
-
-    `s` is **along-path arclength**, not distance-to-goal, which would penalise
-    the outside of a bend -- the agent would be charged for taking the geometry
-    the channel actually has.
-
-    **`R-9`: this is why no progress carve-out is needed.**  `Sum r_prog`
-    telescopes to `N_ref`, a constant fixed by nothing but the path, so slowing
-    down costs **zero** progress reward provided the agent still finishes.  The
-    only cost of a legal 8(e) slowdown is the extra steps' path penalty and
-    existence cost -- about 4 points for a 3-second reduction, against roughly
-    90 for the violation avoided.  That is strictly better than the gated
-    carve-out `02 section 4.4` asks for, because it removes the tension without
-    introducing the creep exploit the same section warns about, and it needs no
-    CRI threshold, so it stays consistent with `R-6` too.
-
-    The clip makes the telescoping exact only for `u <= U_ref`, which is the
-    normal regime, and has the useful side effect that speeding gains nothing.
-    See `constants.py` section 13.4 (F22) for why `N_ref` must be *derived* from
-    `U_REF` rather than written down: at a fixed 250 the clip would bind below
-    cruise, and slowing down would start to *increase* the integral.
-    """
-    l_path = max(float(state.l_path), 1e-6)
-    return float(np.clip(cfg.n_ref_prog * float(state.ds) / l_path, -1.0, 1.0))
+r_prog(state, contexts, cfg) -> float
 ```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `state` | `RewardState` | the own ship and the scene in this step (`RewardState`) |
+| `contexts` |  | the encounter contexts by track id (`EncounterContext`) |
+| `cfg` |  | the reward's coefficients (`RewardConfig`) |
+
+**Returns** `float`
+
+**How it works**
 
 **Progress**, in [−1, +1]: $r_{prog} = \operatorname{clip}(N_{ref}\,\Delta s / L_{path},\ -1,\ 1)$, with Δs
 the advance in arc length. Summed over a whole path it gives exactly $N_{ref}$, whatever the speed, as
 long as the clip does not bind. Slowing therefore costs no progress reward, and speeding (which the
 clip limits) gains none.
 
-<sub>`static_dynamic_obstacles/src/reward/terms.py`, lines 347-354</sub>
+<sub>Source: [`static_dynamic_obstacles/src/reward/terms.py`](../asv-lidar/static_dynamic_obstacles/src/reward/terms.py#L214), lines 214–221</sub>
 
 ```python
-def r_exist(state: RewardState, contexts, cfg) -> float:
-    """Existence cost, constant `-1` (02a section 5.7).
+def r_prog(state: RewardState, contexts, cfg) -> float:
+    """Progress along the path, [-1, 1]: `clip(N_ref (s_t - s_{t-1}) / L_path, -1, 1)`.
 
-    Scaled to zero by `R-5` while holding astern in a narrow overtaking, which
-    is handled by the weight rather than here so that the term keeps its
-    declared range and the ablation mask stays a mask.
+    The sum over an episode is `N_ref` whatever the speed, so slowing down costs no progress
+    reward.  Above `U_REF` the clip applies and speeding gains nothing.
     """
-    return -1.0
+    l_path = max(float(state.l_path), 1e-6)
+    return float(np.clip(cfg.n_ref_prog * float(state.ds) / l_path, -1.0, 1.0))
 ```
+
+<a id="terms.r_exist"></a>
+
+### `r_exist()`
+
+Time cost, always -1; its weight is zero while holding astern in a narrow channel.
+
+```python
+r_exist(state, contexts, cfg) -> float
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `state` | `RewardState` | the own ship and the scene in this step (`RewardState`) |
+| `contexts` |  | the encounter contexts by track id (`EncounterContext`) |
+| `cfg` |  | the reward's coefficients (`RewardConfig`) |
+
+**Returns** `float`
+
+**How it works**
 
 **Existence**: −1 per step. It makes finishing sooner better.
 
-<sub>`static_dynamic_obstacles/src/reward/terms.py`, lines 357-379</sub>
+<sub>Source: [`static_dynamic_obstacles/src/reward/terms.py`](../asv-lidar/static_dynamic_obstacles/src/reward/terms.py#L224), lines 224–226</sub>
+
+```python
+def r_exist(state: RewardState, contexts, cfg) -> float:
+    """Time cost, always -1; its weight is zero while holding astern in a narrow channel."""
+    return -1.0
+```
+
+**`r_smooth` and `smoothness_scale`**
+
+**Smoothness**, in [−1, 0]:
+
+$$r_{smooth} = -\sigma_t\,\operatorname{clip}\!\left(\left(\frac{\Delta a_\delta}{\kappa_\delta}\right)^2 + w_n\left(\frac{\Delta a_n}{\kappa_n}\right)^2,\ 0,\ 1\right)$$
+
+$\kappa_\delta$ = 0.25 is the rudder's physical rate limit per step. $\sigma_t$ is 0.25 for the first
+2 s after an encounter engages and 1 otherwise. Rule 8(b) asks for one large alteration rather than
+many small ones: the decisive first alteration is affordable, and later dithering is not.
+
+<a id="terms.r_smooth"></a>
+
+### `r_smooth()`
+
+Smoothness term, from -1 (large change of the action) to 0.
+
+```python
+r_smooth(state, contexts, cfg) -> float
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `state` | `RewardState` | the own ship and the scene in this step (`RewardState`) |
+| `contexts` |  | the encounter contexts by track id (`EncounterContext`) |
+| `cfg` |  | the reward's coefficients (`RewardConfig`) |
+
+**Returns** `float`
+
+<sub>Source: [`static_dynamic_obstacles/src/reward/terms.py`](../asv-lidar/static_dynamic_obstacles/src/reward/terms.py#L229), lines 229–240</sub>
 
 ```python
 def r_smooth(state: RewardState, contexts, cfg) -> float:
-    """Action smoothness, `[-1, 0]` (02a section 5.6).
+    """Change of the action, [-1, 0].
 
-    ```
-    r_smooth = -sigma_t * clip( (Da_d/kappa_d)^2 + w_n*(Da_n/kappa_n)^2, 0, 1 )
-    ```
+        r_smooth = -sigma clip((d_rudder / kappa_d)^2 + w_n (d_throttle / kappa_n)^2, 0, 1)
 
-    `kappa_delta` is the actuator's per-step rate limit in normalised units, so
-    the term saturates at exactly the physical limit and self-calibrates when 05
-    delivers the actuator model.  If `Dact` never approaches the limit in a
-    render frame, the term is inert and the panel says so.
-
-    **`sigma_t` resolves the Rule 8 tension** (`02 section 4.3`).  Rule 8(b) wants one
-    large alteration and forbids a succession of small ones; a plain smoothness
-    penalty suppresses both.  The first `N_free` steps after engagement are
-    charged at `sigma_enc`, so the committed alteration is affordable, and
-    everything after is charged at full rate, so dithering is not.  Directly
-    testable -- first-action magnitude is already a reported metric.
+    `sigma` is reduced during the first steps of an encounter: Rule 8(b) asks for one large
+    alteration, not a series of small ones.
     """
-    quad = ((float(state.d_rudder) / max(float(cfg.kappa_delta), 1e-9)) ** 2
-            + float(cfg.w_n) * (float(state.d_throttle) / max(float(cfg.kappa_n), 1e-9)) ** 2)
-    return float(np.clip(-smoothness_scale(state, contexts, cfg) * np.clip(quad, 0.0, 1.0),
+    quadratic = ((float(state.d_rudder) / max(float(cfg.kappa_delta), 1e-9)) ** 2
+                 + float(cfg.w_n) * (float(state.d_throttle) / max(float(cfg.kappa_n), 1e-9)) ** 2)
+    return float(np.clip(-smoothness_scale(state, contexts, cfg) * np.clip(quadratic, 0.0, 1.0),
                          -1.0, 0.0))
 ```
 
-<sub>`static_dynamic_obstacles/src/reward/terms.py`, lines 382-390</sub>
+<a id="terms.smoothness_scale"></a>
+
+### `smoothness_scale()`
+
+`sigma_t`: `sigma_enc` inside the free window after engagement, else 1.
+
+```python
+smoothness_scale(state, contexts, cfg) -> float
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `state` | `RewardState` | the own ship and the scene in this step (`RewardState`) |
+| `contexts` |  | the encounter contexts by track id (`EncounterContext`) |
+| `cfg` |  | the reward's coefficients (`RewardConfig`) |
+
+**Returns** `float` – factor on the cost of changing the action
+
+**Used by** [`r_smooth`](#terms.r_smooth)
+
+<sub>Source: [`static_dynamic_obstacles/src/reward/terms.py`](../asv-lidar/static_dynamic_obstacles/src/reward/terms.py#L243), lines 243–251</sub>
 
 ```python
 def smoothness_scale(state: RewardState, contexts, cfg) -> float:
@@ -736,14 +971,6 @@ def smoothness_scale(state: RewardState, contexts, cfg) -> float:
     return 1.0
 ```
 
-**Smoothness**, in [−1, 0]:
-
-$$r_{smooth} = -\sigma_t\,\operatorname{clip}\!\left(\left(\frac{\Delta a_\delta}{\kappa_\delta}\right)^2 + w_n\left(\frac{\Delta a_n}{\kappa_n}\right)^2,\ 0,\ 1\right)$$
-
-$\kappa_\delta$ = 0.25 is the rudder's physical rate limit per step. $\sigma_t$ is 0.25 for the first
-2 s after an encounter engages and 1 otherwise. Rule 8(b) asks for one large alteration rather than
-many small ones: the decisive first alteration is affordable, and later dithering is not.
-
 ---
 
 ## 6. COLREGs terms
@@ -751,71 +978,27 @@ many small ones: the decisive first alteration is affordable, and later ditherin
 Each sub-term is in [0, 1] (`v_hold` up to 3), is non-zero only while its encounter is **engaged**,
 and is multiplied by the proximity gate ρ (closeness of the projected closest approach).
 
-<sub>`static_dynamic_obstacles/src/reward/terms.py`, lines 396-456</sub>
+<a id="terms.v_port"></a>
+
+### `v_port()`
+
+Turning the wrong way while giving way, [0, 1].
 
 ```python
-def v_port(state: RewardState, ctx, cfg) -> float:
-    """Turning the wrong way while give-way, `[0, 1]` (02a section 6.2).
-
-    ```
-    r_err  = r - r_path
-    v_port = rho_t * clip( (max(0, -s_c*r_err) - r_dead) / r_ref, 0, 1 )
-    ```
-
-    `s_c` is the compliant turn sense: `+1` for head-on and a crossing from
-    starboard, `-1` for overtaking and a crossing from port (A17).  Two things this shape fixes, both of them traps the documents
-    name explicitly:
-
-    1. **`02 section 4.2`'s implementation trap.**  Overtaking *requires* a port turn.
-       With `s_c = -1` the same expression penalises a *starboard* turn during
-       an overtake, so there is no global "port is bad" constant to miscode.
-    2. **The bend problem, and the withdrawal of `R-3`.**  Following a channel
-       that bends to port requires a port turn that is path-following, not
-       evasion.  Subtracting `r_path` measures only the *excess* yaw rate, so a
-       compliant bend costs nothing -- which removes the unwinnable state `R-3`
-       was patching.  `R-3` is now actively wrong: `02 section 4.4` resolves the
-       boundary conflict to *slacken speed*, so suppressing the penalty near the
-       wall would license a port turn instead.
-
-    **A27 (F81): and the wrong-way heading held since engagement**, at full
-    severity `dpsi_min` past a 5 deg deadband; the larger of the two forms is
-    charged.
-
-    `r_dead` is subtracted rather than used as a gate, so the term is continuous
-    where it starts.  It fires on **yaw rate crossing `r_dead`, not on rudder
-    reversal** -- locked principle 5, and the exact bug that principle exists to
-    prevent, since a rudder movement that never develops into a turn is not an
-    alteration of course.
-    """
-    if not (ctx.engaged and ctx.gives_way):
-        return 0.0
-    s_c = int(ctx.compliant_turn_sense)
-    if s_c == 0:
-        return 0.0
-    wrong_way = max(0.0, -s_c * (float(state.r) - float(ctx.r_path)))
-    severity = (wrong_way - float(cfg.r_dead)) / max(float(cfg.r_ref), 1e-9)
-    # A27 option 1 (F81): the yaw-rate form charges only the seconds of turning,
-    # so a wrong-way heading, once held, cost exactly what doing nothing cost
-    # (F78) -- and in port crossings that is what run 6 and run 7 learned.  The
-    # heading form charges the displacement held the wrong way since engagement,
-    # the mirror of the compliant displacement `v_r8` credits.  Read on the same
-    # perceived heading the latch recorded; ENGAGED only, so returning to the
-    # path after the target has passed (CLEARING) is never charged.
-    heading = (state.heading_deg if state.perceived_heading_deg is None
-               else state.perceived_heading_deg)
-    held = max(0.0, -s_c * _wrap180(float(heading) - float(ctx.psi_engage)))
-    held_severity = ((held - float(cfg.v_port_heading_dead_deg))
-                     / max(float(cfg.dpsi_min_deg), 1e-9))
-    # F91: where the compliant alteration does not fit, the priced answer is the
-    # 8(e) slowdown (R-2), and the only lateral room is on the other side.
-    if cfg_mod.V_PORT_HEADING_NEEDS_ADMISSIBLE and not ctx.turn_admissible:
-        held_severity = 0.0
-    # F88: weighted by the peak risk since engagement -- the wrong-way swerve
-    # opens DCPA, and the current `rho` would discount the swerve's own penalty.
-    weight = (max(float(ctx.rho), float(getattr(ctx, "rho_latched", ctx.rho)))
-              if cfg_mod.V_PORT_LATCHED_RHO else float(ctx.rho))
-    return weight * float(np.clip(max(severity, held_severity), 0.0, 1.0))
+v_port(state, ctx, cfg) -> float
 ```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `state` | `RewardState` | the own ship and the scene in this step (`RewardState`) |
+| `ctx` |  | the encounter with one target (`EncounterContext`) |
+| `cfg` |  | the reward's coefficients (`RewardConfig`) |
+
+**Returns** `float`
+
+**How it works**
 
 **Turning the wrong way while giving way.** With $s_c$ the compliant turn sense (+1 starboard,
 −1 port) and $r_{err} = r - r_{path}$:
@@ -832,27 +1015,63 @@ $$v_{port} = \rho^*\,\operatorname{clip}(\max(\text{rate form},\ \text{held form
 - $\rho^*$ is the peak ρ since engagement, so a wrong-way swerve that opens the DCPA cannot lower its
   own penalty.
 
-<sub>`static_dynamic_obstacles/src/reward/terms.py`, lines 459-475</sub>
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/reward/terms.py#L255"><code>static_dynamic_obstacles/src/reward/terms.py</code></a>, lines 255–282 (28 lines)</summary>
 
 ```python
-def v_bow(state: RewardState, ctx, cfg) -> float:
-    """Crossing ahead of the target, `[0, 1]` (02a section 6.3).
+def v_port(state: RewardState, ctx, cfg) -> float:
+    """Turning the wrong way while giving way, [0, 1].
 
-    ```
-    v_bow = rho_t * sigma_bow(beta_CPA) * clip(1 - DCPA/d_req, 0, 1)
-    ```
+        v_port = rho clip((max(0, -s_c (r - r_path)) - r_dead) / r_ref, 0, 1)
 
-    Evaluated at the constant-velocity projected CPA, consistently with
-    DCPA/TCPA, and smooth in `beta_CPA` so there is no discontinuity at the
-    beam.  For overtaking it catches cutting back across the bow after the pass
-    -- the characteristic overtaking violation, and more likely here given the
-    locked port-side pass followed by a required return to the starboard side.
+    `s_c` is the side the encounter asks for (`compliant_turn_sense`).  Subtracting the yaw rate of
+    the path leaves a turn that follows a bend uncharged.  The heading held the wrong way since the
+    start of the encounter is charged as well; the larger of the two counts.
     """
-    if not (ctx.engaged and ctx.cls in (ctxmod.enc.CROSSING, ctxmod.enc.OVERTAKING)):
+    if not (ctx.engaged and ctx.gives_way):
         return 0.0
-    closeness = float(np.clip(1.0 - float(ctx.dcpa) / max(cfg.d_req, 1e-9), 0.0, 1.0))
-    return float(ctx.rho) * geo.sigma_bow(ctx.beta_cpa, cfg.beta_bow_deg) * closeness
+    s_c = int(ctx.compliant_turn_sense)
+    if s_c == 0:
+        return 0.0
+    wrong_way = max(0.0, -s_c * (float(state.r) - float(ctx.r_path)))
+    severity = (wrong_way - float(cfg.r_dead)) / max(float(cfg.r_ref), 1e-9)
+    # Heading held the wrong way since the encounter began; not charged once the target has passed.
+    heading = (state.heading_deg if state.perceived_heading_deg is None
+               else state.perceived_heading_deg)
+    held = max(0.0, -s_c * wrap180(float(heading) - float(ctx.psi_engage)))
+    held_severity = ((held - float(cfg.v_port_heading_dead_deg))
+                     / max(float(cfg.dpsi_min_deg), 1e-9))
+    if cfg_mod.V_PORT_HEADING_NEEDS_ADMISSIBLE and not ctx.turn_admissible:
+        held_severity = 0.0
+    # Weighted by the peak risk, because the wrong turn itself lowers the current one.
+    weight = (max(float(ctx.rho), float(getattr(ctx, "rho_latched", ctx.rho)))
+              if cfg_mod.V_PORT_LATCHED_RHO else float(ctx.rho))
+    return weight * float(np.clip(max(severity, held_severity), 0.0, 1.0))
 ```
+
+</details>
+
+<a id="terms.v_bow"></a>
+
+### `v_bow()`
+
+Crossing ahead of the target, [0, 1]: `rho sigma_bow(beta_CPA) clip(1 - DCPA / d_req, 0, 1)`.
+
+```python
+v_bow(state, ctx, cfg) -> float
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `state` | `RewardState` | the own ship and the scene in this step (`RewardState`) |
+| `ctx` |  | the encounter with one target (`EncounterContext`) |
+| `cfg` |  | the reward's coefficients (`RewardConfig`) |
+
+**Returns** `float`
+
+**How it works**
 
 **Crossing ahead of the target** (crossing and overtaking):
 
@@ -861,34 +1080,64 @@ $$v_{bow} = \rho\,\sigma_{bow}(\beta_{CPA})\,\operatorname{clip}(1 - DCPA/d_{req
 $\sigma_{bow}$ is the smooth bow-arc severity of `colregs/geometry.py`, evaluated at the projected
 closest approach.
 
-<sub>`static_dynamic_obstacles/src/reward/terms.py`, lines 478-514</sub>
+<sub>Source: [`static_dynamic_obstacles/src/reward/terms.py`](../asv-lidar/static_dynamic_obstacles/src/reward/terms.py#L285), lines 285–293</sub>
+
+```python
+def v_bow(state: RewardState, ctx, cfg) -> float:
+    """Crossing ahead of the target, [0, 1]: `rho sigma_bow(beta_CPA) clip(1 - DCPA / d_req, 0, 1)`.
+
+    Evaluated at the predicted CPA.  In an overtaking it catches cutting in after the pass.
+    """
+    if not (ctx.engaged and ctx.cls in (ctxmod.enc.CROSSING, ctxmod.enc.OVERTAKING)):
+        return 0.0
+    closeness = float(np.clip(1.0 - float(ctx.dcpa) / max(cfg.d_req, 1e-9), 0.0, 1.0))
+    return float(ctx.rho) * geo.sigma_bow(ctx.beta_cpa, cfg.beta_bow_deg) * closeness
+```
+
+<a id="terms.v_side"></a>
+
+### `v_side()`
+
+Passing on the wrong side, [0, 1].
+
+```python
+v_side(state, ctx, cfg) -> float
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `state` | `RewardState` | the own ship and the scene in this step (`RewardState`) |
+| `ctx` |  | the encounter with one target (`EncounterContext`) |
+| `cfg` |  | the reward's coefficients (`RewardConfig`) |
+
+**Returns** `float`
+
+**How it works**
+
+**Passing on the wrong side**, with opposite signs for the two classes:
+
+- **head-on:** the target must pass to port, so a target to starboard at the closest approach
+  ($y_{rel,CPA} > 0$) is the violation, scored as $\operatorname{clip}(+y/d_{req}, 0, 1)$;
+- **overtaking:** the own ship passes to port of the target, so the target ends up to starboard and
+  $y < 0$ is the violation, scored as $\operatorname{clip}(-y/d_{req}, 0, 1)$. It applies only when
+  the port pass fits.
+
+Crossing is covered by `v_bow` (pass astern).
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/reward/terms.py#L296"><code>static_dynamic_obstacles/src/reward/terms.py</code></a>, lines 296–315 (20 lines)</summary>
 
 ```python
 def v_side(state: RewardState, ctx, cfg) -> float:
-    """Wrong-side passing, `[0, 1]` (02a section 6.4).
+    """Passing on the wrong side, [0, 1].
 
-    **The sign is class-dependent, and the two cases are opposite.**  This is
-    the `02 section 4.2` trap in its sharpest form:
+        head-on:     the target should pass to port       clip(+y_rel_CPA / d_req, 0, 1)
+        overtaking:  the target should pass to starboard  clip(-y_rel_CPA / d_req, 0, 1)
 
-    ```
-    head-on:     required TS to port      ->  clip( +y_rel_CPA / d_req, 0, 1 )
-    overtaking:  required TS to starboard ->  clip( -y_rel_CPA / d_req, 0, 1 )
-    ```
-
-    Head-on: port-to-port means the target ends on the own ship's port side, so
-    `y_rel_CPA < 0` is correct and a positive value is the violation.
-    Overtaking: passing to port **of the target** puts the own ship on the
-    target's port side, which puts the target on the own ship's **starboard**,
-    so `y_rel_CPA > 0` is correct and a negative value is the violation.
-    Opposite signs, same geometry family -- which is why one test asserts both.
-
-    Not applied to crossing: there the requirement is "pass astern", which
-    `v_bow` already covers, and a side term would double-count it.
-
-    Overtaking additionally requires `A_port`.  Where the port pass does not
-    fit, the correct behaviour is to hold astern (`R-5`), and penalising the
-    side of a pass that is not being attempted would charge the agent for
-    complying.
+    The signs are opposite.  Crossings are covered by `v_bow`.  In an overtaking the term applies
+    only where there is room to pass.
     """
     if not ctx.engaged:
         return 0.0
@@ -903,62 +1152,29 @@ def v_side(state: RewardState, ctx, cfg) -> float:
     return float(ctx.rho) * float(np.clip(signed / max(cfg.d_req, 1e-9), 0.0, 1.0))
 ```
 
-**Passing on the wrong side**, with opposite signs for the two classes:
+</details>
 
-- **head-on:** the target must pass to port, so a target to starboard at the closest approach
-  ($y_{rel,CPA} > 0$) is the violation, scored as $\operatorname{clip}(+y/d_{req}, 0, 1)$;
-- **overtaking:** the own ship passes to port of the target, so the target ends up to starboard and
-  $y < 0$ is the violation, scored as $\operatorname{clip}(-y/d_{req}, 0, 1)$. It applies only when
-  the port pass fits.
+<a id="terms.v_hold"></a>
 
-Crossing is covered by `v_bow` (pass astern).
+### `v_hold()`
 
-<sub>`static_dynamic_obstacles/src/reward/terms.py`, lines 517-558</sub>
+Not holding course and speed while being overtaken (Rule 17(a)(i)).
 
 ```python
-def v_hold(state: RewardState, ctx, cfg) -> float:
-    """Failing to hold course and speed while being overtaken, `[0, 1]` (17(a)(i)),
-    or `[0, V_HOLD_CAP]` with A29's growing speed part (F85).
-
-    ```
-    v_hold = rho_t * clip( ((r - r_path)/r_hold)^2 + ((u - u_engage)/Du_hold)^2, 0, 1 )
-    ```
-
-    A penalty on deviation rather than a reward for holding, so the whole group
-    stays a penalty group and the section 7 hierarchy is uniform.  A positive hold
-    reward would also duplicate `r_pf`, which already rewards a steady course,
-    and would risk paying the agent to hold course into a collision.
-
-    **Path-relative yaw here too.**  `02 section 3.2` adds "keep starboard" to the
-    being-overtaken row; an absolute-yaw formulation would penalise the
-    corrective alteration needed to regain the starboard side, and `r - r_path`
-    does not.
-
-    **`R-4` -- the `in_extremis` suppression touches locked decision S5.**  Rule
-    17(b) requires the stand-on vessel to act when collision cannot be avoided by
-    the give-way vessel alone.  That is a different provision from 17(a)(ii),
-    which S5 puts out of scope.  Suppression does not *reward* the release; it
-    stops punishing it, and leaves the collision and domain penalties to
-    dominate.  Without it the reward would contain a literal instruction to hold
-    course into a collision.
-    """
-    if not (ctx.engaged and ctx.cls == ctxmod.enc.BEING_OVERTAKEN):
-        return 0.0
-    if ctx.in_extremis:
-        return 0.0
-    yaw = (float(state.r) - float(ctx.r_path)) / max(float(cfg.r_hold), 1e-9)
-    perceived_u = state.u if state.perceived_u is None else state.perceived_u
-    du = float(perceived_u) - float(ctx.u_engage)
-    surge = du / max(float(cfg.du_hold), 1e-9)
-    value = float(np.clip(yaw * yaw + surge * surge, 0.0, 1.0))
-    # A29 (F85): past `du_hold` the speed part keeps rising, to `v_hold_cap`.
-    # Saturating at 0.10 m/s made every further metre per second of fleeing an
-    # overtaker free (F83).  Read at call time, so run 9 is scored as trained.
-    if cfg_mod.V_HOLD_GROWS:
-        excess = (abs(du) - float(cfg.du_hold)) / max(float(cfg.v_hold_excess_span), 1e-9)
-        value += float(np.clip(excess, 0.0, float(cfg.v_hold_cap) - 1.0))
-    return float(ctx.rho) * value
+v_hold(state, ctx, cfg) -> float
 ```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `state` | `RewardState` | the own ship and the scene in this step (`RewardState`) |
+| `ctx` |  | the encounter with one target (`EncounterContext`) |
+| `cfg` |  | the reward's coefficients (`RewardConfig`) |
+
+**Returns** `float`
+
+**How it works**
 
 **Not holding course and speed while being overtaken** (Rule 17(a)(i)):
 
@@ -969,87 +1185,36 @@ $$v_{hold} = \rho\left[\operatorname{clip}\!\left(\left(\frac{r - r_{path}}{r_{h
 - It is **suppressed in extremis** (Rule 17(b)): when the give-way vessel alone can no longer avoid
   collision, the reward must not tell the stand-on vessel to hold course into it.
 
-<sub>`static_dynamic_obstacles/src/reward/terms.py`, lines 561-594</sub>
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/reward/terms.py#L318"><code>static_dynamic_obstacles/src/reward/terms.py</code></a>, lines 318–338 (21 lines)</summary>
 
 ```python
-def v_r8(state: RewardState, ctx, cfg) -> float:
-    """Rule 8: late or insufficient action, deficit-based, `[0, 1]` (02a section 6.6).
+def v_hold(state: RewardState, ctx, cfg) -> float:
+    """Not holding course and speed while being overtaken (Rule 17(a)(i)).
 
-    ```
-    A_req   = clip(Dy_req / d_req, 0, 1)                  # 0 when nothing is owed
-    Dpsi_c  = max(0, s_c * (psi_t - psi_engage))          # compliant-sense heading change
-    Du_red  = max(0, u_engage - u_t)
-    A_t     = (Dpsi_c/Dpsi_min if turn_admissible else 0) + Du_red/Du_min
-    urgency = clip(1 - TCPA/T_act, 0, 1)
-    v_r8    = urgency * clip(A_req - A_t, 0, 1)
-    ```
+        v_hold = rho clip(((r - r_path) / r_hold)^2 + ((u - u_start) / du_hold)^2, 0, 1)
 
-    **Reformulated in Revision 2, and it is the single most consequential change
-    in that revision.**  `02 section 3.2` now states that Rule 9(a) compliance can
-    satisfy Rule 14 without any alteration at all.  A term penalising inaction
-    whenever engaged would punish the agent for correctly holding course.
-
-    It reads directly off the geometry:
-
-    * Target properly placed, `DCPA >= d_req` -> `Dy_req = 0` -> `A_req = 0` ->
-      **`v_r8 = 0`**.  Channel-keeping satisfies Rule 14, exactly as the
-      precedence table requires.
-    * Target displaced -> `A_req` scales with the deficit, so the obligation is
-      proportionate rather than a fixed 20 degrees.
-    * Alteration inadmissible -> `A_t` counts the speed reduction only, so Rule
-      8(e) discharges the obligation.  That is `02 section 4.4`'s decision expressed as
-      reward structure rather than as a special case.
-    * Counts **only compliant directions**, so a large wrong-way alteration
-      discharges nothing.
-
-    Time-to-first-action and first-action-magnitude fall out of `A_t` and are
-    logged from it rather than recomputed.
+    With `V_HOLD_GROWS` the speed part keeps growing up to `V_HOLD_CAP`.  The term is off when a
+    collision is imminent, because Rule 17(b) then requires action.
     """
-    return r8_parts(state, ctx, cfg)["value"]
-```
-
-<sub>`static_dynamic_obstacles/src/reward/terms.py`, lines 597-634</sub>
-
-```python
-def r8_parts(state: RewardState, ctx, cfg) -> dict:
-    """`v_r8` and every intermediate, so the panel and the term cannot disagree.
-
-    `A_req` is the health check on the deficit reformulation: **if `A_req` reads
-    1.00 in every head-on episode, the spawn-DCPA gap (02a section 11.1) is back** and
-    the agent is being trained on "always alter" rather than "when to alter".
-    That is invisible in the term's value alone, which is why the parts are
-    exported rather than recomputed for display.
-    """
-    parts = {"a_req": float(ctx.a_req), "dpsi_c": 0.0, "du_red": 0.0,
-             "a_t": 0.0, "urgency": 0.0, "value": 0.0}
-    if not (ctx.engaged and ctx.gives_way):
-        return parts
-    s_c = int(ctx.compliant_turn_sense)
-    if s_c == 0:
-        return parts
-
-    # A25: `psi_engage` and `u_engage` were latched from the perceived state, so
-    # the change since engagement is measured in the same frame the policy sees.
-    perceived_heading = (state.heading_deg if state.perceived_heading_deg is None
-                         else state.perceived_heading_deg)
+    if not (ctx.engaged and ctx.cls == ctxmod.enc.BEING_OVERTAKEN):
+        return 0.0
+    if ctx.in_extremis:
+        return 0.0
+    yaw = (float(state.r) - float(ctx.r_path)) / max(float(cfg.r_hold), 1e-9)
     perceived_u = state.u if state.perceived_u is None else state.perceived_u
-    dpsi = _wrap180(float(perceived_heading) - float(ctx.psi_engage))
-    parts["dpsi_c"] = max(0.0, s_c * dpsi)
-    parts["du_red"] = max(0.0, float(ctx.u_engage) - float(perceived_u))
-
-    a_t = parts["du_red"] / max(float(cfg.du_min), 1e-9)
-    # A18: when a slowdown cannot clear, the alteration is credited even though
-    # it does not reach the domain separation -- it is the only means that helps.
-    # F68: the agent's own slowdown (a coast), not the supervisor's stop.
-    if ctx.turn_admissible or not _slowing_clears(ctx):
-        a_t += parts["dpsi_c"] / max(float(cfg.dpsi_min_deg), 1e-9)
-    parts["a_t"] = a_t
-
-    parts["urgency"] = float(np.clip(
-        1.0 - float(ctx.tcpa) / max(float(cfg.t_act), 1e-9), 0.0, 1.0))
-    parts["value"] = parts["urgency"] * float(np.clip(parts["a_req"] - a_t, 0.0, 1.0))
-    return parts
+    du = float(perceived_u) - float(ctx.u_engage)
+    surge = du / max(float(cfg.du_hold), 1e-9)
+    value = float(np.clip(yaw * yaw + surge * surge, 0.0, 1.0))
+    if cfg_mod.V_HOLD_GROWS:
+        excess = (abs(du) - float(cfg.du_hold)) / max(float(cfg.v_hold_excess_span), 1e-9)
+        value += float(np.clip(excess, 0.0, float(cfg.v_hold_cap) - 1.0))
+    return float(ctx.rho) * value
 ```
+
+</details>
+
+**`v_r8` and `r8_parts`**
 
 **Rule 8: action too late or too small**, based on the **deficit**:
 
@@ -1066,20 +1231,133 @@ $$\text{urgency} = \operatorname{clip}(1 - TCPA/T_{act},\ 0,\ 1),\qquad v_{r8} =
   is the only help.
 - Heading and speed are compared on the perceived values, the same frame as the latch.
 
-<sub>`static_dynamic_obstacles/src/reward/terms.py`, lines 637-707</sub>
+<a id="terms.v_r8"></a>
+
+### `v_r8()`
+
+Late or insufficient action (Rule 8), [0, 1].
+
+```python
+v_r8(state, ctx, cfg) -> float
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `state` | `RewardState` | the own ship and the scene in this step (`RewardState`) |
+| `ctx` |  | the encounter with one target (`EncounterContext`) |
+| `cfg` |  | the reward's coefficients (`RewardConfig`) |
+
+**Returns** `float`
+
+<sub>Source: [`static_dynamic_obstacles/src/reward/terms.py`](../asv-lidar/static_dynamic_obstacles/src/reward/terms.py#L341), lines 341–352</sub>
+
+```python
+def v_r8(state: RewardState, ctx, cfg) -> float:
+    """Late or insufficient action (Rule 8), [0, 1].
+
+        A_req   = clip(Dy_req / d_req, 0, 1)                 action still needed
+        A_t     = dpsi_correct / dpsi_min + du / du_min      action taken
+        urgency = clip(1 - TCPA / T_act, 0, 1)
+        v_r8    = urgency clip(A_req - A_t, 0, 1)
+
+    A target that already passes at the required distance asks for no action.  Only a turn to the
+    correct side counts, and only where there is room for it; otherwise slowing down does.
+    """
+    return r8_parts(state, ctx, cfg)["value"]
+```
+
+<a id="terms.r8_parts"></a>
+
+### `r8_parts()`
+
+`v_r8` with its intermediate values, for the panel.
+
+```python
+r8_parts(state, ctx, cfg) -> dict
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `state` | `RewardState` | the own ship and the scene in this step (`RewardState`) |
+| `ctx` |  | the encounter with one target (`EncounterContext`) |
+| `cfg` |  | the reward's coefficients (`RewardConfig`) |
+
+**Returns** `dict` – `value` and the quantities it is made of
+
+**Used by** [`v_r8`](#terms.v_r8), [`explain_colregs`](#terms.explain_colregs)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/reward/terms.py#L355"><code>static_dynamic_obstacles/src/reward/terms.py</code></a>, lines 355–383 (29 lines)</summary>
+
+```python
+def r8_parts(state: RewardState, ctx, cfg) -> dict:
+    """`v_r8` with its intermediate values, for the panel."""
+    parts = {"a_req": float(ctx.a_req), "dpsi_c": 0.0, "du_red": 0.0,
+             "a_t": 0.0, "urgency": 0.0, "value": 0.0}
+    if not (ctx.engaged and ctx.gives_way):
+        return parts
+    s_c = int(ctx.compliant_turn_sense)
+    if s_c == 0:
+        return parts
+
+    # The values at the start of the encounter were perceived, so the change is measured on perceived
+    # values too.
+    perceived_heading = (state.heading_deg if state.perceived_heading_deg is None
+                         else state.perceived_heading_deg)
+    perceived_u = state.u if state.perceived_u is None else state.perceived_u
+    dpsi = wrap180(float(perceived_heading) - float(ctx.psi_engage))
+    parts["dpsi_c"] = max(0.0, s_c * dpsi)
+    parts["du_red"] = max(0.0, float(ctx.u_engage) - float(perceived_u))
+
+    a_t = parts["du_red"] / max(float(cfg.du_min), 1e-9)
+    # Where slowing down cannot clear the target, the turn counts even without enough room.
+    if ctx.turn_admissible or not _slowing_clears(ctx):
+        a_t += parts["dpsi_c"] / max(float(cfg.dpsi_min_deg), 1e-9)
+    parts["a_t"] = a_t
+
+    parts["urgency"] = float(np.clip(
+        1.0 - float(ctx.tcpa) / max(float(cfg.t_act), 1e-9), 0.0, 1.0))
+    parts["value"] = parts["urgency"] * float(np.clip(parts["a_req"] - a_t, 0.0, 1.0))
+    return parts
+```
+
+</details>
+
+<a id="terms.explain_colregs"></a>
+
+### `explain_colregs()`
+
+In words, why each COLREGs term has its value (for the panel).
+
+```python
+explain_colregs(state, ctx, cfg) -> Dict[str, str]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `state` | `RewardState` | the own ship and the scene in this step (`RewardState`) |
+| `ctx` |  | the encounter with one target (`EncounterContext`) |
+| `cfg` |  | the reward's coefficients (`RewardConfig`) |
+
+**Returns** `Dict[str, str]` – one sentence per term
+
+**How it works**
+
+A human-readable reason for each sub-term's value at this step (for the render panel), written from
+the context alone, so the reason and the value cannot disagree.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/reward/terms.py#L386"><code>static_dynamic_obstacles/src/reward/terms.py</code></a>, lines 386–447 (62 lines)</summary>
 
 ```python
 def explain_colregs(state: RewardState, ctx, cfg) -> Dict[str, str]:
-    """Why each sub-term holds the value it holds (RENDER_PANEL_SPEC section 1).
-
-    When `v_side` reads 0.000 the number alone cannot show whether that is
-    correct -- wrong class for this term -- or a bug: gate stuck, `rho_t`
-    collapsed, class never latched.  This is the difference between a panel to
-    glance at and a panel to debug with, and it costs one string per term.
-
-    Every string is a statement about the context.  Nothing here re-evaluates a
-    term, so the reason and the value cannot drift apart.
-    """
+    """In words, why each COLREGs term has its value (for the panel)."""
     cls = ctx.cls
     if not ctx.engaged:
         common = f"not engaged ({ctx.state})"
@@ -1142,31 +1420,51 @@ def explain_colregs(state: RewardState, ctx, cfg) -> Dict[str, str]:
     return out
 ```
 
-A human-readable reason for each sub-term's value at this step (for the render panel), written from
-the context alone, so the reason and the value cannot disagree.
+</details>
 
-<sub>`static_dynamic_obstacles/src/reward/terms.py`, lines 721-758</sub>
+<a id="terms.colregs_group"></a>
+
+### `colregs_group()`
+
+The COLREGs terms combined into one value.
+
+```python
+colregs_group(state, contexts, cfg) -> dict
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `state` | `RewardState` | the own ship and the scene in this step (`RewardState`) |
+| `contexts` |  | the encounter contexts by track id (`EncounterContext`) |
+| `cfg` |  | the reward's coefficients (`RewardConfig`) |
+
+**Returns** `dict` – `v_col`, its value before clipping, the terms, and the target they belong to
+
+**How it works**
+
+**The COLREGs group:**
+
+$$v_{col} = \operatorname{clip}(0.55\,v_{port} + 0.55\,v_{bow} + 0.40\,v_{side} + 0.45\,v_{hold} + 0.50\,v_{r8},\ 0,\ 1),\qquad r_{col} = -v_{col}$$
+
+It is clipped to 1 **before** the group weight, so no combination of violations can exceed $w_{col}$ in
+one step and the group can never outrank the safety terms. With several targets, the worst target
+counts, not the sum. A mask can switch individual sub-terms off.
+
+**Used by** `r_col`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/reward/terms.py#L461"><code>static_dynamic_obstacles/src/reward/terms.py</code></a>, lines 461–486 (26 lines)</summary>
 
 ```python
 def colregs_group(state: RewardState, contexts, cfg) -> dict:
-    """The weighted, clipped COLREGs group and its parts (02a section 6.7).
+    """The COLREGs terms combined.
 
-    ```
-    v_col = clip(0.55*v_port + 0.55*v_bow + 0.40*v_side + 0.45*v_hold + 0.50*v_r8, 0, 1)
-    r_col = -v_col
-    ```
+        v_col = clip(0.55 v_port + 0.55 v_bow + 0.40 v_side + 0.45 v_hold + 0.50 v_r8, 0, 1)
+        r_col = -v_col
 
-    **Clipped to unit range before the group weight.**  No combination of
-    violations can exceed `w_COL` in one step, so the group cannot silently
-    outrank the safety terms the way Paper 2's path term outranked its avoidance
-    term.  Pre-clip maxima are 1.45 head-on, 1.60 crossing, 1.50 overtaking and
-    0.45 being overtaken: two concurrent severe violations saturate, one does not.
-
-    With one target the outer aggregation is a no-op.  At `N_MAX_TARGETS > 1`
-    the *worst* target governs rather than the sum, so meeting two vessels
-    cannot exceed the penalty for meeting one badly -- the group weight has to
-    stay the maximum per-step contribution or the section 7 hierarchy stops being a
-    property of the table.
+    The clip keeps the group below the safety terms.  With several targets the worst one counts.
     """
     sub_w = {"port": cfg.w_port, "bow": cfg.w_bow, "side": cfg.w_side,
              "hold": cfg.w_hold, "r8": cfg.w_r8}
@@ -1188,15 +1486,12 @@ def colregs_group(state: RewardState, contexts, cfg) -> dict:
     return best
 ```
 
-**The COLREGs group:**
+</details>
 
-$$v_{col} = \operatorname{clip}(0.55\,v_{port} + 0.55\,v_{bow} + 0.40\,v_{side} + 0.45\,v_{hold} + 0.50\,v_{r8},\ 0,\ 1),\qquad r_{col} = -v_{col}$$
+The dense-term table, each term's declared range (checked by a test), and small helpers.
 
-It is clipped to 1 **before** the group weight, so no combination of violations can exceed $w_{col}$ in
-one step and the group can never outrank the safety terms. With several targets, the worst target
-counts, not the sum. A mask can switch individual sub-terms off.
-
-<sub>`static_dynamic_obstacles/src/reward/terms.py`, lines 761-808</sub>
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/reward/terms.py#L489"><code>static_dynamic_obstacles/src/reward/terms.py</code></a>, lines 489–524 (36 lines)</summary>
 
 ```python
 def r_col(state: RewardState, contexts, cfg) -> float:
@@ -1204,9 +1499,7 @@ def r_col(state: RewardState, contexts, cfg) -> float:
     return -colregs_group(state, contexts, cfg)["v_col"]
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
+# --- Helpers ---------------------------------------------------------------------------------
 DENSE_TERMS = {
     "pf": r_pf,
     "prog": r_prog,
@@ -1218,7 +1511,7 @@ DENSE_TERMS = {
     "col": r_col,
 }
 
-# Declared range per term, asserted by 02a section 10.4 test 1.
+# Range of each term
 TERM_RANGE = {name: (-1.0, 0.0) for name in DENSE_TERMS}
 TERM_RANGE["prog"] = (-1.0, 1.0)
 
@@ -1235,27 +1528,67 @@ def _iter(contexts):
 
 
 def _bearing_from_ctx(ctx) -> float:
-    """Relative bearing to use for the domain radius.
-
-    `alpha` is the perceived bearing; the domain is evaluated on ground truth.
-    At the ranges where `r_dom` is non-zero the two differ by far less than the
-    domain's own asymmetry, so the perceived bearing is used rather than
-    carrying a second bearing through the context for a sub-degree correction.
-    """
+    """Perceived bearing, used for the radius of the ship domain."""
     return float(ctx.alpha)
-
-
-def _wrap180(angle_deg: float) -> float:
-    return (float(angle_deg) + 180.0) % 360.0 - 180.0
 ```
 
-The dense-term table, each term's declared range (checked by a test), and small helpers.
+</details>
 
 ---
 
 ## 7. The weighted sum (`reward.py`)
 
-<sub>`static_dynamic_obstacles/src/reward/reward.py`, lines 27-65</sub>
+<a id="reward.RewardBreakdown"></a>
+
+### `class RewardBreakdown`
+
+One step's reward, decomposed.
+
+```python
+class RewardBreakdown(
+    total=0.0, dense=0.0, terminal=0.0, intervention=0.0, term=field(default_factory=dict),
+    weighted=field(default_factory=dict), colregs=field(default_factory=dict),
+    colregs_pre_clip=0.0, colregs_track=None, u_ref_eff=0.0, u_ref_rule='', u_ref_reason='',
+    w_exist_scale=1.0, sigma_smooth=1.0, dominant='')
+```
+
+**Fields**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `total` | `float` | `0.0` | reward of the step |
+| `dense` | `float` | `0.0` | weighted sum of the terms that act in every step |
+| `terminal` | `float` | `0.0` | reward for the end of the episode |
+| `intervention` | `float` | `0.0` | cost of an emergency stop, once |
+| `term` | `Dict[str, float]` | `field(default_factory=dict)` | pre-weight |
+| `weighted` | `Dict[str, float]` | `field(default_factory=dict)` | post-weight |
+| `colregs` | `Dict[str, float]` | `field(default_factory=dict)` | sub-terms, pre-weight |
+| `colregs_pre_clip` | `float` | `0.0` | sum of the COLREGs terms before it is limited to 1 |
+| `colregs_track` | `Optional[int]` | `None` | track that the COLREGs terms belong to |
+| `u_ref_eff` | `float` | `0.0` | speed reference of this step [m/s] |
+| `u_ref_rule` | `str` | `''` | rule that changed the speed reference, or empty |
+| `u_ref_reason` | `str` | `''` | why, in words |
+| `w_exist_scale` | `float` | `1.0` | factor on the time cost |
+| `sigma_smooth` | `float` | `1.0` | factor on the cost of changing the action |
+| `dominant` | `str` | `''` | name of the term with the largest weighted value |
+
+**How it works**
+
+One step's reward, decomposed:
+
+- the total, dense, terminal and intervention parts;
+- every term before and after weighting;
+- the COLREGs sub-terms and their pre-clip sum;
+- the speed reference with its rule and reason;
+- the smoothness scale;
+- the dominant term.
+
+`as_info` flattens it into the logging keys.
+
+**Used by** [`RewardFunction.__call__`](#reward.RewardFunction.__call__)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/reward/reward.py#L14"><code>static_dynamic_obstacles/src/reward/reward.py</code></a>, lines 14–52 (39 lines)</summary>
 
 ```python
 @dataclass
@@ -1265,7 +1598,7 @@ class RewardBreakdown:
     total: float = 0.0
     dense: float = 0.0
     terminal: float = 0.0
-    intervention: float = 0.0          # one-shot emergency-stop cost (A8)
+    intervention: float = 0.0            # cost of an emergency stop, once
 
     term: Dict[str, float] = field(default_factory=dict)        # pre-weight
     weighted: Dict[str, float] = field(default_factory=dict)    # post-weight
@@ -1282,7 +1615,7 @@ class RewardBreakdown:
     dominant: str = ""
 
     def as_info(self, prefix: str = "reward") -> Dict[str, float]:
-        """Flatten to the `02a section 10.3` logging keys."""
+        """The parts as `{key: value}` for the info dict."""
         out: Dict[str, float] = {}
         for name, value in self.term.items():
             out[f"{prefix}/term/{name}"] = float(value)
@@ -1299,18 +1632,46 @@ class RewardBreakdown:
         return out
 ```
 
-One step's reward, decomposed:
+</details>
 
-- the total, dense, terminal and intervention parts;
-- every term before and after weighting;
-- the COLREGs sub-terms and their pre-clip sum;
-- the speed reference with its rule and reason;
-- the smoothness scale;
-- the dominant term.
+<a id="reward.RewardFunction.__call__"></a>
 
-`as_info` flattens it into the logging keys.
+### `RewardFunction.__call__()`
 
-<sub>`static_dynamic_obstacles/src/reward/reward.py`, lines 86-148</sub>
+Compute the reward of one step.
+
+```python
+RewardFunction.__call__(
+    state, contexts, collision=None, reached_goal=False, truncated=False,
+    estop_triggered=False, record=True) -> RewardBreakdown
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `state` | `T.RewardState` |  | the own ship and the scene in this step (`RewardState`) |
+| `contexts` |  |  | the encounter contexts by track id (`EncounterContext`) |
+| `collision` | `Optional[str]` | `None` | what the hull hit (`boundary`, `obstacle` or `target`), or None |
+| `reached_goal` | `bool` | `False` | the goal was reached in this step |
+| `truncated` | `bool` | `False` | the time limit was reached |
+| `estop_triggered` | `bool` | `False` | an emergency stop began in this step |
+| `record` | `bool` | `True` | add the step to the episode totals |
+
+**Returns** `RewardBreakdown` – the reward with all its parts
+
+**How it works**
+
+1. The speed reference and the COLREGs group are computed.
+2. Each dense term is computed. R-5 suspends the existence cost through its **weight**, so the term
+   keeps its declared range.
+3. Terms outside the active mask are zeroed (ablation).
+4. Dense sum + terminal + intervention: −20 on the step a stop begins, unless that step is also a
+   collision, which already carries the larger penalty.
+5. The breakdown is recorded in the audit.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/reward/reward.py#L67"><code>static_dynamic_obstacles/src/reward/reward.py</code></a>, lines 67–127 (61 lines)</summary>
 
 ```python
 def __call__(self, state: T.RewardState, contexts, *,
@@ -1331,9 +1692,7 @@ def __call__(self, state: T.RewardState, contexts, *,
         "dom": T.r_dom(state, contexts, cfg),
         "col": -group["v_col"],
     }
-    # `R-5` suspends the existence cost while holding astern, through the
-    # weight rather than the term, so `r_exist` keeps its declared range and
-    # the ablation mask stays a mask.
+    # The time cost is suspended through its weight while holding astern in a narrow channel.
     weights = {
         "pf": cfg.w_pf, "prog": cfg.w_prog,
         "exist": cfg.w_exist * speed["w_exist_scale"],
@@ -1378,28 +1737,46 @@ def __call__(self, state: T.RewardState, contexts, *,
     return out
 ```
 
-1. The speed reference and the COLREGs group are computed.
-2. Each dense term is computed. R-5 suspends the existence cost through its **weight**, so the term
-   keeps its declared range.
-3. Terms outside the active mask are zeroed (ablation).
-4. Dense sum + terminal + intervention: −20 on the step a stop begins, unless that step is also a
-   collision, which already carries the larger penalty.
-5. The breakdown is recorded in the audit.
+</details>
 
-<sub>`static_dynamic_obstacles/src/reward/reward.py`, lines 151-170</sub>
+<a id="reward.RewardFunction._terminal"></a>
+
+### `RewardFunction._terminal()`
+
+Reward at the end of an episode, equal for all kinds of collision.
+
+```python
+RewardFunction._terminal(collision, reached_goal, truncated) -> float
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `collision` | what the hull hit (`boundary`, `obstacle` or `target`), or None |
+| `reached_goal` | the goal was reached in this step |
+| `truncated` | the time limit was reached |
+
+**Returns** `float`
+
+**How it works**
+
+The collision payoff is the same for all collision types (obstacle, boundary, target), so the reward
+makes no claim about their relative severity. The time-out payoff is 0. It is sound only because the
+environment **truncates** at the step limit, so the learner estimates the value of the final state
+instead of treating it as a terminal outcome.
+
+**Used by** [`RewardFunction.__call__`](#reward.RewardFunction.__call__)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/reward/reward.py#L129"><code>static_dynamic_obstacles/src/reward/reward.py</code></a>, lines 129–142 (14 lines)</summary>
 
 ```python
 def _terminal(self, collision, reached_goal, truncated) -> float:
-    """The one-shot payoffs (02a section 5.7, 02b section 2).
+    """Reward at the end of an episode, equal for all kinds of collision.
 
-    Uniform across the three collision types: they are reported separately
-    as metrics but not weighted separately, so the reward makes no claim
-    about their relative severity that the paper would have to defend.
-
-    `r_timeout = 0` is only sound if the environment truncates rather than
-    terminating at the step limit, so SB3 bootstraps the value of the final
-    state.  That is asserted in the environment's own tests, not here --
-    a reward function cannot check how it is being called.
+    A timeout gives 0, because the environment truncates and the value of the last state is
+    bootstrapped.
     """
     if collision is not None:
         return float(self.cfg.r_collision)
@@ -1411,35 +1788,11 @@ def _terminal(self, collision, reached_goal, truncated) -> float:
     return float(total)
 ```
 
-The collision payoff is the same for all collision types (obstacle, boundary, target), so the reward
-makes no claim about their relative severity. The time-out payoff is 0. It is sound only because the
-environment **truncates** at the step limit, so the learner estimates the value of the final state
-instead of treating it as a terminal outcome.
+</details>
 
 ---
 
 ## 8. The audit (`audit.py`)
-
-<sub>`static_dynamic_obstacles/src/reward/audit.py`, lines 24-39</sub>
-
-```python
-# A term is "flat" when its realised episode range spans less than this fraction
-# of its declared span.  5% is 02a section 8's figure, and it is deliberately generous:
-# a term at 6% is not healthy either, but at 5% it is certainly broken.
-FLAT_FRACTION = 0.05
-
-# Minimum steps before `flat` means anything.  A term cannot have shown its
-# range in the first few steps of an episode, and flagging it there would put a
-# permanent red marker on the panel for the first second of every run.
-FLAT_MIN_STEPS = cfg_mod.steps_for(3.0)
-
-# A term contributing less than this per step on average is inactive, not
-# out of order.  Without the floor the check fires on every clean run --
-# `r_exist` is a constant 0.05 and `r_smooth` is near zero whenever the helm is
-# steady, so "exist outweighs smooth" would be permanently on screen.  A warning
-# that is always showing is a warning nobody reads.
-HIERARCHY_FLOOR = 0.01
-```
 
 The detectors' thresholds:
 
@@ -1448,7 +1801,54 @@ The detectors' thresholds:
   costliest failure.
 - **hierarchy floor:** terms averaging under 0.01 per step count as inactive.
 
-<sub>`static_dynamic_obstacles/src/reward/audit.py`, lines 42-95</sub>
+<sub>Source: [`static_dynamic_obstacles/src/reward/audit.py`](../asv-lidar/static_dynamic_obstacles/src/reward/audit.py#L16), lines 16–25</sub>
+
+```python
+# A term is flat when its range in the episode is below this share of its declared range.
+FLAT_FRACTION = 0.05
+
+# Minimum steps before `flat` means anything.  A term cannot have shown its
+# range in the first few steps of an episode, and flagging it there would put a
+# permanent red marker on the panel for the first second of every run.
+FLAT_MIN_STEPS = cfg_mod.steps_for(3.0)
+
+# Terms with a smaller mean contribution per step are inactive and left out of the order check.
+HIERARCHY_FLOOR = 0.01
+```
+
+<a id="audit.TermStats"></a>
+
+### `class TermStats`
+
+Running statistics for one term across an episode.
+
+```python
+class TermStats(
+    name, total_weighted=0.0, total_raw=0.0, lo=float('inf'), hi=float('-inf'), steps=0,
+    history=field(default_factory=list))
+```
+
+**Fields**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `name` | `str` |  | name of the term |
+| `total_weighted` | `float` | `0.0` | sum of the weighted values |
+| `total_raw` | `float` | `0.0` | sum of the values before weighting |
+| `lo` | `float` | `float('inf')` | smallest and largest value before weighting |
+| `hi` | `float` | `float('-inf')` | smallest and largest value before weighting |
+| `steps` | `int` | `0` | number of steps counted |
+| `history` | `List[float]` | `field(default_factory=list)` | the latest values |
+
+**How it works**
+
+Running statistics per term: weighted and raw sums, minimum and maximum, step count and a short
+history. An identically zero term is inactive, not flat. The existence cost is flat by construction.
+
+**Used by** `TermAudit.record`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/reward/audit.py#L28"><code>static_dynamic_obstacles/src/reward/audit.py</code></a>, lines 28–73 (46 lines)</summary>
 
 ```python
 @dataclass
@@ -1479,18 +1879,10 @@ class TermStats:
 
     @property
     def flat(self) -> bool:
-        """Realised range under 5% of the declared span (02a section 8.1).
+        """Range below `FLAT_FRACTION` of the declared one.
 
-        **A term that is identically zero is inactive, not flat.**  `r_bnd` on
-        an episode that never approached a wall should read `0.000` with no
-        flag; flagging it would put a permanent warning on three terms in every
-        clean run and train the reader to ignore the column that matters.  What
-        `flat` is for is a term sitting at a *non-zero* constant -- the offset
-        wearing a shaping term's costume.
-
-        `r_exist` is the deliberate exception and reads `[flat]` always, which
-        is correct: it is a constant by construction, and the panel mockup in
-        `RENDER_PANEL_SPEC` shows it flagged.
+        A term that is always zero is inactive, not flat.  `r_exist` is constant by design and is
+        always flat.
         """
         if self.steps < FLAT_MIN_STEPS:
             return False
@@ -1507,17 +1899,54 @@ class TermStats:
         return abs(self.total_weighted) / self.steps
 ```
 
-Running statistics per term: weighted and raw sums, minimum and maximum, step count and a short
-history. An identically zero term is inactive, not flat. The existence cost is flat by construction.
+</details>
 
-<sub>`static_dynamic_obstacles/src/reward/audit.py`, lines 98-191</sub>
+<a id="audit.TermAudit"></a>
+
+### `class TermAudit`
+
+Totals of every term over an episode, and the check on their order.
+
+```python
+class TermAudit(cfg, keep=100)
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `cfg` |  |  | the reward's coefficients (`RewardConfig`) |
+| `keep` | `int` | `100` | number of latest values kept per term |
+
+**Methods**
+
+| Name | Purpose |
+| --- | --- |
+| `episode_dominant` | The term with the largest absolute episode integral. |
+| `hierarchy_violations` | Where the realised contributions per step invert the order of the weights. |
+| `rows` | One row per term: the four columns of the panel and of the audit table. |
+| `summary` | The episode record `metrics.py` writes. |
+
+**How it works**
+
+Accumulates every term over an episode, and reports:
+
+- the dominant term;
+- where the **realised** mean magnitudes invert the intended order. This may legitimately fire: a
+  boundary excursion lasts seconds, a COLREGs encounter much longer. It catches a term running ten
+  times off its share;
+- one row per term (sum, range, flat), and an episode summary.
+
+**Used by** `reward.RewardFunction.__init__`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/reward/audit.py#L76"><code>static_dynamic_obstacles/src/reward/audit.py</code></a>, lines 76–159 (84 lines)</summary>
 
 ```python
 class TermAudit:
-    """Episode accumulators for every term, plus the live hierarchy check.
+    """Totals of every term over an episode, and the check on their order.
 
-    `keep` bounds the per-term history so a long run cannot grow without limit;
-    100 steps is what the panel's sparklines need and nothing reads further back.
+    `keep` limits the history of each term.
     """
 
     def __init__(self, cfg, *, keep: int = 100) -> None:
@@ -1533,7 +1962,6 @@ class TermAudit:
         self.colregs_steps = 0
         self.engaged_steps = 0
 
-    # ------------------------------------------------------------------
     def record(self, breakdown) -> None:
         self.steps += 1
         self.episode_total += float(breakdown.total)
@@ -1544,7 +1972,6 @@ class TermAudit:
             stat = self.stats.setdefault(name, TermStats(name))
             stat.update(raw, breakdown.weighted.get(name, 0.0), self.keep)
 
-    # ------------------------------------------------------------------
     def episode_dominant(self) -> str:
         """The term with the largest absolute episode integral."""
         if not self.stats:
@@ -1552,16 +1979,10 @@ class TermAudit:
         return max(self.stats, key=lambda n: abs(self.stats[n].total_weighted))
 
     def hierarchy_violations(self) -> List[str]:
-        """Where the *realised* per-step magnitudes invert the section 7 ordering.
+        """Where the realised contributions per step invert the order of the weights.
 
-        **This is allowed to fire, and that is the point.**  `02 section 5` and `02 section 6`
-        ask for different things and can conflict, because terms have very
-        different natural durations -- a boundary excursion lasts seconds, a
-        COLREGs violation lasts a whole encounter.  A rarely-active term
-        *should* integrate small.  What this catches is a term running 10x off
-        its intended share, which is a coefficient error rather than a duty
-        cycle.  Cheap insurance that the hierarchy survives contact; not a test
-        to make green.
+        This can happen in a sound reward, because terms act for different times; a large factor
+        points to a wrong coefficient.
         """
         order = ["bnd", "dom", "obs", "col", "pf", "prog", "smooth", "exist"]
         present = [n for n in order
@@ -1575,9 +1996,8 @@ class TermAudit:
                 problems.append(f"{lo} ({b:.3f}) outweighs {hi} ({a:.3f})")
         return problems
 
-    # ------------------------------------------------------------------
     def rows(self) -> List[dict]:
-        """One row per term: the four columns the panel and Table R7 both use."""
+        """One row per term: the four columns of the panel and of the audit table."""
         out = []
         for name in ("pf", "prog", "exist", "smooth", "obs", "bnd", "dom", "col"):
             stat = self.stats.get(name)
@@ -1596,7 +2016,7 @@ class TermAudit:
         return out
 
     def summary(self) -> dict:
-        """The episode record `metrics.py` writes and Table R7 aggregates."""
+        """The episode record `metrics.py` writes."""
         return {
             "steps": self.steps,
             "episode_return": self.episode_total,
@@ -1609,21 +2029,19 @@ class TermAudit:
         }
 ```
 
-Accumulates every term over an episode, and reports:
+</details>
 
-- the dominant term;
-- where the **realised** mean magnitudes invert the intended order. This may legitimately fire: a
-  boundary excursion lasts seconds, a COLREGs encounter much longer. It catches a term running ten
-  times off its share;
-- one row per term (sum, range, flat), and an episode summary.
+**The scale audit.** Each term's episode integral at a nominal success was predicted in advance:
+progress +53.8, path −27, obstacles −26, existence −15, smoothness −1.5, and zero for the rest.
+`check_against_prediction` flags a realised integral with the wrong sign, or outside a factor of 3
+of its prediction.
 
-<sub>`static_dynamic_obstacles/src/reward/audit.py`, lines 197-245</sub>
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/reward/audit.py#L162"><code>static_dynamic_obstacles/src/reward/audit.py</code></a>, lines 162–200 (39 lines)</summary>
 
 ```python
-# 02a section 8.1's pre-committed episode-integrated contributions, at the nominal
-# success design point.  `prog` is +52.6 rather than the tabulated +75: see
-# `constants.py` section 13.4 (F22), where `N_ref` had to be derived from the measured
-# cruise speed rather than fixed at 250.
+# --- Table R7 --------------------------------------------------------------------------------
+# Predicted totals of a successful episode without an encounter
 PREDICTED_NOMINAL = {
     # Derived, not written down: `W_PROG * N_REF_PROG`, and `N_REF_PROG` moves
     # with `U_REF`.  It read +52.6 while `U_REF` was the 1.14 m/s log median and
@@ -1638,64 +2056,70 @@ PREDICTED_NOMINAL = {
     "col": 0.0,
 }
 
-# Outside a factor of 3 means the coefficient is wrong regardless of what the
-# ratios say on paper (02a section 8.2 step 3).
+# Accepted factor between the realised and the predicted total
 AUDIT_TOLERANCE = 3.0
 
 
 def check_against_prediction(sums: Dict[str, float],
                              predicted: Dict[str, float] = None,
                              tolerance: float = AUDIT_TOLERANCE) -> List[str]:
-    """Compare realised episode integrals against `02a section 8.1`.
-
-    Terms predicted to be exactly zero are skipped rather than compared: a
-    factor-of-3 band around zero is empty, and `bnd`, `dom` and `col` are all
-    predicted zero on a nominal success by construction -- a compliant episode
-    that never approaches anything.  Their being non-zero is informative, but it
-    is the *orderings* below, not this band, that judge them.
-    """
+    """Compare realised totals with the prediction; terms predicted to be zero are skipped."""
     predicted = PREDICTED_NOMINAL if predicted is None else predicted
     problems = []
-    for name, want in predicted.items():
-        if abs(want) < 1e-9:
+    for name, required in predicted.items():
+        if abs(required) < 1e-9:
             continue
-        got = float(sums.get(name, 0.0))
-        if got == 0.0 or (got > 0.0) != (want > 0.0):
-            problems.append(f"{name}: {got:+.1f} against a predicted {want:+.1f} "
+        found = float(sums.get(name, 0.0))
+        if found == 0.0 or (found > 0.0) != (required > 0.0):
+            problems.append(f"{name}: {found:+.1f} against a predicted {required:+.1f} "
                             f"(sign or zero)")
             continue
-        ratio = abs(got / want)
+        ratio = abs(found / required)
         if ratio > tolerance or ratio < 1.0 / tolerance:
-            problems.append(f"{name}: {got:+.1f} is {ratio:.1f}x the predicted "
-                            f"{want:+.1f}")
+            problems.append(f"{name}: {found:+.1f} is {ratio:.1f}x the predicted "
+                            f"{required:+.1f}")
     return problems
 ```
 
-**The scale audit.** Each term's episode integral at a nominal success was predicted in advance:
-progress +53.8, path −27, obstacles −26, existence −15, smoothness −1.5, and zero for the rest.
-`check_against_prediction` flags a realised integral with the wrong sign, or outside a factor of 3
-of its prediction.
+</details>
 
-<sub>`static_dynamic_obstacles/src/reward/audit.py`, lines 248-259</sub>
+<a id="audit.compliance_cost_ratio"></a>
+
+### `compliance_cost_ratio()`
+
+Cost of violating the rules over the cost of following them, for one encounter.
+
+```python
+compliance_cost_ratio(violation_return, compliance_cost) -> float
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `violation_return` | `float` | reward lost by breaking the rules in one encounter |
+| `compliance_cost` | `float` | reward lost by following them |
+
+**Returns** `float` – ratio; infinite when following the rules costs nothing
+
+**How it works**
+
+The cost of violating over one encounter divided by the cost of complying, predicted about 3.1. Below
+about 1.5, the COLREGs weight is too low for compliance to be learned: violating would simply be
+cheaper.
+
+<sub>Source: [`static_dynamic_obstacles/src/reward/audit.py`](../asv-lidar/static_dynamic_obstacles/src/reward/audit.py#L203), lines 203–210</sub>
 
 ```python
 def compliance_cost_ratio(violation_return: float, compliance_cost: float) -> float:
-    """`02a section 8.1`'s single most important number.
+    """Cost of violating the rules over the cost of following them, for one encounter.
 
-    Cost of complying against cost of violating, over one encounter.  Predicted
-    about 3.1.  **Below roughly 1.5 and `w_COL` is too low for compliance to be
-    learned**, whatever the coefficient table says on paper -- the agent will
-    take the violation because it is cheaper, and the ablation could not tell
-    that apart from a classifier that never fired.
+    Below about 1.5 the COLREGs weight is too low for compliance to be learned.
     """
     if abs(compliance_cost) < 1e-9:
         return float("inf")
     return abs(violation_return) / abs(compliance_cost)
 ```
-
-The cost of violating over one encounter divided by the cost of complying, predicted about 3.1. Below
-about 1.5, the COLREGs weight is too low for compliance to be learned: violating would simply be
-cheaper.
 
 ---
 
@@ -1714,3 +2138,57 @@ cheaper.
 | In extremis | the give-way vessel alone can no longer avoid collision (Rule 17(b)) |
 | Truncation | ending an episode at the time limit without treating it as a failure |
 | Ablation | switching a term off to measure its effect |
+
+---
+
+## Index
+
+Every class and function explained above, by file.
+
+**`static_dynamic_obstacles/src/reward/config.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`RewardConfig.validate()`](#config.RewardConfig.validate) | Raise if the coefficients break the design of the reward. |
+
+**`static_dynamic_obstacles/src/reward/terms.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`class RewardState`](#terms.RewardState) | The own ship and the scene in one step, except what belongs to a single target. |
+| [`_slowing_clears()`](#terms._slowing_clears) | Would slowing down let the target pass clear? (`R2_SLOWDOWN_TEST` chooses the test.) |
+| [`effective_speed_reference()`](#terms.effective_speed_reference) | Speed reference of the path term and scale of the time cost, with the reason for each. |
+| [`overspeed_gate()`](#terms.overspeed_gate) | 1 up to `u_ref * (1 + tol)`, then falling linearly to 0 over `u_ref * span`. |
+| [`r_pf()`](#terms.r_pf) | Path-following term, from -1 (far from the path, off course or slow) to 0. |
+| [`r_bnd()`](#terms.r_bnd) | Distance to the channel boundary, [-1, 0]: `-max(0, 1 - d_b / d_safe)^2`. |
+| [`r_dom()`](#terms.r_dom) | Intrusion of a true target into the ship domain, [-1, 0]. |
+| [`domain_intrusion()`](#terms.domain_intrusion) | Deepest intrusion into the ship domain over the true targets, in [0, 1]. |
+| [`r_obs()`](#terms.r_obs) | Distance to static obstacles, [-1, 0]; zero beyond `d_cut`. |
+| [`r_prog()`](#terms.r_prog) | Progress along the path, [-1, 1]: `clip(N_ref (s_t - s_{t-1}) / L_path, -1, 1)`. |
+| [`r_exist()`](#terms.r_exist) | Time cost, always -1; its weight is zero while holding astern in a narrow channel. |
+| [`r_smooth()`](#terms.r_smooth) | Smoothness term, from -1 (large change of the action) to 0. |
+| [`smoothness_scale()`](#terms.smoothness_scale) | `sigma_t`: `sigma_enc` inside the free window after engagement, else 1. |
+| [`v_port()`](#terms.v_port) | Turning the wrong way while giving way, [0, 1]. |
+| [`v_bow()`](#terms.v_bow) | Crossing ahead of the target, [0, 1]: `rho sigma_bow(beta_CPA) clip(1 - DCPA / d_req, 0, 1)`. |
+| [`v_side()`](#terms.v_side) | Passing on the wrong side, [0, 1]. |
+| [`v_hold()`](#terms.v_hold) | Not holding course and speed while being overtaken (Rule 17(a)(i)). |
+| [`v_r8()`](#terms.v_r8) | Late or insufficient action (Rule 8), [0, 1]. |
+| [`r8_parts()`](#terms.r8_parts) | `v_r8` with its intermediate values, for the panel. |
+| [`explain_colregs()`](#terms.explain_colregs) | In words, why each COLREGs term has its value (for the panel). |
+| [`colregs_group()`](#terms.colregs_group) | The COLREGs terms combined into one value. |
+
+**`static_dynamic_obstacles/src/reward/reward.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`class RewardBreakdown`](#reward.RewardBreakdown) | One step's reward, decomposed. |
+| [`RewardFunction.__call__()`](#reward.RewardFunction.__call__) | Compute the reward of one step. |
+| [`RewardFunction._terminal()`](#reward.RewardFunction._terminal) | Reward at the end of an episode, equal for all kinds of collision. |
+
+**`static_dynamic_obstacles/src/reward/audit.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`class TermStats`](#audit.TermStats) | Running statistics for one term across an episode. |
+| [`class TermAudit`](#audit.TermAudit) | Totals of every term over an episode, and the check on their order. |
+| [`compliance_cost_ratio()`](#audit.compliance_cost_ratio) | Cost of violating the rules over the cost of following them, for one encounter. |

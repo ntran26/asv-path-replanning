@@ -22,7 +22,7 @@ before final formatting.
 - Check whether an oral examination applies.
 
 **Generative AI.** Check the current UTAS guidance on generative-AI assistance in HDR theses,
-and include the disclosure it requires.
+and follow it. The thesis text does not mention such assistance (2026-12-24).
 
 **Copyright.**
 - P2 is MDPI, CC BY: reuse with citation.
@@ -97,8 +97,8 @@ chapters.
 
 ## 4. Citations and references
 
-Decision T2, typesetting: Word with EndNote (2026-12-11). The citation style, numeric or
-author-year, is still open.
+Decision T2, typesetting: Word with EndNote (2026-12-11). Citation style: Vancouver,
+numeric, for now (2026-12-24).
 
 **Word with EndNote** (the P2 library exists):
 - Drafts carry EndNote temporary citations, `{FirstAuthor, Year}`, for example
@@ -113,9 +113,18 @@ author-year, is still open.
 - A drafting chat proposes a new source as `[NEW REF: authors, year, title, venue, DOI]`; the
   repository session checks and adds it. A claim with no source in hand is marked
   `[REF NEEDED: what]`. A reference is never constructed from memory.
-- Numeric style (as in King and the papers) or author-year (as in Goh): one style throughout.
+- Vancouver (numeric, as in King and the papers), one style throughout.
 
 ## 5. Figures, tables and equations
+
+**Numbers in the text (2026-12-24).** A parameter appears in the text as its symbol, and its value
+in a table. A number stays in the text only where it cannot be a symbol (a reference width, a
+result) or where another symbol would burden the reader, and then the sentence says why it has
+that value. An assumed value is called assumed; a reason that is not known is marked, not invented.
+
+**Not a documentation (2026-12-24).** The thesis and the papers do not record everything. Paper 2 is
+the baseline for the level of detail: what the reader does not need is cut before it is moved to a
+table or explained. What is needed to reproduce the method, and every limitation, stays.
 
 - Figures and tables are generated from repository data (`CHAPTER_SOURCES.md`). Captions are
   self-contained.

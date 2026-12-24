@@ -1,0 +1,34 @@
+cfg : the `constants` module
+tf : the `train_formulation` module
+stage : number of the propulsion stage, 0 to 4
+
+[apply_stage]
+-> the settings that are now in force
+
+[_plain]
+value : any value that JSON can hold
+-> the copy
+
+[_constants]
+-> the settings by name
+
+[formulation]
+. Everything in the code that defines the learning problem.
+-> switches, observation version, curriculum, propulsion stage and constants
+
+[learners]
+. The hyperparameters and network sizes of each learner.
+num_envs : number of parallel environments
+-> settings by learner
+
+[verify_run]
+saved : the frozen configuration
+-> the differences, empty when there are none
+
+[write]
+. Write the frozen configuration file from the present code.
+-> the configuration
+
+[main]
+. Command line: write the configuration, check the code against it, or verify finished runs.
+-> exit status: 0 when everything matches

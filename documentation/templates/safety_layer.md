@@ -13,6 +13,17 @@ own method notes and references.
 How the field bridge runs the layer, in shadow mode on the water, is in `field_trials_bridge.md`
 (section 4.8); the environment's own emergency-stop latch (`emergency_stop.py`) is described there too.
 
+**At a glance**
+
+| Item | Description |
+| --- | --- |
+| **Purpose** | Check every command of the policy, and replace it when it leads to a collision. |
+| **Input** | the policy's action, and the environment's perception (never its true state) |
+| **Output** | the command to execute, and the reason |
+| **Used by** | the simulator (active) and the field bridge (shadow: it only records) |
+| **Read first** | [rl_policy_env.md](rl_policy_env.md) |
+| **Related** | [field_trials_bridge.md](field_trials_bridge.md), section 4.8 |
+
 ## Contents
 
 1. Purpose and the E1 configuration
@@ -91,7 +102,7 @@ filter(env, action)                                  (V4: keeps the pre-command 
 
 The prediction and geometry are shared with the classical comparators.
 
-@code static_dynamic_obstacles/src/classical/common.py:87-125
+@code static_dynamic_obstacles/src/classical/common.py | @dataclass | return float(np.clip
 
 A `TrackView` is one tracked target as the layer sees it: position, velocity, heading (the fitted hull
 heading when available, else the velocity direction) and its encounter context. A `Snapshot` is the
@@ -141,7 +152,7 @@ version; its selection rule was replaced in V3 and V6.
 
 ### 4.1 Settings
 
-@code static_dynamic_obstacles/src/safety_v2.py:49-89
+@code static_dynamic_obstacles/src/safety_v2.py | COMMIT_S | BRAKE_DELAY_S
 
 | Setting | Value | Meaning |
 | --- | --- | --- |
@@ -226,7 +237,7 @@ saw in training. V3 adds:
   with 0.30 m, the hull has steerage (0.30 m/s), its heading is within 30° of the path, and the recovery
   has lasted at least 2 s.
 
-@code static_dynamic_obstacles/src/safety_v3.py:54-64
+@code static_dynamic_obstacles/src/safety_v3.py | HANDBACK_MARGIN_M | # the first
 
 @code static_dynamic_obstacles/src/safety_v3.py::SafetyFilterV3._rejoin
 
@@ -245,7 +256,7 @@ continuation is the stored plan advanced by one decision.
 
 ## 6. The ego observer and the scan memory (`safety_v4.py`)
 
-@code static_dynamic_obstacles/src/safety_v4.py:24-54
+@code static_dynamic_obstacles/src/safety_v4.py | COUNTERSTEER_RECOVERY | for recovery
 
 - **Model ego observer** (`safety_observer.EgoObserver`): the previous ego estimate is advanced with the
   identified model and the issued command, and a fresh measurement corrects it with the weight 0.3. A
@@ -271,30 +282,30 @@ with the command actually issued, never with plant state.
 
 V6's `_filter` is the decision core of V7 to V21; later versions add branches around it (section 8).
 
-@code static_dynamic_obstacles/src/safety_v6.py:33-48
+@code static_dynamic_obstacles/src/safety_v6.py | CALIBRATED_BRAKING | CALIBRATION_RPM
 
 Switches in effect: provisional tracks with motion evidence, the fitted track centre, the hull-return
 mask and the trajectory search are on; calibrated braking, fitted-hull perception and track history are
 off, so the braking model is V2's pessimistic one.
 
-@code static_dynamic_obstacles/src/safety_v6.py::SafetyFilterV6._filter:1-19
+@code static_dynamic_obstacles/src/safety_v6.py::SafetyFilterV6._filter | def _filter | return action
 
 The snapshot, the observer-corrected ego motion (a stale pose gives no fresh measurement), and the idle
 case: nothing within reach, so the recovery ends and the policy's command goes through unchanged.
 
-@code static_dynamic_obstacles/src/safety_v6.py::SafetyFilterV6._filter:20-46
+@code static_dynamic_obstacles/src/safety_v6.py::SafetyFilterV6._filter | traffic = | first, clear = self
 
 **Candidates and rollout.** The candidates are the policy's command (row 0), the 15-command grid and the
 rejoin command, plus three brakes when a target is within 7 m. Each is paired with every recovery (the
 braking ones only with traffic). The stored plan's continuation is appended. All are rolled out and
 checked in one call.
 
-@code static_dynamic_obstacles/src/safety_v6.py::SafetyFilterV6._filter:47-74
+@code static_dynamic_obstacles/src/safety_v6.py::SafetyFilterV6._filter | cont_first | }
 
 Per candidate: whether some recovery passes (`safe`), the best clearance among passing recoveries
 (`margin`) and which recovery gives it.
 
-@code static_dynamic_obstacles/src/safety_v6.py::SafetyFilterV6._filter:75-102
+@code static_dynamic_obstacles/src/safety_v6.py::SafetyFilterV6._filter | # CEM augments | < def checked_policy
 
 **Trajectory search** (`safety_trajectory_search.py`, a cross-entropy search). When the policy's margin
 is below 0.15 m, the search first looks for a plan that keeps the policy's command and passes with the
@@ -302,14 +313,14 @@ trigger margin ("searched policy"); failing that, and if no primitive has the ma
 escape seeded from the best primitives ("searched escape"). The search only adds candidates; every
 returned plan passed the same check.
 
-@code static_dynamic_obstacles/src/safety_v6.py::SafetyFilterV6._filter:103-125
+@code static_dynamic_obstacles/src/safety_v6.py::SafetyFilterV6._filter | def checked_policy | + v2.W_THROTTLE
 
 **Passing the policy.** In recovery mode the helm returns when the handback conditions hold
 ("handback"). Otherwise the policy's command passes when it is safe with 0.15 m ("nominal"). The
 distance used next is $\Delta = (\delta - \delta_{ref})^2 + 2\,(\tau - \tau_{ref})^2$ with a brake
 counted as throttle −1.5; the reference is the policy's command.
 
-@code static_dynamic_obstacles/src/safety_v6.py::SafetyFilterV6._filter:126-175
+@code static_dynamic_obstacles/src/safety_v6.py::SafetyFilterV6._filter | indices = | chosen_clearance = float(clear
 
 **The branches**, in order:
 
@@ -323,7 +334,7 @@ counted as throttle −1.5; the reference is the policy's command.
 
 If the nearest passing candidate is the policy's own command in nominal mode, it passes as "nominal".
 
-@code static_dynamic_obstacles/src/safety_v6.py::SafetyFilterV6._filter:176-202
+@code static_dynamic_obstacles/src/safety_v6.py::SafetyFilterV6._filter | if why ! | return out
 
 **Committing.** The layer enters recovery mode with the chosen plan stored; a brake is requested from the
 environment (`env._v2_brake`) for this step only; the rudder model advances with the issued rudder; the
@@ -374,7 +385,7 @@ The detector acts only at a decision where V16 has **no checked plan** (`last ce
 
 ### 9.1 Settings
 
-@code static_dynamic_obstacles/src/safety_estop.py:34-48
+@code static_dynamic_obstacles/src/safety_estop.py | # Contact | USE_STATIC_POINTS
 
 The window is 1.5 s by default and 2.5 s for the boundary-and-targets trigger (E1). The true hull is
 used here (no inflation, no margins): "certain contact" means physical contact.
@@ -396,7 +407,7 @@ traffic, stopping where a target will pass is not safe, so continuing first lets
 The bank, cut to the window: hold the first command throughout, the stop tails and the turn-cruise-stop
 tails. Every first command is combined with every tail.
 
-@code static_dynamic_obstacles/src/safety_v20_contingency.py:57-58
+@code static_dynamic_obstacles/src/safety_v20_contingency.py | WEAK = ( | STRONG =
 
 The two reverse-thrust models: **weak** (V2's: a quarter of the forward law after 0.75 s) and **strong**
 (the simulator's: half, without delay).
@@ -451,7 +462,7 @@ The bank and model are finite, so "certain" means certain within them, not a pro
 
 ### 10.1 The V21 options
 
-@code static_dynamic_obstacles/src/safety_v21.py:57-65
+@code static_dynamic_obstacles/src/safety_v21.py | BRAKING_FALLBACK | GRADED_LEVELS
 
 @code static_dynamic_obstacles/src/safety_v21.py::SafetyFilterV21.__init__
 

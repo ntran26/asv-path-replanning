@@ -6,15 +6,30 @@ All paths are under `asv-lidar/static_dynamic_obstacles/src/`.
 | File | Role |
 | --- | --- |
 | `train_asv.py` | front end with the settings of the paper runs: one learner, one seed, to 3.0 M steps |
-| `train_formulation.py` | the training program: learners, hyperparameters, curriculum, checkpoints, validation |
+| `training_process.py` | the front end's helpers: CPU pinning, the console log, other trainings running |
+| `train_formulation.py` | the training program: learners, hyperparameters, workers, callbacks, the run record |
+| `training_options.py` | its command line, the frozen configuration, and resuming |
+| `training_support.py` | worker environments, episode monitor, curriculum and replay-buffer callbacks |
+| `validation.py` | the validation set, the evaluation callbacks and the choice of `best_model.zip` |
 | `formulation_v3.py` | the baseline-v3 overlay: curriculum stages 5–7 and the coupled half of the validation set |
 | `field_training.py` | the coupled scenario family: three-panel layouts with the encounter generated beside them |
-| `finetune_field.py` | the validation callback for coupled scenarios, and the earlier fine-tunes from 2 M steps |
+| `finetune_field.py` | the earlier fine-tunes from 2 M steps |
 
 The environment the learners train in is described in `rl_policy_env.md`, the scenario generator in
 `rl_policy_world.md` (section on `scenario.py`), the curriculum stages and the frozen-formulation
 check in `rl_policy_constants.md` (sections 2 and 4), and the network's feature extractor in
 `rl_policy_perception.md`.
+
+**At a glance**
+
+| Item | Description |
+| --- | --- |
+| **Purpose** | Train a policy and keep the checkpoint that does best on the validation set. |
+| **Input** | learner, seed and `configs/baseline_v3.json` |
+| **Output** | a run folder `runs/<run>/` with `best_model.zip`, checkpoints and logs |
+| **Run** | `python src/train_asv.py --algo sac --seed 0` (from `static_dynamic_obstacles/`) |
+| **Read first** | [rl_policy_env.md](rl_policy_env.md) |
+| **Read next** | [rl_policy_evaluation.md](rl_policy_evaluation.md) |
 
 ## Contents
 
@@ -24,7 +39,7 @@ check in `rl_policy_constants.md` (sections 2 and 4), and the network's feature 
 4. `train_formulation.py`: the training program
 5. `formulation_v3.py`: the baseline-v3 overlay
 6. `field_training.py`: the coupled scenario family
-7. `finetune_field.py`: coupled validation and fine-tuning
+7. `finetune_field.py`: fine-tuning
 8. What a run folder holds
 9. Glossary
 
@@ -122,7 +137,7 @@ the paper runs used, and refuses requests that would produce a different experim
 
 ### 3.1 Settings
 
-@code static_dynamic_obstacles/src/train_asv.py:56-79
+@code static_dynamic_obstacles/src/train_asv.py | ROOT = Path | notes: List
 
 - `ROOT` is the project folder; the script changes into it, so it can be started from anywhere.
 - `CONFIG` is the frozen formulation file; `TAG` (`bl3`) is the run-folder suffix of the paper runs.
@@ -132,37 +147,24 @@ the paper runs used, and refuses requests that would produce a different experim
 - `MILESTONES` is a shared log of run starts and ends.
 - `LEARNER_CPUS`, `WORKER_CPUS` and `PINNED_THREADS` describe the CPU pinning measured as faster on
   the 12-CPU training laptop (performance cores 0–3 for the learner, efficiency cores 4–11 for the
-  workers). `Plan` is the result of `plan()`: the run folder, an identifier, the arguments for
+  workers).
+- `Plan` is one request turned into a command: the run folder, an identifier, the arguments for
   `train_formulation.py`, whether to pin, the target step count, where a resume starts and notes to
   print.
 
-### 3.2 Finding checkpoints and buffers
+@code static_dynamic_obstacles/src/train_asv.py::parse_args
 
-@code static_dynamic_obstacles/src/train_asv.py::_checkpoints
+### 3.2 `plan()`: what to run
 
-Checkpoints are named `<algo>_<steps>_steps.zip`; this returns their step counts in order. The last
-one is where a resume starts.
-
-@code static_dynamic_obstacles/src/train_asv.py::_pin_supported
-
-Pinning applies only on a Windows machine with 12 logical CPUs (the training laptop). Elsewhere nothing
-is pinned.
-
-@code static_dynamic_obstacles/src/train_asv.py::_saved_buffer
-
-The replay buffer saved with a checkpoint: first in the buffer folder outside the repository
-(`train_formulation.replay_buffer_path`), then, for older runs, inside the run folder.
-
-### 3.3 `plan()`: what to run
-
-@code static_dynamic_obstacles/src/train_asv.py::plan:1-18
+@code static_dynamic_obstacles/src/train_asv.py::plan
 
 The run folder is `runs/<algo>_formulation_seed<N>_bl3`. Every command carries the frozen config, the
 learner, the seed, the tag and `--eval-safety-override off` (validation with the safety layer off; see
-section 4.12). Pinned learners get 4 PyTorch threads. A replay buffer can only be restored for SAC or
-TQC, and only when resuming.
+section 4.3). Pinning applies to SAC and TQC only, and only on a Windows machine with 12 logical CPUs
+(the training laptop); pinned learners get 4 PyTorch threads. A replay buffer can only be restored for
+SAC or TQC, and only when resuming.
 
-@code static_dynamic_obstacles/src/train_asv.py::plan:19-34
+@code static_dynamic_obstacles/src/train_asv.py::_plan_new
 
 **A new run.** An existing `config.json` stops the request: a run is never silently overwritten.
 The target is 3.0 M unless given. A target other than the 2.5 M budget becomes `--train-to`, which keeps
@@ -170,66 +172,65 @@ the stage boundaries on the 2.5 M schedule (past it the final stage holds). SAC 
 2.5 M also evaluate at exactly 2.5 M (`--extra-evals`), as seed 0 was, so all seeds can be compared at
 that point. A target below 2.5 M is allowed but stops partway through the curriculum, and a note says so.
 
-@code static_dynamic_obstacles/src/train_asv.py::plan:35-68
+@code static_dynamic_obstacles/src/train_asv.py::_plan_resume
 
-**A resume.** The folder must hold a `config.json` and at least one checkpoint. The target defaults to
-the run's own budget. A target below the budget, at the budget when the run has already finished, or
-not past the latest checkpoint is refused with the reason. A target above the budget adds
-`--extend-to`. For SAC and TQC the replay buffer starts empty (refilled before updates resume) unless
-`--replay-buffer` restores the saved one, or a given file.
+**A resume.** The folder must hold a `config.json` and at least one checkpoint; the last one is where the
+run continues. The target defaults to the run's own budget. A target below the budget, at the budget when
+the run has already finished, or not past the latest checkpoint is refused with the reason. A target
+above the budget adds `--extend-to`. For SAC and TQC the replay buffer starts empty (refilled before
+updates resume) unless `--replay-buffer` restores the saved one, or a given file.
 
-### 3.4 Another training on the same run
+### 3.3 Process helpers (`training_process.py`)
 
-@code static_dynamic_obstacles/src/train_asv.py::_run_name
+@code static_dynamic_obstacles/src/training_process.py::pin_to_cpus
 
-Reconstructs the run folder a running training process works on, from its command line (either
-script, with or without `--resume`).
-
-@code static_dynamic_obstacles/src/train_asv.py::_other_trainers
-
-Lists the run folders of the other training processes on the machine (via `psutil`; the worker
-processes, whose command lines contain `multiprocessing`, are skipped). `main()` refuses to start a run
-that another process is already training, and warns when any other training is running, since both
-then run slower.
-
-### 3.5 CPU pinning, the console copy and the milestone log
-
-@code static_dynamic_obstacles/src/train_asv.py::_install_pinning
-
-Replaces `train_formulation`'s `SubprocVecEnv` with a subclass that, once its worker processes exist,
+Replaces the training program's `SubprocVecEnv` with a subclass that, once its worker processes exist,
 pins them to the efficiency cores and pins the learner process to the performance cores at raised
 priority. Doing it after the workers start means the workers do not inherit the learner's affinity.
 
-@code static_dynamic_obstacles/src/train_asv.py::_Tee
+@code static_dynamic_obstacles/src/training_process.py::ConsoleLog
 
-Writes everything printed to both the console and the run's log file
+@code static_dynamic_obstacles/src/training_process.py::_Tee
+
+Inside the `with` block, everything printed goes to both the console and the run's log file
 (`runs/<run>.log`).
+
+@code static_dynamic_obstacles/src/training_process.py::running_trainings
+
+@code static_dynamic_obstacles/src/training_process.py::run_name
+
+Lists the run folders of the other training processes on the machine (via `psutil`; the worker
+processes, whose command lines contain `multiprocessing`, are skipped). `run_name` reconstructs the folder
+from a command line of either script, with or without `--resume`.
+
+### 3.4 `main()`
+
+@code static_dynamic_obstacles/src/train_asv.py::main
+
+1. Computes the plan and refuses to start a run that another process is already training. It warns when
+   any other training is running, since both then run slower.
+2. Prints what will run, including the full `train_formulation.py` command. `--dry-run` stops here.
+3. Imports `train_formulation`, installs the pinning, opens the run log (appending on a resume), notes the
+   start, and runs `train_formulation.main()` with the planned arguments in `sys.argv`. Ctrl+C is recorded
+   as a stop that can be continued with `--resume`; another non-zero exit is recorded and passed on.
+4. Keeps the model at the frozen budget, notes the finish and prints the next commands.
 
 @code static_dynamic_obstacles/src/train_asv.py::_note
 
 A time-stamped line printed and appended to `results/train_seed.log`, the record of when each run
 started, stopped and finished. A write failure is ignored: the log is a convenience.
 
-### 3.6 `main()`
+@code static_dynamic_obstacles/src/train_asv.py::_keep_budget_model
 
-@code static_dynamic_obstacles/src/train_asv.py::main:1-33
+The 2.5 M checkpoint (and its normalisation statistics) is copied to `final_model_2500000.zip`, as the
+paper runs kept the end of their first phase.
 
-Parses the arguments (the help text is the module docstring), computes the plan, checks for another
-process on the same run, and prints what will run, including the full `train_formulation.py`
-command. `--dry-run` stops here.
+@code static_dynamic_obstacles/src/train_asv.py::_print_next_steps
 
-@code static_dynamic_obstacles/src/train_asv.py::main:34-56
+The next commands: the evaluation script, the test set v4 on the best and on the final model (safety
+layer off), and `test_asv.py` to watch the policy.
 
-Imports `train_formulation`, installs the pinning, opens the run log (appending on a resume), notes the
-start, and runs `train_formulation.main()` with the planned arguments in `sys.argv`. Ctrl+C is recorded
-as a stop that can be continued with `--resume`; another non-zero exit is recorded and passed on.
-
-@code static_dynamic_obstacles/src/train_asv.py::main:57-75
-
-After training: the 2.5 M checkpoint (and its normalisation statistics) is copied to
-`final_model_2500000.zip`, as the paper runs kept the end of their first phase. Then the finish is noted
-and the next commands are printed: the evaluation script, the test set v4 on the best and on the final
-model (safety layer off), and `test_asv.py` to watch the policy.
+---
 
 ---
 
@@ -239,24 +240,31 @@ The program trains five learners, four of which form the baseline (TD3 was dropp
 docstring summarises the learners, the frozen formulation, the training distribution and the
 evaluation.
 
-### 4.1 Imports and the episode monitor
+### 4.1 `main()`: the order of a run
 
-@code static_dynamic_obstacles/src/train_formulation.py:47-108
+@code static_dynamic_obstacles/src/train_formulation.py::main
 
-The learners come from Stable-Baselines3 (PPO, SAC, TD3) and `sb3-contrib` (TQC, RecurrentPPO). `RUNS`
-is the default output folder.
+1. The options are read and settled (`training_options`, sections 4.3 and 4.4).
+2. The run record is written (section 4.5).
+3. The workers are started (section 4.6) and the model is created, or loaded on a resume (section 4.7).
+4. `learn` trains the remaining steps with the callbacks of sections 4.8 to 4.10. It continues the step
+   count on a resume (`reset_num_timesteps=False`), so the curriculum and the checkpoint names follow the
+   total count.
+5. The final model and statistics are saved, the replay buffers other than the kept final one are
+   deleted, and the wall-clock time is recorded.
 
-`RetryingVecMonitor` records each finished episode (return `r`, length `l`, time `t`, and whether it
-reached the goal, collided, and its scenario class) to `monitor.csv`. It differs from Stable-Baselines3's
-`VecMonitor` only in surviving a locked file: the run folder was inside OneDrive, whose sync client
-briefly locks files it uploads, and one early run died on such a lock at 1.91 M steps. The parent class
-runs with its writer removed, then each row is written with up to five retries.
+@code static_dynamic_obstacles/src/training_support.py::disable_efficiency_mode
+
+On Windows, a background process on a hybrid CPU can be throttled to the efficiency cores ("EcoQoS");
+this cut TQC from 14 to 4–5 steps per second once. The call opts the process out. Elsewhere it does
+nothing, and a failure only costs speed.
 
 ### 4.2 Learners and hyperparameters
 
-@code static_dynamic_obstacles/src/train_formulation.py:111-177
+@code static_dynamic_obstacles/src/train_formulation.py | # Learner settings | KEEP_BEST_BUFFER
 
-`PROPULSION_STAGE = 4` fixes the propulsion range for the whole run (from stop to twice cruise speed),
+The learners come from Stable-Baselines3 (PPO, SAC, TD3) and `sb3-contrib` (TQC, RecurrentPPO).
+`PROPULSION_STAGE = 4` (`curriculum.py`) fixes the propulsion range for the whole run (from stop to twice cruise speed),
 because slowing down and stopping are part of the COLREGs behaviour (Rule 8(e)). `STAGE_SCHEDULE` is the
 scenario curriculum as (fraction of budget, stage) pairs; the baseline-v3 overlay replaces it.
 
@@ -273,8 +281,10 @@ algorithm and nothing else. `target_kl` was added after the first PPO run's KL d
 0.01 to 0.25 with half of every batch clipped: ten epochs over one rollout overfitted it, and stopping
 the epochs at a KL budget keeps each update small.
 
-For the off-policy learners, `gradient_steps` is set in `main()` to the number of workers: one gradient
-step per transition collected, SAC's usual ratio of updates to data.
+@code static_dynamic_obstacles/src/train_formulation.py::learner_hyperparameters
+
+For the off-policy learners, `gradient_steps` is the number of workers: one gradient step per transition
+collected, SAC's usual ratio of updates to data.
 
 **SAC** (the deployed learner) keeps two critics $Q_1, Q_2$ and a stochastic actor $\pi$. Each update
 draws a minibatch from the replay buffer and moves the critics toward
@@ -287,91 +297,109 @@ and $\alpha$ weights the entropy bonus that keeps exploration going. The actor m
 $\min_j Q_j(s, a) - \alpha\log\pi(a\mid s)$. With `ent_coef = "auto"`, $\alpha$ is itself tuned so the
 policy's entropy stays near a target.
 
-### 4.3 Replay buffers
+### 4.3 The command line (`training_options.py`)
 
-@code static_dynamic_obstacles/src/train_formulation.py:179-198
+@code static_dynamic_obstacles/src/training_options.py::parse_args
 
-An off-policy learner stores past transitions in a replay buffer, about 0.58 GB at 1 M transitions,
-too large for the repository. Buffers go to a folder beside it (`asv_replay_buffers`, or the
-`ASV_REPLAY_BUFFER_DIR` environment variable). A buffer exists so that a resumed run continues on the
-same data; a resume without it is a different experiment. Saving is skipped when less than 3 GB is free.
-After a run finishes, the buffer at the last checkpoint is kept (so the run can be extended later); the
-buffer of the best model is not kept by default.
+The main groups:
 
-@code static_dynamic_obstacles/src/train_formulation.py::_retry
+- **run**: `--algo`, `--seed`, `--config` (sets every run argument from the frozen file, so only the
+  learner, seed and tag come from the command line), `--tag`, `--runs-dir`, `--smoke` (a 4,096-step launch
+  check);
+- **length and evaluation**: `--timesteps`, `--train-to`, `--checkpoint-every` (250,000), `--eval-freq`
+  (200,000), `--eval-per-class`, `--extra-evals`;
+- **learner**: `--num-envs` (10), `--torch-threads`, `--gradient-steps`, `--init-model` (PPO fine-tune);
+- **training episodes**, variants kept for studies: `--fixed-stage`, `--low-speed-start-frac`,
+  `--r2-slowdown-test`, and the hand-back start pool (`--start-pool`, `--start-share`,
+  `--start-min-stage`, `--start-jitter`);
+- **safety layer**: `--train-safety`, `--eval-safety` (off, on or both) and `--eval-safety-override`,
+  which changes only what is reported (selection always uses the "off" pass);
+- **resuming**: `--resume`, `--extend-to`, `--replay-buffer`.
 
-Retries a file operation for up to a minute while OneDrive holds the file.
+@code static_dynamic_obstacles/src/training_options.py | RUNS_DIR = | checkpoint: Optional[Checkpoint]
 
-@code static_dynamic_obstacles/src/train_formulation.py::replay_buffer_path
+@code static_dynamic_obstacles/src/training_options.py::resolve
 
-@code static_dynamic_obstacles/src/train_formulation.py::best_replay_buffer_path
+The options are settled in a fixed order, each step overriding the one before: the command line, the
+frozen configuration, the record of a resumed run, then the options that lengthen a run.
 
-Buffer names: one per checkpoint step count, and one for the best model without a step count, so the
-pruning of old checkpoint buffers (which matches `*_steps.pkl`) leaves it alone.
+### 4.4 The frozen formulation, resuming and extending
 
-@code static_dynamic_obstacles/src/train_formulation.py::save_replay_buffer
+@code static_dynamic_obstacles/src/training_options.py::_apply_frozen_config
 
-The buffer is written under a temporary name and then renamed, so a crash never leaves a half-written
-file under the real name.
+With `--config`:
 
-@code static_dynamic_obstacles/src/train_formulation.py::ReplayBufferCheckpoint
+1. the learner must be one of the file's learners, and the options that would change the formulation
+   are refused;
+2. `baseline_config.check` installs the overlay named in the file with its stage schedule, compares the
+   code with the frozen file (constants, reward, observation, stages, hyperparameters) and stops on any
+   difference (`rl_policy_constants.md`, section 4);
+3. the file's run arguments are applied (for baseline-v3: 10 workers, 2.5 M steps, validation every
+   200,000 steps with 20 per class, safety layer off in training and both in validation, 15 % slow
+   starts, checkpoints every 250,000 steps).
 
-A callback that saves the buffer at the same interval as the model checkpoints and deletes the
-older checkpoint buffers of the run, keeping only the latest. `n_calls` counts vectorised steps, so the
-interval is the checkpoint interval divided by the number of workers.
+@code static_dynamic_obstacles/src/training_options.py::_load_checkpoint
 
-### 4.4 Deterministic actions for evaluation
+@code static_dynamic_obstacles/src/training_options.py::checkpoint_steps
 
-@code static_dynamic_obstacles/src/train_formulation.py::EpisodeActor
+@code static_dynamic_obstacles/src/training_options.py::_check_same_formulation
 
-Evaluation uses the policy's deterministic action (the mean of its action distribution, without
-sampling). RecurrentPPO carries an LSTM memory: calling `predict` without passing the memory back would
-reset it every step and evaluate a different policy from the one trained. `EpisodeActor` carries the
-memory through an episode and marks the first step as an episode start. For the other learners it is a
-plain deterministic `predict`.
+**Resume.** The run's own `config.json` decides the learner, seed, budget and evaluation settings; the
+command line cannot change them. The recorded formulation switches and observation schema must match the
+code, because the continued run would otherwise train on a different problem from the one it started on.
+The latest checkpoint and its normalisation statistics are found by name.
 
-@code static_dynamic_obstacles/src/train_formulation.py:226-227
+@code static_dynamic_obstacles/src/training_options.py::_extend_budget
 
-The six encounter classes of the decoupled validation set, and the five COLREGs violation parts counted
-in evaluation (`port`: turning the wrong way while giving way; `bow`: crossing ahead of the target; `side`: passing on the wrong side; `hold`: not holding course and speed while being overtaken; `r8`: action too late or too small; see `rl_policy_reward.md`, section 6).
+With `--extend-to` the budget is raised and the **curriculum budget stays at the original budget** (the
+smallest earlier budget if the run was extended before), so the stage boundaries do not move. Placed on
+the new budget, the same step count would be a smaller fraction, and a resume point could fall back to an
+earlier stage.
 
-### 4.5 What a run records about itself
+@code static_dynamic_obstacles/src/training_options.py::_apply_train_to
 
-@code static_dynamic_obstacles/src/train_formulation.py::_platform
+**Train straight through.** `--train-to` on a new frozen run sets the budget to that many steps and
+the curriculum budget to the frozen budget: the same curriculum timing as a run stopped and extended,
+without the stop.
 
-@code static_dynamic_obstacles/src/train_formulation.py::_git_state
+### 4.5 The run record
+
+@code static_dynamic_obstacles/src/train_formulation.py::formulation_switches
+
+The settings the reward and the scenario draw depend on, compared on a resume.
+
+@code static_dynamic_obstacles/src/train_formulation.py::run_record
+
+`config.json` records everything needed to reproduce or check the run: learner, seed, budget,
+hyperparameters, safety-layer settings, the formulation switches, platform and commit, the frozen
+config's identity and digest, the observation schema and size, the network (feature extractor, two
+hidden layers of 256 ReLU units for actor and critic), the reward normalisation, the schedule and
+selected constants. On a resume the existing record is kept and a resume entry is appended (and the new
+budget, if extended).
+
+@code static_dynamic_obstacles/src/training_support.py::platform_record
+
+@code static_dynamic_obstacles/src/training_support.py::_git_state
 
 The software versions, the machine, the commit the code came from and whether `src/` had uncommitted
 changes. A run can then be reproduced, and runs split across machines can be checked for matching
 versions.
 
-@code static_dynamic_obstacles/src/train_formulation.py::_formulation_switches
+### 4.6 The workers and the reward normalisation
 
-The settings the reward and the scenario draw depend on. They are written to `config.json`, and a
-resume refuses to continue when the current code has different values, because the continued run would
-then train on a different problem from the one it started on.
+@code static_dynamic_obstacles/src/train_formulation.py::make_training_env
 
-### 4.6 The scenario curriculum
+The workers' seeds start at $100{,}000\,(\text{seed}+1)$, so seeds never share episodes. Each worker is a
+separate process (`SubprocVecEnv`). The hand-back start pool, when used, is set per worker with its own seed.
+The episode monitor writes `monitor.csv` (or `resume_<steps>.monitor.csv` on a resume).
 
-@code static_dynamic_obstacles/src/train_formulation.py::stage_at
+`VecNormalize` scales **rewards only** (observations are already normalised by design). It divides
+each reward by the running standard deviation of the discounted return and clips the result to ±10.
+With returns of order $-300$ to $+100$, this keeps the critic's targets at a scale the network learns
+well. The statistics are saved with each checkpoint and restored on a resume, so the scaling continues
+where it stopped.
 
-The stage at a given fraction of the budget: the last schedule entry whose start fraction has been
-reached. With baseline-v3's schedule and a 2.5 M curriculum budget the stages start at
-
-| Stage | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| from (M steps) | 0 | 0.16 | 0.36 | 0.64 | 1.00 | 1.50 | 2.00 |
-
-@code static_dynamic_obstacles/src/train_formulation.py::ScenarioStageCallback
-
-At the start of training and after every step, the callback computes the stage for the current step
-count and, when it changes, tells every worker (`set_scenario_stage`) and appends the switch to
-`curriculum.json`. The division uses the curriculum budget, so an extended run stays in stage 7. On a
-resume, the earlier switches are read back so the file keeps the whole history.
-
-### 4.7 The workers
-
-@code static_dynamic_obstacles/src/train_formulation.py::make_env
+@code static_dynamic_obstacles/src/training_support.py::make_env
 
 Returns a function that each worker process runs to build its environment. In order:
 
@@ -385,16 +413,125 @@ Returns a function that each worker process runs to build its environment. In or
    the share of slow starts;
 5. reset it with seed `seed + rank`, so each worker draws a different episode sequence.
 
-### 4.8 The decoupled validation set and one evaluation episode
+@code static_dynamic_obstacles/src/training_support.py::RetryingVecMonitor
 
-@code static_dynamic_obstacles/src/train_formulation.py::development_set
+Records each finished episode (return `r`, length `l`, time `t`, and whether it reached the goal,
+collided, and its scenario class) to `monitor.csv`. It differs from Stable-Baselines3's `VecMonitor` only
+in surviving a locked file: the run folder was inside OneDrive, whose sync client briefly locks files it
+uploads, and one early run died on such a lock at 1.91 M steps. The parent class runs with its writer
+removed, then each row is written with up to five retries.
+
+### 4.7 The model
+
+@code static_dynamic_obstacles/src/train_formulation.py::new_model
+
+- **SAC, TQC, TD3**: `MultiInputPolicy` with the project's feature extractor (`ASVFeaturesExtractor`) and
+  256×256 ReLU layers for the actor and each critic.
+- **RecurrentPPO**: the LSTM policy with the same extractor and layers.
+- **PPO**: a fresh policy, or a fine-tune from a saved model (`--init-model`, with today's
+  hyperparameters).
+
+All run on the CPU: the networks are small and the time goes into the simulation.
+
+@code static_dynamic_obstacles/src/train_formulation.py::resumed_model
+
+The checkpoint is loaded. For an off-policy learner the replay buffer is restored (automatically from the
+saved one, from a given file, or not at all). Without a buffer, learning pauses for the usual 10,000 steps
+while the buffer refills, instead of training on a nearly empty buffer. The outcome is recorded in the
+resume entry.
+
+### 4.8 The callbacks and the curriculum
+
+@code static_dynamic_obstacles/src/train_formulation.py::make_callbacks
+
+The curriculum, the model checkpoints (with the normalisation statistics), the replay-buffer checkpoints
+and the validation. The validation callback depends on the formulation:
+
+- **baseline-v3** (a formulation with an overlay): `FieldEvalCallback` with the 120 decoupled episodes
+  plus `formulation_v3.field_development_set()`, the 150 coupled episodes. Selection is on the score
+  over all 270;
+- otherwise: `FormulationEvalCallback` with the decoupled set only.
+
+@code static_dynamic_obstacles/src/training_support.py::stage_at
+
+The stage at a given fraction of the budget: the last schedule entry whose start fraction has been
+reached. With baseline-v3's schedule and a 2.5 M curriculum budget the stages start at
+
+| Stage | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| from (M steps) | 0 | 0.16 | 0.36 | 0.64 | 1.00 | 1.50 | 2.00 |
+
+@code static_dynamic_obstacles/src/training_support.py::ScenarioStageCallback
+
+At the start of training and after every step, the callback computes the stage for the current step
+count and, when it changes, tells every worker (`set_scenario_stage`) and appends the switch to
+`curriculum.json`. The division uses the curriculum budget, so an extended run stays in stage 7. On a
+resume, the earlier switches are read back so the file keeps the whole history.
+
+### 4.9 Replay buffers
+
+@code static_dynamic_obstacles/src/training_support.py | REPO_ROOT = | REPLAY_BUFFER_MIN_FREE_GB
+
+An off-policy learner stores past transitions in a replay buffer, about 0.58 GB at 1 M transitions,
+too large for the repository. Buffers go to a folder beside it (`asv_replay_buffers`, or the
+`ASV_REPLAY_BUFFER_DIR` environment variable). A buffer exists so that a resumed run continues on the
+same data; a resume without it is a different experiment. Saving is skipped when less than 3 GB is free.
+
+@code static_dynamic_obstacles/src/training_support.py::replay_buffer_path
+
+@code static_dynamic_obstacles/src/training_support.py::best_replay_buffer_path
+
+@code static_dynamic_obstacles/src/training_support.py::find_replay_buffer
+
+Buffer names: one per checkpoint step count, and one for the best model without a step count, so the
+pruning of old checkpoint buffers (which matches `*_steps.pkl`) leaves it alone. Older runs kept their
+buffer inside the run folder, which is searched second.
+
+@code static_dynamic_obstacles/src/training_support.py::save_replay_buffer
+
+The buffer is written under a temporary name and then renamed, so a crash never leaves a half-written
+file under the real name.
+
+@code static_dynamic_obstacles/src/training_support.py::ReplayBufferCheckpoint
+
+A callback that saves the buffer at the same interval as the model checkpoints and deletes the
+older checkpoint buffers of the run, keeping only the latest. `n_calls` counts vectorised steps, so the
+interval is the checkpoint interval divided by the number of workers.
+
+@code static_dynamic_obstacles/src/training_support.py::clean_replay_buffers
+
+After a run finishes, the buffer at the last checkpoint is kept (so the run can be extended later); the
+buffer of the best model is not kept by default (`KEEP_FINAL_BUFFER`, `KEEP_BEST_BUFFER`, section 4.2).
+
+@code static_dynamic_obstacles/src/training_support.py::_retry_locked
+
+Retries a file operation for up to a minute while OneDrive holds the file.
+
+### 4.10 Validation and checkpoint selection (`validation.py`)
+
+@code static_dynamic_obstacles/src/validation.py | EVAL_CLASSES = | EVAL_SEED
+
+The six encounter classes of the decoupled validation set, and the five COLREGs violation parts counted
+in evaluation (`port`: turning the wrong way while giving way; `bow`: crossing ahead of the target;
+`side`: passing on the wrong side; `hold`: not holding course and speed while being overtaken; `r8`:
+action too late or too small; see `rl_policy_reward.md`, section 6).
+
+@code static_dynamic_obstacles/src/validation.py::development_set
 
 `per_class` scenarios of each of the six classes from the generator at stage 5, in the validation seed
-namespace. Scenario $k$ of class $c$ uses seed index $10{,}000\,(c+1) + k$; draws the generator rejects
-are skipped, so the set is the first `per_class` valid draws. The set is the same every time it is
-built. With `per_class = 20` it has 120 episodes.
+namespace. Scenario $k$ of class $c$ uses seed index $10{,}000\,(c+1) + k$, with $c$ from 0; draws the
+generator rejects are skipped, so the set is the first `per_class` valid draws. The set is the same every
+time it is built. With `per_class = 20` it has 120 episodes.
 
-@code static_dynamic_obstacles/src/train_formulation.py::run_eval_episode
+@code static_dynamic_obstacles/src/training_support.py::EpisodeActor
+
+Evaluation uses the policy's deterministic action (the mean of its action distribution, without
+sampling). RecurrentPPO carries an LSTM memory: calling `predict` without passing the memory back would
+reset it every step and evaluate a different policy from the one trained. `EpisodeActor` carries the
+memory through an episode and marks the first step as an episode start. For the other learners it is a
+plain deterministic `predict`.
+
+@code static_dynamic_obstacles/src/validation.py::run_eval_episode
 
 Runs one episode with the deterministic policy and returns one row: the outcome, the return, the
 COLREGs penalty summed over the episode, the frames with each violation part, the frames with a target
@@ -403,172 +540,62 @@ target, and the mean and largest speed. The scenario's drawn geometry (DCPA and 
 in the row so results can be split by it. **A collision is counted before a goal**: a step that reaches
 the goal and collides is paid as a collision by the reward, and the outcome follows the reward.
 
-### 4.9 `FormulationEvalCallback`: periodic validation and checkpoint selection
+@code static_dynamic_obstacles/src/validation.py | def goal_rate | return summary["goal_rate"] - 2.0
 
-@code static_dynamic_obstacles/src/train_formulation.py::FormulationEvalCallback.__init__
+The rates of a list of rows, and the **selection score**
+
+$$S = \text{goal rate} - 2 \times \text{collision rate},$$
+
+which weighs a collision twice a missed goal.
+
+@code static_dynamic_obstacles/src/validation.py::FormulationEvalCallback.__init__
 
 Builds the validation set once, a separate evaluation environment at the nominal hull, and the
 bookkeeping: the best score so far, the next evaluation step, the history and any extra one-off
 evaluation points.
 
-@code static_dynamic_obstacles/src/train_formulation.py::FormulationEvalCallback._restore
+@code static_dynamic_obstacles/src/validation.py::FormulationEvalCallback._restore
 
 On a resume, evaluations after the checkpoint are dropped from `eval_summary.json` and
 `eval_episodes.csv` (the resumed run redoes them), the best score is recomputed from what remains, and
 the next evaluation is set to the first multiple of the interval after the checkpoint.
 
-@code static_dynamic_obstacles/src/train_formulation.py::FormulationEvalCallback._evaluate
+@code static_dynamic_obstacles/src/validation.py::FormulationEvalCallback._on_step
 
-Evaluates in each requested safety-layer mode. Selection uses the "off" pass when it is evaluated.
-
-@code static_dynamic_obstacles/src/train_formulation.py::FormulationEvalCallback._evaluate_mode
-
-Runs every validation episode with evaluation seed $900{,}000 + i$ (the same per episode at every
-evaluation), then:
-
-- summarises the rates (goal, collision, time-out, collision by kind), the mean return and COLREGs
-  penalty, the emergency stops and the **intervention rate**, the share of episodes in which the safety
-  layer acted, overall and per class;
-- appends the summary to `eval_summary.json` and every episode row to `eval_episodes.csv`, and logs
-  the numbers to TensorBoard;
-- computes the **selection score**
-
-  $$S = \text{goal rate} - 2 \times \text{collision rate},$$
-
-  which weighs a collision twice a missed goal, and, when it beats the best, saves the model as
-  `best_model.zip` with its normalisation statistics (and, for off-policy learners, its replay buffer).
-
-@code static_dynamic_obstacles/src/train_formulation.py::FormulationEvalCallback._on_step
+@code static_dynamic_obstacles/src/validation.py::FormulationEvalCallback._on_training_end
 
 Evaluates every `eval_freq` steps, and at the extra points (such as 2.5 M); an extra point that
 coincides with a regular one is covered by it. A last evaluation runs when training ends.
 
-### 4.10 Two helpers
+@code static_dynamic_obstacles/src/validation.py::FormulationEvalCallback._evaluate
 
-@code static_dynamic_obstacles/src/train_formulation.py::_no_efficiency_mode
+For each requested safety-layer mode, runs every validation episode with evaluation seed $900{,}000 + i$
+(the same per episode at every evaluation), then summarises, records and reports. Selection uses the
+"off" pass when it is evaluated; a score that beats the best saves the model.
 
-On Windows, a background process on a hybrid CPU can be throttled to the efficiency cores ("EcoQoS");
-this cut TQC from 14 to 4–5 steps per second once. The call opts the process out. Elsewhere it does
-nothing, and a failure only costs speed.
+@code static_dynamic_obstacles/src/validation.py::FormulationEvalCallback._summarise
 
-@code static_dynamic_obstacles/src/train_formulation.py::_eval_callback
+The rates (goal, collision, time-out, collision by kind), the mean return and COLREGs penalty, the
+emergency stops and the **intervention rate**, the share of episodes in which the safety layer acted,
+overall and per class.
 
-Chooses the validation callback for the formulation:
+@code static_dynamic_obstacles/src/validation.py::FormulationEvalCallback._record
 
-- **baseline-v3** (a formulation with an overlay): `FieldEvalCallback` with the 120 decoupled episodes
-  plus `formulation_v3.field_development_set()`, the 150 coupled episodes. Selection is on the score
-  over all 270;
-- otherwise: `FormulationEvalCallback` with the decoupled set only.
+Appends the summary to `eval_summary.json` and every episode row to `eval_episodes.csv`, and logs the
+numbers to TensorBoard.
 
-### 4.11 `main()`: arguments
+@code static_dynamic_obstacles/src/validation.py::FormulationEvalCallback._save_best_model
 
-@code static_dynamic_obstacles/src/train_formulation.py::main:1-70
+Saves `best_model.zip` with its normalisation statistics and, for off-policy learners, its replay buffer.
 
-The main groups:
+@code static_dynamic_obstacles/src/validation.py::FieldEvalCallback
 
-- **run size and output**: `--timesteps`, `--seed`, `--num-envs` (10), `--eval-freq` (200,000),
-  `--eval-per-class`, `--checkpoint-every` (250,000), `--runs-dir`, `--tag`, `--smoke` (a 4,096-step
-  launch check);
-- **learner**: `--algo`, `--gradient-steps`, `--torch-threads`;
-- **frozen formulation**: `--config` sets every run argument from the file, so only the learner, seed
-  and tag come from the command line;
-- **safety layer**: `--train-safety`, `--eval-safety` (off, on or both) and
-  `--eval-safety-override`, which changes only what is reported (selection always uses the "off"
-  pass);
-- **continuing**: `--resume`, `--extend-to`, `--replay-buffer`, `--train-to`, `--extra-evals`;
-- **variants** kept for studies: `--init-model` (PPO fine-tune), `--fixed-stage`, `--r2-slowdown-test`,
-  `--low-speed-start-frac`, and the hand-back start pool (`--start-pool`, `--start-share`,
-  `--start-min-stage`, `--start-jitter`).
-
-### 4.12 `main()`: the frozen formulation
-
-@code static_dynamic_obstacles/src/train_formulation.py::main:71-103
-
-With `--config`:
-
-1. the learner must be one of the file's learners, and the options that would change the formulation
-   are refused;
-2. the overlay named in the file is installed in this process and the module's `STAGE_SCHEDULE` is
-   replaced by the overlay's;
-3. `baseline_config.check` compares the code with the frozen file (constants, reward, observation,
-   stages, hyperparameters) and stops on any difference (`rl_policy_constants.md`, section 4);
-4. the file's run arguments are applied (for baseline-v3: 10 workers, 2.5 M steps, validation every
-   200,000 steps with 20 per class, safety layer off in training and both in validation, 15 % slow
-   starts, checkpoints every 250,000 steps).
-
-### 4.13 `main()`: resuming, extending and training straight through
-
-@code static_dynamic_obstacles/src/train_formulation.py::main:104-112
-
-A fixed stage replaces the schedule; the learner's thread count and the Rule 2 test variant are set
-here.
-
-@code static_dynamic_obstacles/src/train_formulation.py::main:113-170
-
-**Resume.** The run's own `config.json` decides the learner, seed, budget and evaluation settings; the
-command line cannot change them. The recorded formulation switches and observation schema must match the
-code. The latest checkpoint and its normalisation statistics are found. With `--extend-to` the budget is
-raised and the **curriculum budget stays at the original budget** (the smallest earlier budget if the
-run was extended before), so the stage boundaries do not move. Placed on the new budget, the same step
-count would be a smaller fraction, and a resume point could fall back to an earlier stage.
-
-@code static_dynamic_obstacles/src/train_formulation.py::main:171-211
-
-**Train straight through.** `--train-to` on a new frozen run sets the budget to that many steps and
-the curriculum budget to the frozen budget: the same curriculum timing as a run stopped and extended,
-without the stop. The extra evaluation points are parsed; the reporting override replaces the
-validation mode. The hyperparameters are chosen by learner (smaller buffers for a smoke run).
-
-### 4.14 `main()`: the run record
-
-@code static_dynamic_obstacles/src/train_formulation.py::main:212-264
-
-`config.json` records everything needed to reproduce or check the run: learner, seed, budget,
-hyperparameters, safety-layer settings, the formulation switches, platform and commit, the frozen
-config's identity and digest, the observation schema and size, the network (feature extractor, two
-hidden layers of 256 ReLU units for actor and critic), the reward normalisation, the schedule and
-selected constants. On a resume the existing record is kept and a resume entry is appended (and the new
-budget, if extended).
-
-### 4.15 `main()`: workers and normalisation
-
-@code static_dynamic_obstacles/src/train_formulation.py::main:265-292
-
-The workers' seeds start at $100{,}000\,(\text{seed}+1)$, so seeds never share episodes. Each worker is a
-separate process (`SubprocVecEnv`). The hand-back start pool, when used, is set per worker with its own seed.
-The episode monitor writes `monitor.csv` (or `resume_<steps>.monitor.csv` on a resume).
-
-`VecNormalize` scales **rewards only** (observations are already normalised by design). It divides
-each reward by the running standard deviation of the discounted return and clips the result to ±10.
-With returns of order $-300$ to $+100$, this keeps the critic's targets at a scale the network learns
-well. The statistics are saved with each checkpoint and restored on a resume, so the scaling continues
-where it stopped.
-
-### 4.16 `main()`: the model
-
-@code static_dynamic_obstacles/src/train_formulation.py::main:293-363
-
-- **Resume**: the checkpoint is loaded. For an off-policy learner the replay buffer is restored
-  (automatically from the saved one, from a given file, or not at all). Without a buffer, learning
-  pauses for the usual 10,000 steps while the buffer refills, instead of training on a nearly empty
-  buffer. The outcome is recorded in the resume entry.
-- **New off-policy run** (SAC, TQC, TD3): `MultiInputPolicy` with the project's feature extractor
-  (`ASVFeaturesExtractor`) and 256×256 ReLU layers for the actor and each critic.
-- **RecurrentPPO**: the LSTM policy with the same extractor and layers.
-- **PPO**: a fine-tune from a saved model (`--init-model`, with today's hyperparameters) or a fresh
-  policy.
-
-All run on the CPU: the networks are small and the time goes into the simulation.
-
-### 4.17 `main()`: training and clean-up
-
-@code static_dynamic_obstacles/src/train_formulation.py::main:364-415
-
-The callbacks are the curriculum, the model checkpoints (with the normalisation statistics), the
-replay-buffer checkpoints and the validation. `learn` continues the step count on a resume
-(`reset_num_timesteps=False`), so the curriculum and the checkpoint names follow the total count,
-and trains only the remaining steps. At the end the final model and statistics are saved, the replay
-buffers other than the kept final one are deleted, and the wall-clock time is recorded.
+A subclass whose scenario list is the decoupled set followed by a coupled set (`coupled_set`, or
+`field_training.validation_set` by default); `n_decoupled` marks the boundary. Each row is tagged with its
+set (`dev` for decoupled, `field` for coupled) and case identifier. The summary reports the rates over all
+episodes and over each part, and the coupled goal rate per encounter. **The selection score is computed
+over all episodes together**, so a checkpoint has to do well on both families. For a fine-tune the start
+model is evaluated first and stays best unless beaten.
 
 ---
 
@@ -585,7 +612,7 @@ distance), so training never showed an encounter beside a panel. A fine-tune of 
 improved this only slowly. Baseline-v3 adds the combination to the curriculum at the point where the
 policy has learned both halves (passing panels, and handling encounters).
 
-@code static_dynamic_obstacles/src/formulation_v3.py:59-87
+@code static_dynamic_obstacles/src/formulation_v3.py | ID = "baseline | DEV_NEAR_PER_TEN
 
 | Stage | From | Change from v2 |
 | --- | --- | --- |
@@ -642,7 +669,7 @@ encounters happen within 3 m of a panel.
 
 ### 6.1 Parameters
 
-@code static_dynamic_obstacles/src/field_training.py:52-79
+@code static_dynamic_obstacles/src/field_training.py | REVISION | VALIDATION_PER_ENCOUNTER
 
 | Parameter | Meaning |
 | --- | --- |
@@ -739,20 +766,11 @@ use `formulation_v3.field_development_set` instead.
 
 ---
 
-## 7. `finetune_field.py`: coupled validation and fine-tuning
+## 7. `finetune_field.py`: fine-tuning
 
 The script fine-tuned baseline-v2 runs from 2 M to 3 M steps with coupled layouts mixed in, before
-baseline-v3 moved those layouts into the curriculum. The deployed policy did not come from it. Its
-validation callback, however, is the one baseline-v3 training uses.
-
-@code static_dynamic_obstacles/src/finetune_field.py::FieldEvalCallback
-
-A subclass of `FormulationEvalCallback` whose scenario list is the decoupled set followed by a coupled
-set (`extra`, or `field_training.validation_set` by default); `n_dev` marks the boundary. Each row is
-tagged with its set (`dev` for decoupled, `field` for coupled) and case identifier. The summary reports
-the rates over all episodes and over each part, and the coupled goal rate per encounter. **The
-selection score is computed over all episodes together**, so a checkpoint has to do well on both
-families. For a fine-tune the start model is evaluated first and stays best unless beaten.
+baseline-v3 moved those layouts into the curriculum. The deployed policy did not come from it. It uses the
+validation callback of section 4.10.
 
 @code static_dynamic_obstacles/src/finetune_field.py::EntropyBoost
 
@@ -761,19 +779,19 @@ policy barely explored the manoeuvres the coupled layouts need. The callback rai
 the entropy target for a number of steps, then restores the target; automatic tuning brings the
 coefficient back down.
 
-@code static_dynamic_obstacles/src/finetune_field.py::main:1-47
+@code static_dynamic_obstacles/src/finetune_field.py::main | def main | start_steps
 
 Reads the fine-tune specification (`configs/finetune_field_v*.json`) and the source run, checks the code
 against the source's frozen formulation, and finds the start model, its normalisation statistics and,
 for SAC or TQC, its replay buffer (from the final model, the best model or a named checkpoint).
 
-@code static_dynamic_obstacles/src/finetune_field.py::main:48-110
+@code static_dynamic_obstacles/src/finetune_field.py::main | if args. | print(f"[FINETUNE] replay
 
 Creates a new run folder beside the source (the source is never changed), records the specification,
 starts the workers, installs the fine-tune's stage or coupled-layout mix in every worker, loads the
 model, statistics and buffer, and restores the buffer.
 
-@code static_dynamic_obstacles/src/finetune_field.py::main:111-142
+@code static_dynamic_obstacles/src/finetune_field.py::main | every = max | print(f"
 
 Checkpoints, buffer checkpoints, the optional entropy boost and the coupled validation, then training
 for the remaining steps.
@@ -786,7 +804,7 @@ for the remaining steps.
 
 | File | Content |
 | --- | --- |
-| `config.json` | the run record (section 4.14), with one entry per resume |
+| `config.json` | the run record (section 4.5), with one entry per resume |
 | `curriculum.json` | the step at which each stage started |
 | `monitor.csv`, `resume_<steps>.monitor.csv` | one row per training episode: return, length, time, goal, collision, class |
 | `<algo>_<steps>_steps.zip`, `<algo>_vecnormalize_<steps>_steps.pkl` | checkpoints every 250,000 steps |

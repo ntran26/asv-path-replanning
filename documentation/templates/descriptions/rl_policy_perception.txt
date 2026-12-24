@@ -1,0 +1,372 @@
+# Meanings used throughout this document
+x, y : position of the LiDAR [m]
+points : LiDAR returns (x, y) in the world frame [m]
+origin : position of the LiDAR (x, y) [m]
+beam_res_deg : angle between neighbouring beams [deg]
+track : the tracked object (`Track`)
+tracks : the confirmed tracks taken for moving vessels
+detection : one detection: a `Cluster` or a bare centroid
+detections : the detections of the scan: `Cluster`s or bare centroids
+scan : the scan of this step (`ScanFrame`)
+path : the reference path (`ReferencePath`)
+s_along : distance along the path [m]
+s_from, s_to : stretch of the path to look at, as distances along it [m]
+cross_track : own lateral offset from the path [m], positive to starboard
+r_path : yaw rate that the path asks for [rad/s]
+boundary_polygon : corners of the navigable area, (x, y) [m]; None in open water
+open_water : there is no channel, so both turns have room
+static_points : static LiDAR returns (x, y) [m], used only when obstacles may limit the room to turn
+advance_clock : count this call as a new step
+d_required : required distance between the vessels' centres [m]
+ctx : the encounter with one target (`EncounterContext`)
+alpha : relative bearing of the target [deg]
+ct : heading-crossing angle: target heading less own heading [deg]
+bearing_half : half-width of the head-on arc of the bearing [deg]
+ct_head_half : half-width of the head-on arc of the heading-crossing angle [deg]
+n_slots : number of targets that the observation has room for
+track_id : identity of the track
+
+[scan_to_points]
+-> array (n, 2) of positions (x, y) [m]
+>>> scan_to_points([5.0, 25.0], [0.0, 90.0], x=2.0, y=1.0, heading_deg=0.0)
+array([[2., 6.]])
+
+[sensor_origin]
+x, y : position of the vessel [m]
+offset : distance of the LiDAR ahead of the vessel's reference point [m]; None takes it from the vessel model
+-> position (x, y) [m]
+
+[Cluster]
+centroid : mean position of the returns (x, y) [m]
+points : the returns (x, y) [m]
+origin : position of the LiDAR when they were measured (x, y) [m]
+
+[segment_scan]
+eps : largest gap within one object, besides the arc of one beam [m]
+min_points : fewest returns of a cluster; smaller ones are dropped
+-> the clusters
+
+[hull_fit_centre]
+length : length of the hull [m]; None takes the vessel's
+breadth : breadth of the hull [m]; None takes the vessel's
+prior_axis_deg : course of the track [deg], which tells the length from the breadth; None if not known
+step_deg : step of the search over the orientation [deg]
+return_heading : also return the heading of the hull
+-> centre (x, y) [m], or `(centre, heading [deg])` with `return_heading`; None without a reliable fit
+
+[cluster_scan]
+kwargs : options of `segment_scan`
+-> centroids (x, y) [m]
+
+[ScanFrame.from_scan]
+. Build a `ScanFrame` from the ranges of one revolution.
+origin_xy : position of the LiDAR (x, y) [m]
+-> the scan with the world position of every return
+
+[ScanFrame.passes_through]
+tol : distance that a ray must go beyond the point [m]; it allows for pose error
+-> one truth value per point
+
+[ScanFrame.explains]
+radius : largest distance between the point and a return [m]
+-> one truth value per point
+
+[MotionEvidence]
+appear : points now in space that was free at the start of the window
+vacate : earlier points in space that is free now
+compared : number of points tested
+
+[motion_evidence]
+current_points : the object's returns now (x, y) [m]
+current_scan : the scan of this step
+reference_points : its returns at the start of the window (x, y) [m]
+reference_scan : the scan at the start of the window
+tol : distance that a ray must go beyond a point to call it free [m]
+explain : a point this close to a return of the other scan is not counted [m]
+-> the counts
+
+[Track.__init__]
+. Start a track at a detection, with zero velocity.
+position : position of the detection (x, y) [m]
+process_accel : standard deviation of the acceleration that the filter allows for [m/s²]
+meas_noise : standard deviation of a measured position [m]
+
+[Track._matrices]
+. Transition matrix and process noise of the constant-velocity model.
+-> `(F, Q)`, both 4 × 4
+
+[Track.predict]
+. Move the state forward by one time step.
+dt : time step [s]; None takes the track's own
+
+[Track.update]
+. Correct the state with a measured position.
+measurement : measured position (x, y) [m]
+
+[Track.mark_missed]
+. Count a scan in which the object was not detected.
+
+[Track.set_velocity_noise]
+noise : error (x, y) added to the velocity [m/s]
+
+[Track.apply_evidence]
+evidence : result of the free-space test, or None when the track is too young to compare
+
+[Tracker.__init__]
+. Set up the tracker without any tracks.
+gate_dist : largest distance between a detection and the track it is given to [m]
+max_misses : scans in a row without a detection after which a track is dropped
+dropout_p : probability that a detection is lost (degradation study)
+velocity_noise : standard deviation of the error added to each velocity [m/s] (degradation study)
+classifier : how moving objects are told from static ones: `free_space` or `speed`
+measurement : position given to the filter: `centroid` or `hull_fit`; None takes the setting
+
+[Tracker.update]
+dt : time since the last scan [s]; None takes the tracker's own
+-> the confirmed tracks
+
+[Tracker._evidence]
+points : the returns of the detection (x, y) [m]
+-> the counts, or None when there is nothing to compare with
+
+[Tracker._fit]
+track : the track the detection belongs to, or None for a new one
+with_heading : also return the heading
+-> centre (x, y) [m], or `(centre, heading [deg])` with `with_heading`; None without a reliable fit
+
+[Tracker._measure]
+fitted : centre of the fitted hull (x, y) [m], or None
+-> position (x, y) [m]
+
+[Tracker._apply_dropout]
+-> the detections that remain
+
+[Tracker._draw_velocity_noise]
+. Draw the velocity error of one track for this step.
+-> error (x, y) [m/s]; zero when the noise is off
+
+[Tracker._associate]
+-> `(matches, unmatched)`: pairs (track, detection), and the detections left over
+
+[cpa]
+-> `(DCPA [m], TCPA [s])`; TCPA is negative once the CPA has passed
+>>> cpa(p_os=(0, 0), v_os=(0, 1), p_ts=(3, 10), v_ts=(0, -1))
+(3.0, 5.0)
+
+[relative_bearing_deg]
+-> bearing [deg]
+>>> relative_bearing_deg((0, 0), 0.0, (5, 0))
+90.0
+
+[heading_intersection_deg]
+-> angle [deg]
+>>> heading_intersection_deg(350.0, 170.0)
+180.0
+
+[domain_scale]
+bearing_deg : relative bearing [deg]
+fore : radius ahead [m]
+aft : radius astern [m]
+lateral : radius abeam [m]
+-> radius [m]
+
+[distance_to_domain]
+-> distance [m]
+
+[inside_domain]
+. True when the target is inside the own ship domain.
+
+[bow_crossing_factor]
+gain : factor straight ahead of the target
+half_deg : angle off the target's bow at which the factor falls to 1 [deg]
+-> factor from 1 to `gain`
+
+[cri]
+. How dangerous the encounter is: the collision risk index, from 0 to 1.
+-> risk from 0 (none) to 1 (inside the ship domain)
+
+[classify]
+widen : degrees added to the arcs of the class `sticky`
+sticky : class held so far, or None
+-> name of the encounter class
+>>> classify((0, 0), 0.0, 1.0, (0, 10), 180.0, 0.8)
+'head_on'
+
+[_crossing_starboard]
+. Target on the starboard bow, crossing from right to left.
+widen : degrees added at both ends of each arc
+
+[_crossing_port]
+. Target on the port bow, crossing from left to right.
+widen : degrees added at both ends of each arc
+
+[crossing_side]
+-> `starboard`, `port` or `none`
+
+[one_hot]
+name : encounter class
+-> array with a one at the class and zeros elsewhere
+
+[EncounterClassifier]
+hold_steps : updates that a new class must last before it is adopted
+widen_deg : degrees added to the arcs of the class that is held
+
+[d_req]
+d_abeam : radius of the ship domain abeam [m]; None takes the setting
+-> distance [m]
+
+[body_offset]
+p_from : position of the vessel (x, y) [m]
+p_to : position of the other point (x, y) [m]
+-> `(ahead, starboard)` [m]
+>>> [round(v, 6) for v in body_offset((0, 0), 90.0, (4, -1))]
+[4.0, 1.0]
+
+[cpa_products]
+-> `dcpa` [m], `tcpa` [s], `y_rel_cpa` [m], `beta_cpa`, `alpha`, `ct` [deg] and the present `range` [m]
+
+[sigma_bow]
+beta_cpa_deg : bearing of the own ship from the target at the CPA [deg]
+beta_bow_deg : half-width of the bow arc [deg]
+-> severity from 0 to 1
+
+[channel_room]
+samples : number of places along the stretch at which the room is measured
+-> `(starboard, port)` [m]
+
+[obstacle_room]
+points : static LiDAR returns (x, y) [m]
+pad : extension of the stretch at both ends [m]; None takes half a hull length
+-> `(starboard, port)` [m]
+
+[usable_room]
+d_bnd : distance from the vessel's centre to the limit abeam [m]
+c_wall : clearance to keep from the limit [m]; None takes the setting
+breadth : breadth of the hull [m]; None takes the vessel's
+-> room [m]; negative when even the present position is too close
+
+[lateral_deficit]
+dcpa : distance of the closest point of approach [m]
+d_required : required distance [m]; None takes `d_req()`
+-> distance [m]
+>>> lateral_deficit(dcpa=1.0, d_required=2.5)
+1.5
+
+[EncounterContext]
+cls : encounter class as perceived
+dcpa : distance of the closest point of approach [m]
+tcpa : time to the closest point of approach [s]; negative once it has passed
+cri : collision risk index, 0 to 1
+speed_ts : perceived target speed [m/s]
+stop_rng : range from the fitted hull, for the stop test [m]; None uses `rng`
+stop_alpha : relative bearing from the fitted hull [deg]
+stop_ct : heading-crossing angle from the fitted hull [deg]
+u_own : own surge speed when the context was built [m/s]
+state : engagement state: `idle`, `engaged` or `clearing`
+compliant_turn_sense : turn that the class asks for: +1 starboard, −1 port, 0 none
+a_stbd, a_port : there is room for the turn to this side
+r_stbd, r_port : usable room on this side [m]
+d_bnd_stbd, d_bnd_port : distance to the channel limit on this side [m]
+dy_req : lateral distance still needed for a clear pass [m]
+a_req : the same as a share of the required distance, 0 to 1
+admissibility_known : the room to turn could be judged from the map
+d_ts_true : true range to the target [m]
+dcpa_true : true DCPA [m]
+cls_true : class from the true positions
+crossing_side : side that a crossing target comes from: `starboard`, `port` or `none`
+engaged : the encounter is active
+in_extremis : the pass is too close and only seconds away
+
+[ContextManager.__init__]
+. Store the thresholds and start without encounters.
+hold_steps : updates that a new class must last before it is adopted
+t_engage : an encounter starts when the TCPA falls below this [s]
+kappa_eng : ... and the DCPA is below this multiple of the required distance
+kappa_rel : an encounter starts to clear when the DCPA exceeds this multiple of the required distance
+n_clear : steps in a row that the target must be past and clear before the encounter ends
+n_switch : stored, but not used by the present rules
+t_extremis : TCPA below which a pass that is too close counts as *in extremis* [s]
+admissibility_band : margin by which the room must change before the answer does [m]
+
+[ContextManager.update]
+. Build the encounter context of every dynamic track for this step.
+r_path : yaw rate that the path asks for [rad/s]
+-> the contexts by track id
+
+[ContextManager._build]
+. Build the context of one track from its perceived motion.
+heading_cls_deg : heading used for the class [deg]: the course of the path; None takes the own heading
+-> the context, before the room to turn and the engagement state are added
+
+[ContextManager._attach_admissibility]
+. Work out the lateral distance still needed and whether each side has the room for it.
+
+[ContextManager._hysteretic]
+side : `stbd` or `port`
+margin : room less the distance needed [m]
+-> True when the turn has room
+
+[ContextManager._advance_state]
+. Move the encounter between `idle`, `engaged` and `clearing`.
+
+[ContextManager._engage]
+. Start an encounter: record the class, side, heading and speed at this moment.
+-> the record that is held until the encounter ends
+
+[ContextManager._attach_gates]
+. Add the proximity gate and the *in extremis* flag.
+
+[branch_feature_names]
+branch : name of the observation branch
+-> one name per value
+
+[slot_features]
+-> array (16,)
+
+[context_features]
+u : own surge speed [m/s]
+step_index : number of the present step
+-> array (12,)
+
+[ObservationBuilder.__init__]
+. Create the slot manager and the context manager.
+
+[ObservationBuilder.build]
+sector_closeness : pooled closeness of the 27 LiDAR sectors
+boundary_scan : closeness of the water's edge along the 7 rays
+u, v : own surge and sway speed [m/s]
+yaw_rate_degps : own yaw rate [deg/s]
+cross_track_error : distance from the path [m], positive to starboard
+course_error_deg : course error to the path [deg]
+lookahead_course_error_deg : course error to the look-ahead point [deg]
+previous_action : the last action that was carried out (rudder, throttle)
+cross_track_scale : cross-track error that reads as 1 [m]; None takes the longer side of the map
+-> the six branches by name
+
+[split_target]
+target : the `target` branch, or a batch of them
+-> `(slot features, presence bits)`
+
+[_mlp]
+. Build a multilayer perceptron with ReLU after every layer.
+in_dim : number of inputs
+hidden : width of each hidden layer
+out_dim : number of outputs
+
+[ASVFeaturesExtractor.__init__]
+. Check the widths of the branches and build the two encoders.
+observation_space : space of the environment's observation
+slot_hidden : widths of the hidden layers of the target encoder
+slot_embed : outputs of the target encoder per slot
+scene_hidden : width of the scene encoder
+n_slots : number of target slots; None takes it from the space
+n_features : values per target slot
+
+[ASVFeaturesExtractor.forward]
+. Turn a batch of observations into feature vectors.
+observations : batch of observations by branch
+-> tensor (batch, features)
+
+[policy_kwargs]
+kwargs : options of `ASVFeaturesExtractor`
+-> dictionary for Stable-Baselines3

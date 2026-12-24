@@ -1,4 +1,4 @@
-"""Opt-in straight legs for dense draws (baseline-v4 revision, 2026-10-03)."""
+"""Opt-in straight legs for dense draws."""
 import copy
 
 import numpy as np

@@ -1,32 +1,9 @@
-"""Sector pooling: raw LiDAR beams -> `c_t`, the pooled closeness vector.
+"""Sector pooling: from 720 LiDAR ranges to 27 closeness values.
 
-Carried over from Paper 2 with **one substantive change**: sectors are no longer
-uniform, so beams are assigned to sectors by *bearing* against explicit sector
-edges rather than by index via `np.array_split`.
-
-What did NOT change
--------------------
-`feasibility_pool` -- Algorithm 1 -- is untouched.  It computes the arc width
-between neighbouring beams from the per-beam angular resolution theta, which is
-a constant 0.5 deg across the whole scan.  Only the sector *span* Phi varies, and
-Phi never enters the algorithm: it only decides which beams are in which group.
-That is the point 01 section 2.2 makes, and it is why the pooling itself needs no edit.
-
-What did change, and why it matters
------------------------------------
-Paper 2 pooled with `np.array_split(raw, n_sectors)`, which splits the beam
-array by *index*.  That equals an angular split only on a uniform grid.  With
-the non-uniform allocation in `constants.POOL_BANDS` it does not, so the
-assignment is now done with `np.searchsorted` over `constants.sector_edges()`.
-
-Paper 2 also computed theta as `swath / (n_beams - 1)` over the *full* scan and
-passed the same value to every sector.  Numerically that was 270/224 = 1.205 deg.
-The real sensor is 0.5 deg, so theta changes by 5.4x between Paper 2 and Paper 3.
-The pooling *code* is unchanged; the pooled *values* are not comparable across
-the two papers.  See PORTING_MANIFEST.md F4.
-
-`c_t` carries **static obstacles only**.  Borders are gated out upstream and
-dynamic targets go to the target branch.
+`feasibility_pool` is Algorithm 1 of Paper 2 (after Meyer et al.).  Unlike in Paper 2 the sectors
+differ in width (`constants.POOL_BANDS`), so beams are assigned to them by bearing, and the angle
+between beams is that of the real sensor (0.5 deg).  Pooled values therefore cannot be compared
+between the two papers.
 """
 
 from __future__ import annotations
@@ -39,21 +16,13 @@ import constants as cfg
 
 
 def beam_bearings(n_beams: int = cfg.LIDAR_BEAMS) -> np.ndarray:
-    """Bearing of every raw beam, in degrees, wrapped to [-180, 180).
-
-    Bin 0 is dead ahead and bins advance clockwise (to starboard), matching the
-    field logs, whose config line records `lidar_index0_deg=0`.
-    """
+    """Bearing of every beam [deg], in [-180, 180): beam 0 ahead, then clockwise."""
     raw = np.arange(int(n_beams), dtype=np.float64) * (360.0 / float(n_beams))
     return (raw + 180.0) % 360.0 - 180.0
 
 
 def sector_assignment(bearings: np.ndarray | None = None) -> np.ndarray:
-    """Sector index for every beam; -1 for beams outside the pooled swath.
-
-    This is the whole of the per-sector-Phi change.  Everything downstream just
-    groups by the returned label.
-    """
+    """Sector of every beam; -1 outside the pooled arc."""
     if bearings is None:
         bearings = beam_bearings()
     edges = cfg.sector_edges()
@@ -78,24 +47,17 @@ def sector_spans() -> np.ndarray:
 
 
 def closeness_from_ranges(sector_ranges, lidar_range: float = cfg.LIDAR_RANGE) -> np.ndarray:
-    """Map ranges to [0, 1] closeness: 1 = touching, 0 = clear to max range.
-
-    Identical to Paper 2, and reused verbatim by the boundary branch so the two
-    normalisations cannot drift apart (01 section 3.2).
-    """
+    """Scale ranges to closeness: 1 = touching, 0 = clear to the maximum range."""
     ranges = np.clip(np.asarray(sector_ranges, dtype=np.float32), 0.0, float(lidar_range))
     return np.clip(1.0 - ranges / float(lidar_range), 0.0, 1.0).astype(np.float32)
 
 
 def feasibility_pool(sector_ranges, safe_width_m: float, neighbour_angle_rad: float) -> float:
-    """Algorithm 1, after Meyer et al.  Unchanged from Paper 2.
+    """Largest distance in a sector that the vessel can still reach (Algorithm 1).
 
-    Sort the sector's beams by ascending range.  At each candidate distance
-    level `xi`, sweep the sector in angular order and accumulate the widest
-    contiguous opening formed by beams reaching past `xi`.  The arc between
-    neighbouring beams at that range is `neighbour_angle_rad * xi`.  The first
-    level with no opening wider than `safe_width_m` is the maximum feasible
-    distance: the vessel cannot fit through anything beyond it.
+    For each range `xi` in ascending order, find the widest opening between beams that reach beyond
+    it; neighbouring beams are `neighbour_angle_rad * xi` apart.  The first `xi` without an opening
+    wider than `safe_width_m` is the result.
     """
     x = np.asarray(sector_ranges, dtype=np.float64).reshape(-1)
     if x.size == 0:
@@ -141,11 +103,7 @@ def pool_to_sectors(
     lidar_range: float = cfg.LIDAR_RANGE,
     beam_res_deg: float = cfg.LIDAR_BEAM_RES_DEG,
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """Pool a full raw scan into (sector_ranges, sector_closeness).
-
-    `raw_ranges` is the whole revolution (720 beams).  Beams outside the pooled
-    +/-135 deg swath are dropped here: the aft 90 deg belongs to the tracker.
-    """
+    """Pool a full scan into (sector ranges, sector closeness); the aft 90 deg are left out."""
     raw = np.clip(np.asarray(raw_ranges, dtype=np.float64).reshape(-1), 0.0, float(lidar_range))
     if bearings is None:
         bearings = beam_bearings(raw.size)

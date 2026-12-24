@@ -1,57 +1,20 @@
-"""The Paper 2 deployment-layout set: a separate evaluation set (2026-09-27).
+"""The field layouts of Paper 2 as an evaluation set, with and without a target.
 
-The three static-obstacle layouts of the published Paper 2 field trials --
-Tran et al., *Drones* 10(9), 680, Fig. 8 ("Simulated and field trajectories for
-the three test scenarios") -- with and without a target ship.  **Separate from
-the frozen suite**: nothing here changes Tier B, and nothing in it is reported
-in the paper's headline tables.
+The three layouts are measured from Fig. 8 of Tran et al., *Drones* 10(9), 680: 1 m panels in the
+10 x 25 m basin.
 
-Source of the layouts.  Measured from the published Fig. 8 (the full-resolution
-image, calibrated on each panel's 10 x 25 m workspace boundary, +-0.02 m) and
-rounded to 0.1 m: 1 m square panels.  Scenario 1 agrees with Paper 2's
-the Paper 2 folder's `test_run.py` case 1; scenarios 2 and 3 differ from both code
-copies of `test_run.py` (case 2's left panel is at x = 2.0, not 1.5; case 3's
-at (6.5, 8.5) and (5.0, 17.0), not (6.0, 9.3) and (5.5, 17.0)), so the
-published figure is taken as the record.  The legs are the published ones; the
-slanted legs reach goal x = 8 and x = 2, 0.5 m nearer the walls than training's
-basin legs (x in [2.5, 7.5]), at the same 14 deg slant.
+* No target: each layout alone, on `NO_TARGET_EPISODES` seeds.
+* With a target: head-on (`HO`), crossing from port (`CRP`) or starboard (`CRS`), overtaking (`OT`)
+  and being overtaken (`BO`), `PER_CELL` draws per encounter and layout.
+* Each of these runs twice on the same seed: at constant speed (`FIX`) and with one change of speed
+  (`VAR`).
 
-Composition (`SET_REVISION`):
+A second model vessel must be able to sail every target scenario in the basin
+(`constant_temp.FIELD_*`): it starts inside the wall margin, keeps one heading, stays within the
+speed range, passes clear of the panels and stops short of the wall after the encounter.
 
-* **No target**: each layout alone, as flown -- the Paper 2 replication -- run
-  on `NO_TARGET_EPISODES` episode seeds (sensor-noise realisations).
-* **With a target**: five COLREGs encounters -- head-on (`HO`), crossing from
-  port (`CRP`) and from starboard (`CRS`), overtaking (`OT`), being overtaken
-  (`BO`) -- `PER_CELL` draws per encounter per layout, each drawn by the
-  scenario generator on the layout's leg, and kept only if the target's
-  nominal track clears every panel by `TARGET_PANEL_CLEARANCE_M` (targets are
-  not steered around panels).
-* **Fixed and varying speed**: each target scenario runs twice on the same
-  episode seed -- `FIX`, the constant-velocity target of training, and `VAR`,
-  the same target with one speed change on the approach (`targets.T_VS`,
-  parameters in `constant_temp.TARGET_VS_*`).  Only the speed differs, so the
-  pair isolates it.
-
-**Field feasible (revision 2.0, decision, 2026-09-27).**  Every target scenario
-is one a second, Bluefin-class model vessel can sail in the 10 x 25 m basin
-(`constant_temp.FIELD_*`):
-
-* the target's hull starts at least `FIELD_WALL_MARGIN_M` inside the basin walls;
-* it holds **one heading** for the whole run -- a nominal track that the
-  simulator's lane clamp would bend (more than `FIELD_MAX_TURN_DEG`) is redrawn,
-  so an operator or autopilot only has to hold course (and, for `VAR`, change
-  speed once at a stated time);
-* it **stops short of the wall** (`targets.Target.stop_box`), in simulation as the
-  boat would be stopped in the field, and the encounter must be over
-  `FIELD_POST_CPA_S` before it does;
-* its speed, and the `VAR` twin's final speed, lie in `FIELD_TARGET_SPEED_RANGE`.
-
-`field_sheet()` gives each run's set-up: target start, heading, speed, when to
-change speed and to what.
-
-Test IDs: `P2-<layout>-<encounter>-<speed>-<nn>` (e.g. `P2-L2-CRP-VAR-07`), and
-`P2-<layout>-NT-<nn>` without a target.  Replay one with
-`tools/tiers/run_test.py`; run the set with `tools/tiers/paper2_suite.py`.
+Names: `P2-<layout>-<encounter>-<speed>-<nn>` (P2-L2-CRP-VAR-07) and `P2-<layout>-NT-<nn>`.  Replay
+one with `tools/tiers/run_test.py`; run the set with `tools/tiers/paper2_suite.py`.
 """
 from __future__ import annotations
 
@@ -107,13 +70,11 @@ def panel_polygons(layout: str) -> List[List[Tuple[float, float]]]:
 
 def cells() -> List[dict]:
     """The target cells, in seed-block order: layout x encounter."""
-    return [{"layout": lay, "encounter": code, "class": cls, "side": side}
-            for lay in LAYOUTS for code, (cls, side) in ENCOUNTERS.items()]
+    return [{"layout": layout, "encounter": code, "class": cls, "side": side}
+            for layout in LAYOUTS for code, (cls, side) in ENCOUNTERS.items()]
 
 
-# ---------------------------------------------------------------------------
-# Geometry: convex polygon distance (no geometry library in the environment)
-# ---------------------------------------------------------------------------
+# --- Geometry: convex polygon distance (no geometry library in the environment) --------------
 def _separated(a: np.ndarray, b: np.ndarray) -> bool:
     for poly in (a, b):
         edges = np.roll(poly, -1, axis=0) - poly
@@ -156,18 +117,18 @@ def nominal_check(env, built, episode_seed: int) -> dict:
     approach of its hull to a panel, how far its heading turns, when it stops at
     the wall (None if it never does), and the nominal CPA time."""
     env.reset(seed=episode_seed, options={"generated": built})
-    nom = nominal_encounter(env)
-    trk = nom["target"]
-    if not len(trk):
+    nominal = nominal_encounter(env)
+    track = nominal["target"]
+    if not len(track):
         return {"clearance": np.inf, "turned": 0.0, "t_stop": None, "cpa_t": None}
-    every = max(1, int(round(0.5 / nom["dt"])))
+    every = max(1, int(round(0.5 / nominal["dt"])))
     panels = [np.asarray(p) for p in env.obstacles]
-    clearance = min(polygon_distance(tgt.hull_polygon(*trk[k]), p)
-                    for k in range(0, len(trk), every) for p in panels)
-    moved = np.hypot(np.diff(trk[:, 0]), np.diff(trk[:, 1])) > 1e-9
-    t_stop = None if moved.all() else float(np.argmin(moved) * nom["dt"])
-    return {"clearance": clearance, "turned": nom["turned_deg"], "t_stop": t_stop,
-            "cpa_t": nom.get("cpa_t")}
+    clearance = min(polygon_distance(tgt.hull_polygon(*track[k]), p)
+                    for k in range(0, len(track), every) for p in panels)
+    moved = np.hypot(np.diff(track[:, 0]), np.diff(track[:, 1])) > 1e-9
+    t_stop = None if moved.all() else float(np.argmin(moved) * nominal["dt"])
+    return {"clearance": clearance, "turned": nominal["turned_deg"], "t_stop": t_stop,
+            "cpa_t": nominal.get("cpa_t")}
 
 
 def field_feasible(check: dict) -> bool:
@@ -179,9 +140,7 @@ def field_feasible(check: dict) -> bool:
     return True
 
 
-# ---------------------------------------------------------------------------
-# Building the set
-# ---------------------------------------------------------------------------
+# --- Building the set ------------------------------------------------------------------------
 def _flags(layout: str, **extra) -> dict:
     lay = LAYOUTS[layout]
     return {"basin_leg": [list(lay["start"]), list(lay["goal"])],
@@ -224,31 +183,28 @@ def varying_twin(built: scn.Scenario, seed: int) -> Optional[scn.Scenario]:
 def build(env, layouts: Optional[Sequence[str]] = None,
           encounters: Optional[Sequence[str]] = None,
           include_no_target: bool = True) -> Tuple[List[dict], List[dict]]:
-    """Realise the set.  Returns (records, shortfalls).
+    """Generate the set, or some of its layouts and encounters; returns (records, shortfalls).
 
-    A record: {"built", "test_id", "layout", "encounter", "speed", "episode_seed",
-    "twin", "target_clearance_m"}.  `layouts` / `encounters` realise a subset;
-    each cell draws from its own seed block, so a cell comes out identical alone
-    or in the full build.  `env` is an `ASVLidarEnv` on the evaluation stage
-    (the clearance check steps it).
+    A record has "built", "test_id", "layout", "encounter", "speed", "episode_seed", "twin" and
+    "target_clearance_m".  A cell is the same alone as in the full set.
     """
     generator = scn.ScenarioGenerator(stage=5, seed_namespace="frozen_eval")
     records, short = [], []
     base_index = 0
     for c_index, cell in enumerate(cells()):
-        lay, code = cell["layout"], cell["encounter"]
-        if (layouts is not None and lay not in layouts) or (encounters is not None and code not in encounters):
+        layout, code = cell["layout"], cell["encounter"]
+        if (layouts is not None and layout not in layouts) or (encounters is not None and code not in encounters):
             base_index += PER_CELL
             continue
-        got, tries = 0, 0
-        while got < PER_CELL and tries < SEEDS_PER_CELL:
+        found, tries = 0, 0
+        while found < PER_CELL and tries < SEEDS_PER_CELL:
             seed = SEED_BASE + c_index * SEEDS_PER_CELL + tries
             tries += 1
-            test_id = f"P2-{lay}-{code}-FIX-{got + 1:02d}"
+            test_id = f"P2-{layout}-{code}-FIX-{found + 1:02d}"
             extra = {"side": cell["side"]} if cell["side"] else {}
             built = generator.sample(seed, case_id=test_id, encounter_class=cell["class"],
                                      behaviour=tgt.T_CV, geometry_mode="basin",
-                                     flags=_flags(lay, target_stop_box=stop_box(), **extra))
+                                     flags=_flags(layout, target_stop_box=stop_box(), **extra))
             if built is None:
                 continue
             lo, hi = ct.FIELD_TARGET_SPEED_RANGE
@@ -257,55 +213,51 @@ def build(env, layouts: Optional[Sequence[str]] = None,
             twin = varying_twin(built, seed)
             if twin is None:
                 continue
-            episode_seed = EPISODE_SEED_BASE + base_index + got
+            episode_seed = EPISODE_SEED_BASE + base_index + found
             checks = [nominal_check(env, b, episode_seed) for b in (built, twin)]
             if not all(field_feasible(c) for c in checks):
                 continue
             clear = min(c["clearance"] for c in checks)
             for speed, b in (("FIX", built), ("VAR", twin)):
-                records.append({"built": b, "test_id": b.case_id, "layout": lay, "encounter": code,
+                records.append({"built": b, "test_id": b.case_id, "layout": layout, "encounter": code,
                                 "speed": speed, "episode_seed": episode_seed,
                                 "twin": built.case_id if speed == "VAR" else "",
                                 "target_clearance_m": round(clear, 3), "generator_seed": seed})
-            got += 1
-        if got < PER_CELL:
-            short.append({**cell, "realised": got})
+            found += 1
+        if found < PER_CELL:
+            short.append({**cell, "realised": found})
         base_index += PER_CELL
     if include_no_target:
-        for l_index, lay in enumerate(LAYOUTS):
-            if layouts is not None and lay not in layouts:
+        for l_index, layout in enumerate(LAYOUTS):
+            if layouts is not None and layout not in layouts:
                 continue
             seed = SEED_BASE + len(cells()) * SEEDS_PER_CELL + l_index
-            built = generator.sample(seed, case_id=f"P2-{lay}-NT", encounter_class="no_target",
-                                     geometry_mode="basin", flags=_flags(lay))
+            built = generator.sample(seed, case_id=f"P2-{layout}-NT", encounter_class="no_target",
+                                     geometry_mode="basin", flags=_flags(layout))
             if built is None:
-                short.append({"layout": lay, "encounter": "NT", "realised": 0})
+                short.append({"layout": layout, "encounter": "NT", "realised": 0})
                 continue
             for n in range(NO_TARGET_EPISODES):
                 b = copy.deepcopy(built)
-                b.case_id = f"P2-{lay}-NT-{n + 1:02d}"
-                records.append({"built": b, "test_id": b.case_id, "layout": lay, "encounter": "NT",
+                b.case_id = f"P2-{layout}-NT-{n + 1:02d}"
+                records.append({"built": b, "test_id": b.case_id, "layout": layout, "encounter": "NT",
                                 "speed": "", "episode_seed": EPISODE_SEED_BASE + 10_000 + l_index * 100 + n,
                                 "twin": "", "target_clearance_m": np.inf, "generator_seed": seed})
     return records, short
 
 
 def field_sheet(records: Sequence[dict]) -> List[dict]:
-    """Each run's field set-up: where the target starts, the heading to hold, its
-    speed, and (VAR) when to change speed and to what.  Times are from t = 0, the
-    moment the own ship passes `own_at_t0` at cruise -- the published start,
-    except being overtaken, where the generator starts it further along the leg
-    to leave the overtaker room astern; it runs up along the leg from the
-    published start and the target is released as it passes that point."""
+    """Set-up of each run in the field: start of the target, its heading and speed, and when to
+    change speed (VAR).  Times count from the moment the own ship passes `own_at_t0` at cruise."""
     rows = []
     for r in records:
         b = r["built"]
-        lay = LAYOUTS[r["layout"]]
+        layout = LAYOUTS[r["layout"]]
         row = {"test_id": r["test_id"], "layout": r["layout"], "encounter": r["encounter"],
-               "published_start": list(lay["start"]), "own_goal": list(lay["goal"]),
+               "published_start": list(layout["start"]), "own_goal": list(layout["goal"]),
                "own_at_t0": [round(float(v), 2) for v in b.own_spawn],
                "own_heading_deg": round(float(b.own_heading) % 360.0, 1),
-               "panels": [list(c) for c in lay["panels"]]}
+               "panels": [list(c) for c in layout["panels"]]}
         if r["encounter"] != "NT":
             prof = (b.flags or {}).get("speed_profile")
             row.update(target_start=[round(float(v), 2) for v in b.target_spawn],
@@ -330,10 +282,10 @@ def resolve_test(ref: str) -> dict:
         if not 1 <= n <= NO_TARGET_EPISODES:
             raise ValueError(f"{ref}: no-target runs are 01-{NO_TARGET_EPISODES:02d}")
         return {"layout": parts[1], "encounter": "NT", "speed": "", "n": n}
-    lay, code, speed, n = parts[1], parts[2], parts[3], int(parts[4])
+    layout, code, speed, n = parts[1], parts[2], parts[3], int(parts[4])
     if code not in ENCOUNTERS or speed not in SPEEDS or not 1 <= n <= PER_CELL:
         raise ValueError(f"not a Paper 2 set test ID: {ref}")
-    return {"layout": lay, "encounter": code, "speed": speed, "n": n}
+    return {"layout": layout, "encounter": code, "speed": speed, "n": n}
 
 
 def find(env, ref: str) -> dict:

@@ -8,6 +8,17 @@ radio control for those runs: every command is known, timed, repeatable and in t
 The telemetry link it uses (handshake, line formats, pose layouts, the window) is described in
 `field_trials_link.md`.
 
+**At a glance**
+
+| Item | Description |
+| --- | --- |
+| **Purpose** | Send exact, timed commands to identify how the vessel moves, and report the result. |
+| **Input** | the name of a manoeuvre and its options |
+| **Output** | a raw log with the commands in it; `report.md` and `fit.json` after the session |
+| **Run** | `python udp_manoeuvre.py --server-ip <vessel> --out <log> turn --rpm 12 --rudder 100 --heading-change 720` |
+| **Read first** | [field_trials_link.md](field_trials_link.md) |
+| **Related** | [vessel_model.md](vessel_model.md): the model that is fitted |
+
 ## Contents
 
 1. Purpose and use
@@ -17,9 +28,10 @@ The telemetry link it uses (handshake, line formats, pose layouts, the window) i
 5. Pose tracking: `PoseTrack`
 6. The manoeuvres
 7. The runner: `Runner`
-8. The stand-in vessel and the self-test
+8. Tests: the stand-in vessel and `field_script_tests.py`
 9. Command line and checks
-10. Safety summary
+10. After the session: `calibration_report.py`
+11. Safety summary
 
 ---
 
@@ -29,7 +41,7 @@ The telemetry link it uses (handshake, line formats, pose layouts, the window) i
 python udp_manoeuvre.py --server-ip 10.201.205.110 --out S1b-B-01.log steps --rpm 0 --rudder 25 50 100
 python udp_manoeuvre.py --server-ip 10.201.205.110 --out S1b-D-01.log turn --rpm 12 --rudder 100 --heading-change 720
 python udp_manoeuvre.py --server-ip 10.201.205.110 --out S1b-E-01.log zigzag --rpm 12 --delta 20 --psi 20
-python udp_manoeuvre.py --selftest
+python field_script_tests.py manoeuvre        # the tests, without a vessel
 ```
 
 | Manoeuvre | What is sent | What it identifies |
@@ -85,7 +97,7 @@ generators that yield `None` until the time has passed.
 
 ## 4. Module header and helpers
 
-@code field_deployment/DYNAMIC/udp_manoeuvre.py:57-84
+@code field_deployment/DYNAMIC/udp_manoeuvre.py | import argparse | RE_STAMP
 
 - Standard library only, so the file can be copied alone to any computer.
 - `ZERO` is the zero command (rudder 0, rpm 0).
@@ -94,7 +106,7 @@ generators that yield `None` until the time has passed.
 - `RE_STAMP` recognises any line carrying the vessel's stamp, so telemetry can be told from the
   `hey` replies.
 
-@code field_deployment/DYNAMIC/udp_manoeuvre.py:87-115
+@code field_deployment/DYNAMIC/udp_manoeuvre.py | def stamp_seconds | < # ----
 
 - `stamp_seconds` turns `HH:MM:SS.ffffff` into seconds of the day.
 - `wrap180` maps an angle difference into [−180, 180). `+ 540` is `+ 180 + 360`, which keeps the
@@ -291,7 +303,8 @@ shrunk by the margin; `None` without a fence or a pose.
 @code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.zero
 
 The safe ending: rudder 0 and propulsion 0, sent three times 0.1 s apart, so a single lost
-datagram cannot leave the vessel running.
+datagram cannot leave the vessel running. Ctrl+C and a closed terminal are ignored meanwhile
+(`field_common.uninterrupted`, bridge document, section 5.3).
 
 ### 7.4 Telemetry
 
@@ -329,7 +342,7 @@ receive the pose track.
 
 ### 7.6 The run
 
-@code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.run:1-37
+@code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.run | def run( | self.view = None
 
 Set-up:
 
@@ -340,22 +353,23 @@ Set-up:
    recorded to `<out>.mp4` (or `--out-video`) until it closes (window video: telemetry link
    document, section 8.4).
 
-@code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.run:38-52
+@code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.run | # 1. Handshake | < # 2. Wait
 
 **Step 1, handshake.** `START` is sent every `--hello-every-s` until a datagram *and* a stamped
 telemetry line have arrived.
 
-@code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.run:53-92
+@code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.run | # 2. Wait | # 3. The
 
 **Step 2, waiting for Enter.**
 
 1. Two seconds of logging. Manoeuvres that need the heading or speed (`turn`, `zigzag`, `stop`) are
-   refused if no pose line was recognised, which points to a wrong format or layout.
+   refused if no pose line was recognised, which points to a wrong format or layout. With a fence set,
+   this holds for every manoeuvre, because the fence is only as good as the pose.
 2. The pose is reported against the fence.
 3. A background thread waits for Enter (`input()`), so the main loop keeps receiving and logging
-   in the meantime. In the self-test an already-set event replaces the key press.
+   in the meantime. In the tests an already-set event replaces the key press.
 
-@code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.run:93-126
+@code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.run | self.waiting_enter = False | self.drain(tail_end
 
 **Step 3, the manoeuvre.** For each item the generator yields:
 
@@ -364,7 +378,7 @@ telemetry line have arrived.
   passed. The vessel always holds a fresh command.
 - **Checks, every pass,** each raising an exception that ends the manoeuvre:
   - telemetry silent for longer than `--watchdog-s` (1.5 s);
-  - for manoeuvres that need it, no pose line for that long;
+  - for manoeuvres that need the pose, and for all with a fence, no pose line for that long;
   - the manoeuvre longer than `--max-s` (180 s);
   - the pose outside the fence less its margin (`FenceStop`).
 - A status line every `--status-s`.
@@ -373,7 +387,7 @@ telemetry line have arrived.
 When the generator is exhausted, the zero command goes out three times and `--tail-s` more seconds
 of telemetry are logged.
 
-@code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.run:127-162
+@code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.run | except FenceStop | return self
 
 **Endings.** Every way out sends the zero command:
 
@@ -381,8 +395,8 @@ of telemetry are logged.
   for at most 8 s or until the measured speed is 0.08 m/s or less (after at least 1 s), then zero.
 - **Fence, without astern:** propulsion cut, and the message and banner say to take over by radio
   control. Coasting from rpm 12 covers about 13 m in the model, so the operator must act.
-- **Other aborts** (watchdog, time limit), **Ctrl+C**, and **any unexpected error:** zero and record
-  why. The error branch protects even the zeroing with its own `try`.
+- **Other aborts** (watchdog, pose lost, time limit), **Ctrl+C** or a closed terminal, and **any
+  unexpected error:** zero and record why. The error branch protects even the zeroing with its own `try`.
 
 @code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.finish
 
@@ -398,9 +412,11 @@ meta file.
 
 ---
 
-## 8. The stand-in vessel and the self-test
+## 8. Tests: the stand-in vessel and `field_script_tests.py`
 
-@code field_deployment/DYNAMIC/udp_manoeuvre.py::ToyVessel
+The tests are kept in a script of their own, so the deployed program holds no test code.
+
+@code field_deployment/DYNAMIC/field_script_tests.py::ToyVessel
 
 A thread that behaves like the vessel, fast enough that a whole manoeuvre takes seconds:
 
@@ -411,15 +427,15 @@ A thread that behaves like the vessel, fast enough that a whole manoeuvre takes 
    - the yaw rate is 3°/s per percent of rudder at 1 m/s. The vessel's rudder is minus the
      simulator's, hence `-rud_vessel`.
 2. It sends a pose line at 10 Hz and a LiDAR line (all 10 m) at 2 Hz. `silent_after_s` stops the
-   telemetry after a time, to test the watchdog.
+   telemetry after a time, and `pose_silent_after_s` the pose lines alone, to test the watchdog.
 
 The stand-in writes its pose in the July layout. Under the default `nov2026` reading its position
 appears rotated by 180°, while heading changes and speeds, which the manoeuvres use, are the same.
 The fence case still ends at the fence, at the box's opposite edge.
 
-@code field_deployment/DYNAMIC/udp_manoeuvre.py::selftest
+@code field_deployment/DYNAMIC/field_script_tests.py::test_manoeuvre
 
-Six cases, each against a fresh stand-in vessel, with the window off and Enter pre-pressed:
+Eight cases, each against a fresh stand-in vessel, with the window off and Enter pre-pressed:
 
 | Case | Checks |
 | --- | --- |
@@ -428,6 +444,8 @@ Six cases, each against a fresh stand-in vessel, with the window off and Enter p
 | `stop` | refused without `--allow-astern`; with it, full astern sent and the "stopped" event reached |
 | watchdog | telemetry stops after 3 s; the run aborts with "telemetry lost" and the last command is zero |
 | fence | the vessel leaves a small box; the run aborts at the fence and the last command is zero |
+| fence, pose lost | the pose lines stop while LiDAR lines go on; the run aborts and the last command is zero |
+| fence, no pose | no pose line at all: the run is refused and nothing is sent |
 | `sequence` | rows from a CSV file sent at their times (±30 % rudder at rpm 6, S2 25) |
 
 ---
@@ -483,13 +501,78 @@ be opened.
 
 ---
 
-## 10. Safety summary
+## 10. After the session: `calibration_report.py`
+
+Reads the logs of a session and writes what the vessel did, beside what the present vessel model does
+under the same commands. It then fits the model's parameters to the logs. Nothing in the simulator
+changes.
+
+```bash
+python calibration_report.py pool_2027-01-15/*.log --out pool_2027-01-15/calibration
+python calibration_report.py pool_2027-01-15/*.log --out pool_2027-01-15/calibration --no-fit
+```
+
+| File | Content |
+| --- | --- |
+| `report.md` | measured and modelled quantities, data quality, the fit, the thresholds these logs can answer |
+| `measures.csv` | the quantities, one per row |
+| `fit.json` | the fitted parameters with their intervals |
+
+### 10.1 Reading a log
+
+@code field_deployment/DYNAMIC/calibration_report.py::read_log
+
+The commands (`#CMD` lines) carry the laptop's clock and the telemetry the vessel's. The offset between
+the two is the smallest arrival delay seen (the 1st percentile): a datagram can arrive late, never early.
+
+@code field_deployment/DYNAMIC/calibration_report.py::Run
+
+Everything is put on one 0.05 s grid. Speeds are slopes of a quadratic fitted over 1.05 s of poses. The
+turn rate comes from the gyro when the log has it, less its bias at rest. `ok` marks the samples without
+a telemetry gap.
+
+### 10.2 The model and the measures
+
+@code field_deployment/DYNAMIC/calibration_report.py::simulate
+
+The simulator's equations (`bluefin/dynamics.py`) for many runs at once. The rudder delay may lie between
+two steps, so the result changes smoothly with it, which the fit needs.
+
+@code field_deployment/DYNAMIC/calibration_report.py::measure
+
+The quantities of each manoeuvre: steady turn rate and radius after the first 90° of a turn, the
+overshoots and period of a zig-zag, the speed at the end of a `hold`, the drag from a coast-down
+($1/u = 1/u_0 + kt$), and the time and head reach of a stop. The same function measures the model's runs.
+
+### 10.3 The fit
+
+@code field_deployment/DYNAMIC/calibration_report.py::Windows
+
+The logs are cut into 10 s windows of motion. The model starts each window from the measured state. A small
+error in that state grows over the window, most of all in heading, because the hull damps yaw weakly.
+`weights` carries this uncertainty through the model, so the fit does not mistake it for damping.
+
+@code field_deployment/DYNAMIC/calibration_report.py::descend
+
+@code field_deployment/DYNAMIC/calibration_report.py::fit
+
+Nine parameters are fitted by weighted least squares (Levenberg-Marquardt, `descend`) from four starting
+points. The 95 % intervals come from drawing the runs again with replacement. A parameter that ends at its
+bound is reported as not identified.
+
+@code field_deployment/DYNAMIC/calibration_report.py::thresholds
+
+Which identification thresholds of the calibration plan these logs meet.
+
+---
+
+## 11. Safety summary
 
 | Situation | Action |
 | --- | --- |
-| Ctrl+C | zero command three times, stop |
+| Ctrl+C or a closed terminal | zero command three times, stop |
 | No telemetry for `--watchdog-s` (1.5 s) | zero, abort |
-| No pose for 1.5 s (turn, zig-zag, stop) | zero, abort |
+| No pose for 1.5 s (turn, zig-zag, stop; every manoeuvre with a fence) | zero, abort |
 | Manoeuvre longer than `--max-s` | zero, abort |
 | Pose within `--fence-margin-m` of the fence | with astern: brake until stopped, then zero; without: zero and the take-over message |
 | Any program error | zero, abort |

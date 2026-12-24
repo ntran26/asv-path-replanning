@@ -185,4 +185,9 @@ and the second one interrupted the relay's exit. Reproduced under Linux (WSL) on
 link, 60 double signals 0 to 30 ms apart: all three zeros in 4 of 60 before the correction, 60 of 60
 after it.
 
-**Still to do there:** the 12 closes repeated on the corrected relay; the bell confirmed; and, in the lab with the vessel at rest, a real network drop.
+Confirmed on the shore computer on commit 74a4cfd00, bench ports, terminal closes emulated: three
+zeros in 24 of 24 closes of the real relay under ROS 2 (9 of 12 before), 12 of 12 of the manoeuvre
+sender during a commanded hold and 6 of 6 of the bridge, with its summary. Both test files pass
+there. The manoeuvre sender logs a closed terminal as "abort: Ctrl+C".
+
+**Still to do there:** the bell confirmed; and, in the lab with the vessel at rest, a real network drop.

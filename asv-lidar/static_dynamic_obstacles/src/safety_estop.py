@@ -1,18 +1,12 @@
-"""Permanent emergency stop when a collision is predicted to be certain.
+"""The safety layer E1: a permanent emergency stop when a collision is predicted to be certain.
 
-Protocol and decisions: planning/SAFETY_ESTOP_PROTOCOL.md. A filter class
-wrapped here (V16 or V17) decides unchanged until a decision at which it has
-no plan that passed its own checker. There the detector rolls out every
-candidate first command (SAC, the issued command, V2's grid and the
-full-astern rows), each followed by every continuation in a fixed bank (hold
-the command, the stop and turn-then-stop tails, the turn-cruise-stop tails),
-from the filter's own decision snapshot and actuator history. If every
-sequence is predicted to make physical contact (true hulls, no margins)
-within the window, under the later of the two reverse-thrust models, the
-filter commits to full astern with the rudder centred for the rest of the
-episode. Only onboard estimates are used; truth, scenario identity and
-outcomes are never read. The continuation bank and model are finite, so
-"certain" means certain within them, not a proof.
+It wraps a predictive filter (V16 or V17), whose decisions stand as long as it has a plan that passed
+its own checks.  Otherwise every candidate first command, followed by every continuation of a fixed
+bank (hold, stop, turn then stop, turn, cruise and stop), is simulated from the current estimates.
+If all of them end in contact within the window, for a weak and a strong model of the reverse
+thrust, the vessel goes to full astern with the rudder centred until the end of the episode.
+
+"Certain" means for this bank and this model.  Only onboard estimates are used.
 """
 from __future__ import annotations
 
@@ -31,11 +25,9 @@ import safety_v20 as v20
 import safety_v20_contingency as sc
 import ship
 
-# Decision (2026-10-10) from the development screen (planning/SAFETY_ESTOP_PROTOCOL.md
-# section 6): 1.5 s with the obstacle memory included, accepting false alarms.
+# Contact predicted within this time triggers the stop
 ESTOP_WINDOW_S = 1.5
-# Boundary-and-targets trigger (protocol section 8): the window selected by the
-# section 4 rule on the development screen without static points.
+# The trigger that looks at the boundary and the targets only
 BOUNDARY_TARGET_OPTIONS = {"estop_window_s": 2.5, "use_static_points": False}
 MAX_WINDOW_S = 6.0
 TRUE_HALF_L = 0.5 * ship.VESSEL_LENGTH

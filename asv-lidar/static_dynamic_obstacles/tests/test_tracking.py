@@ -188,7 +188,7 @@ def test_tracker_creates_and_confirms_a_track():
 
 
 def test_tracker_holds_a_track_id_across_steps():
-    """Slot persistence (01 section 6.2) depends on ids being stable."""
+    """Slot persistence depends on ids being stable."""
     tracker = trk.Tracker()
     pos = np.array([5.0, 20.0])
     ids = set()
@@ -287,7 +287,7 @@ def test_pose_drift_creates_false_velocity_on_a_static_object():
 
 
 # ---------------------------------------------------------------------------
-# Study 2 degradation axes (04 section 6)
+# Study 2 degradation axes
 # ---------------------------------------------------------------------------
 def test_degradation_defaults_are_nominal():
     tracker = trk.Tracker()
@@ -358,7 +358,7 @@ def test_min_points_rejects_a_taut_suspension_line():
 
 
 # ---------------------------------------------------------------------------
-# C15 -- hull-fitted measurement
+# Hull-fitted measurement
 # ---------------------------------------------------------------------------
 def _visible_face_returns(centre, heading_deg, sensor, *, spacing=0.03, dead_zone=cfg.LIDAR_MIN_RANGE):
     """Points on the faces of an LOA x BREADTH box that face the sensor."""
@@ -387,7 +387,7 @@ def _visible_face_returns(centre, heading_deg, sensor, *, spacing=0.03, dead_zon
     (0.0, (5.0, 13.0)),       # sensor ahead of the target: bow face only
 ])
 def test_hull_fit_recovers_the_centre_the_centroid_misses(heading, sensor):
-    """C15: the fitted centre is within 5 cm of the truth from every aspect,
+    """The fitted centre is within 5 cm of the truth from every aspect,
     given the track's course; the centroid is biased toward the sensor."""
     centre = np.array([5.0, 9.0])
     pts = _visible_face_returns(centre, heading, np.array(sensor))

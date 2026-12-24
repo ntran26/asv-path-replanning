@@ -1,6 +1,6 @@
 """Boundary raycast: hand-checked ranges, bends, varying width, gating.
 
-Kickoff section 7: "known polygon, known pose, hand-checked ranges; correct behaviour
+Covers: "known polygon, known pose, hand-checked ranges; correct behaviour
 at a bend and at varying width".
 """
 
@@ -107,7 +107,7 @@ def test_bend_produces_asymmetric_forward_rays():
 
 
 def test_constant_width_centreline_is_the_redundancy_trap():
-    """01 section 3.3: on a centreline in a constant-width channel the branch is
+    """On a centreline in a constant-width channel the branch is
     an affine function of cross-track error and carries nothing new.
 
     This test documents the failure mode rather than guarding against it --
@@ -237,7 +237,7 @@ def test_gate_leaves_no_return_beams_alone():
 
 
 def test_gate_is_a_no_op_on_a_simulated_obstacle_only_scan():
-    """Equivalence of the two pipelines (01 section 3.4).
+    """Equivalence of the two pipelines.
 
     In simulation the raycast never sees the border, so every return is already
     inside the polygon and gating must change nothing.

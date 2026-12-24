@@ -83,7 +83,7 @@ def test_observation_dimension_matches_versioned_space():
 
 
 def test_lidar_branch_is_obstacle_only():
-    """The corridor boundary is never in the scan (01 section 3.1, acceptance T6).
+    """The corridor boundary is never in the scan.
 
     **Narrowed by 03a section 1.2.**  It used to assert the scan was empty in a bare
     channel, which stopped being true when the facility walls were added -- and
@@ -103,7 +103,7 @@ def test_lidar_branch_is_obstacle_only():
 
 
 def test_facility_walls_are_returned_and_then_gated():
-    """Acceptance T5 (03a section 10): the gate has to do real work in training.
+    """Acceptance T5: the gate has to do real work in training.
 
     With the walls returned, the gate's margin becomes a tunable with measurable
     failure modes in *both* directions -- too tight gates out real obstacles near
@@ -154,7 +154,7 @@ def test_no_target_gives_a_zero_presence_bit():
 # Target ships
 # ---------------------------------------------------------------------------
 def test_target_ship_moves_at_constant_velocity():
-    """D1: constant velocity for training."""
+    """Constant velocity for training."""
     t = TargetShip(5.0, 20.0, 180.0, 0.5)
     for _ in range(10):
         t.step(cfg.UPDATE_RATE)
@@ -221,7 +221,7 @@ def test_obstacle_collision_is_reported_separately():
 # Reward placeholder
 # ---------------------------------------------------------------------------
 def test_the_reward_is_dense_and_decomposed():
-    """T4: the placeholder is gone.  Every 02a term reports, every step.
+    """The placeholder is gone.  Every 02a term reports, every step.
 
     Was `test_reward_is_sparse_terminal_only`, which asserted the opposite and
     was correct while 01 shipped perception without a trainable agent.
@@ -285,7 +285,7 @@ def test_a_collision_dominates_everything_dense():
 
 
 def test_terminal_payoffs_are_the_decided_values():
-    """02b section 2 / 02a `R-7`.  -300 rather than -200 because at -200 the margin
+    """-300 rather than -200 because at -200 the margin
     between a collision and a maximally non-compliant episode is 32 points,
     violating the 02 section 5 ordering."""
     assert cfg.R_COLLISION == -300.0
@@ -320,7 +320,7 @@ def test_timeout_truncates_rather_than_terminating():
 
 
 def test_no_paper_2_reward_terms_survive_in_info():
-    """Kickoff section 8 acceptance check, enforced from the outside."""
+    """Acceptance check, enforced from the outside."""
     env = make_env()
     env.reset(seed=0)
     _, _, _, _, info = env.step(np.array([0.0, 0.0], np.float32))
@@ -336,7 +336,7 @@ def test_no_paper_2_reward_terms_survive_in_info():
 # Pose noise wiring
 # ---------------------------------------------------------------------------
 def test_nominal_pose_noise_is_on():
-    """Revision 8: nominal jitter until S1-A measures it (TODO(05))."""
+    """Nominal jitter until S1-A measures it (TODO(05))."""
     env = make_env()
     env.reset(seed=0)
     assert env._pose_noise is not None
@@ -382,7 +382,7 @@ def test_sb3_learns_a_few_steps_without_error():
 # Study 1 -- corridor width
 # ---------------------------------------------------------------------------
 def test_corridor_width_defaults_to_the_basin():
-    """O4 resolved: simulation matches the basin, so every width is reproducible."""
+    """Simulation matches the basin, so every width is reproducible."""
     env = make_env()
     assert env.corridor_width == cfg.MAP_WIDTH
     assert env.corridor_breadths == pytest.approx(20.0)
@@ -403,7 +403,7 @@ def test_every_sweep_width_runs(width):
 
 
 def test_widths_in_breadths_are_the_declared_sweep():
-    """02a section 11.3: 14 B added so the crossing and head-on thresholds separate.
+    """14 B added so the crossing and head-on thresholds separate.
 
     Revision 7 fixed the corridor at 10 m; revision 8 restored the sweep.
     """
@@ -530,7 +530,7 @@ def test_aft_mask_blinds_the_stern_arc():
 
 
 def test_ego_noise_perturbs_the_ego_branch():
-    """No IMU: u, v and r are differentiated from a noisy pose (05 section 6)."""
+    """No IMU: u, v and r are differentiated from a noisy pose."""
     env = make_env(ego_speed_noise=0.05, ego_yaw_rate_noise_dps=2.0)
     env.reset(seed=0)
     env.u_body, env.v_body, env.asv_w = 0.5, 0.0, 0.0
@@ -543,7 +543,7 @@ def test_ego_noise_perturbs_the_ego_branch():
 
 
 def test_perception_metrics_are_reported():
-    """04 section 7: acquisition range, occlusion duration, track uptime."""
+    """Acquisition range, occlusion duration, track uptime."""
     env = make_env(pose_noise=False)
     env.forced_num_obs = 0
     env.reset(seed=3)

@@ -1,4 +1,4 @@
-"""F31's fix: static/dynamic by free-space consistency, not centroid speed.
+"""Static/dynamic by free-space consistency, not centroid speed.
 
 Scenes are ray-cast with the simulator's own LiDAR against real polygons --
 panels, a target hull and the facility walls -- because the property under test

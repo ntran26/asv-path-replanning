@@ -1,22 +1,13 @@
-"""Shared machinery for the classical comparators (B8).
+"""Shared parts of the classical controllers.
 
-Both comparators see exactly what the learned policies and the reference
-controller see, and nothing else: the known path and map polygon, the held
-pose and ego estimates, the gated scan and the tracker's tracks with their
-encounter contexts.  Simulator truth (`env.targets`, `env.asv_x`, the context's
-ground-truth fields) never enters action selection.
+They use the same information as the learned policies: the known path and map, the estimated pose
+and motion, the gated scan and the tracks.  True states are never used.
 
-What lives here:
-
-* `Perception` -- one onboard snapshot per decision, with a short scan memory
-  so the aft mask and the dead zone do not make a passed obstacle vanish;
-* LOS guidance (Fossen, Breivik & Skjetne 2003) and a heading PID -- the
-  path-following half of both comparators;
-* `Actuators` -- the controller's own copy of the rudder delay line and servo,
-  so predictions start from the rudder that is actually coming, as the
-  reference controller does;
-* `rollout` -- a batched closed-loop prediction on the identified hull;
-* hull-level clearances to scan points, the map polygon and tracked targets.
+* `Perception`: one snapshot per decision, with a short memory of the scan;
+* LOS guidance (Fossen, Breivik and Skjetne, 2003) and a heading PID;
+* `Actuators`: the controller's own copy of the rudder delay and servo;
+* `rollout`: closed-loop predictions on the identified hull;
+* distances from the hull to scan points, map and targets.
 """
 from __future__ import annotations
 
@@ -49,14 +40,9 @@ PID_KI = ct.CLASSICAL_PID_KI   # per deg.s
 PID_I_GATE_DEG = ct.CLASSICAL_PID_I_GATE_DEG
 PID_I_LIMIT = ct.CLASSICAL_PID_I_LIMIT   # rudder units
 
-# Feed-forward scale of the yaw-rate loop, deg/s per unit rudder.  It is not the
-# hull's turn rate at cruise: the identified hull turns at about 5 deg/s at full
-# rudder at the 6 rpm-unit cruise and about 10 deg/s at 12 rpm-units (check of
-# 2026-10-10, results/classical/dwa_yaw_gain_check.md).  The DWA rollouts run the
-# same law on the same dynamics, so predictions match execution; with this value
-# the nine set-points give a monotonic spread of 9-36 deg of heading change over
-# 6 s at cruise, while the plant-matched value (5.06) would make the two largest
-# saturate at full rudder and coincide.
+# Feed-forward gain of the yaw-rate loop [deg/s per unit rudder].  Larger than the hull's own turn
+# rate, so that the DWA's largest set-points do not saturate and coincide
+# (results/classical/dwa_yaw_gain_check.md).
 YAW_RATE_GAIN_DPS = ct.CLASSICAL_YAW_RATE_GAIN_DPS
 YAW_RATE_KP = ct.CLASSICAL_YAW_RATE_KP   # rudder units per deg/s of yaw-rate error
 
@@ -81,9 +67,7 @@ def wrap_pi(a):
     return (np.asarray(a) + np.pi) % (2.0 * np.pi) - np.pi
 
 
-# ---------------------------------------------------------------------------
-# Perception
-# ---------------------------------------------------------------------------
+# --- Perception ------------------------------------------------------------------------------
 @dataclass
 class TrackView:
     id: int
@@ -148,9 +132,9 @@ class Perception:
         for t in env.tracks:
             fitted = getattr(t, "last_fit_heading_deg", None)
             vel = np.asarray(t.velocity, dtype=float)
-            hdg = (math.radians(fitted) if fitted is not None
-                   else math.atan2(vel[0], vel[1]) if np.hypot(*vel) > 0.05 else 0.0)
-            tracks.append(TrackView(int(t.id), np.asarray(t.position, dtype=float), vel, hdg,
+            track_heading = (math.radians(fitted) if fitted is not None
+                             else math.atan2(vel[0], vel[1]) if np.hypot(*vel) > 0.05 else 0.0)
+            tracks.append(TrackView(int(t.id), np.asarray(t.position, dtype=float), vel, track_heading,
                                     env.encounter_contexts.get(t.id)))
 
         ranges = np.asarray(getattr(env, "gated_ranges", env.lidar.ranges), dtype=float)
@@ -183,16 +167,12 @@ def _drop_near_tracks(points: np.ndarray, tracks, radius: float) -> np.ndarray:
     return points
 
 
-# ---------------------------------------------------------------------------
-# LOS guidance and PID
-# ---------------------------------------------------------------------------
+# --- LOS guidance and PID --------------------------------------------------------------------
 def los_heading(snap: Snapshot, positions: Optional[np.ndarray] = None,
                 sideslip=None, lookahead: float = LOS_LOOKAHEAD_M):
-    """Proportional LOS: the heading that steers the ground course back onto
-    the path over `lookahead` metres, less the measured sideslip.
+    """Heading that brings the ground course back to the path over `lookahead` metres.
 
-    `positions` (…, 2) evaluates it at predicted positions, for the rollouts;
-    the path is straight between stations, so the snapshot's tangent holds.
+    `positions` (..., 2) evaluates it at predicted positions.
     """
     if positions is None:
         lateral = snap.lateral
@@ -233,12 +213,9 @@ def yaw_rate_rudder(r_des_rad, r_rad):
 
 
 def course_rudder(error_rad, r_rad, gain: float = 0.3, max_rate_dps: float = 6.0):
-    """Cascaded course autopilot: heading error -> yaw-rate demand (capped) ->
-    the yaw-rate loop.  Turns at a known rate, which a planner that sweeps a
-    turn-rate model (the VO) needs; the PID above turns as fast as its damping
-    allows, which is right for holding a path and too slow to execute a
-    planned alteration (the VO's first version picked the right alteration
-    and turned at ~2 deg/s instead of the ~6 it planned for)."""
+    """Course autopilot: heading error -> limited yaw-rate demand -> rudder.
+
+    Turns at a known rate, which the velocity-obstacle planners assume."""
     r_des = np.clip(gain * np.asarray(error_rad), -np.radians(max_rate_dps), np.radians(max_rate_dps))
     return yaw_rate_rudder(r_des, r_rad)
 
@@ -254,9 +231,7 @@ def throttle_for_rpm(rpm: float) -> float:
     return float(np.clip((float(rpm) - cfg.CRUISE_RPM) / max(cfg.RPM_DELTA, 1e-6), -1.0, 1.0))
 
 
-# ---------------------------------------------------------------------------
-# Actuators and prediction
-# ---------------------------------------------------------------------------
+# --- Actuators and prediction ----------------------------------------------------------------
 class Actuators:
     """The controller's model of its own rudder: delay line, then servo.
 
@@ -294,11 +269,10 @@ class Rollout:
 
 def rollout(snap: Snapshot, act: Actuators, n: int, horizon_s: float,
             law: Callable[[int, np.ndarray], Tuple[np.ndarray, np.ndarray]]) -> Rollout:
-    """Closed-loop prediction of `n` candidates on the identified hull.
+    """Predict `n` candidates on the identified hull.
 
-    `law(k, state)` returns `(rpm, rudder)` arrays at decision `k`; it is held
-    for the decision interval, as the environment holds a command.  `state` is
-    the model's `[u, v, r, psi, delta, x, y]` by `n`.
+    `law(k, state)` returns `(rpm, rudder)` for decision `k`; `state` is `[u, v, r, psi, delta, x,
+    y]` by `n`.
     """
     decisions = int(math.ceil(horizon_s / cfg.UPDATE_RATE))
     state = np.zeros((7, n))
@@ -309,7 +283,7 @@ def rollout(snap: Snapshot, act: Actuators, n: int, horizon_s: float,
     pending = ([np.full(n, d) for d in act.buffer] if act.buffer is not None
                else None)
     K = decisions * SUBSTEPS
-    pos, hdg, spd = np.empty((K, n, 2)), np.empty((K, n)), np.empty((K, n))
+    pos, headings, speeds = np.empty((K, n, 2)), np.empty((K, n)), np.empty((K, n))
     j = 0
     for k in range(decisions):
         rpm, rudder = law(k, state)
@@ -321,15 +295,13 @@ def rollout(snap: Snapshot, act: Actuators, n: int, horizon_s: float,
             pending.append(delta)
             state = dyn.rk4_step(state, rpm, pending.pop(0), params, PRED_DT)
             pos[j] = state[5:7].T
-            hdg[j] = state[3]
-            spd[j] = np.hypot(state[0], state[1])
+            headings[j] = state[3]
+            speeds[j] = np.hypot(state[0], state[1])
             j += 1
-    return Rollout(pos, hdg, spd, PRED_DT * np.arange(1, K + 1))
+    return Rollout(pos, headings, speeds, PRED_DT * np.arange(1, K + 1))
 
 
-# ---------------------------------------------------------------------------
-# Clearances (hull level, metres; negative is overlap)
-# ---------------------------------------------------------------------------
+# --- Clearances (hull level, metres; negative is overlap) ------------------------------------
 def point_clearance(positions: np.ndarray, headings: np.ndarray, points: np.ndarray,
                     reach: float = None) -> np.ndarray:
     """Distance from the inflated own-hull rectangle to the nearest scan point.
@@ -356,12 +328,7 @@ def point_clearance(positions: np.ndarray, headings: np.ndarray, points: np.ndar
 
 def boundary_clearance(positions: np.ndarray, headings: np.ndarray,
                        a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """Distance from the inflated hull to the map polygon, (K, n).
-
-    Per edge: the centre's distance to the segment less the hull's support
-    along the edge normal.  Exact for a rectangle against a long straight edge,
-    which is every edge of a basin and of an unbent channel.
-    """
+    """Distance from the hull to the map polygon, (K, n), per edge along its normal."""
     edge = b - a
     length2 = np.maximum(np.sum(edge * edge, axis=1), 1e-12)
     normal = np.stack([-edge[:, 1], edge[:, 0]], axis=1) / np.sqrt(length2)[:, None]

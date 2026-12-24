@@ -1,40 +1,17 @@
-"""COLREGs-VO (Kuwata et al., 2014) — the published comparator.
+"""COLREGs velocity obstacles, after Kuwata, Wolf, Zarzhitsky and Huntsberger (2014),
+IEEE Journal of Oceanic Engineering 39(1).
 
-Kuwata, Wolf, Zarzhitsky and Huntsberger, *Safe Maritime Autonomous Navigation
-With COLREGS, Using Velocity Obstacles*, IEEE J. Oceanic Eng. 39(1), 2014.
+1. Sample velocities (course, speed) around the present state.
+2. Reject those that bring the hull within the hard gap of a target inside the horizon.
+3. Where the own ship gives way, keep the relative velocity to starboard of the line of sight: turn
+   to starboard and pass astern.
+4. Where it stands on (Rule 17), hold course and speed unless the other vessel does not act.
+5. If nothing satisfies both 2 and 3, drop 3.
 
-The method, as published:
-
-1. **Candidate velocities.** A set of (course, speed) pairs around the present
-   state is sampled.
-2. **Velocity obstacles.** A candidate is rejected if, holding it, the own hull
-   would come within the hard gap of a target inside the horizon, the targets
-   travelling at constant velocity.
-3. **The COLREGS constraint.** The encounter is classified **by the open-water
-   rules** — head-on, crossing with the other to starboard (give-way), crossing
-   with the other to port (stand-on), overtaking, being overtaken — and where
-   the own ship gives way, the candidate must put the **relative velocity to
-   starboard of the line of sight**: the vessel alters to starboard and passes
-   astern. That single sign test is the paper's contribution; everything else is
-   ordinary VO.
-4. **Stand-on.** Under Rule 17 the own ship holds course and speed, and acts
-   only when the give-way vessel plainly has not.
-5. **Safety first.** If nothing satisfies both the VO and the COLREGS
-   constraint, the constraint is dropped rather than the collision accepted --
-   Kuwata's own fallback, and the behaviour the narrow-channel claim is about.
-
-**This is deliberately not `encounter_vo.py`.** That comparator follows *this
-paper's* narrow-channel convention (A17: give way to a crossing target from
-either side, turn toward its side). Kuwata follows the open-water role table:
-a crossing target to port makes the own ship **stand on**. Where the channel is
-too narrow for a starboard alteration, the difference between the two is the
-measurement the Rule 9 precedence claim rests on, so both are kept.
-
-Perception, actuators, the LOS reference and the static-obstacle treatment are
-shared with the other comparators (`classical/common.py`), so what differs
-between comparator rows is the avoidance logic and nothing else.
-
-Parameters live in `src/constant_temp.py` (`CLASSICAL_KVO_*`).
+Roles follow the open-water rules, so the own ship stands on for a target crossing from port,
+whereas `encounter_vo.py` gives way to either side.  Perception, actuators, LOS reference and
+static obstacles are shared with the other controllers.  Parameters: `CLASSICAL_KVO_*` in
+`constant_temp.py`.
 """
 from __future__ import annotations
 
@@ -91,11 +68,10 @@ class Target:
 
 def classify(p_own: np.ndarray, heading: float, u_own: float,
              p_ts: np.ndarray, v_ts: np.ndarray, heading_ts: float) -> str:
-    """The open-water role, from geometry alone (Rules 13-17).
+    """Role of the own ship in open water, from the geometry (Rules 13-17).
 
-    `alpha` is the target's bearing relative to the own heading; `beta` is the
-    own ship's bearing relative to the target's heading. Both in degrees,
-    wrapped to +/-180.
+    `alpha`: bearing of the target relative to the own heading; `beta`: bearing of the own ship
+    relative to the target's heading.  Both in degrees, within +/-180.
     """
     los = p_ts - p_own
     if not np.any(np.abs(los) > 1e-9):
@@ -115,12 +91,9 @@ def classify(p_own: np.ndarray, heading: float, u_own: float,
 
 def _colregs_ok(target: Target, p_own: np.ndarray, vel: np.ndarray,
                 live_now: Optional[bool] = None) -> np.ndarray:
-    """Kuwata's constraint: as give-way, keep the relative velocity to starboard
-    of the line of sight, which is "alter to starboard and pass astern".
+    """Does a candidate keep the relative velocity to starboard of the line of sight?
 
-    Applied only while the encounter is live -- approaching, and closing inside
-    `SIDE_FREE_DCPA_M`. A pass that is already wide is not constrained, or the
-    own ship would keep altering for a vessel it is never going to meet.
+    Applied only while the vessels approach to within `SIDE_FREE_DCPA_M`.
     """
     los = target.position - p_own
     v_rel = vel - target.velocity                                  # (n, 2), own w.r.t. target
@@ -132,9 +105,7 @@ def _colregs_ok(target: Target, p_own: np.ndarray, vel: np.ndarray,
     dcpa = np.linalg.norm(los - t_cpa[:, None] * v_rel, axis=1)
     live = closing & (dcpa < SIDE_FREE_DCPA_M)
     if live_now is not None:
-        # The caller judged the encounter once (`side_live`), so every candidate
-        # must keep the starboard side -- a turn to port that opens the pass
-        # beyond `SIDE_FREE_DCPA_M` is no longer exempt (F99, A35).
+        # The caller has judged the encounter, so every candidate must keep the side.
         live = np.full(len(vel), bool(live_now))
     # cross(los, v_rel) < 0 puts the relative velocity to starboard of the
     # bearing line (x east, y north, heading clockwise from north).
@@ -143,9 +114,8 @@ def _colregs_ok(target: Target, p_own: np.ndarray, vel: np.ndarray,
 
 
 def encounter_state(target: Target, p_own: np.ndarray, vel: np.ndarray):
-    """(closing, live) at velocity `vel`: live is closing with the CPA inside
-    `SIDE_FREE_DCPA_M` within the horizon -- the test `_colregs_ok` applies per
-    candidate, here on one velocity."""
+    """(closing, live) at velocity `vel`; live means closing to within `SIDE_FREE_DCPA_M` inside the
+    horizon."""
     los = target.position - p_own
     v_rel = np.asarray(vel, dtype=float) - target.velocity
     vv = max(float(v_rel @ v_rel), 1e-9)
@@ -170,11 +140,8 @@ def select_velocity(position, heading, speed, chi_pref, u_pref, targets: Sequenc
                     speed_fractions: Optional[Sequence[float]] = None,
                     side_live: Optional[bool] = None,
                     hard_gap: Optional[float] = None) -> Choice:
-    # Three options for the reactive target (`targets.T_RE`, A34); the comparator
-    # passes none of them and behaves exactly as tuned.  `speed_fractions`
-    # narrows the candidate speeds (the target alters course only); `side_live`
-    # judges the side rule on the encounter instead of per candidate (A35);
-    # `hard_gap` sets the clearance treated as a hard limit.
+    # Used by the reactive target only: `speed_fractions` limits the candidate speeds, `side_live`
+    # judges the side per encounter, `hard_gap` replaces the hard limit.
     hard_gap = HARD_GAP_M if hard_gap is None else hard_gap
     fractions = SPEED_FRACTIONS if speed_fractions is None else speed_fractions
     courses = np.concatenate([heading + np.radians(COURSE_OFFSETS_DEG), [chi_pref]])

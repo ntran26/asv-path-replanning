@@ -60,9 +60,7 @@ class ObstacleSampler:
         self.goal = (float(goal[0]), float(goal[1]))
         self.mode_used = "normal"
 
-    # ------------------------------------------------------------------
-    # Entry point
-    # ------------------------------------------------------------------
+    # --- Entry point -------------------------------------------------------------------------
     def sample(self, num_obs: int) -> List[Box]:
         num_obs = max(0, int(num_obs))
         if num_obs <= 0:
@@ -84,9 +82,7 @@ class ObstacleSampler:
             return layout if len(layout) >= num_obs else self.normal(num_obs)
         return self.normal(num_obs)
 
-    # ------------------------------------------------------------------
-    # Placement checks
-    # ------------------------------------------------------------------
+    # --- Placement checks --------------------------------------------------------------------
     def inside_map(self, obs: Box, margin: float = MAP_EDGE_MARGIN) -> bool:
         xs = [p[0] for p in obs]
         ys = [p[1] for p in obs]
@@ -120,9 +116,7 @@ class ObstacleSampler:
                 self._accept(layout, candidate[0], pad=pad)
         return layout
 
-    # ------------------------------------------------------------------
-    # Single-obstacle generators
-    # ------------------------------------------------------------------
+    # --- Single-obstacle generators ----------------------------------------------------------
     def one_near_path(self) -> List[Box]:
         """One obstacle on or slightly beside the reference path."""
         s_total = self.path.length
@@ -170,9 +164,7 @@ class ObstacleSampler:
                 return [obs]
         return []
 
-    # ------------------------------------------------------------------
-    # Layout families
-    # ------------------------------------------------------------------
+    # --- Layout families ---------------------------------------------------------------------
     def normal(self, num_obs: int) -> List[Box]:
         """Independent near-path obstacles, rejecting overlaps."""
         num_obs = max(0, int(num_obs))
@@ -259,11 +251,7 @@ class ObstacleSampler:
         return layout[:num_obs] if len(layout) >= num_obs else self.normal(num_obs)
 
     def target_side(self, num_obs: int) -> List[Box]:
-        """Leave the path-recovery side passable and block the wide side.
-
-        This targets the failure mode where the policy commits to a wide bypass
-        even though the corridor on the path side is open.
-        """
+        """Leave the side towards the path passable and block the wide side."""
         num_obs = max(0, int(num_obs))
         if num_obs <= 0:
             return []
@@ -275,20 +263,20 @@ class ObstacleSampler:
         open_sign = -1.0 if np.random.rand() < cfg.TARGET_SIDE_RIGHT_PROB else +1.0
         blocked_sign = -open_sign
 
-        frac0 = float(np.random.uniform(*cfg.TARGET_SIDE_PATH_FRAC_RANGE))
-        centre0, tangent0, normal0 = self.path.frame_at_frac(frac0)
+        start_frac = float(np.random.uniform(*cfg.TARGET_SIDE_PATH_FRAC_RANGE))
+        start_centre, start_tangent, start_normal = self.path.frame_at_frac(start_frac)
 
         # A near-path obstacle that nudges the vessel without closing the
         # corridor, then two farther obstacles that make the wrong side tempting.
         lateral0 = blocked_sign * float(np.random.uniform(0.05, 0.35))
-        p0 = centre0 + float(np.random.uniform(-0.25, 0.25)) * tangent0 + lateral0 * normal0
+        p0 = start_centre + float(np.random.uniform(-0.25, 0.25)) * start_tangent + lateral0 * start_normal
         candidates = [(p0, float(np.random.uniform(0.85, 1.05) * cfg.OBSTACLE_SIZE))]
 
         for frac_shift, lat_range, sign in [
             (0.12, cfg.TARGET_SIDE_BLOCKED_OFFSET_RANGE, blocked_sign),
             (0.17, cfg.TARGET_SIDE_CORRIDOR_OFFSET_RANGE, open_sign),
         ]:
-            frac = float(np.clip(frac0 + frac_shift + np.random.uniform(-0.035, 0.035), 0.28, 0.78))
+            frac = float(np.clip(start_frac + frac_shift + np.random.uniform(-0.035, 0.035), 0.28, 0.78))
             centre, tangent, normal_left = self.path.frame_at_frac(frac)
             lateral = sign * float(np.random.uniform(*lat_range))
             lateral += float(np.random.uniform(-cfg.TARGET_SIDE_LATERAL_JITTER, cfg.TARGET_SIDE_LATERAL_JITTER))

@@ -1,0 +1,216 @@
+version : version of the test set, `1.0` to `4.0`
+kept : the episodes of the set, one dictionary each (`test_id`, `built`, `episode_seed`, ...)
+report : how the set was built, saved in `definition.json`
+tag : folder name of the results
+mode : safety layer `on` or `off`
+policy : what steers: `model`, or the name of a classical controller or script
+layout : name of a panel layout
+code : encounter code, a key of `ENCOUNTERS`
+name : name of the case or of the set
+ref : name of a set-up: a field case such as `easy_1`, or a test-set ID
+setup : a set-up from `load()`
+baseline : the frozen configuration (`configs/baseline_v3.json`)
+training : the `train_formulation` module
+config : the run's `config.json`
+episode : one entry of `choose_episodes()`
+episodes : entries of `choose_episodes()`
+info : the dictionary returned by `env.step()`
+reward : reward of the step
+overrides : values to set in `constants` in every process, by name
+extra : further columns for the row
+kind : kind of collision
+per_class : scenarios of each encounter type
+algo : the learner, when `model` does not name a file
+viewer : the window (`EpisodeViewer`), or None
+video : MP4 file to write, or None
+caption : lines of text shown on the frame
+
+[test_set_builder.py:build]
+-> the episodes and the build report
+
+[_load]
+-> the episodes and the report, or None
+
+[_save]
+. Store a built set beside its definition.
+-> the same episodes and report
+
+[_manifest_digest]
+. One hash over the scenarios of the whole set.
+
+[_start_clear]
+gap : smallest distance to a panel accepted [m]
+-> whether the start is clear
+
+[_features]
+b : the scenario
+
+[_trim]
+items : the episodes
+target : number of episodes to keep
+max_cut : largest share of a cell that may be removed
+-> the kept episodes, the removed ones, and the number removed per cell
+
+[_oracle_init]
+. Prepare one process of the oracle pool.
+
+[_oracle_job]
+. Judge one candidate with the oracle.
+args : the slot number, the scenario and its seed
+-> the slot number and the oracle's grades
+
+[_verdict]
+row : the oracle's result for the episode
+
+[build_v4]
+. Build version 4: replace every episode the oracle rejects.
+-> the episodes and the build report
+
+[_fill_slots]
+slots : the episodes to replace
+draw : function that draws a candidate for an episode
+-> the replacements by slot, and the log of all candidates
+
+[_reusable]
+-> the rows that can be used again, or None
+
+[evaluate]
+. Run the whole set and write its result files.
+t0 : time the program started [s]
+
+[make_controller]
+-> the controller, or None
+
+[make_policy]
+-> the function
+
+[common.py:run_episode]
+obstacles : number of panels to use; None keeps the scenario's
+keep_traj : also return the tracks
+
+[test_asv.py:run_episode]
+. Play one episode in the window or to a video.
+actor : function from the observation to the action
+
+[EpisodeRecord.__init__]
+. Start an empty record.
+
+[EpisodeRecord.add]
+. Add one step; call it after every `env.step()`.
+
+[EpisodeRecord._add_reward]
+. Add the step's reward terms.
+
+[EpisodeRecord._add_clearances]
+. Update the smallest distances to panels, walls and targets.
+
+[EpisodeRecord.row]
+. The episode's result as one row of `episodes.csv`.
+
+[_init_worker]
+. Prepare one process of the pool: environment and model.
+
+[load_model]
+-> the model
+
+[run_pool]
+jobs : one tuple per episode: scenario, seed, policy, number of panels, extra columns
+
+[_point_segment_distances]
+points : the points, (n, 2) [m]
+seg_a : start of every segment, (m, 2) [m]
+seg_b : end of every segment, (m, 2) [m]
+-> the distances, (n, m) [m]
+
+[polygon_distance]
+poly_a : corners of the first polygon (x, y) [m]
+poly_b : corners of the second polygon (x, y) [m]
+>>> polygon_distance([(0, 0), (1, 0), (1, 1), (0, 1)], [(3, 0), (4, 0), (4, 1), (3, 1)])
+2.0
+
+[lateral_border_clearance]
+bounds : x of the left and of the right wall [m]
+>>> lateral_border_clearance([(4.0, 0), (5.0, 0), (5.0, 1), (4.0, 1)], (0.0, 10.0))
+4.0
+
+[iqm]
+values : the data; missing values are dropped
+
+[stratified_bootstrap_ci]
+values : one value per episode
+strata : group of every episode
+statistic : what to estimate, the mean by default
+n_boot : number of resamples
+alpha : 1 minus the confidence level
+-> the lower and the upper limit
+
+[panel_polygons]
+. The three panels of a published layout as squares.
+
+[nominal_check]
+episode_seed : seed given to `env.reset()`
+
+[field_feasible]
+check : the result of `nominal_check()`
+
+[varying_twin]
+. The same scenario with a target that changes speed once.
+
+[field_test_cases.py:build]
+name : name of the case
+generator_seed : seed of the scenario generator
+
+[simulate]
+name : name of the case
+seed : episode seed; None takes the case's own
+randomised : use a randomised vessel instead of the identified one
+render : open the window
+
+[env_kwargs]
+plant : `identified` or `randomised`; None keeps the set-up's own
+
+[find_model]
+model : a `.zip` file or a run folder; None names the run by learner, seed and tag
+tag : run-folder suffix
+
+[install_overlay]
+constants : the `constants` module
+
+[parse_args]
+. The command-line options, checked by `argparse`.
+
+[EpisodeViewer]
+headless : record without opening a window
+
+[hull_separation]
+own_positions : own position (x, y) [m]; several may be given at once
+own_headings : own heading [rad]
+target_positions : target position (x, y) [m]
+target_heading : target heading [rad]
+margin : amount by which both hulls are enlarged [m]
+-> the gap [m]
+
+[ReferenceController._command]
+. Turn the chosen offset and speed into an action.
+heading : own heading [deg]
+u : surge speed [m/s]
+v : sway speed [m/s]
+yaw : yaw rate [deg/s]
+base_heading : direction of the path [rad]
+lateral_now : distance from the path, positive to starboard [m]
+remaining_now : distance to the goal along the path [m]
+speed_fraction : speed as a share of cruise
+-> the action (rudder, throttle)
+
+[check_observation]
+step : number of the step, for the message
+-> one message per problem; empty when the observation is valid
+
+[Renderer.draw]
+. Draw one frame of the scene and its panel.
+
+[test_set.py:main]
+. Evaluate a policy on the test set, or build the set.
+
+[test_asv.py:main]
+. Show the chosen episodes, or record them as a video.

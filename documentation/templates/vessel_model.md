@@ -29,6 +29,17 @@ The written records beside the code: `bluefin/REPORT.md` (the identification),
 model for a ship-manoeuvring reader), `bluefin/feb2026/REPORT_FEB2026.md` and
 `bluefin/CALIBRATION_FIT_INPUTS.md` (what the calibration-session fit will read).
 
+**At a glance**
+
+| Item | Description |
+| --- | --- |
+| **Purpose** | Obtain the vessel's equations of motion from field logs, and check them. |
+| **Input** | the logs of 2 and 3 July 2026: poses and commands |
+| **Output** | `bluefin/ship_model_v3.py`: the parameters and their uncertainty |
+| **Used by** | `src/ship.py`, the simulator's vessel |
+| **Read first** | [rl_policy_vessel_sensors.md](rl_policy_vessel_sensors.md), sections 1 and 2 |
+| **Related** | [field_trials_manoeuvre.md](field_trials_manoeuvre.md): the calibration sessions |
+
 ## Contents
 
 1. The pipeline at a glance
@@ -101,7 +112,7 @@ The module docstring records what inspecting the July logs established:
 - one log file can hold several bridge launches, each restarting the pose at the origin, so
   files are split at clock gaps.
 
-@code static_dynamic_obstacles/bluefin/build_dataset.py:42-55
+@code static_dynamic_obstacles/bluefin/build_dataset.py | _SPLIT = | MIN_SAMPLES
 
 The patterns for a `key=value` record and for the transmitted command, the pose line (in the July
 layout the decoder reads, y and yaw negated), the pose quantisation, the nominal interval, the
@@ -185,7 +196,7 @@ position (m). Every function works on arrays of shape (7, N), N vessels at once.
 
 ### 3.2 Constants and parameters
 
-@code static_dynamic_obstacles/bluefin/dynamics.py:107-155
+@code static_dynamic_obstacles/bluefin/dynamics.py | # ------ | MAX_YAW_RATE_RAD
 
 - **Geometry** used by the simulator for collisions and the sensor: hull 1.725 × 0.50 m, collision
   margin 0.15 m, LiDAR half a length ahead of the origin.
@@ -199,7 +210,7 @@ position (m). Every function works on arrays of shape (7, N), N vessels at once.
   effectiveness is carried by the single gain `k_R`.
 - Full rudder is 40°; numerical guards bound the flow speed and the states.
 
-@code static_dynamic_obstacles/bluefin/dynamics.py:157-202
+@code static_dynamic_obstacles/bluefin/dynamics.py | # Parameters | < def as_vector
 
 | Group | Parameters | Meaning |
 | --- | --- | --- |
@@ -294,7 +305,7 @@ The residual is always heading and position. Velocities derived from the 0.1 m /
 (a local quadratic gives yaw rate to about 0.5°/s) are used only to start a window, never as a
 target.
 
-@code static_dynamic_obstacles/bluefin/simulate.py:38-41
+@code static_dynamic_obstacles/bluefin/simulate.py | DT_SIM = | FREE_SCALE
 
 The simulation step (0.05 s) and the scales that make heading and position errors comparable:
 10° counts as much as 1 m, and free-run errors, about four times the windowed ones, are divided
@@ -353,7 +364,7 @@ $$J_H = \frac{1}{\sum w_i}\sum_i w_i\left(\frac{\mathrm{RMS}(\Delta\psi_i)}{10^\
 
 per candidate; a non-finite value (a diverged candidate) scores $10^6$.
 
-@code static_dynamic_obstacles/bluefin/simulate.py:250-250
+@code static_dynamic_obstacles/bluefin/simulate.py | HORIZONS | HORIZONS
 
 @code static_dynamic_obstacles/bluefin/simulate.py::turn_rate_stats
 
@@ -373,7 +384,7 @@ the holdout).
 
 ### 4.4 Manoeuvring priors
 
-@code static_dynamic_obstacles/bluefin/simulate.py:309-323
+@code static_dynamic_obstacles/bluefin/simulate.py | # --- manoeuvring | PRIOR_SPEED_RATIO
 
 The July runs hold **no sustained turn**: the policy oscillated the rudder throughout. An
 unconstrained fit extrapolated badly into steady turns (turn rate falling as the rudder grew, the
@@ -422,7 +433,7 @@ position errors per run and pooled.
 
 ## 5. The optimiser and the first fit (`fit_model.py`)
 
-@code static_dynamic_obstacles/bluefin/fit_model.py:33-57
+@code static_dynamic_obstacles/bluefin/fit_model.py | # (low, high | HI = np.
 
 The search box of each parameter. `t_boost` and `u_boost` are fixed (the fit drove the boost to
 zero, which left its speed undefined); `X_vv` is capped, being the surge part of cross-flow drag.
@@ -459,7 +470,7 @@ the holdout: the pooled objective, `N_r` bounded away from zero, three starts, a
 bootstrap. It also says `N_rr` is fixed at zero; its bounds allow [0, 60], a discrepancy
 `REVIEW.md` section 8.2 found (v3 landed at 0.017 by itself).
 
-@code static_dynamic_obstacles/bluefin/fit_final.py:37-63
+@code static_dynamic_obstacles/bluefin/fit_final.py | BOUNDS: Dict | rud_tau=
 
 The bounds, and a physics-anchored starting point.
 
@@ -587,7 +598,7 @@ than assuming the vessel never turns (22.9°).
 of `params_final.json` and the headline numbers of `validation.json`, so the model file has no
 run-time dependency on the fit and its numbers cannot drift from the fit that produced them.
 
-@code static_dynamic_obstacles/bluefin/ship_model_v3.py:67-88
+@code static_dynamic_obstacles/bluefin/ship_model_v3.py | # ------ | }
 
 The identified parameters. `CI_LOW` and `CI_HIGH` below them hold the 90 % bootstrap intervals,
 and `BOOTSTRAP` the 28 whole parameter vectors (one line each), in `PARAM_ORDER`. Some values sit
@@ -715,7 +726,7 @@ vessel being hauled back (on `trial_2` the bridge's display shows −0.60 m/s su
 thrust is commanded), and `N_uv` within 2 % of its lower bound. The refit trims those windows by
 a rule fixed in advance, widens the `N_uv` bound, and otherwise repeats `fit_final.py`.
 
-@code static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py:68-93
+@code static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py | DATA_DIR | N_BOOT =
 
 The data folder, the output folder per variant, the trim rule's constants (a step of at least
 0.15 m, three in a row), the **adoption tolerance** (5 %), the widened `N_uv` bound, and variant
@@ -774,7 +785,7 @@ its behaviour came from priors.
 
 ### 13.1 Reading the logs (`feb_logs.py`)
 
-@code static_dynamic_obstacles/bluefin/feb2026/feb_logs.py:36-51
+@code static_dynamic_obstacles/bluefin/feb2026/feb_logs.py | HERE = os | _RE_LIDAR
 
 The data folder (`field_deployment/STATIC/data/test_1.log` … `test_4.log`), the receiver's
 neutral and end values, and the line patterns. The receiver channels, established from the logs:
@@ -851,7 +862,7 @@ behaves as a point near the bow.
 
 ### 13.3 The analysis refit v3f (`refit_feb.py`) and the July full commands
 
-@code static_dynamic_obstacles/bluefin/feb2026/refit_feb.py:55-72
+@code static_dynamic_obstacles/bluefin/feb2026/refit_feb.py | OUT = os | I_NRR, I_YVV
 
 An **analysis model**, not a training plant: only the turn-regime parameters are free
 (`X_vv`, `X_rr`, `X_delta`, `Y_v`, `Y_vv`, `k_R`, `k_race`, `N_r`, `N_uv`); thrust, surge drag

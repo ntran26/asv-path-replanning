@@ -1,4 +1,4 @@
-"""The field-layout fine-tune scenarios (2026-09-27, F106).
+"""The field-layout fine-tune scenarios.
 
 Pinned: training layouts come from the Paper 2 family but never reproduce a
 deployment (test) layout; they keep their panels (no CPA guard) and the field

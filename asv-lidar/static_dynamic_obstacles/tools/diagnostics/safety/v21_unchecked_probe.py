@@ -50,8 +50,8 @@ def _seg_dist(p, a, b):
 
 def polygon_distance(P, Q) -> float:
     """Distance between two convex-or-not simple polygons; 0 when they overlap."""
-    import env as envmod
-    if envmod._overlaps(P, Q):
+    from polygon_geometry import polygons_overlap
+    if polygons_overlap(P, Q):
         return 0.0
     P, Q = np.asarray(P, float), np.asarray(Q, float)
     best = np.inf

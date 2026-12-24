@@ -1,11 +1,9 @@
-"""Where the baseline runs stand: one line per planned learner x seed (A26).
+"""Status of the training runs, one line per learner and seed.
 
     python tools/run_status.py
 
-Runs are trained on demand, one at a time (`bash results/train_seed.sh <algo>
-<seed>`); this lists which are done, which were started and stopped part-way
-(with the last checkpoint), which are not started, each run's best
-development-set score, and whether its frozen suite has been run.
+Shows whether a run is done, stopped (with its last checkpoint) or not started, its best score on the
+validation set, and whether it was evaluated on the test set.
 """
 import json
 import re

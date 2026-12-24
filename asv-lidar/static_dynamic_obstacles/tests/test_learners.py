@@ -1,4 +1,4 @@
-"""The five learners share one trainer, one evaluation and one actor (F76)."""
+"""The five learners share one trainer, one evaluation and one actor."""
 
 import numpy as np
 import pytest
@@ -63,16 +63,16 @@ def test_recurrent_evaluation_carries_the_lstm_state_through_the_episode():
 
 
 def test_replay_buffers_live_outside_the_repository_and_only_the_latest_is_kept(tmp_path):
-    """Decision (2026-09-22): ~0.5 GB buffers never enter the repository."""
+    """Decision: ~0.5 GB buffers never enter the repository."""
     from pathlib import Path
     import gymnasium as gym
     from stable_baselines3 import SAC
-    import train_formulation as tf
+    import training_support as support
     repo = Path(__file__).resolve().parents[1]
-    default = tf.REPLAY_BUFFER_DIR.resolve()
-    assert repo not in default.parents and tf.REPO_ROOT.resolve() not in default.parents
+    default = support.REPLAY_BUFFER_DIR.resolve()
+    assert repo not in default.parents and support.REPO_ROOT.resolve() not in default.parents
     model = SAC("MlpPolicy", gym.make("Pendulum-v1"), buffer_size=64, learning_starts=0, device="cpu")
-    cb = tf.ReplayBufferCheckpoint(tmp_path / "runs" / "sac_x", "sac", save_freq=1, base=tmp_path / "buf")
+    cb = support.ReplayBufferCheckpoint(tmp_path / "runs" / "sac_x", "sac", save_freq=1, base=tmp_path / "buf")
     cb.init_callback(model)
     for steps in (250, 500):
         model.num_timesteps = steps
@@ -82,7 +82,7 @@ def test_replay_buffers_live_outside_the_repository_and_only_the_latest_is_kept(
 
 
 def test_off_policy_keeps_exactly_two_buffers_best_and_latest(tmp_path):
-    """Decision (2026-09-23): SAC and TQC keep the buffer of the most recent
+    """Decision: SAC and TQC keep the buffer of the most recent
     checkpoint, so a resume continues on the same data, and the buffer of the
     best development-set model, so it can be fine-tuned from the state it was
     in.  Nothing else -- at ~0.58 GB each, a buffer per checkpoint would fill
@@ -90,18 +90,18 @@ def test_off_policy_keeps_exactly_two_buffers_best_and_latest(tmp_path):
     from pathlib import Path
     import gymnasium as gym
     from stable_baselines3 import SAC
-    import train_formulation as tf
+    import training_support as support
     model = SAC("MlpPolicy", gym.make("Pendulum-v1"), buffer_size=64, learning_starts=0, device="cpu")
     run = tmp_path / "runs" / "sac_x"
     base = tmp_path / "buf"
-    cb = tf.ReplayBufferCheckpoint(run, "sac", save_freq=1, base=base)
+    cb = support.ReplayBufferCheckpoint(run, "sac", save_freq=1, base=base)
     cb.init_callback(model)
     for steps in (250, 500):
         model.num_timesteps = steps
         cb.save()
     # The best-model buffer is written by the evaluation callback's path helper.
-    best = tf.best_replay_buffer_path(run, "sac", base=base)
-    assert tf.save_replay_buffer(model, best)
+    best = support.best_replay_buffer_path(run, "sac", base=base)
+    assert support.save_replay_buffer(model, best)
     model.num_timesteps = 750
     cb.save()                                   # prunes the 500 one, not the best
     kept = sorted(p.name for p in (base / "sac_x").iterdir())

@@ -54,7 +54,7 @@ from stable_baselines3.common.callbacks import CallbackList, CheckpointCallback
 from stable_baselines3.common.vec_env import SubprocVecEnv, VecMonitor
 
 import constants as cfg
-from curriculum import (
+from rpm_curriculum import (
     CURRICULUM_SCHEDULE,
     CurriculumASVLidarEnv,
     RpmCurriculumCallback,

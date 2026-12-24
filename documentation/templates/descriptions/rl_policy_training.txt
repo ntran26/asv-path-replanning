@@ -1,0 +1,192 @@
+algo : the learner: `ppo`, `recurrent_ppo`, `sac`, `tqc` or `td3`
+run : the run as planned (`Plan`) or as settled (`RunOptions`): folder, options, checkpoint
+training : the `train_formulation` module, whose settings are checked and set
+hyperparameters : settings passed to the learner's constructor
+vec_env : the parallel training environments
+steps : training steps done at the checkpoint
+base : folder of the replay buffers; None takes `REPLAY_BUFFER_DIR`, outside the repository
+cfg : the `constants` module
+default_tag : run-folder suffix when the command line names none
+schedule : curriculum: pairs (fraction of the budget, stage)
+per_class : scenarios of each encounter type
+eval_freq : steps between two evaluations
+supervisor_modes : safety layer during the evaluation: `off`, `on` or both
+resume_from : steps of the checkpoint a resumed run starts from; None for a new run
+start : start of the path (x, y) [m]
+goal : end of the path (x, y) [m]
+centres : centres of the three panels, (x, y) [m]
+rows : one dictionary per evaluated episode
+summary : the evaluation's rates and means by name
+straight : put the goal straight ahead of the start
+
+[parse_args]
+. The command-line options, checked by `argparse`.
+description : text at the top of the help
+algorithms : names of the learners offered
+
+[plan]
+runs_dir : folder that holds all runs
+pin : pin SAC and TQC to fixed CPU cores; None pins on the 12-thread Windows training machine only
+
+[_plan_new]
+. Complete the plan of a new run: its budget and the matching options.
+
+[_plan_resume]
+. Complete the plan of a continued run: checkpoint, budget and replay buffer.
+
+[pin_to_cpus]
+learner_cpus : cores for this process
+worker_cpus : cores for the environment processes
+torch_threads : threads of PyTorch, for the printed line
+
+[ConsoleLog]
+path : the log file
+append : continue the file instead of starting it again
+
+[_Tee]
+. A stream that writes to the console and to a file.
+stream : the console stream
+file : the open log file
+
+[run_name]
+tokens : words of the command line
+
+[_note]
+text : the line
+
+[_print_next_steps]
+. Print the commands that evaluate the finished run.
+
+[learner_hyperparameters]
+. The settings of the chosen learner.
+
+[_check_same_formulation]
+. Stop a resume if the reward or the scenarios changed since the run started.
+previous : the run's `config.json`
+switches : the present settings, from `formulation_switches()`
+
+[_extend_budget]
+previous : the run's `config.json`
+
+[_apply_train_to]
+. Set the step budget of a new run from `--train-to`.
+
+[make_training_env]
+gamma : discount factor, used to normalise the reward
+
+[make_env]
+rank : number of the worker, added to the seed
+stage : curriculum stage at the start
+randomisation : spread of the randomised vessel; None for the identified vessel
+torch_threads : threads of PyTorch in the worker; 0 leaves the default
+supervisor : run the emergency stop during training
+low_speed_start_frac : share of episodes that start at low speed
+r2_slowdown_test : variant of the slow-down test in the give-way term; None keeps the default
+overlay : name of the formulation overlay to install; True takes `formulation_v3`
+
+[new_model]
+. Create an untrained model, or load `--init-model` (PPO only).
+-> the model
+
+[resumed_model]
+-> the model and a line about its replay buffer (`n/a` for PPO and RecurrentPPO)
+
+[stage_at]
+fraction : steps done divided by the step budget
+
+[ScenarioStageCallback]
+budget : steps the schedule refers to
+log_path : JSON file with the stage changes
+resume : keep the changes already recorded
+
+[replay_buffer_path]
+. File name of the buffer saved with a checkpoint.
+
+[save_replay_buffer]
+target : file to write
+-> whether the buffer was saved
+
+[ReplayBufferCheckpoint]
+save_freq : calls of the callback between two saves
+
+[clean_replay_buffers]
+keep_final : keep the newest checkpoint's buffer, so training can go on
+keep_best : keep the best model's buffer
+
+[_retry_locked]
+action : the file operation
+attempts : number of tries
+wait_s : pause between two tries [s]
+-> whether the operation succeeded
+
+[FormulationEvalCallback.__init__]
+. Build the validation set and the evaluation environment.
+
+[FormulationEvalCallback._on_step]
+. Evaluate when the next evaluation is due.
+-> True, so that training goes on
+
+[FormulationEvalCallback._on_training_end]
+. Evaluate the final model.
+
+[FormulationEvalCallback._evaluate]
+. Run the validation set and keep the model if it is the best so far.
+
+[FormulationEvalCallback._summarise]
+. Reduce the episodes to rates and means.
+mode : safety layer `on` or `off`
+started : time the evaluation began [s], for its duration
+
+[FormulationEvalCallback._record]
+. Write the summary and the episodes to the run folder.
+
+[FormulationEvalCallback._save_best_model]
+. Save the model with its normalisation and replay buffer.
+
+[FieldEvalCallback]
+start_steps : steps at the start of a fine-tuning run, where its first evaluation is made
+coupled_set : function that builds the coupled scenarios; None takes `field_training.validation_set`
+
+[_checked]
+motif : name of the panel arrangement, kept with the layout
+
+[layout_distance]
+lay : a deployment layout: `start`, `goal` and `panels`
+-> the distance [m]
+
+[_near_deployment_layout]
+. Is the layout almost the same as a published one?
+panels : centres of the three panels, (x, y) [m]
+
+[_straight_clearance]
+. Panel clearance of a target that keeps its heading and stops at the wall box.
+horizon_s : time simulated [s]
+-> the smallest clearance [m]
+
+[_inside_box]
+. Does the target start with its whole hull inside the wall box?
+
+[sample]
+namespace : seed range: `training`, `validation` or `development`, ...
+generator : the scenario generator; None makes one for stage 5
+encounter : encounter code to draw, `NT` for no target; None draws it at random
+varying : whether the target changes speed; None draws it at random
+seed_fn : function giving the k-th generator seed; None draws seeds inside `namespace`
+weights : weight of `NT` and of each encounter code
+varying_share : share of targets that change speed; None takes `P_VARYING_SPEED`
+solvable_only : repeat a draw for which no trajectory to the goal exists
+near_share : share of layouts drawn close to the deployment layouts
+near : force (True) or exclude (False) such a layout; None uses the share
+straight_share : share of the other layouts with a straight path
+
+[EntropyBoost]
+. Raise SAC's exploration at the start of a fine-tuning run.
+initial_ent_coef : entropy coefficient at the start
+target_entropy : entropy target during the boost
+steps : length of the boost in training steps
+
+[train_asv.py:main]
+. Start or continue one training run with the settings of the paper.
+
+[train_formulation.py:main]
+. Set up the workers, the learner and the callbacks, then train.

@@ -1,27 +1,8 @@
-"""SB3 features extractor: per-branch encoders with presence-gated target slots.
+"""Features extractor of the policy networks: the observation branches are encoded and joined.
 
-**Revision 3** — plain concatenation with observable encounter memory.  The shared-encoder-plus-DeepSets
-aggregation comparison from Revision 1 is **not built**: superseded decision D3.
-
-The original architecture used five branches; revision 3 adds a sixth for encounter
-memory and executed action within the same `MultiInputPolicy`.  Permutation invariance is meaningless at one
-target, and the measured advantages of attention in the literature come from
-high-density regimes -- dozens of aircraft, eight-ship encounters -- that this
-scope deliberately does not enter.  The scaling question is pre-empted **by
-scope**: restricted waterway, sequential encounters, single target in
-deployment, `N_MAX_TARGETS` configurable.
-
-So why a custom extractor at all, when SB3's `CombinedExtractor` would
-concatenate the branches?  Two reasons:
-
-* **The presence bit has to gate the slot.**  Zero is a legitimate value for
-  bearing and for relative speed, so an unmasked empty slot reads as a target
-  sitting on top of the vessel on a matching course.  Gating must happen before
-  the slot encoder, not after, or the encoder's bias terms let an empty slot
-  through anyway.
-* **The target branch keeps a small encoder so the multi-vessel extension path
-  exists** (S1).  The encoder is applied per slot with shared weights, which is
-  all the extension needs; there is no aggregation choice to defend.
+Each target slot is multiplied by its presence bit before it is encoded, because zero is a valid
+bearing and speed, and an empty slot would look like a vessel.  All slots share one encoder, so more
+targets need no new architecture.
 """
 
 from __future__ import annotations
@@ -48,11 +29,10 @@ def _mlp(in_dim: int, hidden, out_dim: int) -> nn.Sequential:
 
 
 class ASVFeaturesExtractor(BaseFeaturesExtractor):
-    """Encodes the revision-3 Dict observation into one flat feature vector.
+    """Encodes the dictionary observation into one feature vector.
 
-    `lidar`, `boundary`, `ego` and `path` are concatenated and passed through a
-    small MLP together with the previous executed action.  Each `target` slot
-    and its `context` features share a presence gate and a common encoder.
+    `lidar`, `boundary`, `ego`, `path` and the previous action pass through a small MLP; each
+    `target` slot and its `context` share a presence gate and an encoder.
     """
 
     def __init__(self, observation_space: gym.spaces.Dict, *,
@@ -87,8 +67,7 @@ class ASVFeaturesExtractor(BaseFeaturesExtractor):
                          features_dim=scene_hidden + slot_embed * self.n_slots)
 
         self.scene_net = _mlp(scene_dim, (scene_hidden,), scene_hidden)
-        # One encoder applied to every slot -- the weight sharing that makes the
-        # multi-vessel extension a retrain rather than a redesign.
+        # One encoder shared by all target slots
         self.slot_encoder = _mlp(
             self.n_features + (CONTEXT_FEATURES if self.has_context else 0),
             slot_hidden, slot_embed)
@@ -112,9 +91,7 @@ class ASVFeaturesExtractor(BaseFeaturesExtractor):
                 -1, self.n_slots, CONTEXT_FEATURES)
             slots = torch.cat((slots, slot_context), dim=-1)
 
-        # Gate the slot's inputs before encoding, so an absent target cannot
-        # reach the encoder at all.  Gating only the output would still let the
-        # bias terms of an empty slot contribute.
+        # Gate the input as well as the output, so that an empty slot contributes nothing.
         embedded = self.slot_encoder(slots * presence) * presence
         target_feat = embedded.reshape(embedded.shape[0], -1)
 

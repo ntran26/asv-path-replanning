@@ -1,25 +1,11 @@
-"""Tier 1 — what does a trained policy do under today's code?  (~15 min)
-
-Replays a saved model, deterministic, on two fixed sets:
-
-* the formulation development set (20 per class, generated obstacles), and
-* the C14 head-on width set (20 each at 5, 6, 7, 8, 10 m, obstacles off).
-
-It measures the *mechanism* of a code change on a policy that was trained
-before it, which is exactly what a debugging question usually needs.  It
-cannot show what retraining would learn; that is Tier 2.
-
-Reported: per-class outcomes against the model's own last in-training
-evaluation; crossing by side; being overtaken above and below the A15 floor;
-head-on by width; safety layer stops, their reasons, and how often a target
-collision follows one (the F58 5 m stop check); port-sense latching.
+"""What does a trained policy or a classical controller do with today's code?  About 15 minutes.
 
     python tools/tiers/tier1_replay.py --model runs/ppo_formulation_seed0_v3/final_model.zip --tag run3
+    python tools/tiers/tier1_replay.py --policy los_dwa --tag los_dwa_safety_off --safety off
 
-`--policy los_dwa|encounter_vo|reference` replays an onboard controller instead
-of a model (B8's classical comparators), on the same sets and seeds:
-
-    python tools/tiers/tier1_replay.py --policy los_dwa --tag los_dwa_supervisor_off --supervisor off
+Runs the validation set (20 episodes per class) and head-on encounters in channels of 5 to 10 m, and
+reports outcomes per class, crossings by side, being overtaken, head-ons by width, and emergency
+stops.
 """
 from __future__ import annotations
 
@@ -50,13 +36,13 @@ def main() -> None:
     ap.add_argument("--per-class", type=int, default=20)
     ap.add_argument("--tag", default="run3")
     ap.add_argument("--processes", type=int, default=None, help="worker processes (default: cores - 2)")
-    ap.add_argument("--safety-version", type=int, choices=(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19), default=1,
+    ap.add_argument("--safety-version", type=int, choices=range(1, 20), metavar="N", default=1,
                     help="runtime filter version when --safety on")
     ap.add_argument("--stop-test-fit", choices=("on", "off"), default=None,
                     help="override STOP_TEST_USES_HULL_FIT in the workers (F66 A/B)")
     ap.add_argument("--safety", "--supervisor", dest="supervisor", choices=("on", "off"), default=None,
                     help="F68: run the replay with the stop latch on or off")
-    ap.add_argument("--policy", choices=("model",) + CONTROLLERS, default="model",
+    ap.add_argument("--policy", choices=("model", *CONTROLLERS), default="model",
                     help="replay a saved model (default) or an onboard controller")
     args = ap.parse_args()
     model = args.model if args.model.is_absolute() else ROOT / args.model
@@ -66,10 +52,10 @@ def main() -> None:
     out = RESULTS / f"tier1_{args.tag}"
     out.mkdir(parents=True, exist_ok=True)
     started = time.time()
-    dev = development_set(args.per_class)
-    ho = head_on_width_set()
-    jobs = [(b, 900_000 + i, args.policy, None, {"set": "development", "scenario": i}) for i, b in enumerate(dev)]
-    jobs += [(b, 700_000 + i, args.policy, 0, {"set": "head_on_width", "scenario": i}) for i, b in enumerate(ho)]
+    scenarios = development_set(args.per_class)
+    width_set = head_on_width_set()
+    jobs = [(b, 900_000 + i, args.policy, None, {"set": "development", "scenario": i}) for i, b in enumerate(scenarios)]
+    jobs += [(b, 700_000 + i, args.policy, 0, {"set": "head_on_width", "scenario": i}) for i, b in enumerate(width_set)]
     overrides = {"SAFETY_VERSION": args.safety_version}
     if args.stop_test_fit is not None:
         overrides["STOP_TEST_USES_HULL_FIT"] = args.stop_test_fit == "on"
@@ -81,8 +67,8 @@ def main() -> None:
 
     pd.set_option("display.width", 250)
     pd.set_option("display.max_columns", 40)
-    dv = d[d.set == "development"]
-    per_class = dv.groupby("class").agg(
+    validation = d[d.set == "development"]
+    per_class = validation.groupby("class").agg(
         n=("steps", "size"), goal=("outcome", lambda s: (s == "goal").mean()),
         collision=("collided", "mean"), target=("collided_target", "mean"),
         speed=("mean_speed", "mean"), colregs=("colregs_integral", "mean"),
@@ -91,25 +77,25 @@ def main() -> None:
     if model is not None:
         per_class = per_class.join(_own_eval(model))
 
-    cr = dv[dv["class"] == "crossing"].copy()
-    cr["dcpa_bin"] = pd.cut(cr.dcpa_m, [-0.01, 0.7, 1.4, 2.6])
-    crossing = cr.pivot_table(index="crossing_side", columns="dcpa_bin", values="collided",
-                              aggfunc=["mean", "size"], observed=True).round(2)
-    if "crossing_escapable" in cr and cr.crossing_escapable.notna().any():
+    crossings = validation[validation["class"] == "crossing"].copy()
+    crossings["dcpa_bin"] = pd.cut(crossings.dcpa_m, [-0.01, 0.7, 1.4, 2.6])
+    crossing = crossings.pivot_table(index="crossing_side", columns="dcpa_bin", values="collided",
+                                     aggfunc=["mean", "size"], observed=True).round(2)
+    if "crossing_escapable" in crossings and crossings.crossing_escapable.notna().any():
         crossing = crossing.to_string() + "\n\n-- by A22 label (escapable by a lawful response)\n" + \
-            cr.groupby(cr.crossing_escapable.astype(str)).agg(
+            crossings.groupby(crossings.crossing_escapable.astype(str)).agg(
                 n=("steps", "size"), collision=("collided", "mean"),
                 target=("collided_target", "mean")).round(2).to_string()
 
-    bo = dv[dv["class"] == "being_overtaken"].copy()
-    bo["floor"] = np.where(bo.dcpa_below_floor.astype(str) == "True", "below floor", "at/above floor")
-    overtaken = bo.groupby("floor").agg(n=("steps", "size"), collision=("collided", "mean"),
-                                        target=("collided_target", "mean"), speed=("mean_speed", "mean"),
-                                        v_hold=("frames_v_hold", "mean")).round(2)
+    stand_on = validation[validation["class"] == "being_overtaken"].copy()
+    stand_on["floor"] = np.where(stand_on.dcpa_below_floor.astype(str) == "True", "below floor", "at/above floor")
+    overtaken = stand_on.groupby("floor").agg(n=("steps", "size"), collision=("collided", "mean"),
+                                              target=("collided_target", "mean"), speed=("mean_speed", "mean"),
+                                              v_hold=("frames_v_hold", "mean")).round(2)
 
-    hw = d[d.set == "head_on_width"].copy()
-    hw["width_bin"] = hw.width.map(width_bin)
-    head_on = hw.groupby("width_bin").agg(
+    head_ons = d[d.set == "head_on_width"].copy()
+    head_ons["width_bin"] = head_ons.width.map(width_bin)
+    head_on = head_ons.groupby("width_bin").agg(
         n=("steps", "size"), target_collision=("collided_target", "mean"),
         estops=("estops", "mean"), stopped_then_hit=("estop_then_target_collision", "sum"),
         min_speed_mean=("mean_speed", "mean"), port_sense=("ever_port_sense_non_overtaking", "mean"))
@@ -119,9 +105,9 @@ def main() -> None:
     reasons = (stopped.estop_reasons.str.split(" | ", regex=False).explode()
                .str.extract(r"^(8\(e\) in extremis: \w+)")[0].value_counts())
 
-    what = (f"controller {args.policy}" if model is None else
-            f"model {model.relative_to(ROOT) if model.is_relative_to(ROOT) else model}")
-    lines = [f"Tier 1 ({args.tag}) — {what}",
+    subject = (f"controller {args.policy}" if model is None else
+               f"model {model.relative_to(ROOT) if model.is_relative_to(ROOT) else model}")
+    lines = [f"Tier 1 ({args.tag}) — {subject}",
              f"{len(d)} episodes, {time.time() - started:.0f} s", "",
              "== development set, per class" + ("" if model is None else
                  " (own_* = the model's last in-training evaluation, before today's code)"),

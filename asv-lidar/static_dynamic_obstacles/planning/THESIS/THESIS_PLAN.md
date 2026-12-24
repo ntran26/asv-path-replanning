@@ -27,22 +27,22 @@ the sources for each chapter are in `CHAPTER_SOURCES.md`; format and style rules
 
 ## 2. Governing question, research questions, contributions
 
-**Governing question.** How can an autonomous surface vessel follow survey legs in confined
-waters, avoiding static obstacles and another vessel with COLREGs-aware behaviour from onboard
+**Governing question.** How can an autonomous surface vessel follow survey legs,
+avoiding static obstacles and another vessel with COLREGs-aware behaviour from onboard
 sensing alone, and how well does a policy learned in simulation transfer to a physical vessel?
 
 | | Research question | Chapters |
 |---|---|---|
-| RQ1 | What observation and reward let one learned policy follow a leg, avoid static obstacles and keep to navigable water in confined water, from onboard range sensing, own-vessel state and path geometry? | 3, 4 |
+| RQ1 | What observation and reward let one learned policy follow a leg, avoid static obstacles and keep to navigable water, from onboard range sensing, own-vessel state and path geometry? | 3, 4 |
 | RQ2 | Can the same policy resolve two-vessel encounters among static obstacles in basins and channels with encounter-consistent, COLREGs-aware behaviour? How does it compare with classical comparators and with other learners trained on the same formulation? | 5 |
 | RQ3 | What does an engineered runtime safety layer add to the learned policy, and at what cost? | 5 |
 | RQ4 | How does the policy perform on a physical vessel? How large is the simulation-to-field gap, and is it due to the vessel's dynamics or to perception and localisation? | 6 |
 
 | | Contribution | Chapters |
 |---|---|---|
-| C1 | One formulation for leg following, static-obstacle avoidance, boundary keeping and two-vessel COLREGs-aware encounters in confined water, with narrow-channel (Rule 9) precedence encoded geometrically and a reward whose bounded terms enforce the intended hierarchy | 4, 5 |
+| C1 | One formulation for leg following, static-obstacle avoidance, boundary keeping and two-vessel COLREGs-aware encounters, with narrow-channel (Rule 9) precedence encoded geometrically and a reward whose bounded terms enforce the intended hierarchy | 4, 5 |
 | C2 | An onboard-perception observation: feasibility sector pooling (Paper 2), extended with the map-derived boundary, the tracked target and the encounter context | 4, 5 |
-| C3 | An evaluation design: a feasibility-checked, held-out 1,000-episode test set; checkpoint selection on the validation set; pre-registered claims; four learners with three seeds each; two classical comparators | 3, 5 |
+| C3 | An evaluation design: a feasibility-checked, held-out 1,000-episode test set; checkpoint selection on the validation set; four learners with three seeds each; two classical comparators | 3, 5 |
 | C4 | A runtime safety layer: a predictive filter plus a permanent emergency stop, which reduces own-vessel collisions and is evaluated apart from the policy | 5 |
 | C5 | A simulation-to-real pipeline, consisting of: an identified vessel model with domain randomisation; a deployment bridge that reproduces the simulator's observations and decisions exactly; and static and encounter basin trials with the gap measured at three levels | 3, 6 |
 
@@ -72,7 +72,7 @@ The renumbering of the drafts is listed in `corrections/Renumbering_2026-12-11.m
 Front matter, tables, references and appendices fall outside the UTAS word count.
 
 **Chapter 1, Introduction.**
-1. Motivation: autonomous survey in confined and restricted waters, and why narrow channels and
+1. Motivation: survey legs with limited room to manoeuvre, and why narrow channels and
    Rule 9 matter for a survey mission (`planning/RULE9_SIGNIFICANCE.md` points 1, 2 and 5;
    decision 2026-12-10): surveys are run where channels are; the legs follow the channel, so
    each leg is a reach of it; Paper 3 adds traffic to the restricted water of Paper 2, and Rule
@@ -126,7 +126,7 @@ Front matter, tables, references and appendices fall outside the UTAS word count
 **Chapter 4, Path following and static obstacle avoidance.** Paper 3 is the main source;
 unchanged components are cited to Paper 2.
 1. The path-relative frame and the leg-following task.
-2. The lidar branch: feasibility sector pooling (Paper 2, Algorithm 1) and the three changes in
+2. The lidar branch: feasibility sector pooling (Paper 2, Algorithm 1) and the four changes in
    the final version (map-gated input, 27 non-uniform sectors, true beam spacing).
 3. The boundary branch.
 4. Ego and path features.
@@ -216,7 +216,7 @@ first section (merged 2026-12-11).
    (`RULE9_SIGNIFICANCE.md` section 2): channels tested in simulation only; the IMO's position
    on the COLREGs for uncrewed vessels unsettled ({International Maritime Organization, 2021}); no legal applicability of Rule 9 at model scale and no width as a
    legal criterion; channels narrower than tested.
-4. Implications for confined-water survey.
+4. Implications for survey.
 5. Future work: multi-vessel encounters; Rule 17(a)(ii); disturbance; the sonar payload and
    survey-quality replanning; fine-tuning from field data.
 6. Concluding remarks.
@@ -248,7 +248,7 @@ first section (merged 2026-12-11).
 - That the safety layer guarantees collision avoidance or raises success.
 - A field success rate comparable with the test set's.
 - Multi-vessel encounters, or operation outside one calm basin.
-- Coverage completeness, unless the optional study in section 5 is run.
+- Coverage completeness.
 
 ## 5. Work still to run for the thesis
 
@@ -256,7 +256,7 @@ first section (merged 2026-12-11).
 |---|---|---|---|
 | 1 | Static evaluation of the deployed policy by obstacle count, against LOS-DWA: evaluation only, no training | Done 2026-12-10 (Run 1, set v1.1; `THESIS_FACTS.md`) | 4 |
 | 2 | Field trials and calibration sessions | Planned; next basin booking | 3, 6 |
-| 3 | Simulated multi-leg survey with coverage completeness under avoidance (turns by a waypoint controller) | Optional, after the trials | 1, 7 |
+| 3 | Simulated multi-leg survey with coverage completeness under avoidance (turns by a waypoint controller) | Not run (decided 2026-12-24, T3) | - |
 | 4 | Encounter-context ablation (one variant, three seeds) | Only if Paper 3's reviewers ask for it | 5 |
 
 ## 6. Writing order
@@ -264,7 +264,7 @@ first section (merged 2026-12-11).
 | Period | Chapters | Waiting on |
 |---|---|---|
 | Now to mid-Dec 2026 | 2; 4 (Run 1 done 2026-12-10); Section 6.1 (the bridge), since the bench work is done; the frame section of 1 | Nothing |
-| Dec 2026 to Jan 2027 | 5, with the safety layer as Section 5.9, alongside the Paper 3 submission; 3 as the calibration sessions report | Paper 3's final text; session S1 |
+| Dec 2026 to Jan 2027 | 5, with the safety layer as Section 5.9, 3 as the calibration sessions report | Paper 3's final text; session S1 |
 | Jan to Feb 2027 | 6 (Sections 6.2 onward) | Sessions T1 and T2 |
 | Feb to mid-Mar 2027 | 7, 1 in full, abstract and front matter. Intention to Submit by 19 Mar 2027, with an abstract of at most 2,000 characters and a 40-word summary | Everything above |
 | Mar 2027 | Full draft to supervisors | |
@@ -272,16 +272,26 @@ first section (merged 2026-12-11).
 
 ## 7. Open decisions
 
+**Setting (2026-12-24).** The thesis's own statements no longer use "confined water(s)", which is
+not in the project title. The setting is a survey leg with limited room on either side, which the
+vessel follows closely; "restricted water" and "narrow channel" stay for the literature and for
+Rule 9. "Confined" stays only where it describes a cited work. Papers 2 and 3 keep their wording.
+
+**Paper 3 (2026-12-24)** is submitted after the field trials, not in December 2026 to January 2027.
+Its status when the thesis is submitted (14 May 2027) depends on the trial dates.
+
 | # | Decision | Status |
 |---|---|---|
-| T1 | Title, from the candidates below | Open |
-| T2 | Citation style (numeric or author-year) and typesetting (Word with EndNote, or LaTeX) | Typesetting decided 2026-12-11: Word with EndNote. First built from the drafts by `build/build_thesis_docx.py`; since 2026-12-11 `PhD/0 Thesis/Thesis_master.docx` is the master, edited with tracked changes (`PROJECT_SETUP.md`). Citation style still open |
-| T3 | Whether the optional multi-leg survey (section 5, item 3) is in scope | Open |
-| T4 | How generative-AI assistance is disclosed under UTAS rules | Open; check the current UTAS guidance |
+| T1 | Title, from the candidates below | "in Confined Waters" dropped 2026-12-24, because it is not in the project title; working title below, to be put to the supervisors |
+| T2 | Citation style (numeric or author-year) and typesetting (Word with EndNote, or LaTeX) | Typesetting decided 2026-12-11: Word with EndNote. First built from the drafts by `build/build_thesis_docx.py`; since 2026-12-11 `PhD/0 Thesis/Thesis_master.docx` is the master, edited with tracked changes (`PROJECT_SETUP.md`). Citation style decided 2026-12-24: Vancouver (numeric) for now |
+| T3 | Whether the optional multi-leg survey (section 5, item 3) is in scope | Decided 2026-12-24: no. The boustrophedon survey is mentioned only as the bridge from the mission to the single leg; no multi-leg run is made or promised |
+| T4 | How generative-AI assistance is disclosed under UTAS rules | Decided 2026-12-24: the thesis text does not mention it. The current rules of UTAS and of the journal are still to be checked before submission; no text states that no such tool was used |
 | T5 | Run 1, the static evaluation | Done 2026-12-10; reported in Section 4.7.5 |
 
 **Title candidates.** "LiDAR" stays out of the title, as for Papers 2-3.
-1. *Autonomous Surface Survey in Confined Waters: Learning COLREGs-Aware Path Following and
-   Collision Avoidance from Onboard Sensing*
-2. *Deep Reinforcement Learning for COLREGs-Aware Navigation of an Autonomous Survey Vessel in
-   Confined Waters*
+- Proposed (2026-12-24, candidate 2 without "in Confined Waters"; working title, to be put to the supervisors): *Deep
+  Reinforcement Learning for COLREGs-Aware Navigation of an Autonomous Survey Vessel*.
+- Title registered at Confirmation of Candidature (September 2024): *Machine Learning based in-situ
+  path coverage replanning and control algorithm for an ASV to carry out surface/bathymetric survey
+  missions using sonar and navigation sensors*. Neither coverage planning nor sonar is part of the
+  work as carried out (Section 1.3).

@@ -1,21 +1,18 @@
-"""Replay chosen frozen-suite (Tier B) tests, one episode each, with a figure.
-
-A test is named by its test ID (`CH-CR-CV-007`; `CH-CR-RE-007` is the same
-scenario with a reactive target, from the robustness set), its case id
-(`B-06-006`, `B-06-006-RE`) or its headline index (`346`);
-`results/frozen_gallery/index.csv` lists every scenario with a picture of each.
-The episode is the one the frozen suite runs -- same scenario, same episode
-seed -- so a result here matches that test's row in
-`results/frozen_suite/<tag>/episodes.csv`.
+"""Replays chosen test episodes with a figure of each.
 
     python tools/tiers/run_test.py --model runs/sac_formulation_seed0_bl2/best_model.zip CH-CR-CV-007
-    python tools/tiers/run_test.py --model runs/tqc_formulation_seed0_bl2/best_model.zip BAS-HO-NC-003 B-06-006-RE --supervisor on
+    python tools/tiers/run_test.py --model runs/tqc_formulation_seed0_bl2/best_model.zip \
+        BAS-HO-NC-003 B-06-006-RE --safety on
     python tools/tiers/run_test.py --policy colregs_vo CH-CR-CV-031
-    python tools/tiers/run_test.py --model runs/sac_formulation_seed0_bl2/best_model.zip P2-L2-CRP-VAR-07 P2-L1-NT-01
+    python tools/tiers/run_test.py --model runs/sac_formulation_seed0_bl2/best_model.zip \
+        P2-L2-CRP-VAR-07 P2-L1-NT-01
 
-Writes `results/test_runs/<tag>/<test ID>_supervisor_<mode>.png` and appends
-the outcome to `results/test_runs/<tag>/runs.csv`.  Only the named tests'
-cells are generated, so a replay takes seconds, not the full build.
+A test is given by its ID (CH-CR-CV-007), its case number (B-06-006) or its index (346);
+`results/frozen_gallery/index.csv` lists them all.  Scenario and seed are those of
+`frozen_suite.py`, so the outcome is the same.
+
+Output in `results/test_runs/<tag>/`: one PNG per test, and `runs.csv`, to which the outcomes are
+added.
 """
 import argparse
 import copy
@@ -114,8 +111,7 @@ def main() -> int:
     for _ref, c_index, n, behaviour in wanted:
         built = built_cells[c_index][n]
         if behaviour != "cv":
-            # A robustness variant: the headline scenario, another target model,
-            # the same episode seed (`suite.robustness_variants`).
+            # The same scenario and seed with another target model
             built = copy.deepcopy(built)
             built.target_behaviour = suite.target_model(behaviour, built.encounter_class)
             built.case_id = f"{built.case_id}-{behaviour.upper()}"
@@ -126,24 +122,23 @@ def main() -> int:
                        "class": cell["class"], "behaviour": behaviour}))
     for ref in args.tests:
         if ref.strip().upper().startswith("P2-"):
-            # The Paper 2 deployment-layout set (`src/paper2_set.py`).
             import paper2_set as p2
             env.estop_enabled = False
-            rec = p2.find(env, ref)
-            items.append((rec["built"], rec["episode_seed"], rec["test_id"],
-                          {"set": "paper2", "case_id": rec["test_id"], "stratum": rec["layout"],
-                           "class": rec["built"].encounter_class,
-                           "behaviour": rec["built"].target_behaviour}))
+            record = p2.find(env, ref)
+            items.append((record["built"], record["episode_seed"], record["test_id"],
+                          {"set": "paper2", "case_id": record["test_id"], "stratum": record["layout"],
+                           "class": record["built"].encounter_class,
+                           "behaviour": record["built"].target_behaviour}))
 
     actor = tf.EpisodeActor(load_model(str(model_path))) if args.model else None
     modes = ("off", "on") if args.supervisor == "both" else (args.supervisor,)
     rows = []
-    for built, seed, tid, meta in items:
+    for built, seed, test_id, meta in items:
         for mode in modes:
             env.estop_enabled = mode == "on"
             controller = make_controller(args.policy) if args.policy else None
             ep = replay(env, built, seed, actor, controller)
-            rows.append({"test_id": tid, **meta, "episode_seed": seed, "supervisor": mode,
+            rows.append({"test_id": test_id, **meta, "episode_seed": seed, "supervisor": mode,
                          "outcome": ep["outcome"], "steps": ep["steps"],
                          "min_target_range": round(ep["min_range"], 3), "estops": ep["estops"]})
             fig, ax = plt.subplots(figsize=(3.6, 7.8))
@@ -152,12 +147,12 @@ def main() -> int:
                    else f"channel {built.nominal_width:.2f} m")
             close = ("no target" if not np.isfinite(ep["min_range"])
                      else f"min range {ep['min_range']:.2f} m")
-            ax.set_title(f"{tid} ({meta['case_id']}) - {tag}\n{meta['class']}, {meta['behaviour']}, {geo}"
+            ax.set_title(f"{test_id} ({meta['case_id']}) - {tag}\n{meta['class']}, {meta['behaviour']}, {geo}"
                          f"\nsupervisor {mode}: {ep['outcome']}, {close}", fontsize=7.5, loc="left")
             cb = fig.colorbar(lc, ax=ax, fraction=0.035, pad=0.02)
             cb.set_label("speed (m/s)", fontsize=8)
             fig.tight_layout()
-            fig.savefig(out / f"{tid}_supervisor_{mode}.png", dpi=150)
+            fig.savefig(out / f"{test_id}_supervisor_{mode}.png", dpi=150)
             plt.close(fig)
 
     d = pd.DataFrame(rows)

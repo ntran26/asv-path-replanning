@@ -1,39 +1,17 @@
-"""LOS-PID + DWA (the first classical comparator, B8; 04 section 5).
+"""LOS-PID with a dynamic window approach (Fox, Burgard and Thrun, 1997).
 
-LOS guidance and a heading PID follow the path.  A dynamic window approach
-(Fox, Burgard & Thrun 1997) sits over it and chooses the velocity to execute
-whenever something is within reach:
+LOS guidance and a heading PID follow the path.  When something is near, the DWA chooses:
 
-* **search space** -- yaw-rate and speed set-points `(r_d, u_d)` across the
-  vessel's limits, plus the LOS-PID command itself at two speeds, so plain
-  path following is always one of the candidates;
-* **dynamic window** -- each candidate is predicted closed-loop on the
-  identified hull (rudder delay, servo, surge and yaw lags) rather than as an
-  ideal constant-curvature arc.  On a hull that needs ~5 s to build its yaw
-  rate, a one-step `(u, r)` window around the present velocity would admit
-  arcs the vessel cannot fly; predicting through the dynamics admits exactly
-  the trajectories it can.  A set-point is held for a commit time
-  (`COMMIT_S`), after which the prediction hands back to LOS-PID -- which is
-  what the controller will do once the obstacle is passed.  Held for the
-  whole horizon, every arc ends pointing far from the path and the heading
-  term cannot tell them apart (the first version chattered between them);
-* **admissibility** -- a candidate whose predicted hull comes within
-  `SAFE_GAP_M` of a scan point or the map polygon over its first `TRAVEL_M`
-  of track, or of a tracked target (constant velocity) within
-  `TARGET_HORIZON_S`, is inadmissible;
-* **objective** -- Fox's `alpha * heading + beta * dist + gamma * velocity`,
-  with the heading term measured against the LOS heading at the predicted end
-  point (so a trajectory aimed back at the path scores well), plus two terms
-  Fox did not need: path deviation (`DELTA`, the mean cross-track error over
-  the prediction -- the goal here is a path, not a point, and without it a
-  "turn away, return later" candidate is re-chosen every step and the return
-  never comes) and smoothness against chattering between set-points.
+* candidates: set-points of yaw rate and speed, plus the LOS-PID command at two speeds;
+* prediction: each candidate runs on the identified hull, held for `COMMIT_S` and then handed back
+  to LOS-PID;
+* a candidate is inadmissible if its hull comes within `SAFE_GAP_M` of a scan point or map edge
+  over its first `TRAVEL_M`, or of a target within `TARGET_HORIZON_S`;
+* objective: heading, distance and velocity as in the original method, plus the mean cross-track
+  error and a term against switching between set-points.
 
-**No COLREGs.**  DWA knows obstacles, not rules; the comparator exists to show
-what collision avoidance without them does in these encounters.  If no
-candidate is admissible it takes the one whose first violation comes latest
-and, among those, the clearest -- DWA's "brake" fallback, adapted to a hull
-that cannot brake quickly.
+It knows obstacles but no COLREGs.  Without an admissible candidate it takes the one whose first
+violation comes latest.
 """
 from __future__ import annotations
 
@@ -73,7 +51,6 @@ class LosDwaController:
         self.prev_choice = None                    # (r_d dps or None for LOS, u fraction)
         self.last_diagnostics = {}
 
-    # ------------------------------------------------------------------
     def action(self, env, observation=None) -> np.ndarray:
         snap = self.perception.snapshot(env)
         if not self._threat_in_reach(snap):
@@ -150,7 +127,6 @@ class LosDwaController:
         self.pid.reset()
         return self._issue(env, rudder, float(cc.speed_rpm(u_des[best], snap.u)))
 
-    # ------------------------------------------------------------------
     def _threat_in_reach(self, snap) -> bool:
         if any(np.hypot(*(t.position - snap.position)) < ENGAGE_RANGE_M for t in snap.tracks):
             return True
@@ -165,11 +141,10 @@ class LosDwaController:
         return bool(cc.boundary_clearance(pos, np.array([[snap.heading]]), snap.edges_a, snap.edges_b)[0, 0] < 1.0)
 
     def _clearance(self, snap, ro, window):
-        """(min clearance, time of first violation) per candidate.
+        """(smallest clearance, time of the first violation) of each candidate.
 
-        Static returns and the map over `window` (the first TRAVEL_M of each
-        trajectory); tracked targets over the first TARGET_HORIZON_S, since a
-        moving obstacle's threat is a matter of time, not distance.
+        Static obstacles and the map over `window` (the first `TRAVEL_M`), targets over the first
+        `TARGET_HORIZON_S`.
         """
         K, n = ro.headings.shape
         reach = cc.HALF_L + DIST_CAP_M

@@ -1,27 +1,11 @@
-"""Space-time solvability of an encounter among static panels (baseline-v3, 2026-09-28).
+"""Is there a collision-free trajectory past the panels and the moving target?
 
-F74's A* filter guarantees a route around the *static* obstacles.  Once panels
-may sit beside the encounter (baseline-v3 relaxes the CPA guard, and the field
-layouts have none), that is no longer enough: a moving target can sweep the only
-gap at the moment the own ship needs it.  This check asks the stronger question
--- does *some* trajectory reach the goal before the episode ends, keeping clear
-of the panels and of the target at every instant?
+Forward reachability on a grid: the own ship is a point that moves at up to `speed` in any direction,
+or waits.  In each step the reachable set grows by `speed * dt`, and the cells within `separation` of
+the target are removed.  The scenario is solvable if the goal is reached in time.
 
-**Method: forward reachability on a grid.**  The own ship is a point that can
-move up to `speed` m/s in any direction or wait (holonomic), on the free-space
-grid F74 already builds (walls and panels inflated for the hull).  Each step of
-`dt` seconds the reachable set grows by `speed * dt`, and every cell within
-`separation` of the target's position at that time is removed.  The scenario is
-solvable if a cell within `GOAL_RADIUS` of the goal is reached by the horizon.
-
-It is **optimistic** in one direction -- the real vessel has a turning radius,
-cannot reverse and accelerates slowly -- and **conservative** in another -- the
-target keeps `separation` (more than a hull length) from the own ship's centre.
-It is a necessary-condition filter: it removes scenarios no controller could
-solve; it does not promise the policy will.  The target moves as the scenario
-defines it: constant heading, its speed profile (`T-VS`), and stopping short of
-the wall (`stop_box`); reactive targets are not modelled (training targets
-never react).
+This is a necessary condition only, because the real vessel cannot turn on the spot.  The target
+moves as the scenario defines it, without reacting.
 """
 from __future__ import annotations
 
@@ -75,16 +59,12 @@ def solvable(start: Tuple[float, float], goal: Tuple[float, float], panels: Sequ
              built=None, *, nav: Optional[Sequence] = None, horizon_s: Optional[float] = None,
              speed: float = OWN_SPEED_MPS, separation: float = TARGET_SEPARATION_M,
              dt: float = DT_S, domain: bool = False) -> dict:
-    """Is there a trajectory from `start` to `goal` clear of `panels` and of the
-    target of `built` (if any) at every step?  Returns {"solvable", "t_goal_s",
-    "static_route"}; `static_route` is F74's answer without the target.
+    """Is there a trajectory from `start` to `goal` clear of the panels and of the target?
 
-    `domain=True` (rule-aware solvability, 2026-10-01): the own ship must also stay
-    out of the target's asymmetric ship domain (fore 3.14 m, aft 1.57 m, abeam
-    1.25 m -- the domain the reward and d_req use) at every step.  Longer ahead
-    than astern, it forbids cutting close across the target's bow and allows a
-    pass astern, so a case unsolvable with it has no encounter-consistent
-    trajectory at all."""
+    Returns {"solvable", "t_goal_s", "static_route"}; `static_route` leaves the target out.  With
+    `domain=True` the own ship must also stay out of the target's ship domain, which rules out
+    crossing close ahead of it.
+    """
     nav = list(nav_polygon((cfg.MAP_WIDTH, cfg.MAP_HEIGHT))) if nav is None else list(nav)
     horizon_s = cfg.MAX_EPISODE_STEPS * cfg.UPDATE_RATE if horizon_s is None else float(horizon_s)
     free, (x0, y0, res) = feas.free_grid(nav, [list(p) for p in panels])

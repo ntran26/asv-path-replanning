@@ -1,4 +1,4 @@
-"""baseline-v3 (prepared 2026-09-28, F107): the overlay, its stages, and feasibility.
+"""baseline-v3: the overlay, its stages, and feasibility.
 
 Pinned: the space-time check separates solvable from unsolvable encounters;
 the overlay adds stages 6-7 without touching baseline-v2 (its digest and check);

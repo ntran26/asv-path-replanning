@@ -65,7 +65,7 @@ def test_a_supplied_scenario_is_used_as_given():
 
 
 def test_the_being_overtaken_goal_is_clear_of_the_corridor_end():
-    """F49: the path end keeps the spawn inset at the far edge too, and a fast
+    """The path end keeps the spawn inset at the far edge too, and a fast
     straight run to the goal ends in a goal, not a boundary collision."""
     generator = scn.ScenarioGenerator(stage=5, seed_namespace="development")
     env = ASVLidarEnv(render_mode=None)
@@ -92,7 +92,7 @@ def test_the_being_overtaken_goal_is_clear_of_the_corridor_end():
 
 
 def test_the_being_overtaken_dcpa_is_floored_with_no_draws_below():
-    """A15: most draws pass at or above the floor; about a fifth are labelled
+    """Most draws pass at or above the floor; about a fifth are labelled
     below it, and the label agrees with the drawn DCPA."""
     generator = scn.ScenarioGenerator(stage=5, seed_namespace="development")
     below, n = 0, 0
@@ -102,7 +102,7 @@ def test_the_being_overtaken_dcpa_is_floored_with_no_draws_below():
         if built is None:
             continue
         n += 1
-        # A21: the floor is hull clearance for the draw, plus D_SAFE.
+        # The floor is hull clearance for the draw, plus D_SAFE.
         assert built.dcpa_floor_m == pytest.approx(
             scn.contact_free_dcpa(built.ct_deg, built.speed_ratio) + cfg.BEING_OVERTAKEN_FLOOR_MARGIN)
         if built.dcpa_below_floor:
@@ -111,13 +111,13 @@ def test_the_being_overtaken_dcpa_is_floored_with_no_draws_below():
         else:
             assert built.dcpa_m >= built.dcpa_floor_m
     assert n >= 100
-    # baseline-v2 (decision, 2026-09-23): nothing below the floor, so the Rule
+    # baseline-v2: nothing below the floor, so the Rule
     # 17(b) case S5 put out of scope is in neither training nor the suite.
     assert below == 0
 
 
 def test_contact_free_dcpa_matches_the_hull_geometry():
-    """A21: parallel hulls clear at their combined half-breadths; oblique ones
+    """Parallel hulls clear at their combined half-breadths; oblique ones
     need more, which is why a 1.0 m centre floor still collided."""
     parallel = scn.contact_free_dcpa(0.0, 1.85)
     assert 0.55 <= parallel <= 0.75
@@ -126,7 +126,7 @@ def test_contact_free_dcpa_matches_the_hull_geometry():
 
 
 def test_confined_targets_keep_the_channel_until_cpa():
-    """A21: no confined target breaches the corridor before its CPA, so the
+    """No confined target breaches the corridor before its CPA, so the
     clamp never re-draws a generated encounter."""
     import targets as tgt
     env = ASVLidarEnv(render_mode=None)
@@ -151,7 +151,7 @@ def test_confined_targets_keep_the_channel_until_cpa():
 
 
 def test_the_clamp_nudges_rather_than_teleports():
-    """A21: a target breaching the wall moves inward by about the breach, not
+    """A target breaching the wall moves inward by about the breach, not
     to the centreline."""
     import corridor as corr
     import targets as tgt
@@ -165,7 +165,7 @@ def test_the_clamp_nudges_rather_than_teleports():
 
 
 def test_crossings_are_escapable_except_a_labelled_fraction():
-    """A22: every crossing carries the label, the label agrees with the escape
+    """Every crossing carries the label, the label agrees with the escape
     check, and about a fifth are drawn unescapable."""
     generator = scn.ScenarioGenerator(stage=5, seed_namespace="development")
     labels = []
@@ -187,7 +187,7 @@ def test_crossings_are_escapable_except_a_labelled_fraction():
 
 
 def test_obstacles_keep_clear_of_the_encounter():
-    """04a section 3.6: the CPA stretch of the own ship's track stays clear."""
+    """The CPA stretch of the own ship's track stays clear."""
     env = ASVLidarEnv(render_mode=None, scenario_stage=5)
     env.forced_num_obs = 3
     checked = 0
@@ -206,7 +206,7 @@ def test_obstacles_keep_clear_of_the_encounter():
 
 
 # ---------------------------------------------------------------------------
-# The emergency stop in the reward (A8)
+# The emergency stop in the reward
 # ---------------------------------------------------------------------------
 def test_the_speed_gate_is_suspended_while_the_latch_holds():
     cfgr = RewardConfig()
@@ -239,7 +239,7 @@ def test_a_stop_costs_once_and_never_as_much_as_a_collision():
 
 
 def test_a27_training_crossings_favour_port_and_other_namespaces_do_not(monkeypatch):
-    """A27 option 2 (F81): the port share applies to training draws only, so the
+    """The port share applies to training draws only, so the
     development and frozen sets -- and every comparison on them -- are unchanged."""
     import constants as cfg
     train = scn.ScenarioGenerator(stage=5, seed_namespace="training")
@@ -262,7 +262,7 @@ def test_a27_stage_3_teaches_crossings():
 
 
 def test_a31_stage_3_draws_crossings_as_often_as_head_ons():
-    """A31: a stage's own `weights` govern its class draw (off in baseline-v1)."""
+    """A stage's own `weights` govern its class draw (off in baseline-v1)."""
     import constants as cfg
     generator = scn.ScenarioGenerator(stage=3, seed_namespace="training")
     stage = dict(cfg.CURRICULUM_STAGES[3], weights=cfg.STAGE3_CROSSING_WEIGHTS)

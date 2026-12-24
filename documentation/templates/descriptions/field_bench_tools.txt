@@ -1,0 +1,212 @@
+mode : safety mode: `off`, `shadow` or `active`
+policy : the deployed policy (`Policy`)
+rows : one entry per decision: sensor input, observation, action and command
+case : name of the case
+sim : result of `simulate()`
+path : the log file
+out_dir : folder for the results
+run_dir : folder of the run
+summary : contents of the run's `summary.json`
+name : name of the measured quantity
+values : the values [s]
+relay : samples of the relay's log, each with its time
+vessel : samples of the vessel's log, each with its time
+P : the poses: time [s], x [m], y [m], heading [deg]
+T : the times wanted [s]
+decimals : number of decimals in the pose
+
+[restart_track_ids]
+. Start the track numbers at 1 again, so that two runs can be compared.
+
+[comparable]
+details : the diagnostics
+
+[first_difference]
+. Where two nested values first differ.
+a, b : the two values
+path : position in the structure, for the message
+tol : largest difference accepted
+-> the message, or None when they agree
+>>> first_difference({"x": [1, 2]}, {"x": [1, 3]})
+'.x[1]: 2 vs 3'
+
+[simulate]
+. Run one episode in the simulator and keep what the bridge would receive.
+pose_stale_prob : probability that a pose is missing; 0 in every reported run
+
+[replay_worker_path]
+bridged : the bridge's decisions, from `replay()`
+
+[compare_decision]
+. Compare two decisions of the safety layer.
+ref : the expected decision
+got : the decision to test
+compare_out : compare the issued command too
+
+[compare]
+. Compare the simulator and the bridge, decision by decision.
+bridged : result of `replay()`
+worker : decisions of the shadow worker's code, or None
+
+[recorded_trace]
+. The recorded simulation of a case, or None.
+
+[compare_trace]
+. Compare a simulation with its recorded trace.
+trace : the recorded decisions
+
+[telemetry_lines]
+t : time stamp [s]
+pose : x [m], y [m] and heading [deg]
+
+[decode]
+. Send the sensor data through the text format and read it back.
+truth_pose : send the true pose instead of the estimated one
+pose_point : the point the pose belongs to: `origin` or `sensor`
+
+[telemetry_check]
+. Measure the error the text format adds.
+
+[ros2_relay_check.py:main]
+. Compare the relay's log with the vessel's own log, and write the result.
+
+[RunnerShadow]
+run_id : name of the run
+compact : leave out the layer's bulky diagnostics
+
+[replay_inproc]
+. Part A: play a July log through the bridge in this process.
+
+[read_jsonl]
+. Read a file with one JSON object per line.
+
+[check_run]
+. Check the logs of one run.
+
+[replay_udp]
+. Part B: play a July log through the live program over UDP.
+port : port of the stand-in vessel
+local_port : port of the bridge
+idle_exit_s : the bridge ends after this time without data [s]
+
+[same_decisions]
+run_a, run_b : folders of the two runs
+
+[strip_seconds]
+. A copy without the run times, which differ every time.
+value : any value
+-> the copy
+>>> strip_seconds({"why": "ok", "seconds": 0.1})
+{'why': 'ok'}
+
+[percentiles]
+. Median, high percentiles and maximum of run times [ms].
+
+[timing]
+. Run time of every part of a decision.
+run_dirs : folders of the runs
+
+[select_cases]
+. Choose episodes evenly over the test set.
+per_cell : episodes from every cell of the test set
+
+[timed_pass]
+. Run the bridge on recorded sensor data and time every part.
+
+[worker_lag]
+episode : the run times of every decision, from `timed_pass()`
+interval : time between two decisions [s]
+-> time from frame to decision [s]
+
+[percentile_row]
+. Median, high percentiles and maximum of run times [ms].
+
+[match_text]
+window : largest time difference accepted [s]
+-> the number of lines compared and matched, with examples
+
+[compare_imu]
+. Compare the two IMU records, axis by axis.
+-> correlation, slope and RMS difference per axis
+
+[unwrap_deg]
+. Remove the jumps of 360° from a series of angles.
+a : the angles [deg]
+-> the angles without jumps [deg]
+>>> unwrap_deg([350.0, 10.0]).round(6).tolist()
+[350.0, 370.0]
+
+[body]
+. Velocity on the map to surge and sway.
+vx, vy : velocity on the map [m/s]
+yaw_deg : heading [deg], counter-clockwise
+-> the velocity ahead and to port [m/s]
+
+[reference]
+half : time on each side [s]
+-> surge, sway [m/s] and yaw rate [deg/s]
+
+[pose_window]
+window : time over which the pose is differenced [s]
+decimals : round the pose to this many decimals first; None keeps it
+-> surge, sway [m/s] and yaw rate [deg/s]
+
+[gyro_mean]
+G : the gyro samples: time [s] and yaw rate [deg/s]
+span : length of the mean [s]; 0 takes the last sample
+bias : gyro reading at rest [deg/s]
+-> the yaw rate [deg/s]
+
+[stats]
+. Mean, spread and percentiles of an error.
+err : the errors
+-> the numbers by name, or None without data
+
+[best_delay]
+est : the estimate
+ref : the reference
+step : step of the search [s]
+max_s : largest delay tried [s]
+-> the delay [s] and the median error there
+
+[figure]
+. Plot the estimates against the reference.
+refs : the reference by quantity
+est : the estimates by method
+moving : the times at which the vessel moves
+path : the image file to write
+
+[Vessel]
+seed : seed of the episode
+repeat : number of the repeat, added to the seed
+offset : time the target starts after the own ship [s]; negative starts it before
+heading_error : error of the start heading [deg]
+
+[p3_closed_loop.py:run]
+. Steer a simulated vessel through one case, in simulated time.
+job : case, start offset [s], heading error [deg], repeat and kind of own-motion estimate
+-> the result of the run
+
+[p3_disturbance_study.py:run]
+. The same run with one disturbance added.
+job : case, start offset [s], repeat and disturbance
+-> the result of the run
+
+[run_live]
+job : case, start offset [s], heading error [deg], and the two settings of the link failure
+-> the result of the run
+
+[frame_tests]
+. Test the bridge's decision step on made-up telemetry.
+
+[live_tests]
+. Test the live program with a stand-in vessel.
+
+[p3_parity_replay.py:main]
+. Compare the simulator and the bridge on the chosen episodes, and write the result.
+
+[p3_shadow_replay.py:main]
+. Play the July logs through the bridge (parts A and B), and write the checks.
+
+[p3_timing.py:main]
+. Time the bridge on episodes from the test set, and write the percentiles.

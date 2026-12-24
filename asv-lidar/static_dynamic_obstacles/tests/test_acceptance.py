@@ -22,7 +22,7 @@ from env import ASVLidarEnv
 
 
 # ---------------------------------------------------------------------------
-# T1 — operating speed
+# Operating speed
 # ---------------------------------------------------------------------------
 def test_t1_froude_is_self_consistent():
     """Whatever `U_NOM` is, `froude()` reports it correctly.
@@ -36,16 +36,16 @@ def test_t1_froude_is_self_consistent():
 
 
 def test_t1_froude_at_u_nom_is_0_14():
-    """03a section 10 T1.  Fr = 0.14 ± 0.01."""
+    """Fr = 0.14 ± 0.01."""
     assert cfg.froude() == pytest.approx(0.14, abs=0.01)
 
 
 # ---------------------------------------------------------------------------
-# T2 — the boundary branch is computed from the estimated pose
+# The boundary branch is computed from the estimated pose
 # ---------------------------------------------------------------------------
 def test_t2_boundary_branch_uses_the_noisy_pose():
-    """03a section 7: a noiseless boundary scan in training creates a sim-to-real gap
-    in the component introduced to remove one (01 section 3.3)."""
+    """A noiseless boundary scan in training creates a sim-to-real gap
+    in the component introduced to remove one."""
     env = ASVLidarEnv(render_mode=None, corridor_width=6.0, pose_noise=True)
     env._pose_noise.sigma_xy = 0.15
     env.forced_num_obs = 0
@@ -61,7 +61,7 @@ def test_t2_boundary_branch_uses_the_noisy_pose():
 
 
 # ---------------------------------------------------------------------------
-# T3 — the boundary branch is not affine in the cross-track error
+# The boundary branch is not affine in the cross-track error
 # ---------------------------------------------------------------------------
 def test_t3_boundary_rays_are_decorrelated_from_cross_track_error():
     """03a section 3.2 / 04a section 3.2, and the reason the generator exists.
@@ -101,10 +101,10 @@ def test_t3_boundary_rays_are_decorrelated_from_cross_track_error():
 
 
 # ---------------------------------------------------------------------------
-# T5 / T6 — what the sensor sees
+# What the sensor sees
 # ---------------------------------------------------------------------------
 def test_t6_the_corridor_boundary_is_never_in_the_raw_scan():
-    """01 section 3.1 / 03a section 3.1.  The corridor is a map polygon, and the whole D5
+    """The corridor is a map polygon, and the whole D5
     decision is that it reaches the policy through a virtual raycast rather than
     through the sensor.  A narrow channel inside a wide basin is the case that
     would expose a leak: the walls are 1.5 m outside the basin, so anything
@@ -118,7 +118,7 @@ def test_t6_the_corridor_boundary_is_never_in_the_raw_scan():
 
 
 # ---------------------------------------------------------------------------
-# T7 — class-conditional confinement
+# Class-conditional confinement
 # ---------------------------------------------------------------------------
 def test_t7_crossing_targets_leave_the_corridor_and_others_do_not():
     """03a section 5.2 / 04a section 1.3, both directions.
@@ -154,17 +154,17 @@ def test_t7_crossing_targets_leave_the_corridor_and_others_do_not():
 
 
 # ---------------------------------------------------------------------------
-# T8 — static panels are not promoted to dynamic tracks
+# Static panels are not promoted to dynamic tracks
 # ---------------------------------------------------------------------------
 def test_t8_static_panels_are_rarely_classified_dynamic():
-    """03a section 10 T8 and section 6.3: static panels dynamic on fewer than 1 in 10^4 frames.
+    """Static panels dynamic on fewer than 1 in 10^4 frames.
 
     A false promotion creates a phantom give-way obligation with COLREGs
     consequences -- and now a phantom emergency stop: with the safety layer
     trigger on, target-free cluttered episodes produced five spurious
     full-astern stops, every one an overtaking encounter with a panel.
 
-    **Passes since revision 7** (F37), which replaced the centroid-speed
+    **Passes since revision 7**, which replaced the centroid-speed
     classifier with a free-space consistency test: a static solid can neither
     occupy space a ray has seen through nor vacate space a ray now sees
     through, whatever the viewpoint.  Under the speed classifier this batch
@@ -172,7 +172,7 @@ def test_t8_static_panels_are_rarely_classified_dynamic():
 
     Zero phantoms here bounds the rate at ~3 in 10^3 at 95 % -- the suite cannot
     afford the ~30,000 frames that would demonstrate 1 in 10^4, which is a
-    pre-freeze run (`OPEN_PROBLEMS.md` C12).
+    pre-freeze run.
     """
     env = ASVLidarEnv(render_mode=None, pose_noise=False)
     env.forced_num_obs = 3
@@ -197,7 +197,7 @@ def test_t8_static_panels_are_rarely_classified_dynamic():
 
 
 # ---------------------------------------------------------------------------
-# T9 — stopping authority decides `allow_reverse`
+# Stopping authority decides `allow_reverse`
 # ---------------------------------------------------------------------------
 def _stop_from_cruise(efficiency: float, decision_dt: float = cfg.UPDATE_RATE) -> float:
     """Distance from the stop DECISION to rest, on the identified hull.
@@ -268,7 +268,7 @@ def test_t9_coasting_alone_still_misses_the_criterion():
 
 @pytest.mark.parametrize("efficiency", [0.3, 0.5, 1.0])
 def test_t9_the_emergency_stop_meets_the_head_reach_criterion(efficiency):
-    """03a section 10 T9: head reach <= 1.5 Lpp, now met by the emergency stop.
+    """Head reach <= 1.5 Lpp, now met by the emergency stop.
 
     Full astern (`S2 = -100`) from cruise until stopped, decided at the 2 Hz
     rate with a full interval of reaction latency.  **Meets the criterion
@@ -291,7 +291,7 @@ def test_t9_at_deployment_timing_it_depends_on_reverse_efficiency():
     -- the break-even rises to about 0.56 and 0.5 fails too.  That is what the
     crash-stop block proposed for basin session 1 has to measure.
     """
-    # Revision 8: at 0.55 m/s the stop needs far less reverse thrust than at
+    # At 0.55 m/s the stop needs far less reverse thrust than at
     # 1.1 m/s -- 0.1 passes and the break-even is about 0.05 (0.065 with a
     # 0.73 s thrust delay, to 0.2 U), against 0.27 and 0.55 at cruise before.
     limit = 1.5 * cfg.LBP
@@ -300,10 +300,10 @@ def test_t9_at_deployment_timing_it_depends_on_reverse_efficiency():
 
 
 # ---------------------------------------------------------------------------
-# T12 — domain intrusion is a metric, not a termination
+# Domain intrusion is a metric, not a termination
 # ---------------------------------------------------------------------------
 def test_t12_domain_intrusion_does_not_terminate_the_episode():
-    """03a section 3.3 / section 4.4.  The two-constraint convention: the ship domain governs
+    """The two-constraint convention: the ship domain governs
     vessel-to-vessel separation and is *reported*, while clearance to the
     boundary is a separate and harder constraint."""
     env = ASVLidarEnv(render_mode=None, corridor_width=8.0)
@@ -334,7 +334,7 @@ def test_t12_domain_intrusion_does_not_terminate_the_episode():
 
     assert info["collision_kind"] is None
 
-    # `r_dom` reads **ground truth** under `R-1` -- the agent pays for intruding
+    # `r_dom` reads **ground truth** -- the agent pays for intruding
     # whether or not it saw the target -- so this is the assertion that matters,
     # and it holds with no track at all.
     assert info["reward/term/dom"] < 0.0, "r_dom should be charging for this"
@@ -353,10 +353,10 @@ def test_t12_domain_intrusion_does_not_terminate_the_episode():
 
 
 # ---------------------------------------------------------------------------
-# 04a section 9 — the freeze protocol
+# The freeze protocol
 # ---------------------------------------------------------------------------
 def test_seed_namespaces_are_disjoint():
-    """04a section 9.2.  The development suite exists so that reward iteration and
+    """The development suite exists so that reward iteration and
     algorithm selection never touch the frozen suite; one suite for both is a
     selection bias that is invisible in the results and fatal if noticed."""
     assert scn.namespaces_are_disjoint(), cfg.SEED_NAMESPACES
@@ -368,12 +368,12 @@ def test_seed_namespaces_are_disjoint():
 
 def test_the_suite_structure_matches_the_specification():
     """04a section 4.2 and section 5 as amended by 06 section 5, as counts."""
-    # 06 M-7: 38 -- the 34 of 04a section 5, minus the two bend cases, plus six basin.
+    # 38 -- the 34 of 04a section 5, minus the two bend cases, plus six basin.
     n_tier_a = 40 if cfg.CORRIDOR_BENDS else 38
     assert len(ste.tier_a()) == n_tier_a
     assert len({c.case_id for c in ste.tier_a()}) == n_tier_a
     assert sum(c.is_basin for c in ste.tier_a()) == 6
-    # 06 M-6 as amended by suite 3.4 (decision 2026-09-27): only the class x
+    # 06 M-6 as amended by suite 3.4: only the class x
     # geometry combinations training draws, constant velocity, 8 cells x 100.
     cells = ste.tier_b_cells()
     assert len(cells) == 8

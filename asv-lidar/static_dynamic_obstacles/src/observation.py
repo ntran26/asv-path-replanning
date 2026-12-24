@@ -1,41 +1,17 @@
-"""Observation assembly (revision 3): six branches, 70 dims at one dynamic target.
+"""The observation: six branches, 70 values with one target.
 
-**Revision 3** retains the 56 revision-2 features and adds the encounter state
-used by the reward plus the previous executed action.  Existing checkpoints
-require retraining; this module intentionally does not silently reinterpret
-their inputs.
+    branch      contents                                      size
+    lidar       pooled closeness of the obstacles               27
+    boundary    closeness of the water's edge                    7
+    ego         u, v, r                                          3
+    path        cross-track, course and look-ahead errors        3
+    target      15 features and a presence bit                  16
+    context     12 encounter values and the previous action     14
 
-The index order of every element is frozen in `OBSERVATION_SPEC.md`.  Every
-checkpoint and every frozen evaluation case depends on it, so change it only
-with a deliberate version bump -- never by editing a loop here.
+The order of the values is fixed in `OBSERVATION_SPEC.md`; every trained policy depends on it.
 
-    branch      contents                                   dims
-    lidar       c_t sector closeness, obstacles only         27
-    boundary    virtual boundary raycast, normalised          7
-    ego         u, v, r                                       3
-    path        e_y, chi_tilde, chi_tilde_LA                  3
-    target      15 features + 1 presence bit                 16
-    context     12 per-slot context features + 2 actions     14
-                                                       total 70
-
-Slot management (01 section 6.2)
--------------------------
-* **One target slot.**  `N_MAX_TARGETS` is a config parameter and the branch is
-  built as an indexed slot, so a multi-vessel extension costs a retrain rather
-  than a redesign (S1).  The machinery below is parameterised but not exercised
-  at 1.
-* **Track-ID persistence.**  The slot is bound on first acquisition and held
-  until track loss, so observation discontinuities coincide with real events
-  rather than with re-sorting.  CRI-based ordering is moot at one target, but
-  the hook stays for the extension path -- when slots are contested, the
-  highest-CRI targets hold them.
-* **Presence bit, not a mask vector.**  Zero-padding alone is unsafe: zero is a
-  legitimate value for bearing and for relative speed, so a zero-padded empty
-  slot reads as a target sitting on top of the vessel on a matching course.
-
-**No-target coverage.** A meaningful fraction of training episodes must carry no
-target at all, or the static-only configuration is out of distribution.  That is
-enforced by the scenario distribution (`cfg.NO_TARGET_EPISODE_PROB`), not here.
+A target keeps its slot until its track is lost.  The presence bit is needed because zero is a
+valid bearing or relative speed, so an empty slot cannot be recognised from zeros alone.
 """
 
 from __future__ import annotations
@@ -85,20 +61,8 @@ CONTEXT_FEATURES = len(CONTEXT_FEATURE_NAMES)
 PREVIOUS_ACTION_FEATURES = 2
 NORMALISED_CONTEXT_INDICES = (3, 4, 11)
 
-# Which slot features can meaningfully *saturate a normaliser*, as opposed to
-# sitting at +/-1 because that is what the quantity is.
-#
-# `bearing_sin/cos` and `ct_sin/cos` reach +/-1 whenever the target is dead
-# ahead or on a reciprocal course -- which is the head-on geometry this paper is
-# about, so they are at their bounds constantly and correctly.  The class
-# one-hot and the presence bit are indicators.  Counting any of them as clipping
-# reported a 55% clip rate on a branch whose normalised features were healthy,
-# and buried the one that was not.
-#
-# What is left is the five clipped normalisers plus `cri`.  `cri` stays in
-# deliberately: it is bounded by construction rather than clipped, but a risk
-# index pinned at 1.0 carries no gradient in exactly the regime that matters
-# most, and that is worth seeing.
+# Features that can saturate through their scaling, for the clipping statistics.  The sines,
+# cosines, class code and presence bit reach +/-1 by definition and are left out.
 NORMALISED_SLOT_FEATURES = (
     "distance_to_domain", "target_speed", "relative_speed",
     "dcpa", "tcpa", "cri",
@@ -147,22 +111,11 @@ def observation_space(n_slots: int = cfg.N_MAX_TARGETS) -> DictSpace:
     })
 
 
-# ---------------------------------------------------------------------------
-# Per-slot features
-# ---------------------------------------------------------------------------
+# --- Per-slot features -----------------------------------------------------------------------
 def slot_features(ctx: EncounterContext) -> np.ndarray:
-    """The 16 values for one occupied slot, in the frozen order.
+    """The 16 values of one occupied slot, read from its `EncounterContext`.
 
-    **A pure read of the `EncounterContext`.**  Until T4 this recomputed the
-    bearing, the CPA products and the risk from the track, which meant the
-    observation and the reward each derived the same encounter from the same
-    inputs by their own route.  01 section 5.3 asks for one module and two consumers;
-    two consumers computing the same thing separately satisfies the letter of
-    that and not the point of it -- they would diverge at a threshold eventually,
-    and the agent would be penalised for a role it was never shown.
-
-    Angles go in as sin/cos so the wraparound at +/-180 deg is not a
-    discontinuity the network has to learn around.
+    Angles enter as sine and cosine to avoid the jump at +/-180 deg.
     """
     a = math.radians(ctx.alpha)
     c = math.radians(ctx.ct)
@@ -187,11 +140,7 @@ def slot_features(ctx: EncounterContext) -> np.ndarray:
 
 def context_features(ctx: EncounterContext, heading_os_deg: float,
                      u: float, step_index: int) -> np.ndarray:
-    """Observable memory of the same obligation the reward reads.
-
-    Only perceived state, known map geometry and retained encounter history
-    enter this branch.  Ground-truth target fields never enter policy inputs.
-    """
+    """The encounter state that the reward uses, from perceived values and the map only."""
     latched = ctx.state != IDLE
     heading_change = ((heading_os_deg - ctx.psi_engage + 180.0) % 360.0 - 180.0
                       if latched else 0.0)
@@ -207,15 +156,11 @@ def context_features(ctx: EncounterContext, heading_os_deg: float,
     ], dtype=np.float32)
 
 
-# ---------------------------------------------------------------------------
-# Slot management
-# ---------------------------------------------------------------------------
+# --- Slot management -------------------------------------------------------------------------
 class SlotManager:
-    """Maps track ids to fixed observation slots, holding assignments stable.
+    """Assigns tracks to observation slots and keeps the assignment while the track lives.
 
-    At `N_MAX_TARGETS = 1` this reduces to "the first track acquired keeps the
-    slot until it is lost".  The contention path below is the extension hook
-    (S1) and is not exercised in the two-vessel scope.
+    With several slots, a full board is contested by risk.
     """
 
     def __init__(self, n_slots: int = cfg.N_MAX_TARGETS) -> None:
@@ -236,11 +181,10 @@ class SlotManager:
         return self._track_in[slot]
 
     def update(self, tracks: Sequence[Track], risks: Sequence[float]) -> Dict[int, int]:
-        """Assign slots for this step and return {track_id: slot}.
+        """Assign slots for this step; returns {track_id: slot}.
 
-        Held assignments survive; free slots go to the highest-risk unassigned
-        targets; a full board is contested only when a newcomer out-ranks the
-        weakest occupant.
+        Held slots are kept, free slots go to the targets with the highest risk, and a new target
+        replaces the weakest one only if its risk is higher.
         """
         live = {t.id for t in tracks}
 
@@ -270,24 +214,12 @@ class SlotManager:
         return dict(self._slot_of)
 
 
-# ---------------------------------------------------------------------------
-# Assembly
-# ---------------------------------------------------------------------------
+# --- Assembly --------------------------------------------------------------------------------
 class ObservationBuilder:
-    """Builds the Dict observation from the shared per-step encounter contexts.
+    """Builds the observation from the encounter context of each target.
 
-    **The builder owns the `ContextManager`, and the reward reads it back.**
-    That is the single-object arrangement 02a section 10.1 asks for, arranged so there
-    is one place it can be computed: the observation cannot be assembled without
-    the contexts, so they always exist and are always the ones the reward sees.
-    An arrangement where the reward built its own would satisfy `01 section 5.3` on
-    paper and fail it in practice.
-
-    The environment passes the map-side arguments (`path`, `boundary_polygon`,
-    `s_along`, `true_targets`) straight through, because it is the only object
-    holding both the perception output and the map.  Callers that supply none of
-    them -- unit tests exercising the perceived half -- get contexts whose
-    admissibility is permissive and flagged as unknown.
+    The builder owns the `ContextManager`, and the reward reads the same contexts, so both always
+    see the same encounter.  Without a map (some unit tests) both turns count as possible.
     """
 
     def __init__(self, n_slots: int = cfg.N_MAX_TARGETS) -> None:
@@ -308,29 +240,18 @@ class ObservationBuilder:
 
     @property
     def encounter_contexts(self) -> Dict[int, EncounterContext]:
-        """`{track_id: EncounterContext}` as of the last `build`.
-
-        The reward's only input about the targets.  Returned by reference, not
-        copied: the contexts are read within the same step they were built and
-        copying eight floats per target per step to protect against a mutation
-        nobody makes is not a trade worth making.
-        """
+        """`{track_id: EncounterContext}` of the last `build`; the reward's view of the targets."""
         return self._last
 
     @property
     def encounter_classes(self) -> Dict[int, str]:
         """`{track_id: class}` as of the last `build`."""
-        return {tid: ctx.cls for tid, ctx in self._last.items()}
+        return {track_id: ctx.cls for track_id, ctx in self._last.items()}
 
     @property
     def crossing_sides(self) -> Dict[int, str]:
-        """`{track_id: "port"|"starboard"|"none"}` as of the last `build`.
-
-        Not in the observation -- Rule 9(b) makes the own ship give way from
-        either side, so the side is not a different obligation -- but 02a section 6.4's
-        passing-side term needs the geometry.
-        """
-        return {tid: ctx.crossing_side for tid, ctx in self._last.items()}
+        """`{track_id: "port" | "starboard" | "none"}` of the last `build`; not observed."""
+        return {track_id: ctx.crossing_side for track_id, ctx in self._last.items()}
 
     def build(self, *, sector_closeness, boundary_scan, u: float, v: float,
               yaw_rate_degps: float, cross_track_error: float,
@@ -358,10 +279,10 @@ class ObservationBuilder:
 
         slot_block = np.zeros((self.n_slots, cfg.TARGET_FEATURES), dtype=np.float32)
         context_block = np.zeros((self.n_slots, CONTEXT_FEATURES), dtype=np.float32)
-        for tid, slot in assignment.items():
-            slot_block[slot] = slot_features(contexts[tid])
+        for track_id, slot in assignment.items():
+            slot_block[slot] = slot_features(contexts[track_id])
             context_block[slot] = context_features(
-                contexts[tid], heading_os_deg, u, self.contexts.step_index)
+                contexts[track_id], heading_os_deg, u, self.contexts.step_index)
 
         span = (max(cfg.MAP_WIDTH, cfg.MAP_HEIGHT) if cross_track_scale is None
                 else max(float(cross_track_scale), 1e-9))
@@ -388,11 +309,7 @@ class ObservationBuilder:
 
 
 def split_target(target) -> tuple:
-    """Split the `target` branch into (slot features, presence bits).
-
-    The single place that knows the layout, so the environment, the features
-    extractor and any analysis script all agree.
-    """
+    """Split the `target` branch into (slot features, presence bits)."""
     arr = np.asarray(target, dtype=np.float32)
     if arr.ndim == 0 or arr.shape[-1] % cfg.TARGET_FEATURES:
         raise ValueError("target width must be a multiple of TARGET_FEATURES")

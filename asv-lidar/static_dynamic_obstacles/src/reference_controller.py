@@ -1,9 +1,7 @@
-"""Perception-only predictive LOS baseline (ported from the prototype working copy, F71; the C3 comparator), independent of a trained policy.
+"""Predictive LOS controller, used as a reference in diagnostics.
 
-This is a diagnostic comparator, not a certified COLREG controller. It uses
-the known path/map, cached localiser/IMU estimates, gated scans and tracks.
-Candidate rollouts use the identified manoeuvring model initialized from
-measurements and command history. Simulator truth never enters action selection.
+It uses the known path and map, estimated pose and motion, gated scans and tracks.  Candidates are
+predicted with the identified vessel model.  True states are never used.
 """
 from __future__ import annotations
 
@@ -17,12 +15,8 @@ from ship import HULL_MARGIN, IDENTIFIED, LIDAR_OFFSET_M, VESSEL_LENGTH, VESSEL_
 
 def hull_separation(own_positions, own_headings, target_positions, target_heading,
                     margin=HULL_MARGIN):
-    """Conservative SAT gap in metres between inflated vessel rectangles.
-
-    Compass headings are in radians. Positions/headings accept NumPy broadcast
-    shapes; positive values certify separation, negative values mean overlap.
-    A positive SAT gap is a lower bound on true Euclidean hull clearance.
-    """
+    """Gap between two inflated hulls [m], a lower bound of the true distance; negative if they
+    overlap.  Headings in radians; positions and headings may be broadcast."""
     forward = np.stack([np.sin(own_headings), np.cos(own_headings)], axis=-1)
     starboard = np.stack([np.cos(own_headings), -np.sin(own_headings)], axis=-1)
     tf = np.array([math.sin(target_heading), math.cos(target_heading)])
@@ -126,11 +120,9 @@ class ReferenceController:
         projected_cte = np.hypot(lateral_by_step, np.maximum(0.0, -remaining_by_step))
         premature_goal = np.where(remaining_by_step <= cfg.GOAL_ALONG_DIST,
                                   np.maximum(0.0, projected_cte - (cfg.GOAL_CTE_RADIUS - 0.05)), 0.0)
-        # The environment terminates at its broad goal gate. Rejoin before
-        # crossing that gate, rather than planning to rejoin after termination.
+        # Return to the path before the goal line, where the episode ends.
         cost += 5000 * np.max(premature_goal ** 2, axis=0)
-        # A convex corridor's half-plane clearance to the oriented collision
-        # rectangle, including the simulator's hull inflation.
+        # Distance of the inflated hull to each edge of the convex corridor
         polygon = np.asarray(env.boundary_polygon, dtype=float)
         a, b = polygon, np.roll(polygon, -1, axis=0)
         edges = b - a
@@ -144,8 +136,6 @@ class ReferenceController:
         support = ((0.5 * VESSEL_LENGTH + HULL_MARGIN) * np.abs(forward @ inward.T)
                    + (0.5 * VESSEL_WIDTH + HULL_MARGIN) * np.abs(starboard @ inward.T))
         boundary_gap -= support
-        # Finished predictions are held at the goal above, so end walls now
-        # constrain overshooting while displaced from the reference path.
         gap = np.min(boundary_gap, axis=(0, 2))
         cost += 4000 * np.maximum(0.0, 0.10 - gap) ** 2
         feasible &= gap >= 0.10
@@ -173,8 +163,8 @@ class ReferenceController:
             rel = points[None, None, :, :] - trajectory[:, :, None, :]
             longitudinal = rel[..., 0] * np.sin(angles)[:, :, None] + rel[..., 1] * np.cos(angles)[:, :, None]
             lateral = rel[..., 0] * np.cos(angles)[:, :, None] - rel[..., 1] * np.sin(angles)[:, :, None]
-            ell = np.sqrt((longitudinal / 1.40) ** 2 + (lateral / 1.10) ** 2)
-            clearance = np.min(np.where(active[:, :, None], ell, np.inf), axis=(0, 2))
+            ellipse_distance = np.sqrt((longitudinal / 1.40) ** 2 + (lateral / 1.10) ** 2)
+            clearance = np.min(np.where(active[:, :, None], ellipse_distance, np.inf), axis=(0, 2))
             cost += 2000 * np.maximum(0, 1.0 - clearance) ** 2 + 8 * np.maximum(0, 1.4 - clearance) ** 2
             feasible &= clearance >= 1.0
 
@@ -189,10 +179,7 @@ class ReferenceController:
             stand_on = ctx is not None and str(getattr(ctx, "cls", "")) == "being_overtaken"
             fitted_heading = getattr(track, "last_fit_heading_deg", None)
             target_heading = math.atan2(float(track.velocity[0]), float(track.velocity[1])) if fitted_heading is None else math.radians(fitted_heading)
-            # Separating-axis gap between oriented inflated rectangles. A
-            # positive max gap separates the hulls; requiring0.4m leaves room
-            # for tracking/model error without pretending every vessel is a
-            # 2.6m centre-radius obstacle in every direction.
+            # Gap between the hulls, with 0.4 m left for tracking and model errors
             separation = hull_separation(trajectory, angles, future[:, None, :], target_heading)
             hull_gap = np.min(np.where(active, separation, np.inf), axis=0)
             target_gaps = np.minimum(target_gaps, hull_gap)
@@ -220,8 +207,7 @@ class ReferenceController:
                     obligation = None
             if obligation is not None and obligation[0] == "overtaking":
                 if float((track.position - [x, y]) @ tangent) > -1.0:
-                    # Commit to a complete pass instead of following forever
-                    # because returning to the path dominates a short horizon.
+                    # Complete the pass instead of following the target forever.
                     cost -= 1.4 * terminal_lateral ** 2
                     cost += 30 * np.maximum(0, offsets) ** 2
                     cost -= 18 * fractions
@@ -230,9 +216,7 @@ class ReferenceController:
         stand_on_active = any(str(getattr(ctx, "cls", "")) == "being_overtaken"
             and str(getattr(ctx, "state", "")) in ("engaged", "clearing")
             for ctx in env.encounter_contexts.values())
-        # A safe stand-on course and cruise command take precedence over soft
-        # clearance/progress costs. Keep avoidance available if holding them
-        # has no feasible prediction, and expose that exception explicitly.
+        # When standing on, keep course and speed as long as that is feasible.
         stand_on_hold = eligible & (offsets == 0.0) & (fractions == 1.0)
         stand_on_override = stand_on_active and not bool(np.any(stand_on_hold))
         if stand_on_active and np.any(stand_on_hold):
@@ -243,8 +227,7 @@ class ReferenceController:
                 eligible = feasible
                 rule_relaxed = True
             else:
-                # No certified candidate: return the least-cost permitted
-                # candidate and expose fallback, never silently call it safe.
+                # Nothing is feasible: take the cheapest permitted candidate and report a fallback.
                 eligible = rule_allowed
         best = int(np.argmin(np.where(eligible, cost, np.inf)))
         self.offset = float(offsets[best])
@@ -255,8 +238,7 @@ class ReferenceController:
         return self._command(env, heading, u, v, yaw, base_heading, lateral_now, remaining_now, float(fractions[best]))
 
     def _command(self, env, heading, u, v, yaw, base_heading, lateral_now, remaining_now, speed_fraction):
-        # LOS specifies ground course. Counteract measured sideslip when
-        # converting it to a heading, otherwise return-to-path is too slow.
+        # LOS gives a ground course; correct for the sideslip to get the heading.
         sideslip = float(np.clip(math.degrees(math.atan2(v, max(0.15, u))), -20, 20))
         recovering_near_goal = remaining_now < 5.0 and abs(lateral_now) > 0.65
         lookahead = 1.0 if recovering_near_goal and abs(self.offset) < 0.75 else 2.5

@@ -1,4 +1,4 @@
-<!-- Built by documentation/tools/build_code_docs.py from templates/rl_policy_world.md; edit the template, not this file. -->
+<!-- Built by documentation/tools/build_code_docs.py from templates/rl_policy_world.md and the source code; edit the template or templates/descriptions, not this file. -->
 # RL policy: the world, from path to scenario
 
 Code reference for the modules that build each training and evaluation episode's world:
@@ -17,17 +17,29 @@ Code reference for the modules that build each training and evaluation episode's
 All paths are under `asv-lidar/static_dynamic_obstacles/`. The constants are in
 `rl_policy_constants.md`, and the environment that uses all this is in `rl_policy_env.md`.
 
+**At a glance**
+
+| Item | Description |
+| --- | --- |
+| **Purpose** | Build the scene of an episode: path, channel, panels and target. |
+| **Input** | a random seed and the settings of the curriculum stage |
+| **Output** | one `Scenario`: everything the environment needs to start an episode |
+| **Used by** | the environment, the validation set and the test set |
+| **Read first** | [rl_policy_vessel_sensors.md](rl_policy_vessel_sensors.md) |
+| **Read next** | [rl_policy_perception.md](rl_policy_perception.md) |
+
 ## Contents
 
-1. Concepts
-2. The reference path (`path.py`)
-3. The navigable geometry (`corridor.py`)
-4. The target vessel (`targets.py`)
-5. Static panels (`obstacles.py`)
-6. The scenario generator (`scenario.py`)
-7. Feasibility checks (`feasibility.py`, `feasibility_st.py`)
-8. The nominal encounter (`nominal.py`)
-9. Glossary
+- [1. Concepts](#1-concepts)
+- [2. The reference path (`path.py`)](#2-the-reference-path-pathpy)
+- [3. The navigable geometry (`corridor.py`)](#3-the-navigable-geometry-corridorpy)
+- [4. The target vessel (`targets.py`)](#4-the-target-vessel-targetspy)
+- [5. Static panels (`obstacles.py`)](#5-static-panels-obstaclespy)
+- [6. The scenario generator (`scenario.py`)](#6-the-scenario-generator-scenariopy)
+- [7. Feasibility checks](#7-feasibility-checks)
+- [8. The nominal encounter (`nominal.py`)](#8-the-nominal-encounter-nominalpy)
+- [9. Glossary](#9-glossary)
+- [Index](#index)
 
 ---
 
@@ -53,7 +65,18 @@ exactly.
 
 ## 2. The reference path (`path.py`)
 
-<sub>`static_dynamic_obstacles/src/path.py`, lines 19-37</sub>
+- `wrap180` maps an angle into [−180°, 180°).
+- `bearing_deg` is the compass bearing from one point to another: atan2(Δx, Δy), 0° = +y,
+  clockwise.
+- `PathState` holds where the vessel sits relative to the path:
+  - the nearest path point;
+  - the **cross-track error** (positive to **starboard** of the path);
+  - the course error;
+  - the look-ahead point and its course error;
+  - the continuous arc length s.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/path.py#L16"><code>static_dynamic_obstacles/src/path.py</code></a>, lines 16–34 (19 lines)</summary>
 
 ```python
 def wrap180(angle_deg: float) -> float:
@@ -77,19 +100,35 @@ class PathState(NamedTuple):
     s_along: float                 # m, continuous arclength at the projection
 ```
 
-- `wrap180` maps an angle into [−180°, 180°).
-- `bearing_deg` is the compass bearing from one point to another: atan2(Δx, Δy), 0° = +y,
-  clockwise.
-- `PathState` holds where the vessel sits relative to the path:
-  - the nearest path point;
-  - the **cross-track error** (positive to **starboard** of the path);
-  - the course error;
-  - the look-ahead point and its course error;
-  - the continuous arc length s.
+</details>
 
 ### 2.1 `ReferencePath`
 
-<sub>`static_dynamic_obstacles/src/path.py`, lines 43-51</sub>
+<a id="path.ReferencePath.__init__"></a>
+
+#### `ReferencePath.__init__()`
+
+Store the points of the path and the distance along it.
+
+```python
+ReferencePath.__init__(points, lookahead_fraction=cfg.LOOKAHEAD_FRACTION) -> None
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `points` |  |  | points of the path (x, y) [m] |
+| `lookahead_fraction` | `float` | `cfg.LOOKAHEAD_FRACTION` | look-ahead distance as a share of the path's length; at least 2 m |
+
+**Raises** `ValueError`
+
+**How it works**
+
+The path is a polyline of float32 points. `s` holds the cumulative arc length at each point. The
+look-ahead distance is a quarter of the path length, at least 2 m.
+
+<sub>Source: [`static_dynamic_obstacles/src/path.py`](../asv-lidar/static_dynamic_obstacles/src/path.py#L40), lines 40–48</sub>
 
 ```python
 def __init__(self, points, lookahead_fraction: float = cfg.LOOKAHEAD_FRACTION) -> None:
@@ -103,10 +142,33 @@ def __init__(self, points, lookahead_fraction: float = cfg.LOOKAHEAD_FRACTION) -
     self.lookahead_distance = max(2.0, lookahead_fraction * self.length)
 ```
 
-The path is a polyline of float32 points. `s` holds the cumulative arc length at each point. The
-look-ahead distance is a quarter of the path length, at least 2 m.
+<a id="path.ReferencePath.tangent"></a>
 
-<sub>`static_dynamic_obstacles/src/path.py`, lines 56-69</sub>
+#### `ReferencePath.tangent()`
+
+Unit tangent at a path index, by central difference where possible.
+
+```python
+ReferencePath.tangent(idx) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `idx` | `int` | index of the point on the path |
+
+**Returns** `np.ndarray` – unit vector (x, y)
+
+**How it works**
+
+The unit direction of the path at a point, by **central difference** (the points either side). The
+end points use one-sided differences.
+
+**Used by** `ReferencePath.left_normal`, `ReferencePath.frame_at_frac`, [`ReferencePath.project`](#path.ReferencePath.project)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/path.py#L53"><code>static_dynamic_obstacles/src/path.py</code></a>, lines 53–66 (14 lines)</summary>
 
 ```python
 def tangent(self, idx: int) -> np.ndarray:
@@ -125,24 +187,43 @@ def tangent(self, idx: int) -> np.ndarray:
     return (vec / norm).astype(np.float32)
 ```
 
-The unit direction of the path at a point, by **central difference** (the points either side). The
-end points use one-sided differences.
+</details>
 
-<sub>`static_dynamic_obstacles/src/path.py`, lines 71-99</sub>
+<a id="path.ReferencePath.curvature"></a>
+
+#### `ReferencePath.curvature()`
+
+Signed curvature at a vertex [1/m], positive to starboard (Menger curvature).
+
+```python
+ReferencePath.curvature(idx) -> float
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `idx` | `int` | index of the point on the path |
+
+**Returns** `float`
+
+**How it works**
+
+**Menger curvature**: the curvature of the circle through three consecutive points a, b, c is
+
+$$\kappa = \frac{2\,(\vec{ab}\times\vec{bc})}{|ab|\,|bc|\,|ac|}$$
+
+It is negated so that a starboard turn is positive, matching the yaw-rate sign. Values below
+10⁻⁴ 1/m are set to zero, because float32 rounding on a straight path leaves about 2·10⁻⁵ of noise.
+
+**Used by** [`ReferencePath.yaw_rate_for_tracking`](#path.ReferencePath.yaw_rate_for_tracking)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/path.py#L68"><code>static_dynamic_obstacles/src/path.py</code></a>, lines 68–86 (19 lines)</summary>
 
 ```python
 def curvature(self, idx: int) -> float:
-    """Signed path curvature at a vertex, 1/m.  **Positive = to starboard.**
-
-    Menger curvature over the three vertices centred on `idx`, signed so it
-    matches the vessel's yaw-rate convention (`r > 0` is a starboard turn).
-    A straight path returns 0.
-
-    The sign comes from the cross product of the two segment vectors: in
-    this frame (+y north, +x east, headings clockwise) a starboard turn
-    rotates the tangent from +y toward +x, which gives a *negative* cross
-    product -- hence the negation.
-    """
+    """Signed curvature at a vertex [1/m], positive to starboard (Menger curvature)."""
     n = len(self.points)
     if n < 3:
         return 0.0
@@ -162,50 +243,81 @@ def curvature(self, idx: int) -> float:
     return 0.0 if abs(kappa) < cfg.CURVATURE_EPS else float(kappa)
 ```
 
-**Menger curvature**: the curvature of the circle through three consecutive points a, b, c is
+</details>
 
-$$\kappa = \frac{2\,(\vec{ab}\times\vec{bc})}{|ab|\,|bc|\,|ac|}$$
+<a id="path.ReferencePath.yaw_rate_for_tracking"></a>
 
-It is negated so that a starboard turn is positive, matching the yaw-rate sign. Values below
-10⁻⁴ 1/m are set to zero, because float32 rounding on a straight path leaves about 2·10⁻⁵ of noise.
+#### `ReferencePath.yaw_rate_for_tracking()`
 
-<sub>`static_dynamic_obstacles/src/path.py`, lines 101-113</sub>
+Yaw rate that follows the path at `speed` [rad/s]: `u * kappa`.
 
 ```python
-def yaw_rate_for_tracking(self, idx: int, speed: float) -> float:
-    """Yaw rate required to follow the path at `speed`, rad/s.
-
-    `r_path = u * kappa` (02b T3).  02a `R-8` measures every yaw-based
-    COLREGs term as `r - r_path`, so that following a channel which bends to
-    port is not scored as an evasive port turn -- which is what withdrew
-    `R-3` and removed the unwinnable state it was patching.
-
-    Returns rad/s to match `r_ref = 0.20 rad/s` in 02a section 6.2.  Note the
-    environment reports its own yaw rate in **degrees** per second; `info`
-    emits both in rad/s so the difference cannot be taken in mixed units.
-    """
-    return float(speed) * self.curvature(idx)
+ReferencePath.yaw_rate_for_tracking(idx, speed) -> float
 ```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `idx` | `int` | index of the point on the path |
+| `speed` | `float` | speed along the path [m/s] |
+
+**Returns** `float`
+
+**How it works**
 
 The yaw rate needed to follow the path at a given speed, $r_{path} = u\,\kappa$. The COLREGs
 penalties use $r - r_{path}$, so following a bend is never scored as an evasive turn.
 
-<sub>`static_dynamic_obstacles/src/path.py`, lines 115-151</sub>
+**Used by** [`env.ASVLidarEnv._build_observation`](rl_policy_env.md#env.ASVLidarEnv._build_observation), [`env.ASVLidarEnv._update_path_errors`](rl_policy_env.md#env.ASVLidarEnv._update_path_errors)
+
+<sub>Source: [`static_dynamic_obstacles/src/path.py`](../asv-lidar/static_dynamic_obstacles/src/path.py#L88), lines 88–90</sub>
+
+```python
+def yaw_rate_for_tracking(self, idx: int, speed: float) -> float:
+    """Yaw rate that follows the path at `speed` [rad/s]: `u * kappa`."""
+    return float(speed) * self.curvature(idx)
+```
+
+<a id="path.ReferencePath.arclength"></a>
+
+#### `ReferencePath.arclength()`
+
+Arc length of the vessel's projection on the path [m].
+
+```python
+ReferencePath.arclength(x, y, closest_idx=None) -> float
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `x`, `y` | `float` |  | position of the vessel [m] |
+| `closest_idx` | `int` | `None` | index of the closest point on the path |
+
+**Returns** `float` – distance along the path [m]
+
+**How it works**
+
+The **continuous** arc length at the vessel's projection onto the path. The nearest vertex alone
+would not do: vertices are about 0.2 m apart and a step at cruise covers about 0.11 m, so the
+nearest vertex would advance on some steps and not others, and the progress reward would jump. The
+vessel is projected onto the two segments next to the nearest vertex, and the better fit is kept.
+The projection parameter on a segment from a with direction d is
+$t = \operatorname{clip}\bigl((p - a)\cdot d / |d|^2,\ 0,\ 1\bigr)$.
+
+**Used by** [`ReferencePath.project`](#path.ReferencePath.project)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/path.py#L92"><code>static_dynamic_obstacles/src/path.py</code></a>, lines 92–120 (29 lines)</summary>
 
 ```python
 def arclength(self, x: float, y: float, closest_idx: int = None) -> float:
-    """Continuous along-path arclength at the vessel's projection, m.
+    """Arc length of the vessel's projection on the path [m].
 
-    **`self.s[closest_idx]` is not good enough for `r_prog`.**  The vertex
-    spacing is ~0.2 m and a step at cruise covers ~0.11 m, so the nearest
-    vertex advances on some steps and not others.  The increment would then
-    be 0 or 0.2 m rather than a smooth 0.11, `r_prog` would alternate
-    between 0 and its clip, and 02a section 10.4 test 3 -- the direct test of
-    `R-9`'s telescoping claim -- would fail for a purely numerical reason.
-
-    Projecting onto the two segments adjacent to the nearest vertex and
-    taking the better fit gives an arclength that advances smoothly with the
-    vessel, so the sum telescopes exactly.
+    Projected onto the two segments next to the nearest vertex, so that it grows smoothly: the
+    vertices are further apart than one step of motion.
     """
     pos = np.array([x, y], dtype=np.float64)
     if closest_idx is None:
@@ -232,14 +344,13 @@ def arclength(self, x: float, y: float, closest_idx: int = None) -> float:
     return float(np.clip(best_s, 0.0, self.length))
 ```
 
-The **continuous** arc length at the vessel's projection onto the path. The nearest vertex alone
-would not do: vertices are about 0.2 m apart and a step at cruise covers about 0.11 m, so the
-nearest vertex would advance on some steps and not others, and the progress reward would jump. The
-vessel is projected onto the two segments next to the nearest vertex, and the better fit is kept.
-The projection parameter on a segment from a with direction d is
-$t = \operatorname{clip}\bigl((p - a)\cdot d / |d|^2,\ 0,\ 1\bigr)$.
+</details>
 
-<sub>`static_dynamic_obstacles/src/path.py`, lines 153-164</sub>
+- `left_normal` is the tangent rotated a quarter turn to port.
+- `index_at_frac` and `frame_at_frac` give the point, tangent and normal at a fraction of the path
+  length.
+
+<sub>Source: [`static_dynamic_obstacles/src/path.py`](../asv-lidar/static_dynamic_obstacles/src/path.py#L122), lines 122–133</sub>
 
 ```python
 def left_normal(self, idx: int) -> np.ndarray:
@@ -256,11 +367,40 @@ def frame_at_frac(self, frac: float):
     return self.points[idx].astype(np.float32), self.tangent(idx), self.left_normal(idx)
 ```
 
-- `left_normal` is the tangent rotated a quarter turn to port.
-- `index_at_frac` and `frame_at_frac` give the point, tangent and normal at a fraction of the path
-  length.
+<a id="path.ReferencePath.project"></a>
 
-<sub>`static_dynamic_obstacles/src/path.py`, lines 166-205</sub>
+#### `ReferencePath.project()`
+
+Locate the vessel on the path and compute the tracking errors.
+
+```python
+ReferencePath.project(x, y, course_deg) -> PathState
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `x`, `y` | `float` | position of the vessel [m] |
+| `course_deg` | `float` | course of the vessel [deg] |
+
+**Returns** `PathState` – the closest point, cross-track error [m], course errors [deg] and distance along the path [m]
+
+**How it works**
+
+1. It finds the nearest path point.
+2. **Cross-track error:** the sign comes from the 2-D cross product of the tangent and the offset
+   from the path. A positive cross product means the vessel is to the **left** (port) of the path,
+   so the sign is flipped: positive is starboard, the usual line-of-sight guidance convention
+   (Paper 2 used the opposite).
+3. **Course error:** the path course minus the vessel's course, wrapped.
+4. **Look-ahead:** the point one look-ahead distance further along, and the bearing error to it.
+5. The continuous arc length.
+
+**Used by** [`env.ASVLidarEnv._build_observation`](rl_policy_env.md#env.ASVLidarEnv._build_observation), [`env.ASVLidarEnv._update_path_errors`](rl_policy_env.md#env.ASVLidarEnv._update_path_errors), [`env_scenarios.ScenarioMixin._obstacles_clear_of_encounter`](rl_policy_env.md#env_scenarios.ScenarioMixin._obstacles_clear_of_encounter), `reference_controller.ReferenceController.action`, `common.Perception.snapshot` and 3 more
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/path.py#L135"><code>static_dynamic_obstacles/src/path.py</code></a>, lines 135–163 (29 lines)</summary>
 
 ```python
 def project(self, x: float, y: float, course_deg: float) -> PathState:
@@ -272,18 +412,7 @@ def project(self, x: float, y: float, course_deg: float) -> PathState:
     tangent = self.tangent(closest_idx)
     offset = pos - self.points[closest_idx]
     cross_z = float(tangent[0] * offset[1] - tangent[1] * offset[0])
-    # Positive to STARBOARD -- the textbook LOS convention (02b C4).
-    #
-    # Paper 2 used positive-to-port, which its own `verify_los_apf.py`
-    # flagged as non-standard.  Flipped here because this paper's
-    # contribution is COLREGs *geometry*: 02a section 6.4's passing-side term has
-    # two opposite branches keyed on the sign of the lateral offset
-    # (head-on penalises one, overtaking the other), and carrying a
-    # non-standard lateral sign through them invites exactly the class of
-    # error the paper is about.
-    #
-    # `cross_z > 0` means the vessel lies to the LEFT of the path tangent,
-    # hence the negation.
+    # Positive to starboard; `cross_z > 0` means that the vessel is left of the path.
     sign = -1.0 if cross_z > 0.0 else (1.0 if cross_z < 0.0 else 0.0)
     cte = sign * float(distances[closest_idx])
 
@@ -305,18 +434,36 @@ def project(self, x: float, y: float, course_deg: float) -> PathState:
     )
 ```
 
-1. It finds the nearest path point.
-2. **Cross-track error:** the sign comes from the 2-D cross product of the tangent and the offset
-   from the path. A positive cross product means the vessel is to the **left** (port) of the path,
-   so the sign is flipped: positive is starboard, the usual line-of-sight guidance convention
-   (Paper 2 used the opposite).
-3. **Course error:** the path course minus the vessel's course, wrapped.
-4. **Look-ahead:** the point one look-ahead distance further along, and the bearing error to it.
-5. The continuous arc length.
+</details>
 
 ### 2.2 Building points
 
-<sub>`static_dynamic_obstacles/src/path.py`, lines 208-213</sub>
+<a id="path.straight_points"></a>
+
+#### `straight_points()`
+
+Points of a straight path.
+
+```python
+straight_points(start_x, start_y, goal_x, goal_y) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `start_x`, `start_y` | `float` | start of the path [m] |
+| `goal_x`, `goal_y` | `float` | goal of the path [m] |
+
+**Returns** `np.ndarray` – array (n, 2) of points (x, y) [m]
+
+**How it works**
+
+At least 40 points, about 5 per metre, spaced evenly from start to goal.
+
+**Used by** [`env_scenarios.ScenarioMixin._build_path`](rl_policy_env.md#env_scenarios.ScenarioMixin._build_path), [`curved_points`](#path.curved_points)
+
+<sub>Source: [`static_dynamic_obstacles/src/path.py`](../asv-lidar/static_dynamic_obstacles/src/path.py#L166), lines 166–171</sub>
 
 ```python
 def straight_points(start_x: float, start_y: float, goal_x: float, goal_y: float) -> np.ndarray:
@@ -327,18 +474,40 @@ def straight_points(start_x: float, start_y: float, goal_x: float, goal_y: float
     )).astype(np.float32)
 ```
 
-At least 40 points, about 5 per metre, spaced evenly from start to goal.
+<a id="path.curved_points"></a>
 
-<sub>`static_dynamic_obstacles/src/path.py`, lines 216-239</sub>
+#### `curved_points()`
+
+Quadratic Bezier curve with a random control point (path modes "curve" and "mixed").
+
+```python
+curved_points(start_x, start_y, goal_x, goal_y, map_width, map_height) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `start_x`, `start_y` | `float` | start of the path [m] |
+| `goal_x`, `goal_y` | `float` | goal of the path [m] |
+| `map_width`, `map_height` | `float` | size of the map [m] |
+
+**Returns** `np.ndarray` – array (n, 2) of points (x, y) [m]
+
+**How it works**
+
+A quadratic Bézier curve, $B(t) = (1 - t)^2 P_0 + 2(1 - t)\,t\,C + t^2 P_1$, with the control point C
+offset sideways at random. It is unused in Paper 3 (straight paths only).
+
+**Used by** [`env_scenarios.ScenarioMixin._build_path`](rl_policy_env.md#env_scenarios.ScenarioMixin._build_path)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/path.py#L174"><code>static_dynamic_obstacles/src/path.py</code></a>, lines 174–193 (20 lines)</summary>
 
 ```python
 def curved_points(start_x: float, start_y: float, goal_x: float, goal_y: float,
                   map_width: float, map_height: float) -> np.ndarray:
-    """Quadratic Bezier with a randomly offset control point.
-
-    Only reachable with path_mode "curve"/"mixed"; the published runs use
-    straight reference paths.
-    """
+    """Quadratic Bezier curve with a random control point (path modes "curve" and "mixed")."""
     start = np.array([start_x, start_y], dtype=np.float32)
     goal = np.array([goal_x, goal_y], dtype=np.float32)
     vec = goal - start
@@ -358,8 +527,7 @@ def curved_points(start_x: float, start_y: float, goal_x: float, goal_y: float,
     return pts.astype(np.float32)
 ```
 
-A quadratic Bézier curve, $B(t) = (1 - t)^2 P_0 + 2(1 - t)\,t\,C + t^2 P_1$, with the control point C
-offset sideways at random. It is unused in Paper 3 (straight paths only).
+</details>
 
 ---
 
@@ -373,32 +541,29 @@ offset sideways at random. It is unused in Paper 3 (straight paths only).
 | Basin envelope | the physical water, 10 m × 25 m | no |
 | Facility walls | the room, 1.5 m beyond the basin | yes, then gated out |
 
-<sub>`static_dynamic_obstacles/src/corridor.py`, lines 64-77</sub>
-
-```python
-STATION_SPACING_M = 0.05
-
-# **The boundary polygon is decimated, and it has to be.**  The centreline is
-# sampled at 5 cm because `r_path` differentiates it twice and needs the
-# resolution; the *polygon* does not.  Every consumer of the boundary iterates
-# its edges -- 720 gated beams, 7 boundary rays, 9 channel-room raycasts per
-# target, the hull containment test -- so a 1000-vertex polygon made the
-# environment 250x slower than the four-corner rectangle it replaced and dropped
-# it to 7 steps/s.
-#
-# At 0.5 m spacing a 10 m bend radius is represented to within 3 mm, which is
-# two orders below the 0.25 m basin margin and four below anything the reward
-# measures.
-POLYGON_SPACING_M = 0.5
-```
-
 The centreline is sampled every 5 cm, fine enough to differentiate twice. The **polygon** is thinned
 to 0.5 m spacing, because every consumer iterates its edges (720 gated beams, the boundary rays,
 hull tests). At full resolution the environment ran 250 times slower.
 
+<sub>Source: [`static_dynamic_obstacles/src/corridor.py`](../asv-lidar/static_dynamic_obstacles/src/corridor.py#L29), lines 29–33</sub>
+
+```python
+STATION_SPACING_M = 0.05
+
+# The centreline is sampled at 5 cm, which the path curvature needs; the polygon is coarser,
+# because every range test loops over its edges.  At 0.5 m the error is about 3 mm.
+POLYGON_SPACING_M = 0.5
+```
+
 ### 3.2 The `Corridor` class
 
-<sub>`static_dynamic_obstacles/src/corridor.py`, lines 80-115</sub>
+A corridor holds its centreline stations, the width at each, the arc length, the bend (realised and
+requested), the reference path's lateral offset (positive to starboard), and the basin size. The
+derived properties are the length, the mean width, the width ratio (widest over narrowest), whether
+it has a bend, and whether the basin forced a smaller bend than requested.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L36"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 36–70 (35 lines)</summary>
 
 ```python
 @dataclass
@@ -409,14 +574,13 @@ class Corridor:
     width: np.ndarray                   # (N,) channel width at each station
     s: np.ndarray                       # (N,) arclength along the centreline
     bend_deg: float = 0.0               # realised total heading change
-    bend_requested_deg: float = 0.0     # before the basin clamp (F25)
+    bend_requested_deg: float = 0.0      # before the limit of the basin
     offset_frac: float = 0.0            # reference-path offset, +ve to starboard
     basin: Tuple[float, float] = (cfg.MAP_WIDTH, cfg.MAP_HEIGHT)
 
-    # 06 M-1: which navigable geometry this is.  Not a dataclass field.
+    # Not a dataclass field.
     mode = "channel"
 
-    # ------------------------------------------------------------------
     @property
     def length(self) -> float:
         return float(self.s[-1])
@@ -435,16 +599,16 @@ class Corridor:
 
     @property
     def was_clamped(self) -> bool:
-        """True when the basin forced a smaller bend than was sampled (F25)."""
+        """True when the basin forced a smaller bend than was sampled."""
         return abs(self.bend_requested_deg) - abs(self.bend_deg) > 0.5
 ```
 
-A corridor holds its centreline stations, the width at each, the arc length, the bend (realised and
-requested), the reference path's lateral offset (positive to starboard), and the basin size. The
-derived properties are the length, the mean width, the width ratio (widest over narrowest), whether
-it has a bend, and whether the basin forced a smaller bend than requested.
+</details>
 
-<sub>`static_dynamic_obstacles/src/corridor.py`, lines 118-143</sub>
+The tangent, the port normal, and the station, width and frame at an arc length.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L72"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 72–97 (26 lines)</summary>
 
 ```python
 def tangent(self, index: int) -> np.ndarray:
@@ -475,20 +639,38 @@ def frame_at_s(self, s_query: float):
     return self.centre[i].copy(), self.tangent(i), self.left_normal(i)
 ```
 
-The tangent, the port normal, and the station, width and frame at an arc length.
+</details>
 
-<sub>`static_dynamic_obstacles/src/corridor.py`, lines 146-161</sub>
+<a id="corridor.Corridor.polygon"></a>
+
+#### `Corridor.polygon()`
+
+The navigable polygon: left edge forward, right edge back.
+
+```python
+Corridor.polygon(spacing=POLYGON_SPACING_M) -> list
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `spacing` | `float` | `POLYGON_SPACING_M` | distance between the points of each edge [m] |
+
+**Returns** `list` – corners (x, y) [m]
+
+**How it works**
+
+The navigable polygon: the port edge going forward, then the starboard edge coming back, thinned. The
+last station is kept explicitly, or the corridor could end short of its own goal.
+
+**Used by** `Corridor.contains`
+
+<sub>Source: [`static_dynamic_obstacles/src/corridor.py`](../asv-lidar/static_dynamic_obstacles/src/corridor.py#L99), lines 99–107</sub>
 
 ```python
 def polygon(self, spacing: float = POLYGON_SPACING_M) -> list:
-    """The navigable polygon: left edge forward, right edge back.
-
-    Offsetting a curve by half its width self-intersects where the radius of
-    curvature falls below the half-width, which is why `sample()` rejects
-    that combination rather than emitting a polygon with a bow-tie in it --
-    a self-intersecting boundary makes point-in-polygon tests return
-    nonsense and the failure would present as an inexplicable termination.
-    """
+    """The navigable polygon: left edge forward, right edge back."""
     left, right = self.edges()
     step = max(1, int(round(float(spacing) / STATION_SPACING_M)))
     # Keep the last station explicitly, or the channel is truncated by up to
@@ -498,20 +680,19 @@ def polygon(self, spacing: float = POLYGON_SPACING_M) -> list:
             + [tuple(p) for p in right[keep][::-1]])
 ```
 
-The navigable polygon: the port edge going forward, then the starboard edge coming back, thinned. The
-last station is kept explicitly, or the corridor could end short of its own goal.
+- `tangents` and `normals` are vectorised over all stations: `np.gradient` gives central differences
+  in one call.
+- `edges` gives the two channel limits, the centreline plus or minus the normal times the half-width.
+- `lateral_extent` is how wide the corridor is across the basin.
+- `min_radius` is 1 / max|κ|.
+- `curvature` is the Menger curvature at every station, vectorised.
 
-<sub>`static_dynamic_obstacles/src/corridor.py`, lines 163-212</sub>
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L109"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 109–152 (44 lines)</summary>
 
 ```python
 def tangents(self) -> np.ndarray:
-    """Unit tangents at every station, (N, 2) -- vectorised.
-
-    The per-index `tangent()` above is the readable form and is fine for one
-    lookup; calling it in a loop is not.  `edges()` and
-    `reference_path_points()` both need all N, the bend-ceiling table builds
-    ~1000 corridors, and the scalar version made that a multi-minute hang.
-    """
+    """Unit tangents at every station, (N, 2)."""
     vec = np.gradient(self.centre, axis=0)
     norm = np.linalg.norm(vec, axis=1, keepdims=True)
     return np.divide(vec, norm, out=np.tile([0.0, 1.0], (len(vec), 1)),
@@ -556,36 +737,54 @@ def curvature(self) -> np.ndarray:
     return out
 ```
 
-- `tangents` and `normals` are vectorised over all stations: `np.gradient` gives central differences
-  in one call.
-- `edges` gives the two channel limits, the centreline plus or minus the normal times the half-width.
-- `lateral_extent` is how wide the corridor is across the basin.
-- `min_radius` is 1 / max|κ|.
-- `curvature` is the Menger curvature at every station, vectorised.
+</details>
 
-<sub>`static_dynamic_obstacles/src/corridor.py`, lines 215-239</sub>
+<a id="corridor.Corridor.reference_path_points"></a>
+
+#### `Corridor.reference_path_points()`
+
+The reference path: the centreline offset towards starboard (Rule 9(a)).
+
+```python
+Corridor.reference_path_points(length=None, start_s=0.0) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `length` | `float` | `None` | length of the path [m]; None runs to the end of the corridor |
+| `start_s` | `float` | `0.0` | distance along the corridor at which the path begins [m] |
+
+**Returns** `np.ndarray` – array (n, 2) of points (x, y) [m]
+
+**How it works**
+
+The reference path is the centreline shifted toward starboard, where Rule 9(a) asks vessels to keep.
+With straight paths only, the shift is a constant fraction of the **narrowest** half-width, so the
+path stays straight and inside the channel where the width varies. Normals point to port, so a
+negative multiple moves to starboard.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L154"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 154–174 (21 lines)</summary>
 
 ```python
 def reference_path_points(self, length: float = None,
                           start_s: float = 0.0) -> np.ndarray:
-    """The reference path: the centreline offset to its Rule 9(a) station.
+    """The reference path: the centreline offset towards starboard (Rule 9(a)).
 
-    `offset_frac` is a fraction of the **local** half-width, so a channel
-    that narrows carries the path inward with it rather than letting it
-    drift into the wall -- which is what makes the offset a station-keeping
-    rule rather than a fixed displacement.
+    `offset_frac` is a fraction of the half-width.
     """
-    want = cfg.REF_PATH_LENGTH_M if length is None else float(length)
+    required = cfg.REF_PATH_LENGTH_M if length is None else float(length)
     start = float(np.clip(start_s, 0.0, max(0.0, self.length - 1.0)))
-    keep = (self.s >= start) & (self.s <= min(start + want, self.length))
+    keep = (self.s >= start) & (self.s <= min(start + required, self.length))
     if keep.sum() < 2:
         keep = np.ones(len(self.s), dtype=bool)
 
     # The normals are to port, so a *negative* multiple is to starboard.
     if cfg.STRAIGHT_REFERENCE_PATH:
-        # F59: a constant offset, sized on the narrowest section so the
-        # path stays inside it, keeps the path straight where the width
-        # varies.  A local-width offset would bend it at every taper.
+        # A constant offset, sized on the narrowest section, keeps the path straight where the
+        # width varies.
         lateral = np.full_like(self.width, -self.offset_frac * 0.5 * float(np.min(self.width)))
     else:
         lateral = -self.offset_frac * 0.5 * self.width
@@ -593,27 +792,33 @@ def reference_path_points(self, length: float = None,
     return points[keep].astype(np.float32)
 ```
 
-The reference path is the centreline shifted toward starboard, where Rule 9(a) asks vessels to keep.
-With straight paths only, the shift is a constant fraction of the **narrowest** half-width, so the
-path stays straight and inside the channel where the width varies. Normals point to port, so a
-negative multiple moves to starboard.
+</details>
 
-<sub>`static_dynamic_obstacles/src/corridor.py`, lines 241-278</sub>
+The interface shared with basin mode:
+
+- `clearances_at_s` gives the starboard and port room (half the width each, in a channel);
+- `half_width_on_side` gives the width that normalises the path-following reward;
+- `band` gives the water confined targets keep to (the channel itself);
+- `fits_basin` checks the corridor lies inside the basin;
+- `describe` gives a summary.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L176"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 176–213 (38 lines)</summary>
 
 ```python
 def contains(self, x: float, y: float) -> bool:
     import boundary_raycast as br
     return br.point_in_polygon(float(x), float(y), self.polygon())
 
-# --- the interface basin mode shares (06 section 9) -------------------------
+# --- the interface basin mode shares -----------------------------------------------------
+# Interface shared with basin mode
 def clearances_at_s(self, s_query: float) -> Tuple[float, float]:
     """(starboard, port) clearance at a station: `W/2` each in a channel."""
     half = 0.5 * self.width_at_s(s_query)
     return half, half
 
 def half_width_on_side(self, s_query: float, e_y: float) -> float:
-    """06 M-5.  In a channel `h_+ = h_- = W/2`, so this is exactly the
-    width normalisation every channel-mode result used (T14)."""
+    """Clearance on the side of the deviation: half the width in a channel."""
     return 0.5 * self.width_at_s(s_query)
 
 def band(self) -> "Corridor":
@@ -641,28 +846,49 @@ def describe(self) -> dict:
     }
 ```
 
-The interface shared with basin mode:
-
-- `clearances_at_s` gives the starboard and port room (half the width each, in a channel);
-- `half_width_on_side` gives the width that normalises the path-following reward;
-- `band` gives the water confined targets keep to (the channel itself);
-- `fits_basin` checks the corridor lies inside the basin;
-- `describe` gives a summary.
+</details>
 
 ### 3.3 Building a corridor
 
-<sub>`static_dynamic_obstacles/src/corridor.py`, lines 284-304</sub>
+<a id="corridor._heading_profile"></a>
+
+#### `_heading_profile()`
+
+Heading along the corridor, from a raised-cosine turn rate.
+
+```python
+_heading_profile(s, bend_rad, centre_frac, span_frac) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `s` | `np.ndarray` | distances along the corridor [m] |
+| `bend_rad` | `float` | total change of heading [rad] |
+| `centre_frac` | `float` | place of the bend, as a share of the length |
+| `span_frac` | `float` | length of the bend, as a share of the length |
+
+**Returns** `np.ndarray` – heading at each distance [rad]
+
+**How it works**
+
+A bend is a smooth turn: the turn rate follows a raised cosine, $\frac{\Delta\psi}{L_{span}}(1 - \cos\phi)$
+over the bend's span. It integrates to exactly the bend angle, and it starts and ends at zero turn
+rate, so the curvature has no jumps (a jump would read as an evasive manoeuvre). The heading is the
+running integral, by the trapezoid rule.
+
+**Used by** [`build`](#corridor.build)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L217"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 217–233 (17 lines)</summary>
 
 ```python
 def _heading_profile(s: np.ndarray, bend_rad: float, centre_frac: float,
                      span_frac: float) -> np.ndarray:
     """Heading along the corridor, from a raised-cosine turn rate.
 
-    The rate starts and ends at exactly zero, so curvature is continuous at both
-    ends of the bend.  A bend with a step change in curvature would put a
-    discontinuity into `r_path`, and `R-8` differences the vessel's yaw rate
-    against it -- a jump there would read as an evasive manoeuvre the agent
-    never made.
+    The rate starts and ends at zero, so the curvature has no step at either end of the bend.
     """
     length = float(s[-1])
     span = max(span_frac * length, 1e-6)
@@ -677,12 +903,45 @@ def _heading_profile(s: np.ndarray, bend_rad: float, centre_frac: float,
     return np.concatenate(([0.0], np.cumsum(0.5 * (rate[1:] + rate[:-1]) * np.diff(s))))
 ```
 
-A bend is a smooth turn: the turn rate follows a raised cosine, $\frac{\Delta\psi}{L_{span}}(1 - \cos\phi)$
-over the bend's span. It integrates to exactly the bend angle, and it starts and ends at zero turn
-rate, so the curvature has no jumps (a jump would read as an evasive manoeuvre). The heading is the
-running integral, by the trapezoid rule.
+</details>
 
-<sub>`static_dynamic_obstacles/src/corridor.py`, lines 307-341</sub>
+<a id="corridor._width_profile"></a>
+
+#### `_width_profile()`
+
+Piecewise-linear width over 2-4 control points, honouring `W_max/W_min`.
+
+```python
+_width_profile(s, nominal, ratio, n_control, rng) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `s` | `np.ndarray` | distances along the corridor [m] |
+| `nominal` | `float` | mean width [m] |
+| `ratio` | `float` | largest width over smallest width |
+| `n_control` | `int` | number of places at which the width is drawn |
+| `rng` |  | random number generator (`numpy.random.Generator`) |
+
+**Returns** `np.ndarray` – width at each distance [m]
+
+**How it works**
+
+A width that varies **piecewise-linearly** over 2–4 control points:
+
+1. Random values are drawn at the knots. The smallest is forced to 0 and the largest to 1, so the
+   requested width ratio is actually realised.
+2. They are mapped onto [lo, hi], with lo = 2W/(1 + ratio) and hi = ratio × lo, which keeps the
+   mean width W.
+3. The corners are smoothed with a 1 m Hann window (a bell-shaped weighted average, applied by
+   convolution). A kink in the width would otherwise put a false turn into the path.
+
+**Used by** [`build`](#corridor.build)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L236"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 236–260 (25 lines)</summary>
 
 ```python
 def _width_profile(s: np.ndarray, nominal: float, ratio: float,
@@ -703,18 +962,8 @@ def _width_profile(s: np.ndarray, nominal: float, ratio: float,
     hi = ratio * lo
     profile = np.interp(s, knots, lo + values * (hi - lo))
 
-    # **Smooth the corners out of the profile.**  04a section 3.2 asks for
-    # "piecewise-linear over 2-4 control points", and taken literally that puts
-    # a kink at every knot.  The reference path is the centreline offset by a
-    # fraction of the *local* half-width, so a kink in the width becomes a
-    # corner in the path, a delta in its curvature, and a spike in `r_path` --
-    # measured at 0.49 rad/s on a dead-straight 10 m channel, which is a 2.3 m
-    # turn radius that does not exist.
-    #
-    # `R-8` differences the vessel's yaw rate against `r_path`, so those spikes
-    # would be charged to the agent as evasive manoeuvres it never made.  A 1 m
-    # Hann window is far shorter than the 2-4 m between knots, so the profile
-    # keeps its shape and its extremes and loses only the corners.
+    # Round the corners of the piecewise-linear profile (1 m window): the path follows the width,
+    # so a corner in the width would be a spike in the path's curvature.
     span = max(3, int(round(1.0 / STATION_SPACING_M)) | 1)
     window = np.hanning(span)
     window /= window.sum()
@@ -722,16 +971,47 @@ def _width_profile(s: np.ndarray, nominal: float, ratio: float,
     return np.convolve(padded, window, mode="valid")[:len(s)]
 ```
 
-A width that varies **piecewise-linearly** over 2–4 control points:
+</details>
 
-1. Random values are drawn at the knots. The smallest is forced to 0 and the largest to 1, so the
-   requested width ratio is actually realised.
-2. They are mapped onto [lo, hi], with lo = 2W/(1 + ratio) and hi = ratio × lo, which keeps the
-   mean width W.
-3. The corners are smoothed with a 1 m Hann window (a bell-shaped weighted average, applied by
-   convolution). A kink in the width would otherwise put a false turn into the path.
+<a id="corridor.build"></a>
 
-<sub>`static_dynamic_obstacles/src/corridor.py`, lines 344-373</sub>
+#### `build()`
+
+Build one corridor from explicit parameters, centred in the basin.
+
+```python
+build(
+    nominal_width, bend_deg=0.0, width_ratio=1.0, offset_frac=0.0, n_control=3,
+    bend_centre_frac=0.5, bend_span_frac=cfg.CORRIDOR_BEND_SPAN_FRAC, length=None, basin=None,
+    rng=None) -> Corridor
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `nominal_width` | `float` |  | mean width [m] |
+| `bend_deg` | `float` | `0.0` | total change of heading [deg] |
+| `width_ratio` | `float` | `1.0` | largest width over smallest width |
+| `offset_frac` | `float` | `0.0` | offset of the path towards starboard, as a share of the half-width |
+| `n_control` | `int` | `3` | number of places at which the width is drawn |
+| `bend_centre_frac` | `float` | `0.5` | place of the bend, as a share of the length |
+| `bend_span_frac` | `float` | `cfg.CORRIDOR_BEND_SPAN_FRAC` | length of the bend, as a share of the length |
+| `length` | `float` | `None` | length of the corridor [m]; None takes the setting |
+| `basin` | `Tuple[float, float]` | `None` | width and length of the basin [m]; None takes the setting |
+| `rng` |  | `None` | random number generator (`numpy.random.Generator`) |
+
+**Returns** `Corridor`
+
+**How it works**
+
+Integrates the heading profile into a centreline ($dx = \sin\psi\,ds$, $dy = \cos\psi\,ds$), adds the
+width profile, and places the corridor in the basin.
+
+**Used by** `_bend_fits`, [`sample`](#corridor.sample), [`rectangle`](#corridor.rectangle)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L263"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 263–292 (30 lines)</summary>
 
 ```python
 def build(nominal_width: float, *, bend_deg: float = 0.0,
@@ -766,26 +1046,40 @@ def build(nominal_width: float, *, bend_deg: float = 0.0,
     return corridor
 ```
 
-Integrates the heading profile into a centreline ($dx = \sin\psi\,ds$, $dy = \cos\psi\,ds$), adds the
-width profile, and places the corridor in the basin.
+</details>
 
-<sub>`static_dynamic_obstacles/src/corridor.py`, lines 376-405</sub>
+<a id="corridor._centre_in_basin"></a>
+
+#### `_centre_in_basin()`
+
+Rotate the corridor so that its chord lies on the basin's long axis, then centre it.
+
+```python
+_centre_in_basin(corridor) -> None
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `corridor` | `Corridor` | the navigable geometry (`Corridor` or `Basin`) |
+
+**How it works**
+
+Rotates the corridor so the line between its ends (the **chord**) runs along the basin's long axis,
+then centres it. Aligning the chord instead of the entry heading reduces a bend's sideways excursion
+from the whole dog-leg to its sagitta, about $L\,\Delta\psi/8$.
+
+**Used by** [`build`](#corridor.build)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L295"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 295–314 (20 lines)</summary>
 
 ```python
 def _centre_in_basin(corridor: Corridor) -> None:
-    """Rotate the corridor's chord onto the basin's long axis, then centre it.
+    """Rotate the corridor so that its chord lies on the basin's long axis, then centre it.
 
-    **Rotation is what makes bends fit at all**, and it is worth more than a
-    factor of three.  Laying the corridor out with its *start tangent* pointing
-    up the basin turns a bend into a dogleg whose far end swings wide: a 25 deg
-    turn halfway along a 25 m corridor puts the endpoint 5.3 m off axis, so only
-    a 4 m channel fits and 04a's 40% bend requirement is unreachable.  Aligning
-    the **chord** instead leaves only the sagitta, about `L*dpsi/8` = 1.4 m for
-    the same turn.
-
-    It is also the natural layout rather than a trick: a channel through a basin
-    runs along the basin, and a surveyor laying one out would put its ends on the
-    long axis, not its entry heading.
+    Aligning the chord rather than the first heading leaves the most room for a bend.
     """
     chord = corridor.centre[-1] - corridor.centre[0]
     norm = float(np.linalg.norm(chord))
@@ -804,11 +1098,16 @@ def _centre_in_basin(corridor: Corridor) -> None:
     corridor.centre = corridor.centre + np.array([dx, dy])
 ```
 
-Rotates the corridor so the line between its ends (the **chord**) runs along the basin's long axis,
-then centres it. Aligning the chord instead of the entry heading reduces a bend's sideways excursion
-from the whole dog-leg to its sagitta, about $L\,\Delta\psi/8$.
+</details>
 
-<sub>`static_dynamic_obstacles/src/corridor.py`, lines 408-477</sub>
+**The largest bend that fits.** A wide channel cannot bend inside a 10 m basin.
+`_solve_max_bend` finds the largest bend that still fits by **bisection**: build a trial corridor at
+the midpoint, keep the half that fits, 24 halvings. `_ceiling_table` computes this once per
+0.25 m of width and caches it. `max_bend_deg` reads the table, rounding down so it is never
+optimistic.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L317"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 317–367 (51 lines)</summary>
 
 ```python
 # Width grid for the bend-ceiling table.  0.25 m is the basin margin itself, so
@@ -818,15 +1117,7 @@ _CEILING_GRID_M = 0.25
 
 @lru_cache(maxsize=32)
 def _ceiling_table(length: float, basin_width: float, margin: float):
-    """Tabulate the bend ceiling once per (length, basin, margin).
-
-    The ceiling is smooth and monotone in width, so a table plus linear
-    interpolation is both faster and more honest than caching a bisection on a
-    continuous key: widths are drawn from a uniform distribution, so a
-    centimetre-quantised cache misses on nearly every call and the generator
-    pays 24 corridor builds per attempt.  A 400-scenario batch went from minutes
-    to under a second on this change alone.
-    """
+    """Largest bend against width, tabulated once per (length, basin, margin)."""
     widths = np.arange(0.5, basin_width + _CEILING_GRID_M, _CEILING_GRID_M)
     ceilings = np.array([_solve_max_bend(float(w), length, basin_width, margin)
                          for w in widths])
@@ -836,12 +1127,7 @@ def _ceiling_table(length: float, basin_width: float, margin: float):
 def max_bend_deg(nominal_width: float, *, length: float = None,
                  basin_width: float = None,
                  margin: float = cfg.CORRIDOR_BASIN_MARGIN) -> float:
-    """Largest total heading change that still fits the basin (F25).
-
-    Interpolated from `_ceiling_table`, and rounded **down** to the grid so the
-    answer is never optimistic -- a corridor that overhangs the basin by a
-    centimetre is still a corridor that cannot be sailed.
-    """
+    """Largest change of heading that fits the basin, rounded down to the table's grid."""
     length = cfg.CORRIDOR_LENGTH_M if length is None else float(length)
     basin_width = cfg.MAP_WIDTH if basin_width is None else float(basin_width)
     widths, ceilings = _ceiling_table(float(length), float(basin_width),
@@ -853,13 +1139,7 @@ def max_bend_deg(nominal_width: float, *, length: float = None,
 
 def _solve_max_bend(nominal_width: float, length: float, basin_width: float,
                     margin: float) -> float:
-    """Largest total heading change that still fits the basin (F25).
-
-    Solved numerically rather than from the `L·Δψ/8` estimate, because the
-    lateral excursion depends on where the bend sits and how wide the span is,
-    and the estimate is only good to about 20% -- which at the wide end is the
-    difference between fitting and not.
-    """
+    """Largest change of heading that fits the basin, by bisection."""
     if nominal_width >= basin_width - 2.0 * margin:
         return 0.0
 
@@ -883,13 +1163,49 @@ def _bend_fits(bend_deg: float, nominal_width: float, length: float,
     return bool(trial.lateral_extent() <= basin_width - 2.0 * margin)
 ```
 
-**The largest bend that fits.** A wide channel cannot bend inside a 10 m basin.
-`_solve_max_bend` finds the largest bend that still fits by **bisection**: build a trial corridor at
-the midpoint, keep the half that fits, 24 halvings. `_ceiling_table` computes this once per
-0.25 m of width and caches it. `max_bend_deg` reads the table, rounding down so it is never
-optimistic.
+</details>
 
-<sub>`static_dynamic_obstacles/src/corridor.py`, lines 483-542</sub>
+<a id="corridor.sample"></a>
+
+#### `sample()`
+
+Sample one corridor.
+
+```python
+sample(
+    rng, width_range=None, vary_width=True, allow_bend=True, force_bend=None, length=None,
+    basin=None) -> Corridor
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `rng` |  |  | random number generator (`numpy.random.Generator`) |
+| `width_range` | `Tuple[float, float]` | `None` | smallest and largest width [m]; None takes the setting |
+| `vary_width` | `bool` | `True` | let the width change along the corridor |
+| `allow_bend` | `bool` | `True` | let the corridor bend |
+| `force_bend` | `Optional[bool]` | `None` | ask for a bend (True) or for none (False); None leaves it to chance |
+| `length` | `float` | `None` | length of the corridor [m]; None takes the setting |
+| `basin` | `Tuple[float, float]` | `None` | width and length of the basin [m]; None takes the setting |
+
+**Returns** `Corridor`
+
+**How it works**
+
+Draws one corridor:
+
+- the width, the width ratio and the number of control points;
+- a bend (none in Paper 3), clamped to what the peak width admits;
+- the reference-path offset, from a normal distribution with a **positive mean** (Rule 9(a): keep
+  to starboard), clipped;
+- a straight rebuild if a bend's radius would fall below 0.6 × the width, where the offset polygon
+  would cross itself.
+
+**Used by** [`env_scenarios.ScenarioMixin._sample_layout`](rl_policy_env.md#env_scenarios.ScenarioMixin._sample_layout), [`scenario.ScenarioGenerator._sample_corridor`](#scenario.ScenarioGenerator._sample_corridor)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L371"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 371–425 (55 lines)</summary>
 
 ```python
 def sample(rng, *, width_range: Tuple[float, float] = None,
@@ -897,13 +1213,10 @@ def sample(rng, *, width_range: Tuple[float, float] = None,
            force_bend: Optional[bool] = None,
            length: float = None,
            basin: Tuple[float, float] = None) -> Corridor:
-    """Sample one corridor from the 04a section 3.2 distribution.
+    """Sample one corridor.
 
-    `force_bend` asks for a bend of at least `CORRIDOR_BEND_MIN_DEG` if the
-    width admits one; the caller uses it to hit 04a's ">= 40% of episodes"
-    requirement without rejection-sampling for it.  When the width does not
-    admit one, the corridor comes back straight and `was_clamped` records it --
-    a silent failure here would leave `r_path` inert and nobody would know.
+    `force_bend` asks for a bend of at least `CORRIDOR_BEND_MIN_DEG`; where the width leaves no
+    room for one, the corridor is straight and `was_clamped` is True.
     """
     width_range = cfg.CORRIDOR_WIDTH_RANGE if width_range is None else width_range
     basin = (cfg.MAP_WIDTH, cfg.MAP_HEIGHT) if basin is None else basin
@@ -930,9 +1243,7 @@ def sample(rng, *, width_range: Tuple[float, float] = None,
 
     bend = float(np.clip(requested, -ceiling, ceiling))
 
-    # The reference-path offset carries a **positive mean** -- Rule 9(a) station.
-    # A zero-mean offset would train a vessel that keeps the centreline, which
-    # is the behaviour the whole precedence argument is about not doing.
+    # On average the path keeps to the starboard side of the channel (Rule 9(a)).
     spread = 0.5 * (cfg.PATH_OFFSET_FRAC_RANGE[1] - cfg.PATH_OFFSET_FRAC_RANGE[0])
     offset = float(np.clip(rng.normal(cfg.PATH_OFFSET_MEAN_FRAC, 0.5 * spread),
                            *cfg.PATH_OFFSET_FRAC_RANGE))
@@ -954,44 +1265,113 @@ def sample(rng, *, width_range: Tuple[float, float] = None,
     return corridor
 ```
 
-Draws one corridor:
+</details>
 
-- the width, the width ratio and the number of control points;
-- a bend (none in Paper 3), clamped to what the peak width admits;
-- the reference-path offset, from a normal distribution with a **positive mean** (Rule 9(a): keep
-  to starboard), clipped;
-- a straight rebuild if a bend's radius would fall below 0.6 × the width, where the offset polygon
-  would cross itself.
+<a id="corridor.rectangle"></a>
 
-<sub>`static_dynamic_obstacles/src/corridor.py`, lines 545-553</sub>
+#### `rectangle()`
+
+A straight corridor of constant width.
+
+```python
+rectangle(width, length=None, basin=None) -> Corridor
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `width` | `float` |  | width of the corridor [m] |
+| `length` | `float` | `None` | length of the corridor [m]; None takes the setting |
+| `basin` | `Tuple[float, float]` | `None` | width and length of the basin [m]; None takes the setting |
+
+**Returns** `Corridor`
+
+**Used by** [`env.ASVLidarEnv._init_channel`](rl_policy_env.md#env.ASVLidarEnv._init_channel)
+
+<sub>Source: [`static_dynamic_obstacles/src/corridor.py`](../asv-lidar/static_dynamic_obstacles/src/corridor.py#L428), lines 428–432</sub>
 
 ```python
 def rectangle(width: float, *, length: float = None,
               basin: Tuple[float, float] = None) -> Corridor:
-    """A straight constant-width corridor -- Paper 2's channel, for comparison.
-
-    Kept so the Study 1 sweep and the Tier A named cases can specify an exact
-    width, and so tests that predate the generator still have their geometry.
-    """
+    """A straight corridor of constant width."""
     return build(float(width), bend_deg=0.0, width_ratio=1.0, offset_frac=0.0,
                  length=length, basin=basin, rng=np.random.default_rng(0))
 ```
 
 ### 3.4 Basin mode
 
-<sub>`static_dynamic_obstacles/src/corridor.py`, lines 559-563</sub>
+<a id="corridor.nav_polygon"></a>
+
+#### `nav_polygon()`
+
+Navigable polygon of basin mode: the basin shrunk by `inset`.
+
+```python
+nav_polygon(basin=None, inset=None) -> list
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `basin` | `Tuple[float, float]` | `None` | width and length of the basin [m]; None takes the setting |
+| `inset` | `float` | `None` | distance kept from the basin's edge [m]; None takes the setting |
+
+**Returns** `list` – corners (x, y) [m]
+
+**Example**
+
+```python
+>>> nav_polygon((12.0, 26.0), inset=1.0)
+[(1.0, 1.0), (11.0, 1.0), (11.0, 25.0), (1.0, 25.0)]
+```
+
+**How it works**
+
+The basin's navigable rectangle, inset by 0.40 m.
+
+**Used by** [`build_basin`](#corridor.build_basin), [`feasibility_st.solvable`](#feasibility_st.solvable), [`field_training._checked`](rl_policy_training.md#field_training._checked)
+
+<sub>Source: [`static_dynamic_obstacles/src/corridor.py`](../asv-lidar/static_dynamic_obstacles/src/corridor.py#L436), lines 436–440</sub>
 
 ```python
 def nav_polygon(basin: Tuple[float, float] = None, inset: float = None) -> list:
-    """`P_nav`: the basin envelope inset by `d_safe + 0.05` (06 section 3.1)."""
+    """Navigable polygon of basin mode: the basin shrunk by `inset`."""
     w, h = (cfg.MAP_WIDTH, cfg.MAP_HEIGHT) if basin is None else basin
     i = cfg.BASIN_NAV_INSET_M if inset is None else float(inset)
     return [(i, i), (w - i, i), (w - i, h - i), (i, h - i)]
 ```
 
-The basin's navigable rectangle, inset by 0.40 m.
+<a id="corridor._ray_to_rectangle"></a>
 
-<sub>`static_dynamic_obstacles/src/corridor.py`, lines 566-579</sub>
+#### `_ray_to_rectangle()`
+
+Distance from each point along `direction` to the rectangle's boundary.
+
+```python
+_ray_to_rectangle(points, direction, rect) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `points` | `np.ndarray` | points inside the rectangle (x, y) [m] |
+| `direction` | `np.ndarray` | unit vector (x, y) of the rays |
+| `rect` |  | corners of the rectangle (x, y) [m] |
+
+**Returns** `np.ndarray` – distances [m]
+
+**How it works**
+
+Distance from points inside a rectangle to its edge along a direction: the smallest positive
+crossing of the x and y slabs.
+
+**Used by** [`build_basin`](#corridor.build_basin)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L443"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 443–456 (14 lines)</summary>
 
 ```python
 def _ray_to_rectangle(points: np.ndarray, direction: np.ndarray, rect) -> np.ndarray:
@@ -1010,10 +1390,37 @@ def _ray_to_rectangle(points: np.ndarray, direction: np.ndarray, rect) -> np.nda
     return np.maximum(out, 0.0)
 ```
 
-Distance from points inside a rectangle to its edge along a direction: the smallest positive
-crossing of the x and y slabs.
+</details>
 
-<sub>`static_dynamic_obstacles/src/corridor.py`, lines 582-608</sub>
+<a id="corridor._clip_convex"></a>
+
+#### `_clip_convex()`
+
+Sutherland-Hodgman: `subject` clipped to the convex, CCW `clip`.
+
+```python
+_clip_convex(subject, clip) -> list
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `subject` | `list` | corners of the polygon to clip (x, y) [m] |
+| `clip` | `list` | corners of the convex polygon to clip to (x, y) [m] |
+
+**Returns** `list` – corners of the part they share (x, y) [m]
+
+**How it works**
+
+The **Sutherland–Hodgman** algorithm clips a polygon against a convex one, one clip edge at a time.
+Each vertex pair of the subject is kept, cut at the edge, or dropped, depending on which side of
+the edge its points lie.
+
+**Used by** `Basin.band`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L459"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 459–485 (27 lines)</summary>
 
 ```python
 def _clip_convex(subject: list, clip: list) -> list:
@@ -1045,20 +1452,45 @@ def _clip_convex(subject: list, clip: list) -> list:
     return [(float(x), float(y)) for x, y in out]
 ```
 
-The **Sutherland–Hodgman** algorithm clips a polygon against a convex one, one clip edge at a time.
-Each vertex pair of the subject is kept, cut at the edge, or dropped, depending on which side of
-the edge its points lie.
+</details>
 
-<sub>`static_dynamic_obstacles/src/corridor.py`, lines 611-623</sub>
+**`_Band` and `Basin`**
+
+A straight leg across the whole basin:
+
+- its centreline is the leg itself;
+- `h_plus` and `h_minus` are the clear distances to the basin's navigable edge on the starboard and
+  port side at every station, and the width is their sum;
+- the polygon is the inset basin;
+- `half_width_on_side` normalises path following by the clearance **on the side of the deviation**;
+- `band` gives a strip along the leg's line, clipped to the basin, used for head-on traffic to keep
+  its side of the fairway.
+
+<a id="corridor._Band"></a>
+
+#### `class _Band`
+
+The strip along the path that head-on targets keep to in basin mode.
+
+```python
+class _Band(_clipped=None)
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `_clipped` | `list` | `None` | corners of the strip inside the navigable area (x, y) [m] |
+
+**Used by** `Basin.band`
+
+<sub>Source: [`static_dynamic_obstacles/src/corridor.py`](../asv-lidar/static_dynamic_obstacles/src/corridor.py#L488), lines 488–497</sub>
 
 ```python
 class _Band(Corridor):
-    """The path band confined targets keep to in basin mode (06 section 3.5).
+    """The strip along the path that head-on targets keep to in basin mode.
 
-    A constant-width strip along the leg's line, clipped to `P_nav`, so a
-    head-on, overtaking, being-overtaken or null target behaves as channel
-    traffic on the fairway the leg defines.  Its polygon is the clipped strip,
-    not an offset of the centreline.
+    Constant width, cut off at the navigable polygon.
     """
 
     _clipped: list = None
@@ -1067,18 +1499,46 @@ class _Band(Corridor):
         return list(self._clipped)
 ```
 
-<sub>`static_dynamic_obstacles/src/corridor.py`, lines 626-721</sub>
+<a id="corridor.Basin"></a>
+
+#### `class Basin`
+
+A straight path inside the whole basin.
+
+```python
+class Basin(
+    h_plus=None, h_minus=None, slant_requested_deg=0.0, slant_realised_deg=0.0, nav=None)
+```
+
+**Fields**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `h_plus` | `np.ndarray` | `None` | starboard clearance to P_nav, per station |
+| `h_minus` | `np.ndarray` | `None` | port clearance to P_nav, per station |
+| `slant_requested_deg` | `float` | `0.0` | slant of the path that was asked for [deg] |
+| `slant_realised_deg` | `float` | `0.0` | slant of the path that resulted [deg] |
+| `nav` | `list` | `None` | corners of the navigable area (x, y) [m] |
+
+**Methods**
+
+| Name | Purpose |
+| --- | --- |
+| `reference_path_points` | The leg from `start_s` to the goal; there is no Rule 9(a) offset to apply, because the leg is already off-centre by its own endpoints. |
+| `half_width_on_side` | Clearance on the side of the deviation, clipped to `BASIN_H_SIDE_CLIP`. |
+
+**Used by** [`build_basin`](#corridor.build_basin)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L500"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 500–589 (90 lines)</summary>
 
 ```python
 @dataclass
 class Basin(Corridor):
-    """A straight survey leg inside the whole basin (06 section 3).
+    """A straight path inside the whole basin.
 
-    `centre` is the leg itself, start to goal; `width` holds `W_eff(s) =
-    h_+(s) + h_-(s)`, the clear width across the leg, so every consumer that
-    reads a width gets the basin's honest one.  The navigable polygon is
-    `P_nav`, not an offset of the centreline: the walls stay where the basin
-    puts them and the leg runs obliquely between them.
+    `centre` is the path from start to goal and `width` the clear water across it.  The polygon
+    is the shrunken basin, not an offset of the path.
     """
 
     mode = "basin"
@@ -1101,10 +1561,7 @@ class Basin(Corridor):
         """The leg from `start_s` to the goal; there is no Rule 9(a) offset to
         apply, because the leg is already off-centre by its own endpoints."""
         start = float(np.clip(start_s, 0.0, max(0.0, self.length - 1.0)))
-        # Paper 2's 0.2 m vertex spacing, not the 5 cm stations: on a slanted
-        # line, float32 vertices 5 cm apart leave up to 3e-4 1/m of Menger
-        # curvature -- above `CURVATURE_EPS`, so `r_path` would read a bend on a
-        # straight leg.  At 0.2 m the residue is under the deadband.
+        # Points 0.2 m apart: at 5 cm, float32 rounding would look like a bend on a slanted path.
         idx = np.flatnonzero(self.s >= start - 1e-9)
         step = max(1, int(round(0.2 / STATION_SPACING_M)))
         keep = np.unique(np.append(idx[::step], idx[-1]))
@@ -1116,7 +1573,7 @@ class Basin(Corridor):
                 float(np.interp(s, self.s, self.h_minus)))
 
     def half_width_on_side(self, s_query: float, e_y: float) -> float:
-        """06 M-5: the clearance on the side of the deviation, clipped."""
+        """Clearance on the side of the deviation, clipped to `BASIN_H_SIDE_CLIP`."""
         h_plus, h_minus = self.clearances_at_s(s_query)
         h = h_plus if float(e_y) > 0.0 else h_minus
         return float(np.clip(h, *cfg.BASIN_H_SIDE_CLIP))
@@ -1168,17 +1625,38 @@ class Basin(Corridor):
                 "h_minus": [round(self.clearances_at_s(s)[1], 3) for s in ends]}
 ```
 
-A straight leg across the whole basin:
+</details>
 
-- its centreline is the leg itself;
-- `h_plus` and `h_minus` are the clear distances to the basin's navigable edge on the starboard and
-  port side at every station, and the width is their sum;
-- the polygon is the inset basin;
-- `half_width_on_side` normalises path following by the clearance **on the side of the deviation**;
-- `band` gives a strip along the leg's line, clipped to the basin, used for head-on traffic to keep
-  its side of the fairway.
+**`build_basin` and `sample_basin`**
 
-<sub>`static_dynamic_obstacles/src/corridor.py`, lines 724-744</sub>
+Paper 2's layout: start y = 2 m and goal y = 22 m, with both x values drawn from 2.5–7.5 m. A
+stage's slant cap pulls the goal's x toward the start's, and both the requested and the realised
+slant are recorded.
+
+<a id="corridor.build_basin"></a>
+
+#### `build_basin()`
+
+Build a leg across the open basin from its two end points.
+
+```python
+build_basin(start, goal, slant_requested_deg=None, basin=None) -> Basin
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `start`, `goal` | `Tuple[float, float]` |  | start and goal of the path (x, y) [m] |
+| `slant_requested_deg` | `float` | `None` | slant of the path that was asked for [deg] |
+| `basin` | `Tuple[float, float]` | `None` | width and length of the basin [m]; None takes the setting |
+
+**Returns** `Basin`
+
+**Used by** [`sample_basin`](#corridor.sample_basin), [`scenario.ScenarioGenerator._sample_geometry`](#scenario.ScenarioGenerator._sample_geometry), [`p3_bridge.field_scenario`](field_trials_bridge.md#p3_bridge.field_scenario)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L592"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 592–612 (21 lines)</summary>
 
 ```python
 def build_basin(start: Tuple[float, float], goal: Tuple[float, float], *,
@@ -1204,16 +1682,40 @@ def build_basin(start: Tuple[float, float], goal: Tuple[float, float], *,
                  slant_realised_deg=float(slant), nav=nav)
 ```
 
-<sub>`static_dynamic_obstacles/src/corridor.py`, lines 747-762</sub>
+</details>
+
+<a id="corridor.sample_basin"></a>
+
+#### `sample_basin()`
+
+Basin layout: fixed start and goal lines, both x drawn independently.
+
+```python
+sample_basin(rng, slant_max_deg=None, basin=None) -> Basin
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `rng` |  |  | random number generator (`numpy.random.Generator`) |
+| `slant_max_deg` | `Optional[float]` | `None` | largest slant of the path [deg]; None sets no limit |
+| `basin` | `Tuple[float, float]` | `None` | width and length of the basin [m]; None takes the setting |
+
+**Returns** `Basin`
+
+**Used by** [`env.ASVLidarEnv._init_channel`](rl_policy_env.md#env.ASVLidarEnv._init_channel), [`env_scenarios.ScenarioMixin._sample_layout`](rl_policy_env.md#env_scenarios.ScenarioMixin._sample_layout), [`scenario.ScenarioGenerator._sample_geometry`](#scenario.ScenarioGenerator._sample_geometry)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L615"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 615–629 (15 lines)</summary>
 
 ```python
 def sample_basin(rng, *, slant_max_deg: Optional[float] = None,
                  basin: Tuple[float, float] = None) -> Basin:
-    """Paper 2's layout: fixed start and goal y, both x drawn independently.
+    """Basin layout: fixed start and goal lines, both x drawn independently.
 
-    With a stage slant cap (06 section 4, stage 1), the goal x is pulled toward the
-    start x until the cap holds, and the requested and realised slants are both
-    recorded -- the F25 clamp-and-record pattern.
+    With `slant_max_deg`, the goal is moved towards the start until the slant fits; the requested
+    and the realised slant are both kept.
     """
     y0, y1 = float(cfg.BASIN_START_Y), float(cfg.BASIN_GOAL_Y)
     x0 = float(rng.uniform(*cfg.BASIN_X_RANGE))
@@ -1225,37 +1727,46 @@ def sample_basin(rng, *, slant_max_deg: Optional[float] = None,
     return build_basin((x0, y0), (x1, y1), slant_requested_deg=requested, basin=basin)
 ```
 
-Paper 2's layout: start y = 2 m and goal y = 22 m, with both x values drawn from 2.5–7.5 m. A
-stage's slant cap pulls the goal's x toward the start's, and both the requested and the realised
-slant are recorded.
+</details>
 
-<sub>`static_dynamic_obstacles/src/corridor.py`, lines 768-787</sub>
+<a id="corridor.facility_walls"></a>
+
+#### `facility_walls()`
+
+The room around the basin, as seen by the LiDAR before the boundary gate.
+
+```python
+facility_walls(basin=None, margin=None) -> list
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `basin` | `Tuple[float, float]` | `None` | width and length of the basin [m]; None takes the setting |
+| `margin` | `float` | `None` | distance from the basin's edge to the wall [m]; None takes the setting |
+
+**Returns** `list` – corners (x, y) [m]
+
+**How it works**
+
+The room around the basin, 1.5 m beyond it. The simulated LiDAR sees these walls and the gate must
+remove them, so the gate does the same work in simulation as at the basin.
+
+**Used by** `env.ASVLidarEnv.__init__`
+
+<sub>Source: [`static_dynamic_obstacles/src/corridor.py`](../asv-lidar/static_dynamic_obstacles/src/corridor.py#L633), lines 633–640</sub>
 
 ```python
 def facility_walls(basin: Tuple[float, float] = None,
                    margin: float = None) -> list:
-    """The physical room the vessel sits in: basin envelope plus a margin.
-
-    **Returned in the raw scan and then gated**, which is the whole point.  Until
-    03a section 1.2 the simulated sensor saw only panels and the target, so the boundary
-    gate had nothing to remove and passed everything through -- a no-op in
-    simulation and load-bearing in the field, in the one component 01 section 3 exists
-    to remove a sim-to-real gap from.
-
-    With walls present the gate does real work in training, its margin becomes a
-    tunable with measurable failure modes in *both* directions (gating out real
-    obstacles, or letting phantoms through), and the N1 claim covers the whole
-    perception stack rather than the part after the gate.
-    """
+    """The room around the basin, as seen by the LiDAR before the boundary gate."""
     basin = (cfg.MAP_WIDTH, cfg.MAP_HEIGHT) if basin is None else basin
     margin = cfg.FACILITY_WALL_MARGIN if margin is None else float(margin)
     w, h = basin
     return [(-margin, -margin), (w + margin, -margin),
             (w + margin, h + margin), (-margin, h + margin)]
 ```
-
-The room around the basin, 1.5 m beyond it. The simulated LiDAR sees these walls and the gate must
-remove them, so the gate does the same work in simulation as at the basin.
 
 ---
 
@@ -1275,10 +1786,17 @@ remove them, so the gate does the same work in simulation as at the basin.
 Only constant-velocity targets are used in training. A policy trained against co-operative targets
 would learn to rely on co-operation, which COLREGs exists because no vessel can assume.
 
-<sub>`static_dynamic_obstacles/src/targets.py`, lines 46-75</sub>
+- The behaviour identifiers.
+- Which classes are **confined** to the fairway: all but crossing, because a vessel crossing a
+  narrow channel is not a channel user (Rule 9(d)).
+- `HULL_OFFSETS`: an 11-point hull outline in the body frame (x forward, y starboard), 1.73 m long
+  and 0.50 m wide, shared by the own ship and the target.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/targets.py#L28"><code>static_dynamic_obstacles/src/targets.py</code></a>, lines 28–50 (23 lines)</summary>
 
 ```python
-# Behaviour identifiers, as 03a section 5.3 names them.
+# Behaviour identifiers
 T_CV = "T-CV"
 T_RE = "T-RE"
 T_NC1 = "T-NC1"
@@ -1287,22 +1805,15 @@ T_NC3 = "T-NC3"
 T_VS = "T-VS"
 
 BEHAVIOURS = (T_CV, T_RE, T_NC1, T_NC2, T_NC3, T_VS)
-TRAINING_BEHAVIOURS = (T_CV,)                      # D1
+TRAINING_BEHAVIOURS = (T_CV,)
 NON_COMPLIANT = (T_NC1, T_NC2, T_NC3)
 
-# Which classes confine the target to the corridor (03a section 5.2).
+# Classes whose target stays inside the channel
 CONFINED_CLASSES = ("head_on", "overtaking", "being_overtaken", "null")
 UNCONFINED_CLASSES = ("crossing",)                 # Rule 9(d)
 
-# Oriented hull, body frame at midships, x forward, y starboard (03a section 5.1).
-# LOA 1.73 m, maximum breadth 0.50 m.  Own ship and target share this polygon --
-# they are the same class of vessel, which is the premise on which S3 rejected
-# the Rule 18 route in favour of Rule 9(b).
-#
-# TODO(03-5): replace with traced offsets if hull lines exist.  Centimetre
-# accuracy matters only for the LiDAR return pattern, which feeds cluster-
-# centroid bias in the tracker -- so it is a perception-fidelity question rather
-# than a dynamics one.
+# Outline of the hull about midships: x forward, y to starboard [m].  Own ship and target are the
+# same class of vessel.
 HULL_OFFSETS = (
     (0.865, 0.000), (0.780, 0.130), (0.600, 0.215), (0.250, 0.250),
     (-0.550, 0.250), (-0.865, 0.230), (-0.865, -0.230), (-0.550, -0.250),
@@ -1310,22 +1821,42 @@ HULL_OFFSETS = (
 )
 ```
 
-- The behaviour identifiers.
-- Which classes are **confined** to the fairway: all but crossing, because a vessel crossing a
-  narrow channel is not a channel user (Rule 9(d)).
-- `HULL_OFFSETS`: an 11-point hull outline in the body frame (x forward, y starboard), 1.73 m long
-  and 0.50 m wide, shared by the own ship and the target.
+</details>
 
-<sub>`static_dynamic_obstacles/src/targets.py`, lines 78-89</sub>
+<a id="targets.hull_polygon"></a>
+
+#### `hull_polygon()`
+
+`HULL_OFFSETS` placed at a pose; heading 0 is +y, clockwise positive.
+
+```python
+hull_polygon(x, y, heading_deg, offsets=HULL_OFFSETS) -> List[Tuple[float, float]]
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `x`, `y` | `float` |  | position of the vessel [m] |
+| `heading_deg` | `float` |  | heading [deg], clockwise from +y |
+| `offsets` | `Sequence` | `HULL_OFFSETS` | corners of the hull relative to its position, as (ahead, to starboard) [m] |
+
+**Returns** `List[Tuple[float, float]]` – corners (x, y) [m]
+
+**How it works**
+
+Places the outline at a pose: each offset (f, l) goes to
+$(x + f\sin\psi + l\cos\psi,\ y + f\cos\psi - l\sin\psi)$, using the forward vector (sin ψ, cos ψ) and the
+starboard vector (cos ψ, −sin ψ).
+
+**Used by** [`field_training._straight_clearance`](rl_policy_training.md#field_training._straight_clearance), [`field_training._inside_box`](rl_policy_training.md#field_training._inside_box), [`paper2_set.nominal_check`](rl_policy_evaluation.md#paper2_set.nominal_check), `scenario._contact_free_dcpa_cached`, [`scenario.crossing_escape_feasible`](#scenario.crossing_escape_feasible) and 3 more
+
+<sub>Source: [`static_dynamic_obstacles/src/targets.py`](../asv-lidar/static_dynamic_obstacles/src/targets.py#L53), lines 53–60</sub>
 
 ```python
 def hull_polygon(x: float, y: float, heading_deg: float,
                  offsets: Sequence = HULL_OFFSETS) -> List[Tuple[float, float]]:
-    """`HULL_OFFSETS` placed in the world at a pose.
-
-    Headings are compass-style: 0 is +y, clockwise positive.  Forward is
-    `(sin psi, cos psi)` and starboard is `(cos psi, -sin psi)`.
-    """
+    """`HULL_OFFSETS` placed at a pose; heading 0 is +y, clockwise positive."""
     a = math.radians(float(heading_deg))
     sin_a, cos_a = math.sin(a), math.cos(a)
     return [(float(x) + fwd * sin_a + lat * cos_a,
@@ -1333,24 +1864,24 @@ def hull_polygon(x: float, y: float, heading_deg: float,
             for fwd, lat in offsets]
 ```
 
-Places the outline at a pose: each offset (f, l) goes to
-$(x + f\sin\psi + l\cos\psi,\ y + f\cos\psi - l\sin\psi)$, using the forward vector (sin ψ, cos ψ) and the
-starboard vector (cos ψ, −sin ψ).
-
 ### 4.2 The `Target` class
 
-<sub>`static_dynamic_obstacles/src/targets.py`, lines 95-145</sub>
+A target has a position, a heading, a speed, a behaviour, its encounter class and confinement, and
+optional extras:
+
+- `speed_profile` (`T-VS`): hold the speed until a time, then ramp to a final speed;
+- `stop_box`: for field-feasible scenarios, the target stops if its hull would leave this box, as a
+  real boat would be stopped short of the wall.
+
+The private fields remember a target's reaction. `velocity` is speed × (sin ψ, cos ψ).
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/targets.py#L64"><code>static_dynamic_obstacles/src/targets.py</code></a>, lines 64–103 (40 lines)</summary>
 
 ```python
 @dataclass
 class Target:
-    """One COLREGs target vessel, with a behaviour model.
-
-    Replaces the circle-plus-heading placeholder.  An oriented polygon is
-    required for aspect-angle computation, for ship-domain metrics, and for a
-    LiDAR return pattern that looks like a vessel rather than like a buoy --
-    all three feed N1.
-    """
+    """One target ship with a behaviour model."""
 
     x: float
     y: float
@@ -1360,28 +1891,23 @@ class Target:
     encounter_class: str = "null"
     confined: bool = True
     corridor: object = None              # set for confined targets
-    # `T-VS`: (t_change_s, final_speed_mps, accel_mps2) -- holds `speed` until
-    # t_change, then ramps to final_speed at accel.  None for every other model.
+    # T-VS only: (time of the change [s], final speed [m/s], acceleration [m/s^2])
     speed_profile: Optional[Tuple[float, float, float]] = None
-    # Field-feasible scenarios (Paper 2 layout set): (xmin, xmax, ymin, ymax) the
-    # hull must stay inside -- the basin less a wall margin.  A target about to
-    # leave it stops for the rest of the episode, as the boat in the field would
-    # be stopped short of the wall.  None everywhere else.
+    # Field scenarios only: (xmin, xmax, ymin, ymax); a target about to leave it stops for good.
     stop_box: Optional[Tuple[float, float, float, float]] = None
     _stopped: bool = field(default=False, repr=False)
 
     # Latched on first engagement, for the reactive and non-compliant models.
     _reacted: bool = field(default=False, repr=False)
     _t: float = field(default=0.0, repr=False)
-    # A34: set by `clamp_to_corridor` when the fairway edge stops a target that
-    # has manoeuvred; the manoeuvring models then hold the edge heading.
+    # Set by `clamp_to_corridor` when the edge stops a target that has manoeuvred; it then keeps
+    # the heading of the edge.
     _edge_hold: bool = field(default=False, repr=False)
     _course0: Optional[float] = field(default=None, repr=False)
     _plan_course: Optional[float] = field(default=None, repr=False)
     _next_plan: float = field(default=0.0, repr=False)
     _side_latched: bool = field(default=False, repr=False)
 
-    # ------------------------------------------------------------------
     @property
     def heading_deg(self) -> float:
         return float(self.heading)
@@ -1395,25 +1921,37 @@ class Target:
         return hull_polygon(self.x, self.y, self.heading)
 ```
 
-A target has a position, a heading, a speed, a behaviour, its encounter class and confinement, and
-optional extras:
+</details>
 
-- `speed_profile` (`T-VS`): hold the speed until a time, then ramp to a final speed;
-- `stop_box`: for field-feasible scenarios, the target stops if its hull would leave this box, as a
-  real boat would be stopped short of the wall.
+<a id="targets.Target.step"></a>
 
-The private fields remember a target's reaction. `velocity` is speed × (sin ψ, cos ψ).
+#### `Target.step()`
 
-<sub>`static_dynamic_obstacles/src/targets.py`, lines 148-171</sub>
+Move the target ship by one time step, and let it react if its behaviour says so.
+
+```python
+Target.step(dt, own=None) -> None
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `dt` | `float` |  | time step [s] |
+| `own` |  | `None` | state of the own ship, for targets that react to it; None for the others |
+
+**How it works**
+
+One step: advance the time; a stopped target stays put; apply the speed profile; apply the behaviour
+model (only non-constant-velocity models, and only with the own ship's state given); move along the
+velocity, unless the hull would leave the stop box, in which case it stops for good.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/targets.py#L105"><code>static_dynamic_obstacles/src/targets.py</code></a>, lines 105–123 (19 lines)</summary>
 
 ```python
 def step(self, dt: float, *, own=None) -> None:
-    """Advance one control step, applying the behaviour model.
-
-    `own` is the own-ship state the reactive and non-compliant models need.
-    Training targets (`T-CV`) ignore it entirely, which is why the training
-    environment never has to supply it.
-    """
+    """Advance one step.  `own`, the own-ship state, is needed by the reactive models only."""
     self._t += float(dt)
     if self._stopped:
         return
@@ -1433,20 +1971,42 @@ def step(self, dt: float, *, own=None) -> None:
     self.x, self.y = nx, ny
 ```
 
-One step: advance the time; a stopped target stays put; apply the speed profile; apply the behaviour
-model (only non-constant-velocity models, and only with the own ship's state given); move along the
-velocity, unless the hull would leave the stop box, in which case it stops for good.
+</details>
 
-<sub>`static_dynamic_obstacles/src/targets.py`, lines 174-205</sub>
+<a id="targets.Target._react"></a>
+
+#### `Target._react()`
+
+Behaviours other than constant velocity.
+
+```python
+Target._react(dt, own) -> None
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `dt` | `float` | time step [s] |
+| `own` |  | state of the own ship |
+
+**How it works**
+
+- `T-NC1`, `T-NC3` and `T-VS` hold course.
+- `T-RE` uses the velocity-obstacle rule (below).
+- `T-NC2` turns to port at 8°/s while a head-on encounter is engaged: closest approach ahead within
+  25 s and closer than 1.5 × the required separation.
+
+**Used by** [`Target.step`](#targets.Target.step)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/targets.py#L125"><code>static_dynamic_obstacles/src/targets.py</code></a>, lines 125–150 (26 lines)</summary>
 
 ```python
 def _react(self, dt: float, own) -> None:
-    """Behaviour models other than constant velocity.
+    """Behaviours other than constant velocity.
 
-    `T-NC3` is deliberately absent: it is a *positional* violation, fixed at
-    spawn by placing the target on the wrong side of the fairway, and it
-    holds course from there.  Encoding it as a manoeuvre would make it a
-    behavioural violation and it would stop testing what it exists to test.
+    T-NC3 is not here: it starts on the wrong side of the channel and holds its course.
     """
     if self.behaviour in (T_NC1, T_NC3, T_VS):
         return                        # holds course; T-VS varies speed only
@@ -1464,28 +2024,51 @@ def _react(self, dt: float, own) -> None:
         return
 
     if self.behaviour == T_NC2:
-        # Alters to PORT in a head-on -- the classic wrong-way violation,
-        # and the reason 04a section 11.4 requires passing-side correctness to be
-        # reported conditioned on target compliance.  Scored against the own
-        # ship it would otherwise read as a policy failure.
+        # Turns to port in a head-on, the classic violation of Rule 14.
         if self.encounter_class == "head_on" and not self._edge_hold:
             self._turn(-TURN_RATE_DPS * dt)
             self._reacted = True
         return
 ```
 
-- `T-NC1`, `T-NC3` and `T-VS` hold course.
-- `T-RE` uses the velocity-obstacle rule (below).
-- `T-NC2` turns to port at 8°/s while a head-on encounter is engaged: closest approach ahead within
-  25 s and closer than 1.5 × the required separation.
+</details>
 
-<sub>`static_dynamic_obstacles/src/targets.py`, lines 207-216</sub>
+**`_vary_speed` and `_react_vo`**
+
+`T-RE` behaves well from its own side. Every 0.5 s it:
+
+1. classifies the encounter with the own ship as *its* traffic;
+2. keeps the side rule active from the moment the encounter is live until the target stops closing
+   (Rules 8(d) and 16: keep clear until finally past);
+3. picks a course with the classical comparator's velocity-obstacle selector: altering to starboard
+   and passing astern when giving way, standing on otherwise, returning to its course once clear.
+
+It turns toward that course at 8°/s at most. A confined target that has met the fairway edge stops
+manoeuvring and keeps the edge heading.
+
+<a id="targets.Target._vary_speed"></a>
+
+#### `Target._vary_speed()`
+
+T-VS: keep the speed until the time of the change, then approach the final speed.
+
+```python
+Target._vary_speed(dt) -> None
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `dt` | `float` | time step [s] |
+
+**Used by** [`Target.step`](#targets.Target.step)
+
+<sub>Source: [`static_dynamic_obstacles/src/targets.py`](../asv-lidar/static_dynamic_obstacles/src/targets.py#L152), lines 152–159</sub>
 
 ```python
 def _vary_speed(self, dt: float) -> None:
-    """`T-VS`: hold the spawn speed until `t_change`, then ramp toward the
-    final speed at `accel` -- a vessel that slows or speeds up on the
-    approach without altering course.  Evaluation only (Paper 2 layout set)."""
+    """T-VS: keep the speed until the time of the change, then approach the final speed."""
     t_change, v_final, accel = (float(v) for v in self.speed_profile)
     if self._t < t_change:
         return
@@ -1494,29 +2077,37 @@ def _vary_speed(self, dt: float) -> None:
     self.speed = v_final if abs(gap) <= step else self.speed + math.copysign(step, gap)
 ```
 
-<sub>`static_dynamic_obstacles/src/targets.py`, lines 218-268</sub>
+<a id="targets.Target._react_vo"></a>
+
+#### `Target._react_vo()`
+
+T-RE: the COLREGs-VO rule, applied from the target's side.
+
+```python
+Target._react_vo(dt, own) -> None
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `dt` | `float` | time step [s] |
+| `own` |  | state of the own ship |
+
+**Used by** [`Target._react`](#targets.Target._react)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/targets.py#L161"><code>static_dynamic_obstacles/src/targets.py</code></a>, lines 161–197 (37 lines)</summary>
 
 ```python
 def _react_vo(self, dt: float, own) -> None:
-    """`T-RE`: the COLREGs-VO comparator's rule, applied from the target's side
-    (03a section 5.3 asks for one implementation, A34).
+    """T-RE: the COLREGs-VO rule, applied from the target's side.
 
-    Every decision interval the target classifies the encounter by the
-    open-water roles, with the own ship as *its* traffic, and takes the
-    course `colregs_vo.select_velocity` picks at its own speed: altering to
-    starboard and passing astern when it gives way, standing on under Rule 17
-    when it does not, and returning to its course once the pass is clear.
-    It turns at `TURN_RATE_DPS`.  Two departures from the comparator's
-    settings, both because this is the *other* vessel behaving well: the side
-    rule is judged on the encounter and held until the target stops closing
-    (per candidate, a turn to port that opens the pass counts as compliant,
-    A35), and the hard clearance is `TARGET_RE_HARD_GAP_M`, not the
-    comparator's 0.20 m (with it the target cut back 0.6 m ahead of the own
-    ship).  Static panels are not its concern, and a
-    confined target that meets the fairway edge stops
-    manoeuvring (`_edge_hold`) and keeps the edge heading the clamp gave it --
-    the placeholder's continuous turn fought `clamp_to_corridor` and
-    saw-toothed along the edge (F99), and so did turning back to its course.
+    At every decision the target classifies the encounter with the own ship as its traffic and
+    takes the course that `colregs_vo.select_velocity` picks at its own speed.  It returns to
+    its course once the pass is clear.  Unlike the comparator, the side to pass on is held
+    until the vessels stop closing, and the clearance is `TARGET_RE_HARD_GAP_M`.  It ignores
+    static panels, and stops manoeuvring at the channel's edge.
     """
     import constant_temp as ct
     from classical import colregs_vo as kvo
@@ -1531,9 +2122,7 @@ def _react_vo(self, dt: float, own) -> None:
         h_own = math.radians(float(own["heading"]))
         cls = kvo.classify(p, h, self.speed, p_own, v_own, h_own)
         other = kvo.Target(p_own, v_own, h_own, cls)
-        # The side rule holds from the moment the encounter is live until
-        # the target stops closing -- Rule 8(d)/16: keep clear until finally
-        # past, not until the pass merely looks wide enough.
+        # Once the encounter is live, keep to the side until past and clear (Rule 8(d)).
         closing, live = kvo.encounter_state(other, p, self.velocity)
         self._side_latched = closing and (live or self._side_latched)
         prev = None if self._plan_course is None else math.radians(self._plan_course)
@@ -1550,18 +2139,9 @@ def _react_vo(self, dt: float, own) -> None:
     self._turn(max(-TURN_RATE_DPS * dt, min(TURN_RATE_DPS * dt, delta)))
 ```
 
-`T-RE` behaves well from its own side. Every 0.5 s it:
+</details>
 
-1. classifies the encounter with the own ship as *its* traffic;
-2. keeps the side rule active from the moment the encounter is live until the target stops closing
-   (Rules 8(d) and 16: keep clear until finally past);
-3. picks a course with the classical comparator's velocity-obstacle selector: altering to starboard
-   and passing astern when giving way, standing on otherwise, returning to its course once clear.
-
-It turns toward that course at 8°/s at most. A confined target that has met the fairway edge stops
-manoeuvring and keeps the edge heading.
-
-<sub>`static_dynamic_obstacles/src/targets.py`, lines 270-281</sub>
+<sub>Source: [`static_dynamic_obstacles/src/targets.py`](../asv-lidar/static_dynamic_obstacles/src/targets.py#L199), lines 199–208</sub>
 
 ```python
     def _turn(self, delta_deg: float) -> None:
@@ -1572,33 +2152,75 @@ def _wrap(deg: float) -> float:
     return (float(deg) + 180.0) % 360.0 - 180.0
 
 
-# Reactive-target turn rate.  A model vessel's sustained rate of turn, not a
-# free parameter: it should come from 05's identified turning circle at the same
-# time `R_REF` does.
-TURN_RATE_DPS = 8.0                      # deg/s, TODO(05)
+# Turn rate of the reactive target
+TURN_RATE_DPS = 8.0                      # [deg/s], provisional
 ```
 
 ### 4.3 Confinement
 
-<sub>`static_dynamic_obstacles/src/targets.py`, lines 287-289</sub>
+**`is_confined` and `confinement_violation`**
+
+How far a confined target's hull lies outside its fairway: the largest distance from a hull point
+outside the polygon to the polygon's edge, or `None` when inside or unconfined. The polygon is
+passed in, because rebuilding it at every call was 40 % of the simulator's run time.
+
+<a id="targets.is_confined"></a>
+
+#### `is_confined()`
+
+Does this class keep the target inside the channel?
+
+```python
+is_confined(encounter_class) -> bool
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `encounter_class` | `str` | encounter type: `head_on`, `crossing`, `overtaking`, `being_overtaken`, `null` (an unrelated target) or `no_target` |
+
+**Returns** `bool`
+
+**Used by** [`scenario.ScenarioGenerator._attempt`](#scenario.ScenarioGenerator._attempt), [`scenario.ScenarioGenerator._containment_ok`](#scenario.ScenarioGenerator._containment_ok)
+
+<sub>Source: [`static_dynamic_obstacles/src/targets.py`](../asv-lidar/static_dynamic_obstacles/src/targets.py#L212), lines 212–214</sub>
 
 ```python
 def is_confined(encounter_class: str) -> bool:
-    """Does this class keep the target inside the corridor? (03a section 5.2)"""
+    """Does this class keep the target inside the channel?"""
     return str(encounter_class) not in UNCONFINED_CLASSES
 ```
 
-<sub>`static_dynamic_obstacles/src/targets.py`, lines 292-314</sub>
+<a id="targets.confinement_violation"></a>
+
+#### `confinement_violation()`
+
+How far a confined target is outside its channel [m]; None if inside or unconfined.
+
+```python
+confinement_violation(target, corridor, polygon=None) -> Optional[float]
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `target` | `Target` |  | the target vessel (`Target`) |
+| `corridor` |  |  | the navigable geometry (`Corridor` or `Basin`) |
+| `polygon` |  | `None` | corners of the polygon, (x, y) [m] |
+
+**Returns** `Optional[float]` – distance [m], or None
+
+**Used by** [`scenario.ScenarioGenerator._track_inside`](#scenario.ScenarioGenerator._track_inside), [`clamp_to_corridor`](#targets.clamp_to_corridor)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/targets.py#L217"><code>static_dynamic_obstacles/src/targets.py</code></a>, lines 217–234 (18 lines)</summary>
 
 ```python
 def confinement_violation(target: Target, corridor,
                           polygon=None) -> Optional[float]:
-    """How far a confined target has strayed outside its corridor, metres.
-
-    `None` when the target is unconfined (crossing, under Rule 9(d)) or inside.
-    Used by acceptance test T7, which asserts the rule holds both ways round:
-    crossing targets *must* leave and every other class *must not*.
-    """
+    """How far a confined target is outside its channel [m]; None if inside or unconfined."""
     if not target.confined or corridor is None:
         return None
     import boundary_raycast as br
@@ -1616,50 +2238,27 @@ def confinement_violation(target: Target, corridor,
     return float(np.max(dist))
 ```
 
-How far a confined target's hull lies outside its fairway: the largest distance from a hull point
-outside the polygon to the polygon's edge, or `None` when inside or unconfined. The polygon is
-passed in, because rebuilding it at every call was 40 % of the simulator's run time.
+</details>
 
-<sub>`static_dynamic_obstacles/src/targets.py`, lines 317-352</sub>
+<a id="targets.clamp_to_corridor"></a>
+
+#### `clamp_to_corridor()`
+
+Keep a confined target inside the channel by turning it towards the channel's direction.
 
 ```python
-def clamp_to_corridor(target: Target, corridor, polygon=None) -> None:
-    """Keep a confined target inside the channel.
-
-    Confined targets run constant-velocity down a channel that may bend, so
-    without this a long episode walks them into the wall.  Rather than steer
-    them -- which would make them reactive and break D1 -- the heading is nudged
-    back toward the local channel tangent, which is what a vessel keeping the
-    fairway does anyway.
-    """
-    if not target.confined or corridor is None:
-        return
-    if confinement_violation(target, corridor, polygon) is None:
-        return
-
-    # Nearest centreline station, then adopt its tangent direction.
-    violation = confinement_violation(target, corridor, polygon)
-    if target._reacted:
-        target._edge_hold = True         # A34: the manoeuvre has used the room
-    deltas = corridor.centre - np.array([target.x, target.y])
-    index = int(np.argmin(np.einsum("ij,ij->i", deltas, deltas)))
-    tangent = corridor.tangent(index)
-    along = math.degrees(math.atan2(float(tangent[0]), float(tangent[1])))
-    # A target running *against* the channel keeps its own sense of direction.
-    if abs(((target.heading - along + 180.0) % 360.0) - 180.0) > 90.0:
-        along = (along + 180.0) % 360.0
-    target.heading = along
-    # A21: nudge, do not teleport.  The target moves inward only as far as the
-    # breach (plus a hull-breadth of slack for the heading change), keeping its
-    # lateral station.  Snapping to the centreline put overtakers onto the own
-    # ship's track (F60).
-    toward_centre = deltas[index]                        # centre station minus target
-    normal = np.array([-float(tangent[1]), float(tangent[0])])
-    lateral = float(np.dot(toward_centre, normal))
-    shift = min(abs(lateral), float(violation or 0.0) + 0.1)
-    target.x += float(normal[0]) * math.copysign(shift, lateral)
-    target.y += float(normal[1]) * math.copysign(shift, lateral)
+clamp_to_corridor(target, corridor, polygon=None) -> None
 ```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `target` | `Target` |  | the target vessel (`Target`) |
+| `corridor` |  |  | the navigable geometry (`Corridor` or `Basin`) |
+| `polygon` |  | `None` | corners of the polygon, (x, y) [m] |
+
+**How it works**
 
 Keeps a confined target in the fairway without making it reactive:
 
@@ -1669,6 +2268,42 @@ Keeps a confined target in the fairway without making it reactive:
    overtakers onto the own ship's track.
 3. A target that had already manoeuvred is marked as holding the edge.
 
+**Used by** [`env.ASVLidarEnv._simulate_interval`](rl_policy_env.md#env.ASVLidarEnv._simulate_interval), [`nominal.nominal_encounter`](#nominal.nominal_encounter), `oracle_feasibility.physics_step`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/targets.py#L237"><code>static_dynamic_obstacles/src/targets.py</code></a>, lines 237–262 (26 lines)</summary>
+
+```python
+def clamp_to_corridor(target: Target, corridor, polygon=None) -> None:
+    """Keep a confined target inside the channel by turning it towards the channel's direction."""
+    if not target.confined or corridor is None:
+        return
+    if confinement_violation(target, corridor, polygon) is None:
+        return
+
+    # Nearest centreline station, then adopt its tangent direction.
+    violation = confinement_violation(target, corridor, polygon)
+    if target._reacted:
+        target._edge_hold = True         # the manoeuvre has used up the room
+    deltas = corridor.centre - np.array([target.x, target.y])
+    index = int(np.argmin(np.einsum("ij,ij->i", deltas, deltas)))
+    tangent = corridor.tangent(index)
+    along = math.degrees(math.atan2(float(tangent[0]), float(tangent[1])))
+    # A target running *against* the channel keeps its own sense of direction.
+    if abs(((target.heading - along + 180.0) % 360.0) - 180.0) > 90.0:
+        along = (along + 180.0) % 360.0
+    target.heading = along
+    # Move inward only as far as needed, so that the target keeps its lateral position.
+    toward_centre = deltas[index]        # from the target to the centre station
+    normal = np.array([-float(tangent[1]), float(tangent[0])])
+    lateral = float(np.dot(toward_centre, normal))
+    shift = min(abs(lateral), float(violation or 0.0) + 0.1)
+    target.x += float(normal[0]) * math.copysign(shift, lateral)
+    target.y += float(normal[1]) * math.copysign(shift, lateral)
+```
+
+</details>
+
 ---
 
 ## 5. Static panels (`obstacles.py`)
@@ -1676,7 +2311,11 @@ Keeps a confined target in the fairway without making it reactive:
 Paper 2's sampler of 1 m square panels around the path. It draws from NumPy's global random stream,
 which the environment seeds at reset, so a seed reproduces the layout.
 
-<sub>`static_dynamic_obstacles/src/obstacles.py`, lines 26-48</sub>
+- `make_box` builds a square.
+- `boxes_overlap` tests two boxes' bounding boxes, with padding.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/obstacles.py#L26"><code>static_dynamic_obstacles/src/obstacles.py</code></a>, lines 26–48 (23 lines)</summary>
 
 ```python
 # Placement limits shared by several generators.
@@ -1704,10 +2343,40 @@ def boxes_overlap(a: Box, b: Box, pad: float = 0.15) -> bool:
     )
 ```
 
-- `make_box` builds a square.
-- `boxes_overlap` tests two boxes' bounding boxes, with padding.
+</details>
 
-<sub>`static_dynamic_obstacles/src/obstacles.py`, lines 66-85</sub>
+<a id="obstacles.ObstacleSampler.sample"></a>
+
+### `ObstacleSampler.sample()`
+
+Draw a layout of panels from one of five families.
+
+```python
+ObstacleSampler.sample(num_obs) -> List[Box]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `num_obs` | `int` | number of panels asked for |
+
+**Returns** `List[Box]` – the panels
+
+**How it works**
+
+Chooses one of five layout families with the configured probabilities:
+
+| Family | Layout |
+| --- | --- |
+| normal | panels on or beside the path |
+| target side | the side the vessel would recover to is left open, the wide side blocked: punishes a wide bypass |
+| field repair | perturbations of a recorded layout the earlier policy failed on |
+| gate | two panels either side of the path, leaving a passable gap |
+| off path | distractors far enough off the path to ignore |
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/obstacles.py#L64"><code>static_dynamic_obstacles/src/obstacles.py</code></a>, lines 64–83 (20 lines)</summary>
 
 ```python
 def sample(self, num_obs: int) -> List[Box]:
@@ -1732,17 +2401,15 @@ def sample(self, num_obs: int) -> List[Box]:
     return self.normal(num_obs)
 ```
 
-Chooses one of five layout families with the configured probabilities:
+</details>
 
-| Family | Layout |
-| --- | --- |
-| normal | panels on or beside the path |
-| target side | the side the vessel would recover to is left open, the wide side blocked: punishes a wide bypass |
-| field repair | perturbations of a recorded layout the earlier policy failed on |
-| gate | two panels either side of the path, leaving a passable gap |
-| off path | distractors far enough off the path to ignore |
+- `inside_map` checks a panel lies inside the map.
+- `_accept` adds a panel if it fits, does not overlap the others, and is at least 2.5 m from the
+  start and the goal.
+- `_fill` tops a layout up with a generator.
 
-<sub>`static_dynamic_obstacles/src/obstacles.py`, lines 90-121</sub>
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/obstacles.py#L86"><code>static_dynamic_obstacles/src/obstacles.py</code></a>, lines 86–117 (32 lines)</summary>
 
 ```python
 def inside_map(self, obs: Box, margin: float = MAP_EDGE_MARGIN) -> bool:
@@ -1779,12 +2446,29 @@ def _fill(self, layout: List[Box], num_obs: int, make_candidate, tries: int, pad
     return layout
 ```
 
-- `inside_map` checks a panel lies inside the map.
-- `_accept` adds a panel if it fits, does not overlap the others, and is at least 2.5 m from the
-  start and the goal.
-- `_fill` tops a layout up with a generator.
+</details>
 
-<sub>`static_dynamic_obstacles/src/obstacles.py`, lines 126-156</sub>
+<a id="obstacles.ObstacleSampler.one_near_path"></a>
+
+### `ObstacleSampler.one_near_path()`
+
+One obstacle on or slightly beside the reference path.
+
+```python
+ObstacleSampler.one_near_path() -> List[Box]
+```
+
+**Returns** `List[Box]`
+
+**How it works**
+
+A panel at a random point between 25 % and 70 % of the path, on the path or offset sideways along
+the path's normal, kept clear of the start and goal.
+
+**Used by** [`ObstacleSampler.normal`](#obstacles.ObstacleSampler.normal), [`ObstacleSampler.gate`](#obstacles.ObstacleSampler.gate), [`ObstacleSampler.field_repair`](#obstacles.ObstacleSampler.field_repair)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/obstacles.py#L120"><code>static_dynamic_obstacles/src/obstacles.py</code></a>, lines 120–150 (31 lines)</summary>
 
 ```python
 def one_near_path(self) -> List[Box]:
@@ -1820,10 +2504,29 @@ def one_near_path(self) -> List[Box]:
     return []
 ```
 
-A panel at a random point between 25 % and 70 % of the path, on the path or offset sideways along
-the path's normal, kept clear of the start and goal.
+</details>
 
-<sub>`static_dynamic_obstacles/src/obstacles.py`, lines 158-171</sub>
+**`one_offpath`, `normal` and `gate`**
+
+Two panels either side of a point on the path, with a gap of 1.35–2.25 m between them and small
+random shifts. Any further panels are distractors. It falls back to `normal` if no gate fits.
+
+<a id="obstacles.ObstacleSampler.one_offpath"></a>
+
+### `ObstacleSampler.one_offpath()`
+
+One distractor obstacle, far enough off the path to be ignorable.
+
+```python
+ObstacleSampler.one_offpath() -> List[Box]
+```
+
+**Returns** `List[Box]`
+
+**Used by** [`ObstacleSampler.gate`](#obstacles.ObstacleSampler.gate), [`ObstacleSampler.field_repair`](#obstacles.ObstacleSampler.field_repair)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/obstacles.py#L152"><code>static_dynamic_obstacles/src/obstacles.py</code></a>, lines 152–165 (14 lines)</summary>
 
 ```python
 def one_offpath(self) -> List[Box]:
@@ -1842,7 +2545,30 @@ def one_offpath(self) -> List[Box]:
     return []
 ```
 
-<sub>`static_dynamic_obstacles/src/obstacles.py`, lines 176-189</sub>
+</details>
+
+<a id="obstacles.ObstacleSampler.normal"></a>
+
+### `ObstacleSampler.normal()`
+
+Independent near-path obstacles, rejecting overlaps.
+
+```python
+ObstacleSampler.normal(num_obs) -> List[Box]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `num_obs` | `int` | number of panels asked for |
+
+**Returns** `List[Box]`
+
+**Used by** `boundary_raycast.PoseNoise.perturb`, [`corridor.sample`](#corridor.sample), [`env.ASVLidarEnv._sample_ego`](rl_policy_env.md#env.ASVLidarEnv._sample_ego), [`ObstacleSampler.sample`](#obstacles.ObstacleSampler.sample), [`ObstacleSampler.gate`](#obstacles.ObstacleSampler.gate) and 11 more
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/obstacles.py#L168"><code>static_dynamic_obstacles/src/obstacles.py</code></a>, lines 168–181 (14 lines)</summary>
 
 ```python
 def normal(self, num_obs: int) -> List[Box]:
@@ -1861,7 +2587,30 @@ def normal(self, num_obs: int) -> List[Box]:
     return layout
 ```
 
-<sub>`static_dynamic_obstacles/src/obstacles.py`, lines 191-230</sub>
+</details>
+
+<a id="obstacles.ObstacleSampler.gate"></a>
+
+### `ObstacleSampler.gate()`
+
+Two obstacles either side of the path, leaving a drivable gap.
+
+```python
+ObstacleSampler.gate(num_obs) -> List[Box]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `num_obs` | `int` | number of panels asked for |
+
+**Returns** `List[Box]`
+
+**Used by** [`ObstacleSampler.sample`](#obstacles.ObstacleSampler.sample), [`ObstacleSampler.target_side`](#obstacles.ObstacleSampler.target_side)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/obstacles.py#L183"><code>static_dynamic_obstacles/src/obstacles.py</code></a>, lines 183–222 (40 lines)</summary>
 
 ```python
 def gate(self, num_obs: int) -> List[Box]:
@@ -1906,10 +2655,35 @@ def gate(self, num_obs: int) -> List[Box]:
     return layout[:num_obs]
 ```
 
-Two panels either side of a point on the path, with a gap of 1.35–2.25 m between them and small
-random shifts. Any further panels are distractors. It falls back to `normal` if no gate fits.
+</details>
 
-<sub>`static_dynamic_obstacles/src/obstacles.py`, lines 232-259</sub>
+**`field_repair` and `target_side`**
+
+One panel slightly off the path on the side to be blocked, a farther one on that side, and one on
+the open side placed to leave a corridor. The open side is chosen at random.
+
+<a id="obstacles.ObstacleSampler.field_repair"></a>
+
+### `ObstacleSampler.field_repair()`
+
+Perturbations of the recorded side-choice failure layout.
+
+```python
+ObstacleSampler.field_repair(num_obs) -> List[Box]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `num_obs` | `int` | number of panels asked for |
+
+**Returns** `List[Box]`
+
+**Used by** [`ObstacleSampler.sample`](#obstacles.ObstacleSampler.sample)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/obstacles.py#L224"><code>static_dynamic_obstacles/src/obstacles.py</code></a>, lines 224–251 (28 lines)</summary>
 
 ```python
 def field_repair(self, num_obs: int) -> List[Box]:
@@ -1942,15 +2716,34 @@ def field_repair(self, num_obs: int) -> List[Box]:
     return layout[:num_obs] if len(layout) >= num_obs else self.normal(num_obs)
 ```
 
-<sub>`static_dynamic_obstacles/src/obstacles.py`, lines 261-304</sub>
+</details>
+
+<a id="obstacles.ObstacleSampler.target_side"></a>
+
+### `ObstacleSampler.target_side()`
+
+Leave the side towards the path passable and block the wide side.
+
+```python
+ObstacleSampler.target_side(num_obs) -> List[Box]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `num_obs` | `int` | number of panels asked for |
+
+**Returns** `List[Box]`
+
+**Used by** [`ObstacleSampler.sample`](#obstacles.ObstacleSampler.sample)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/obstacles.py#L253"><code>static_dynamic_obstacles/src/obstacles.py</code></a>, lines 253–292 (40 lines)</summary>
 
 ```python
 def target_side(self, num_obs: int) -> List[Box]:
-    """Leave the path-recovery side passable and block the wide side.
-
-    This targets the failure mode where the policy commits to a wide bypass
-    even though the corridor on the path side is open.
-    """
+    """Leave the side towards the path passable and block the wide side."""
     num_obs = max(0, int(num_obs))
     if num_obs <= 0:
         return []
@@ -1962,20 +2755,20 @@ def target_side(self, num_obs: int) -> List[Box]:
     open_sign = -1.0 if np.random.rand() < cfg.TARGET_SIDE_RIGHT_PROB else +1.0
     blocked_sign = -open_sign
 
-    frac0 = float(np.random.uniform(*cfg.TARGET_SIDE_PATH_FRAC_RANGE))
-    centre0, tangent0, normal0 = self.path.frame_at_frac(frac0)
+    start_frac = float(np.random.uniform(*cfg.TARGET_SIDE_PATH_FRAC_RANGE))
+    start_centre, start_tangent, start_normal = self.path.frame_at_frac(start_frac)
 
     # A near-path obstacle that nudges the vessel without closing the
     # corridor, then two farther obstacles that make the wrong side tempting.
     lateral0 = blocked_sign * float(np.random.uniform(0.05, 0.35))
-    p0 = centre0 + float(np.random.uniform(-0.25, 0.25)) * tangent0 + lateral0 * normal0
+    p0 = start_centre + float(np.random.uniform(-0.25, 0.25)) * start_tangent + lateral0 * start_normal
     candidates = [(p0, float(np.random.uniform(0.85, 1.05) * cfg.OBSTACLE_SIZE))]
 
     for frac_shift, lat_range, sign in [
         (0.12, cfg.TARGET_SIDE_BLOCKED_OFFSET_RANGE, blocked_sign),
         (0.17, cfg.TARGET_SIDE_CORRIDOR_OFFSET_RANGE, open_sign),
     ]:
-        frac = float(np.clip(frac0 + frac_shift + np.random.uniform(-0.035, 0.035), 0.28, 0.78))
+        frac = float(np.clip(start_frac + frac_shift + np.random.uniform(-0.035, 0.035), 0.28, 0.78))
         centre, tangent, normal_left = self.path.frame_at_frac(frac)
         lateral = sign * float(np.random.uniform(*lat_range))
         lateral += float(np.random.uniform(-cfg.TARGET_SIDE_LATERAL_JITTER, cfg.TARGET_SIDE_LATERAL_JITTER))
@@ -1991,10 +2784,30 @@ def target_side(self, num_obs: int) -> List[Box]:
     return layout[:num_obs] if len(layout) >= num_obs else self.gate(num_obs)
 ```
 
-One panel slightly off the path on the side to be blocked, a farther one on that side, and one on
-the open side placed to leave a corridor. The open side is chosen at random.
+</details>
 
-<sub>`static_dynamic_obstacles/src/obstacles.py`, lines 306-319</sub>
+<a id="obstacles.ObstacleSampler._one_target_side"></a>
+
+### `ObstacleSampler._one_target_side()`
+
+Single slightly off-centre obstacle, so the clearer side is a choice.
+
+```python
+ObstacleSampler._one_target_side(num_obs) -> List[Box]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `num_obs` | `int` | number of panels asked for |
+
+**Returns** `List[Box]`
+
+**Used by** [`ObstacleSampler.target_side`](#obstacles.ObstacleSampler.target_side)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/obstacles.py#L294"><code>static_dynamic_obstacles/src/obstacles.py</code></a>, lines 294–307 (14 lines)</summary>
 
 ```python
 def _one_target_side(self, num_obs: int) -> List[Box]:
@@ -2012,6 +2825,8 @@ def _one_target_side(self, num_obs: int) -> List[Box]:
             return layout
     return self.normal(num_obs)
 ```
+
+</details>
 
 ---
 
@@ -2037,12 +2852,91 @@ any policy.
 
 ### 6.2 Records
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 53-105</sub>
+<a id="scenario.Scenario"></a>
+
+#### `class Scenario`
+
+One generated episode: channel, path, panels, target and the encounter they give.
+
+```python
+class Scenario(
+    case_id, encounter_class, seed, nominal_width=0.0, width_ratio=1.0, bend_deg=0.0,
+    bend_requested_deg=0.0, path_offset_frac=0.0, target_spawn=(0.0, 0.0), target_heading=0.0,
+    target_speed=0.0, target_behaviour=tgt.T_CV, target_confined=True, speed_ratio=1.0,
+    ct_deg=0.0, dcpa_m=0.0, tcpa_s=0.0, spawn_range_m=0.0, own_spawn=(0.0, 0.0),
+    own_heading=0.0, n_obstacles=0, obstacles=(), flags=field(default_factory=dict),
+    rejection_count=0, suite_version=cfg.SUITE_VERSION, geometry_mode='channel',
+    slant_requested_deg=0.0, slant_realised_deg=0.0, path_midpoint=(0.0, 0.0),
+    clearance_profile=field(default_factory=dict), w_eff_at_cpa=0.0, field_replicable=True)
+```
+
+**Fields**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `case_id` | `str` |  | name of the episode in the logs |
+| `encounter_class` | `str` |  | encounter type: `head_on`, `crossing`, `overtaking`, `being_overtaken`, `null` (an unrelated target) or `no_target` |
+| `seed` | `int` |  | seed of the random numbers |
+| `nominal_width` | `float` | `0.0` | mean channel width [m] |
+| `width_ratio` | `float` | `1.0` | largest width over smallest width |
+| `bend_deg` | `float` | `0.0` | bend of the channel that resulted [deg] |
+| `bend_requested_deg` | `float` | `0.0` | bend that was asked for [deg] |
+| `path_offset_frac` | `float` | `0.0` | offset of the path towards starboard, as a share of the half-width |
+| `target_spawn` | `Tuple[float, float]` | `(0.0, 0.0)` | start of the target (x, y) [m] |
+| `target_heading` | `float` | `0.0` | its heading [deg] |
+| `target_speed` | `float` | `0.0` | its speed [m/s] |
+| `target_behaviour` | `str` | `tgt.T_CV` | how it moves (`T-CV`: constant course and speed) |
+| `target_confined` | `bool` | `True` | it stays inside the channel |
+| `speed_ratio` | `float` | `1.0` | target speed over own speed |
+| `ct_deg` | `float` | `0.0` | heading-crossing angle: target heading less own heading [deg] |
+| `dcpa_m` | `float` | `0.0` | drawn distance of the closest point of approach [m] |
+| `tcpa_s` | `float` | `0.0` | drawn time to it [s] |
+| `spawn_range_m` | `float` | `0.0` | range between the vessels at the start [m] |
+| `own_spawn` | `Tuple[float, float]` | `(0.0, 0.0)` | start of the own ship (x, y) [m] |
+| `own_heading` | `float` | `0.0` | its heading [deg] |
+| `n_obstacles` | `int` | `0` | number of panels asked for |
+| `obstacles` | `tuple` | `()` | static obstacles, each a list of corners (x, y) [m] |
+| `flags` | `Dict[str, object]` | `field(default_factory=dict)` | fixed choices and labels of the case |
+| `rejection_count` | `int` | `0` | draws rejected before this one |
+| `suite_version` | `str` | `cfg.SUITE_VERSION` | version of the generator |
+| `geometry_mode` | `str` | `'channel'` | `basin` or `channel` |
+| `slant_requested_deg` | `float` | `0.0` | slant of the path that was asked for [deg] |
+| `slant_realised_deg` | `float` | `0.0` | slant of the path that resulted [deg] |
+| `path_midpoint` | `Tuple[float, float]` | `(0.0, 0.0)` | middle of the path (x, y) [m] |
+| `clearance_profile` | `Dict[str, list]` | `field(default_factory=dict)` | clear water on each side along the path |
+| `w_eff_at_cpa` | `float` | `0.0` | channel width at the own start [m] (the name says CPA, but the start is what is stored) |
+| `field_replicable` | `bool` | `True` | the layout can be set up in the basin |
+
+**Methods**
+
+| Name | Purpose |
+| --- | --- |
+| `to_record` | JSON-ready dict with sorted keys. |
+| `digest` | SHA-256 of the record, for the test-set manifest. |
+
+**How it works**
+
+Everything needed to rebuild the episode:
+
+- the corridor parameters;
+- the target's spawn, heading, speed, behaviour and confinement, and the drawn speed ratio, CT,
+  DCPA, TCPA and spawn range;
+- the own ship's spawn and heading;
+- the panels;
+- flags, the rejection count, the suite version and the geometry mode.
+
+`to_record` gives a JSON-ready dictionary. `digest` is the SHA-256 of its sorted serialisation, used
+to check that a cached scenario is unchanged.
+
+**Used by** [`ScenarioGenerator._attempt`](#scenario.ScenarioGenerator._attempt), [`p3_bridge.field_scenario`](field_trials_bridge.md#p3_bridge.field_scenario)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L38"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 38–90 (53 lines)</summary>
 
 ```python
 @dataclass
 class Scenario:
-    """One generated episode, serialisable to the 04a section 9.1 record."""
+    """One generated episode."""
 
     case_id: str
     encounter_class: str
@@ -2073,7 +2967,7 @@ class Scenario:
     flags: Dict[str, object] = field(default_factory=dict)
     rejection_count: int = 0
     suite_version: str = cfg.SUITE_VERSION
-    # geometry mode (06 section 6)
+    # geometry
     geometry_mode: str = "channel"
     slant_requested_deg: float = 0.0
     slant_realised_deg: float = 0.0
@@ -2083,36 +2977,54 @@ class Scenario:
     field_replicable: bool = True
 
     def to_record(self) -> dict:
-        """Canonical JSON-ready dict with sorted keys (04a section 9.1)."""
+        """JSON-ready dict with sorted keys."""
         record = asdict(self)
         record["obstacles"] = [[list(map(float, p)) for p in poly]
                                for poly in self.obstacles]
         return record
 
     def digest(self) -> str:
-        """SHA-256 over the canonical serialisation, for the freeze manifest."""
-        blob = json.dumps(self.to_record(), sort_keys=True, separators=(",", ":"))
-        return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+        """SHA-256 of the record, for the test-set manifest."""
+        serialised = json.dumps(self.to_record(), sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(serialised.encode("utf-8")).hexdigest()
 ```
 
-Everything needed to rebuild the episode:
+</details>
 
-- the corridor parameters;
-- the target's spawn, heading, speed, behaviour and confinement, and the drawn speed ratio, CT,
-  DCPA, TCPA and spawn range;
-- the own ship's spawn and heading;
-- the panels;
-- flags, the rejection count, the suite version and the geometry mode.
+**`RejectionLog` and `_width_bucket`**
 
-`to_record` gives a JSON-ready dictionary. `digest` is the SHA-256 of its sorted serialisation, used
-to check that a cached scenario is unchanged.
+The ledger counts attempts, rejections and cap-outs (200 attempts without success) by class, width
+stratum (wide, intermediate, narrow, or basin) and reason.
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 108-139</sub>
+<a id="scenario.RejectionLog"></a>
+
+#### `class RejectionLog`
+
+Rejected draws by (class, width group, reason).
+
+```python
+class RejectionLog(
+    counts=field(default_factory=Counter), attempts=field(default_factory=Counter),
+    capped=field(default_factory=Counter))
+```
+
+**Fields**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `counts` | `Counter` | `field(default_factory=Counter)` | rejected draws by (class, width group, reason) |
+| `attempts` | `Counter` | `field(default_factory=Counter)` | draws by (class, width group) |
+| `capped` | `Counter` | `field(default_factory=Counter)` | scenarios given up by (class, width group) |
+
+**Used by** `ScenarioGenerator.__init__`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L93"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 93–124 (32 lines)</summary>
 
 ```python
 @dataclass
 class RejectionLog:
-    """Rejections by `(class, width_bucket, reason)` — 04a section 3.5's result."""
+    """Rejected draws by (class, width group, reason)."""
 
     counts: Counter = field(default_factory=Counter)
     attempts: Counter = field(default_factory=Counter)
@@ -2144,15 +3056,33 @@ class RejectionLog:
         }
 ```
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 142-155</sub>
+</details>
+
+<a id="scenario._width_bucket"></a>
+
+#### `_width_bucket()`
+
+Width group, cut at the predicted thresholds; "basin" is a group of its own.
+
+```python
+_width_bucket(width) -> str
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `width` | channel width [m], or `basin` |
+
+**Returns** `str`
+
+**Used by** `RejectionLog.record`, `RejectionLog.attempt`, `RejectionLog.cap_out`
+
+<sub>Source: [`static_dynamic_obstacles/src/scenario.py`](../asv-lidar/static_dynamic_obstacles/src/scenario.py#L127), lines 127–136</sub>
 
 ```python
 def _width_bucket(width) -> str:
-    """04a section 4.3's three strata, cut at the section 1.1 derived thresholds.
-
-    06: a basin draw has no single width, so the generator passes the string
-    "basin" and the ledger keys it as its own stratum.
-    """
+    """Width group, cut at the predicted thresholds; "basin" is a group of its own."""
     if isinstance(width, str):
         return width
     w_cross, w_over = width_thresholds()["crossing"], width_thresholds()["overtaking"]
@@ -2163,32 +3093,49 @@ def _width_bucket(width) -> str:
     return "narrow"
 ```
 
-The ledger counts attempts, rejections and cap-outs (200 attempts without success) by class, width
-stratum (wide, intermediate, narrow, or basin) and reason.
+<a id="scenario.width_thresholds"></a>
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 161-193</sub>
+#### `width_thresholds()`
+
+Channel width [m] below which the usual manoeuvre of each class has no room.
+
+```python
+width_thresholds(a_abeam=None, w_wall=None, u_nom=None, k=0.5) -> dict
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `a_abeam` | `float` | `None` | radius of the ship domain abeam [m]; None takes the setting |
+| `w_wall` | `float` | `None` | clearance to the wall [m]; None takes the setting |
+| `u_nom` | `float` | `None` | own speed [m/s]; None takes the setting |
+| `k` | `float` | `0.5` | speed of the overtaken vessel as a share of the own speed |
+
+**Returns** `dict` – width for each class [m], and the time abreast in an overtaking [s]
+
+**How it works**
+
+The predicted widths at which each rule becomes the governing one:
+
+- head-on: 2(a + w), with a the domain's abeam extent and w the wall clearance;
+- crossing: 4(a + w), because a vessel keeping to starboard under Rule 9(a) has only a quarter of
+  the width on its starboard side;
+- overtaking: the head-on width plus the pose drift accumulated while the two vessels are abreast,
+  $2\rho\,t_{exp}$, with $t_{exp} = (a_{fore} + a_{aft} + L_{pp})/(U_{OS} - U_{TS})$.
+
+**Used by** [`_width_bucket`](#scenario._width_bucket), `suite.constants_snapshot`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L140"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 140–158 (19 lines)</summary>
 
 ```python
 def width_thresholds(a_abeam: float = None, w_wall: float = None,
                      u_nom: float = None, k: float = 0.5) -> dict:
-    """The three predicted governing-rule transitions, as formulae.
+    """Channel width [m] below which the usual manoeuvre of each class has no room.
 
-    **04a section 1.1 supersedes 02a section 2.2 for crossing**, and by 0.8 m.  02a assumes the
-    own ship has `W/2` of starboard room; 04a observes that a vessel stationed at
-    the starboard quarter-width under Rule 9(a) has only `W/4`, so
-
-        W_crossing >= 4 * (a_abeam + w_wall)
-
-    That is 02a's own N2 insight carried one step further: a vessel already
-    keeping starboard has *spent* its starboard room before the Rule 14
-    alteration becomes tight.  Both derivations are reported by
-    `constants.predicted_thresholds()`; 04a section 11 leaves reconciling them as an
-    open item owned by 02, and it is not this module's to close.
-
-    The overtaking margin is an **exposure** term: the abreast configuration is
-    held for `t_exp = (a_ahead + a_astern + Lpp)/(U_OS - U_TS)`, over which pose
-    error accumulates at `rho_pose`.  It therefore shrinks as the operating speed
-    rises, which is one more quantity F24 moves.
+    Crossing: a vessel that keeps to starboard has only a quarter of the width on that side.
+    Overtaking: the vessels lie abreast for `t_exp`, over which the pose error grows.
     """
     a = cfg.DOMAIN_LATERAL if a_abeam is None else float(a_abeam)
     w = cfg.W_WALL if w_wall is None else float(w_wall)
@@ -2204,17 +3151,49 @@ def width_thresholds(a_abeam: float = None, w_wall: float = None,
             "t_exp_s": t_exp}
 ```
 
-The predicted widths at which each rule becomes the governing one:
-
-- head-on: 2(a + w), with a the domain's abeam extent and w the wall clearance;
-- crossing: 4(a + w), because a vessel keeping to starboard under Rule 9(a) has only a quarter of
-  the width on its starboard side;
-- overtaking: the head-on width plus the pose drift accumulated while the two vessels are abreast,
-  $2\rho\,t_{exp}$, with $t_{exp} = (a_{fore} + a_{aft} + L_{pp})/(U_{OS} - U_{TS})$.
+</details>
 
 ### 6.3 Sampling
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 210-259</sub>
+<a id="scenario.ScenarioGenerator.sample"></a>
+
+#### `ScenarioGenerator.sample()`
+
+One scenario, or None if no draw passed the checks.
+
+```python
+ScenarioGenerator.sample(
+    seed, case_id='', encounter_class=None, width=None, behaviour=tgt.T_CV, flags=None,
+    geometry_mode=None) -> Optional[Scenario]
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `seed` | `int` |  | seed of the random numbers |
+| `case_id` | `str` | `''` | name of the episode in the logs |
+| `encounter_class` | `Optional[str]` | `None` | encounter type: `head_on`, `crossing`, `overtaking`, `being_overtaken`, `null` (an unrelated target) or `no_target` |
+| `width` | `Optional[float]` | `None` | channel width [m]; None leaves it to the stage |
+| `behaviour` | `str` | `tgt.T_CV` | how the target moves: `T-CV` keeps its course and speed; the others react or change speed |
+| `flags` | `Optional[dict]` | `None` | fixed choices of a named case, such as the path, the crossing side or the speed ratio |
+| `geometry_mode` | `Optional[str]` | `None` | `basin` or `channel`; None leaves it to the stage |
+
+**Returns** `Optional[Scenario]`
+
+**How it works**
+
+1. A random generator is seeded from the seed.
+2. The class is chosen (or forced).
+3. For crossings, whether this draw should be one of the labelled 20 % without a lawful escape is
+   decided once, not per attempt.
+4. The geometry is sampled **once**: a rejection rejects the kinematics, not the channel. Resampling
+   the channel would bias the widths toward those that admit a target easily.
+5. Up to 200 attempts follow. The first valid one is returned with its rejection count; a cap-out
+   is logged and returns `None`.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L172"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 172–212 (41 lines)</summary>
 
 ```python
 def sample(self, seed: int, *, case_id: str = "",
@@ -2223,31 +3202,22 @@ def sample(self, seed: int, *, case_id: str = "",
            behaviour: str = tgt.T_CV,
            flags: Optional[dict] = None,
            geometry_mode: Optional[str] = None) -> Optional[Scenario]:
-    """Generate one scenario, or `None` if it capped out (04a section 3.5).
+    """One scenario, or None if no draw passed the checks.
 
-    `geometry_mode` forces "basin" or "channel"; otherwise the stage's
-    `p_basin` decides (06 M-1, section 4).  A forced `width` implies a channel.
+    `geometry_mode` forces "basin" or "channel"; otherwise the stage's `p_basin` decides.  A
+    given `width` implies a channel.
     """
     rng = np.random.default_rng(int(seed))
     stage = cfg.CURRICULUM_STAGES[self.stage]
     cls = encounter_class or self._sample_class(rng, stage)
-    # A22: drawn once per sample, not per attempt -- per attempt, rejection
-    # would shrink the realised unescapable share from 20 % to about 8 %.
+    # Drawn once per scenario; drawn per attempt, rejections would shrink the realised share.
     self._want_unescapable = (cls == "crossing"
                               and bool(rng.uniform() < cfg.CROSSING_UNESCAPABLE_FRAC))
 
-    # **The corridor is sampled once.**  04a section 3.1 puts the geometry at step 2
-    # and the target kinematics at step 3, so a rejected draw rejects the
-    # *kinematics*, not the channel.  Resampling the corridor per attempt
-    # would also bias the width distribution toward whatever widths happen
-    # to admit a target easily -- which is exactly the contamination the
-    # rejection ledger exists to measure rather than to hide.
+    # The channel is sampled once: repeating it per attempt would favour easy widths.
     flags = dict(flags or {})
-    # baseline-v4 revision (opt-in stage key `dense_straight_share`): field
-    # deployment runs boustrophedon survey lanes, so a dense draw (at least
-    # `dense_panels` panels requested) gets a straight leg with this
-    # probability.  The panel count is then drawn before the leg; a stage
-    # without the key draws exactly as before.
+    # Optional stage key `dense_straight_share`: this share of the draws with at least
+    # `dense_panels` panels gets a straight path.
     self._pre_obstacles, self._force_straight = None, False
     share = stage.get("dense_straight_share")
     if share is not None:
@@ -2269,24 +3239,50 @@ def sample(self, seed: int, *, case_id: str = "",
     return None
 ```
 
-1. A random generator is seeded from the seed.
-2. The class is chosen (or forced).
-3. For crossings, whether this draw should be one of the labelled 20 % without a lawful escape is
-   decided once, not per attempt.
-4. The geometry is sampled **once**: a rejection rejects the kinematics, not the channel. Resampling
-   the channel would bias the widths toward those that admit a target easily.
-5. Up to 200 attempts follow. The first valid one is returned with its rejection count; a cap-out
-   is logged and returns `None`.
+</details>
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 261-295</sub>
+<a id="scenario.ScenarioGenerator._sample_geometry"></a>
+
+#### `ScenarioGenerator._sample_geometry()`
+
+Basin or channel for this episode.
+
+```python
+ScenarioGenerator._sample_geometry(rng, stage, width, cls, geometry_mode, flags=None)
+```
+
+**Parameters**
+
+| Name | Default | Meaning |
+| --- | --- | --- |
+| `rng` |  | random number generator (`numpy.random.Generator`) |
+| `stage` |  | settings of the curriculum stage |
+| `width` |  | channel width [m]; None leaves it to the stage |
+| `cls` |  | encounter type |
+| `geometry_mode` |  | `basin` or `channel`; None leaves it to the stage |
+| `flags` | `None` | fixed choices of a named case, such as the path, the crossing side or the speed ratio |
+
+**Returns** the geometry (`Basin` or `Corridor`)
+
+**How it works**
+
+Basin or channel:
+
+- the classes whose rule depends on width use a channel with probability 1 − `p_basin`; the others
+  always use the basin;
+- named cases may fix the basin leg and the own ship's start;
+- channels respect a minimum width per class.
+
+**Used by** [`ScenarioGenerator.sample`](#scenario.ScenarioGenerator.sample)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L214"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 214–244 (31 lines)</summary>
 
 ```python
 def _sample_geometry(self, rng, stage, width, cls, geometry_mode, flags=None):
-    """Basin or channel for this episode (06 section 4).
+    """Basin or channel for this episode.
 
-    Basin draws Paper 2's leg.  Channel draws keep 03a's corridor, with the
-    narrow stratum reserved for the classes whose rules the width decides
-    (06 M-6): null and being-overtaken start at the narrow edge.
+    Null and being-overtaken targets are not drawn in the narrowest channels.
     """
     mode = geometry_mode
     if mode is None:
@@ -2296,13 +3292,12 @@ def _sample_geometry(self, rng, stage, width, cls, geometry_mode, flags=None):
                 "basin" if rng.uniform() < p_basin else "channel")
     flags = flags or {}
     if mode == "basin":
-        # F75: a named basin case fixes its leg (06 section 5.2).
+        # A named case fixes its path.
         if flags.get("basin_leg"):
             start, goal = flags["basin_leg"]
             channel = corr.build_basin(tuple(start), tuple(goal))
+            # ... and possibly where the own ship starts on it.
             if flags.get("own_start_s") is not None:
-                # Test set v2 (2026-10-02): a case may fix where the own ship starts
-                # along its leg (L1 being-overtaken otherwise starts on a panel).
                 channel.start_s_override = float(flags["own_start_s"])
             return channel
         return corr.sample_basin(rng, slant_max_deg=(0.0 if getattr(self, "_force_straight", False)
@@ -2313,42 +3308,80 @@ def _sample_geometry(self, rng, stage, width, cls, geometry_mode, flags=None):
         stage = dict(stage, width=(min(lo, hi), hi))
     channel = self._sample_corridor(rng, stage, width)
     if "offset" in flags:
-        # F75: the named offset cases (A-OFF-*) set the Rule 9(a) station.
         channel.offset_frac = float(flags["offset"])
     return channel
 ```
 
-Basin or channel:
+</details>
 
-- the classes whose rule depends on width use a channel with probability 1 − `p_basin`; the others
-  always use the basin;
-- named cases may fix the basin leg and the own ship's start;
-- channels respect a minimum width per class.
+**`_sample_class` and `_sample_corridor`**
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 298-304</sub>
+The bend quota is tracked as a running balance, so the requested share of bends is met exactly
+rather than only on average. In Paper 3 bends are off.
+
+<a id="scenario.ScenarioGenerator._sample_class"></a>
+
+#### `ScenarioGenerator._sample_class()`
+
+Draw the encounter type with the weights of the stage.
+
+```python
+ScenarioGenerator._sample_class(rng, stage) -> str
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `rng` | random number generator (`numpy.random.Generator`) |
+| `stage` | settings of the curriculum stage |
+
+**Returns** `str` – encounter type
+
+**Used by** [`ScenarioGenerator.sample`](#scenario.ScenarioGenerator.sample)
+
+<sub>Source: [`static_dynamic_obstacles/src/scenario.py`](../asv-lidar/static_dynamic_obstacles/src/scenario.py#L246), lines 246–251</sub>
 
 ```python
 def _sample_class(self, rng, stage) -> str:
     allowed = stage["classes"]
-    # A31: a stage may weight its classes itself (stage 3 draws crossings as
-    # often as head-ons); otherwise the global shares apply.
+    # A stage may set its own class weights.
     table = stage.get("weights") or cfg.CLASS_SAMPLE_WEIGHTS
     weights = np.array([table[c] for c in allowed], dtype=float)
     return str(rng.choice(allowed, p=weights / weights.sum()))
 ```
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 306-325</sub>
+<a id="scenario.ScenarioGenerator._sample_corridor"></a>
+
+#### `ScenarioGenerator._sample_corridor()`
+
+Channel for this episode.
+
+```python
+ScenarioGenerator._sample_corridor(rng, stage, width)
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `rng` | random number generator (`numpy.random.Generator`) |
+| `stage` | settings of the curriculum stage |
+| `width` | channel width [m]; None leaves it to the stage |
+
+**Returns** the corridor
+
+**Used by** [`ScenarioGenerator._sample_geometry`](#scenario.ScenarioGenerator._sample_geometry)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L253"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 253–268 (16 lines)</summary>
 
 ```python
 def _sample_corridor(self, rng, stage, width):
-    """Corridor for this episode, honouring the stage and the bend quota.
+    """Channel for this episode.
 
-    The bend quota is tracked as a running debt rather than drawn
-    independently, because 04a asks for a *fraction* of episodes to carry a
-    bend and an independent Bernoulli would meet that only in expectation --
-    and F25 then clamps an unpredictable share of them to zero, so the
-    realised fraction would fall below the requirement without anything
-    reporting that it had.
+    `_bend_debt` counts how far the share of bends is behind its target, because a wide channel
+    may not leave room for the bend that was asked for.
     """
     want_bend = stage["bend"] and self._bend_debt >= 0.0
     channel = corr.sample(
@@ -2362,12 +3395,54 @@ def _sample_corridor(self, rng, stage, width):
     return channel
 ```
 
-The bend quota is tracked as a running balance, so the requested share of bends is met exactly
-rather than only on average. In Paper 3 bends are off.
+</details>
 
 ### 6.4 One attempt
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 328-405</sub>
+<a id="scenario.ScenarioGenerator._attempt"></a>
+
+#### `ScenarioGenerator._attempt()`
+
+Draw one candidate and check it.
+
+```python
+ScenarioGenerator._attempt(
+    rng, cls, channel, case_id, seed, behaviour, flags, attempt) -> Optional[Scenario]
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `rng` | random number generator (`numpy.random.Generator`) |
+| `cls` | encounter type |
+| `channel` | the navigable geometry (`Corridor` or `Basin`) |
+| `case_id` | name of the episode in the logs |
+| `seed` | seed of the random numbers |
+| `behaviour` | how the target moves: `T-CV` keeps its course and speed; the others react or change speed |
+| `flags` | fixed choices of a named case, such as the path, the crossing side or the speed ratio |
+| `attempt` | number of the draw |
+
+**Returns** `Optional[Scenario]` – the scenario, or None when a check failed
+
+**How it works**
+
+1. The own ship starts at the first path point, heading along the path.
+2. A no-target scenario only needs its panel count.
+3. Otherwise the target is solved backwards (or placed, for null).
+4. **Round-trip check:** the encounter class is recomputed from the realised positions and must
+   equal the requested one. CT and the bearing are drawn independently, so some draws land in a
+   neighbouring class, and without this check they would be mislabelled.
+5. **Containment:** confined targets must start, and stay up to the closest approach, inside their
+   fairway. Crossing targets have their own rule.
+6. **Escape label (crossings):** whether a lawful escape works must match the label drawn for this
+   sample.
+7. The target fields and labels are filled in.
+
+**Used by** [`ScenarioGenerator.sample`](#scenario.ScenarioGenerator.sample)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L270"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 270–342 (73 lines)</summary>
 
 ```python
 def _attempt(self, rng, cls, channel, case_id, seed, behaviour, flags,
@@ -2392,8 +3467,7 @@ def _attempt(self, rng, cls, channel, case_id, seed, behaviour, flags,
         own_spawn=(float(own[0]), float(own[1])), own_heading=own_heading,
         target_behaviour=behaviour, flags=dict(flags),
     )
-    # The corridor itself, for the environment.  An attribute, not a field,
-    # so the 04a section 9.1 record and its hash are unchanged.
+    # An attribute rather than a field, so the record and its hash are unchanged.
     scenario.channel = channel
     _record_geometry(scenario, channel, start_s)
 
@@ -2407,11 +3481,8 @@ def _attempt(self, rng, cls, channel, case_id, seed, behaviour, flags,
         self.rejections.record(cls, width, "spawn_unsolvable")
         return None
 
-    # --- the round-trip check (04a section 3.3) ------------------------------
-    # 04a's "null" is the classifier's `none`: a target present, tracked and
-    # observed, but in no encounter geometry.  Two vocabularies for one
-    # state, so the check maps between them rather than comparing strings --
-    # which it was doing, and which rejected every null scenario ever drawn.
+    # --- the round-trip check ------------------------------------------------------------
+    # Check the class of the finished geometry; the classifier calls a null encounter "none".
     expected = enc.NONE if cls == "null" else cls
     realised = self._classify(own, own_heading, solved)
     if realised != expected:
@@ -2438,55 +3509,83 @@ def _attempt(self, rng, cls, channel, case_id, seed, behaviour, flags,
     scenario.dcpa_m = solved["dcpa"]
     scenario.tcpa_s = solved["tcpa"]
     scenario.spawn_range_m = solved["range"]
-    # A15's label.  An attribute, like `channel`, so the record hash is unchanged.
+    # Labels, kept out of the record
     scenario.dcpa_below_floor = solved.get("below_floor")
     scenario.dcpa_floor_m = solved.get("floor")
-    # A22's label: can a lawful escape clear this crossing?  None otherwise.
     scenario.crossing_escapable = escapable
     scenario.n_obstacles = self._obstacle_count(rng)
-    # 06 section 3.3: the clear width where the encounter happens.
+    # Clear width where the encounter happens
     scenario.w_eff_at_cpa = float(channel.width_at_s(
         start_s + cfg.U_NOM * max(float(solved.get("tcpa", 0.0)), 0.0)))
     return scenario
 ```
 
-1. The own ship starts at the first path point, heading along the path.
-2. A no-target scenario only needs its panel count.
-3. Otherwise the target is solved backwards (or placed, for null).
-4. **Round-trip check:** the encounter class is recomputed from the realised positions and must
-   equal the requested one. CT and the bearing are drawn independently, so some draws land in a
-   neighbouring class, and without this check they would be mislabelled.
-5. **Containment:** confined targets must start, and stay up to the closest approach, inside their
-   fairway. Crossing targets have their own rule.
-6. **Escape label (crossings):** whether a lawful escape works must match the label drawn for this
-   sample.
-7. The target fields and labels are filled in.
+</details>
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 408-477</sub>
+<a id="scenario.ScenarioGenerator._backward_solve"></a>
+
+#### `ScenarioGenerator._backward_solve()`
+
+Find the start of a target that will produce the wanted DCPA and TCPA.
+
+```python
+ScenarioGenerator._backward_solve(
+    rng, cls, own, own_heading, channel, flags=None) -> Optional[dict]
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `rng` |  |  | random number generator (`numpy.random.Generator`) |
+| `cls` |  |  | encounter type |
+| `own` |  |  | own position (x, y) at the start [m] |
+| `own_heading` |  |  | own heading at the start [deg] |
+| `channel` |  |  | the navigable geometry (`Corridor` or `Basin`) |
+| `flags` | `Optional[dict]` | `None` | fixed choices of a named case, such as the path, the crossing side or the speed ratio |
+
+**Returns** `Optional[dict]` – the target's start, or None
+
+**How it works**
+
+The **backward solve**. Given the own ship's position $p_{OS}$, heading unit vector $h_{OS}$ and speed
+$U_{OS}$, and the sampled CT, speed ratio k, $T_0$ (TCPA) and $d_0$ (DCPA):
+
+$$\psi_{TS} = \psi_{OS} + CT,\qquad v_{rel} = U_{OS}h_{OS} - U_{TS}h_{TS},\qquad \hat n = \pm\,\perp(v_{rel})/|v_{rel}|$$
+
+$$p_{TS}(T_0) = p_{OS} + U_{OS}T_0\,h_{OS} + d_0\,\hat n,\qquad p_{TS}(0) = p_{TS}(T_0) - U_{TS}T_0\,h_{TS}$$
+
+At the time of closest approach $T_0$, the target sits $d_0$ to one side of where the own ship will
+be, perpendicular to the relative motion. The spawn is that point moved back along the target's own
+velocity. The spawn range must lie in the class's interval.
+
+The DCPA is **sampled explicitly**. Without it every target would sit on the own ship's projected
+track, every encounter would require an alteration, and the policy would learn "always alter"
+instead of "alter when needed".
+
+Being-overtaken DCPAs are floored at the contact-free clearance for this angle and speed ratio, plus
+`D_SAFE`.
+
+**Used by** [`ScenarioGenerator._attempt`](#scenario.ScenarioGenerator._attempt)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L344"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 344–404 (61 lines)</summary>
 
 ```python
 def _backward_solve(self, rng, cls, own, own_heading, channel,
                     flags: Optional[dict] = None) -> Optional[dict]:
-    """04a section 3.3: solve for the spawn that produces the sampled `(DCPA, TCPA)`.
+    """Start of a target that produces the sampled DCPA `d0` and TCPA `t0`.
 
-    ```
-    psi_TS    = psi_OS + CT
-    v_rel     = U_OS * h_OS - U_TS * h_TS,   V = |v_rel|
-    n_hat     = sigma * perp(v_rel) / V
-    p_TS(T_0) = p_OS(0) + U_OS * T_0 * h_OS + d_0 * n_hat
-    p_TS(0)   = p_TS(T_0) - U_TS * T_0 * h_TS
-    ```
+        psi_TS    = psi_OS + CT
+        v_rel     = U_OS h_OS - U_TS h_TS
+        p_TS(t0)  = p_OS(0) + U_OS t0 h_OS + d0 n        n: unit normal of v_rel
+        p_TS(0)   = p_TS(t0) - U_TS t0 h_TS
 
-    **Sampling `DCPA` explicitly is what 02a section 11.1 calls a blocking
-    hand-off.**  Solving backwards without it puts the target on the own
-    ship's projected track in every episode, so `Dy_req = d_req` always,
-    `A_req = 1` always, and `v_r8`'s zero branch — the whole point of the
-    02 section 3.2 head-on rationale — never fires.  The agent would learn "always
-    alter" rather than "when to alter", and the M5 ablation could not tell
-    the two apart.
+    Sampling the DCPA matters: if every target passed at zero distance, the policy would learn
+    to alter always instead of when needed.
     """
     flags = flags or {}
-    # F75: named cases fix the crossing side and the speed ratio they name.
+    # Named cases may fix the crossing side and the speed ratio.
     port_share = (cfg.CROSSING_PORT_SHARE_TRAINING
                   if self.seed_namespace == "training" else None)
     ct = _sample_ct(rng, cls, side=flags.get("side"), port_share=port_share)
@@ -2502,8 +3601,7 @@ def _backward_solve(self, rng, cls, own, own_heading, channel,
     if dcpa_max is None:
         d0 = float(rng.uniform(cfg.NULL_MIN_DCPA, cfg.NULL_MIN_DCPA + 3.0))
     elif cls == "being_overtaken":
-        # A15, as amended by A21: floored at hull clearance for this draw's
-        # angle and speed ratio, with a labelled Rule 17(b) fraction below.
+        # DCPA starts where the hulls cannot touch, for this angle and speed ratio.
         floor = contact_free_dcpa(ct, k) + float(cfg.BEING_OVERTAKEN_FLOOR_MARGIN)
         upper = max(float(dcpa_max), floor + float(cfg.BEING_OVERTAKEN_ABOVE_FLOOR_SPAN))
         below_floor = bool(rng.uniform() < cfg.BEING_OVERTAKEN_BELOW_FLOOR_FRAC)
@@ -2537,55 +3635,52 @@ def _backward_solve(self, rng, cls, own, own_heading, channel,
             "floor": floor if cls == "being_overtaken" else None}
 ```
 
-The **backward solve**. Given the own ship's position $p_{OS}$, heading unit vector $h_{OS}$ and speed
-$U_{OS}$, and the sampled CT, speed ratio k, $T_0$ (TCPA) and $d_0$ (DCPA):
+</details>
 
-$$\psi_{TS} = \psi_{OS} + CT,\qquad v_{rel} = U_{OS}h_{OS} - U_{TS}h_{TS},\qquad \hat n = \pm\,\perp(v_{rel})/|v_{rel}|$$
+<a id="scenario.ScenarioGenerator._place_null"></a>
 
-$$p_{TS}(T_0) = p_{OS} + U_{OS}T_0\,h_{OS} + d_0\,\hat n,\qquad p_{TS}(0) = p_{TS}(T_0) - U_{TS}T_0\,h_{TS}$$
+#### `ScenarioGenerator._place_null()`
 
-At the time of closest approach $T_0$, the target sits $d_0$ to one side of where the own ship will
-be, perpendicular to the relative motion. The spawn is that point moved back along the target's own
-velocity. The spawn range must lie in the class's interval.
+Place a null target: at range, on a nearly parallel course, without a close approach.
 
-The DCPA is **sampled explicitly**. Without it every target would sit on the own ship's projected
-track, every encounter would require an alteration, and the policy would learn "always alter"
-instead of "alter when needed".
+```python
+ScenarioGenerator._place_null(rng, own, own_heading) -> Optional[dict]
+```
 
-Being-overtaken DCPAs are floored at the contact-free clearance for this angle and speed ratio, plus
-`D_SAFE`.
+**Parameters**
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 480-525</sub>
+| Name | Meaning |
+| --- | --- |
+| `rng` | random number generator (`numpy.random.Generator`) |
+| `own` | own position (x, y) at the start [m] |
+| `own_heading` | own heading at the start [deg] |
+
+**Returns** `Optional[dict]` – the target's start, or None
+
+**How it works**
+
+The null class is **placed, not solved**: there is no closest approach to solve from. The target is
+put at 8–15 m, off the bow and stern, on a near-parallel course at a similar speed. The draw is kept
+only if the closest approach is either beyond the episode or wider than 4 m, so the correct behaviour
+is to hold course.
+
+**Used by** [`ScenarioGenerator._attempt`](#scenario.ScenarioGenerator._attempt)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L406"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 406–433 (28 lines)</summary>
 
 ```python
 def _place_null(self, rng, own, own_heading) -> Optional[dict]:
-    """The null class is **placed**, not solved backwards.
+    """Place a null target: at range, on a nearly parallel course, without a close approach.
 
-    **F26 -- 04a section 3.4's null row is internally inconsistent.**  It asks for
-    no CPA in the horizon *and* a spawn range of 8-15 m.  With no CPA there
-    is no `T_0` to solve backwards from, so the backward solve degenerates to
-    `R_0 = DCPA`, which 04a caps at 4-7 m: the two windows are disjoint and
-    the class could never be constructed at all.  Every draw capped out at
-    200 attempts.
-
-    The resolution is that "no CPA in the horizon" *is* the specification:
-    a target on a similar course at a similar speed, placed at range, whose
-    projected CPA simply never arrives.  So place it at a sampled range and
-    near-parallel course, then **verify** the CPA is absent rather than
-    solving for one.
-
-    The class is mandatory and this is why: a similar-course target never
-    emerges from a class-conditional spawner but is common in practice, and
-    it is the case where a policy that has learned "target present =>
-    manoeuvre" will visibly overreact.
+    It has no CPA to solve backwards from, so it is placed and then checked.
     """
     ct = _sample_ct(rng, "null")
     k = float(rng.uniform(*cfg.CLASS_SPEED_RATIO["null"]))
     lo, hi = cfg.class_spawn_range("null")
     r0 = float(rng.uniform(lo, hi))
 
-    # Anywhere but dead ahead or dead astern, so it is a genuine neighbour
-    # rather than a degenerate head-on or overtaking geometry.
+    # Neither dead ahead nor dead astern
     bearing = float(rng.uniform(20.0, 160.0)) * float(rng.choice([-1.0, 1.0]))
     psi_ts = (own_heading + ct) % 360.0
     direction = _unit(own_heading + bearing)
@@ -2595,8 +3690,7 @@ def _place_null(self, rng, own, own_heading) -> Optional[dict]:
     dcpa, tcpa = cc.cpa(tuple(own), u_os * _unit(own_heading),
                         tuple(spawn), u_ts * _unit(psi_ts))
 
-    # The defining property: either the CPA is beyond the horizon, or it is
-    # comfortably wide.  Either way the correct behaviour is to hold course.
+    # The CPA must lie beyond the episode or be wide.
     horizon_s = cfg.MAX_EPISODE_STEPS * cfg.UPDATE_RATE
     if dcpa < cfg.NULL_MIN_DCPA and 0.0 < tcpa < horizon_s:
         return None
@@ -2606,49 +3700,86 @@ def _place_null(self, rng, own, own_heading) -> Optional[dict]:
             "tcpa": float(tcpa), "range": r0}
 ```
 
-The null class is **placed, not solved**: there is no closest approach to solve from. The target is
-put at 8–15 m, off the bow and stern, on a near-parallel course at a similar speed. The draw is kept
-only if the closest approach is either beyond the episode or wider than 4 m, so the correct behaviour
-is to hold course.
+</details>
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 528-532</sub>
+**`_classify` and `_containment_ok`**
+
+- Confined targets must be inside their fairway, with the whole hull along the whole track to the
+  closest approach.
+- Crossing targets in basin mode start anywhere in the basin and must stay in the water.
+- In a channel narrower than the basin, a crossing target starts outside the corridor.
+
+<a id="scenario.ScenarioGenerator._classify"></a>
+
+#### `ScenarioGenerator._classify()`
+
+Class computed from the finished geometry.
+
+```python
+ScenarioGenerator._classify(own, own_heading, solved) -> str
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `own` | own position (x, y) at the start [m] |
+| `own_heading` | own heading at the start [deg] |
+| `solved` | the target's start: position, heading, speed, TCPA and crossing angle |
+
+**Returns** `str`
+
+**Used by** [`ScenarioGenerator._attempt`](#scenario.ScenarioGenerator._attempt)
+
+<sub>Source: [`static_dynamic_obstacles/src/scenario.py`](../asv-lidar/static_dynamic_obstacles/src/scenario.py#L435), lines 435–439</sub>
 
 ```python
 def _classify(self, own, own_heading, solved) -> str:
-    """Forward-recompute the class from the realised state (04a section 3.3)."""
+    """Class computed from the finished geometry."""
     return enc.classify(
         (float(own[0]), float(own[1])), own_heading, cfg.U_NOM,
         (solved["x"], solved["y"]), solved["heading"], solved["speed"])
 ```
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 534-563</sub>
+<a id="scenario.ScenarioGenerator._containment_ok"></a>
+
+#### `ScenarioGenerator._containment_ok()`
+
+Confined targets start and stay inside the channel; crossing targets start outside it.
+
+```python
+ScenarioGenerator._containment_ok(cls, solved, channel) -> bool
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `cls` | encounter type |
+| `solved` | the target's start: position, heading, speed, TCPA and crossing angle |
+| `channel` | the navigable geometry (`Corridor` or `Basin`) |
+
+**Returns** `bool`
+
+**Used by** [`ScenarioGenerator._attempt`](#scenario.ScenarioGenerator._attempt)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L441"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 441–458 (18 lines)</summary>
 
 ```python
 def _containment_ok(self, cls, solved, channel) -> bool:
-    """Confined classes spawn inside; crossing spawns outside (03a section 5.2)."""
+    """Confined targets start and stay inside the channel; crossing targets start outside it."""
     import boundary_raycast as br
-    # 06 section 3.5: in basin mode confined traffic keeps the path band, and a
-    # crossing target is anything that starts off it.  In a channel the
-    # band is the channel.
     band = confinement_geometry(cls, channel)
     poly = band.polygon()
     inside = br.point_in_polygon(solved["x"], solved["y"], poly)
     if tgt.is_confined(cls):
-        # A21: the whole hull, along its whole track to CPA.  A point check
-        # let 75 % of being-overtaken targets breach the channel on the first
-        # step, and the clamp then re-drew the encounter (F60).
+        # The whole hull, along its track up to the CPA
         return bool(inside) and self._track_inside(cls, solved, band, poly)
-    # A crossing target under Rule 9(d) is not a channel user: it must start
-    # in open basin water outside the corridor, or it is not crossing.
+    # A crossing target (Rule 9(d)) starts in the basin but outside the channel ...
     in_basin = (0.0 <= solved["x"] <= cfg.MAP_WIDTH
                 and 0.0 <= solved["y"] <= cfg.MAP_HEIGHT)
-    # **Revision 7: the corridor is the basin**, so there is no water outside
-    # it and that rule would reject every crossing draw.  A crossing target
-    # then starts anywhere in the basin and stays unconfined -- it crosses
-    # the fairway rather than entering it from outside.
-    # Basin mode: the navigable polygon is the whole basin, so a crossing
-    # target starts anywhere in it -- and, 06 T15, its hull stays in the
-    # water up to CPA rather than crossing through a wall to get there.
+    # ... or anywhere, if the channel is the whole basin.
     if channel.mode == "basin":
         envelope = br.rectangle(cfg.MAP_WIDTH, cfg.MAP_HEIGHT)
         return bool(in_basin and self._track_inside(cls, solved, channel, envelope))
@@ -2656,12 +3787,35 @@ def _containment_ok(self, cls, solved, channel) -> bool:
     return bool(in_basin and (spans_basin or not inside))
 ```
 
-- Confined targets must be inside their fairway, with the whole hull along the whole track to the
-  closest approach.
-- Crossing targets in basin mode start anywhere in the basin and must stay in the water.
-- In a channel narrower than the basin, a crossing target starts outside the corridor.
+</details>
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 565-576</sub>
+The panel count is drawn uniformly from the stage's range, or with weights where the stage gives
+them.
+
+<a id="scenario.ScenarioGenerator._track_inside"></a>
+
+#### `ScenarioGenerator._track_inside()`
+
+True when the whole hull stays inside the area along the target's track.
+
+```python
+ScenarioGenerator._track_inside(cls, solved, channel, poly) -> bool
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `cls` | encounter type |
+| `solved` | the target's start: position, heading, speed, TCPA and crossing angle |
+| `channel` | the navigable geometry (`Corridor` or `Basin`) |
+| `poly` | corners of the area (x, y) [m] |
+
+**Returns** `bool`
+
+**Used by** [`ScenarioGenerator._containment_ok`](#scenario.ScenarioGenerator._containment_ok)
+
+<sub>Source: [`static_dynamic_obstacles/src/scenario.py`](../asv-lidar/static_dynamic_obstacles/src/scenario.py#L460), lines 460–471</sub>
 
 ```python
 @staticmethod
@@ -2678,18 +3832,19 @@ def _track_inside(cls, solved, channel, poly) -> bool:
     return True
 ```
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 578-591</sub>
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L473"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 473–486 (14 lines)</summary>
 
 ```python
 def _obstacle_count(self, rng) -> int:
-    """The panel count: pre-drawn with the leg under `dense_straight_share`, else drawn here."""
+    """Number of panels: drawn with the path if `dense_straight_share` is set, else here."""
     pre = getattr(self, "_pre_obstacles", None)
     return int(pre) if pre is not None else self._sample_obstacle_count(rng)
 
 def _sample_obstacle_count(self, rng) -> int:
     stage = cfg.CURRICULUM_STAGES[self.stage]
     lo, hi = stage["clutter"]
-    weights = stage.get("clutter_weights")      # baseline-v3 only; v2 draws evenly
+    weights = stage.get("clutter_weights")  # without weights every count is equally likely
     if weights:
         counts = [int(k) for k in sorted(weights, key=int) if lo <= int(k) <= hi]
         p = np.array([float(weights[k]) for k in sorted(weights, key=int) if lo <= int(k) <= hi])
@@ -2697,54 +3852,30 @@ def _sample_obstacle_count(self, rng) -> int:
     return int(rng.integers(lo, hi + 1))
 ```
 
-The panel count is drawn uniformly from the stage's range, or with weights where the stage gives
-them.
+</details>
 
 ### 6.5 Helpers
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 597-635</sub>
+<a id="scenario.own_start_s"></a>
+
+#### `own_start_s()`
+
+Distance along the corridor at which the own ship starts [m].
 
 ```python
-def own_start_s(encounter_class: str, channel) -> float:
-    """How far along the corridor the own ship starts, metres.
-
-    **F27 -- being-overtaken does not fit the corridor as specified.**  04a section 3.4
-    puts the target 4-6 m astern of the own ship and "inside" the channel, while
-    Section 3.2 sets the corridor at 25 m and the reference path at 20 m.  Starting the
-    own ship at the corridor mouth leaves 5 m astern, so a 6 m spawn is outside
-    the water and every draw was rejected on containment.  20 + 6 = 26 > 25.
-
-    The own ship therefore starts **`astern_room` metres along** for this class,
-    which costs nothing — the reference path still has its full 20 m — and the
-    spawn window is capped at what the channel actually provides.  The class is
-    the one 04a section 1.4 already identifies as most likely to fail in the field for
-    perception rather than policy reasons, so losing it to a metre of geometry
-    would be an expensive accident.
-    """
-    override = getattr(channel, "start_s_override", None)
-    if override is not None:
-        return float(override)                  # a case that fixes its start (flag `own_start_s`)
-    if getattr(channel, "mode", "channel") == "basin":
-        # 06: the leg starts at Paper 2's start y, already clear of the wall.
-        # Being overtaken starts further along it, for water astern.
-        if encounter_class != "being_overtaken":
-            return 0.0
-        return float(min(cfg.BASIN_BEING_OVERTAKEN_START_S, 0.5 * channel.length))
-    # F35: never closer to the corridor's end edge than `SPAWN_INSET_M`, or the
-    # stern starts inside the boundary penalty band.
-    if encounter_class != "being_overtaken":
-        return float(cfg.SPAWN_INSET_M)
-    # F49: the far end needs an inset too.  Taking all of `length - 20` as
-    # astern room put the path end -- and so the goal -- on the corridor's end
-    # edge: the bow crossed it inside the step that reached the goal, and 34 %
-    # of being-overtaken training episodes scored a boundary collision there.
-    # `GOAL_END_INSET_M` rather than `SPAWN_INSET_M`: the full spawn inset
-    # leaves too little astern room and cut the class's yield from 200 to 129
-    # in 200 draws.
-    spare = max(0.0, channel.length - cfg.REF_PATH_LENGTH_M - cfg.GOAL_END_INSET_M)
-    return float(max(cfg.SPAWN_INSET_M,
-                     min(spare, cfg.class_spawn_range("being_overtaken")[1])))
+own_start_s(encounter_class, channel) -> float
 ```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `encounter_class` | `str` | encounter type: `head_on`, `crossing`, `overtaking`, `being_overtaken`, `null` (an unrelated target) or `no_target` |
+| `channel` |  | the navigable geometry (`Corridor` or `Basin`) |
+
+**Returns** `float` – distance [m]
+
+**How it works**
 
 How far along the leg the own ship starts:
 
@@ -2753,37 +3884,92 @@ How far along the leg the own ship starts:
 - in a channel, `SPAWN_INSET_M` along, or further for being-overtaken while keeping the goal inset
   from the far end.
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 638-650</sub>
+**Used by** [`env_scenarios.ScenarioMixin._load_generated`](rl_policy_env.md#env_scenarios.ScenarioMixin._load_generated), [`ScenarioGenerator._attempt`](#scenario.ScenarioGenerator._attempt), [`udp_live_p3.path_heading`](field_trials_bridge.md#udp_live_p3.path_heading), [`udp_live_p3.path_start`](field_trials_bridge.md#udp_live_p3.path_start)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L490"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 490–509 (20 lines)</summary>
+
+```python
+def own_start_s(encounter_class: str, channel) -> float:
+    """Distance along the corridor at which the own ship starts [m].
+
+    When it is overtaken, it starts further along, so that the target has water astern.
+    """
+    override = getattr(channel, "start_s_override", None)
+    if override is not None:
+        return float(override)           # a case that fixes its start
+    if getattr(channel, "mode", "channel") == "basin":
+        # The path starts clear of the walls.
+        if encounter_class != "being_overtaken":
+            return 0.0
+        return float(min(cfg.BASIN_BEING_OVERTAKEN_START_S, 0.5 * channel.length))
+    # The stern must start clear of the boundary penalty.
+    if encounter_class != "being_overtaken":
+        return float(cfg.SPAWN_INSET_M)
+    # The goal, too, must stay clear of the end edge.
+    spare = max(0.0, channel.length - cfg.REF_PATH_LENGTH_M - cfg.GOAL_END_INSET_M)
+    return float(max(cfg.SPAWN_INSET_M,
+                     min(spare, cfg.class_spawn_range("being_overtaken")[1])))
+```
+
+</details>
+
+<a id="scenario.confinement_geometry"></a>
+
+#### `confinement_geometry()`
+
+The water a confined target keeps to.
+
+```python
+confinement_geometry(encounter_class, channel)
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `encounter_class` | `str` | encounter type: `head_on`, `crossing`, `overtaking`, `being_overtaken`, `null` (an unrelated target) or `no_target` |
+| `channel` |  | the navigable geometry (`Corridor` or `Basin`) |
+
+**Returns** the geometry (`Basin` or `Corridor`)
+
+**How it works**
+
+The water a confined target keeps to: the whole basin in basin mode, except head-on traffic, which
+keeps the leg's band; the channel in channel mode.
+
+**Used by** [`env_scenarios.ScenarioMixin._load_generated`](rl_policy_env.md#env_scenarios.ScenarioMixin._load_generated), [`ScenarioGenerator._containment_ok`](#scenario.ScenarioGenerator._containment_ok)
+
+<sub>Source: [`static_dynamic_obstacles/src/scenario.py`](../asv-lidar/static_dynamic_obstacles/src/scenario.py#L512), lines 512–520</sub>
 
 ```python
 def confinement_geometry(encounter_class: str, channel):
-    """The water a confined target keeps to (06 section 3.5, as amended in F74).
+    """The water a confined target keeps to.
 
-    Channel mode: the channel.  Basin mode: **the whole navigable basin**, which
-    at 10 m is already narrow water -- except head-on traffic, which keeps the
-    path band, because Rule 9(a) with Rule 14 is about each vessel keeping to
-    its own side of the fairway the leg defines.  06 section 3.5 banded every confined
-    class; on a 2-3 m band null traffic could not be placed at all (37 of 40
-    draws capped out) and overtaking traffic had nowhere to pass.
+    Channel mode: the channel.  Basin mode: the whole basin, except that head-on targets keep to
+    the strip along the path.
     """
     if getattr(channel, "mode", "channel") == "basin" and str(encounter_class) != "head_on":
         return channel
     return channel.band()
 ```
 
-The water a confined target keeps to: the whole basin in basin mode, except head-on traffic, which
-keeps the leg's band; the channel in channel mode.
+`contact_free_dcpa(ct, k)` is the smallest centre-to-centre closest approach at which an overtaker's
+hull never touches the own ship's. It is found by **bisection** on the offset d: slide the target's
+hull along the relative motion line at offset d, in 2 cm steps, and test for overlap. Results are
+cached at 0.5° and 0.05 of speed ratio, rounded conservatively.
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 653-675</sub>
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L523"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 523–545 (23 lines)</summary>
 
 ```python
 def _ledger_key(channel):
-    """Rejection-ledger stratum: a width for a channel, "basin" for a basin."""
+    """Width of a channel, or "basin": the key under which rejections are counted."""
     return "basin" if getattr(channel, "mode", "channel") == "basin" else channel.nominal_width
 
 
 def _record_geometry(scenario: Scenario, channel, start_s: float) -> None:
-    """06 section 6's record fields, and 06 M-8's field-replicable flag."""
+    """Fill in the geometry fields of the record."""
     scenario.geometry_mode = getattr(channel, "mode", "channel")
     if scenario.geometry_mode == "basin":
         scenario.slant_requested_deg = float(channel.slant_requested_deg)
@@ -2802,7 +3988,10 @@ def _unit(heading_deg: float) -> np.ndarray:
     return np.array([math.sin(a), math.cos(a)])
 ```
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 678-718</sub>
+</details>
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L548"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 548–588 (41 lines)</summary>
 
 ```python
 @lru_cache(maxsize=4096)
@@ -2823,7 +4012,7 @@ def _contact_free_dcpa_cached(ct_rounded: float, k_rounded: float) -> float:
     def touches(d: float) -> bool:
         for s in np.arange(-reach, reach, 0.02):
             p = d * n + s * v
-            if _convex_overlap(own, tgt.hull_polygon(float(p[0]), float(p[1]), ct_rounded)):
+            if polygons_overlap(own, tgt.hull_polygon(float(p[0]), float(p[1]), ct_rounded)):
                 return True
         return False
 
@@ -2838,61 +4027,107 @@ def _contact_free_dcpa_cached(ct_rounded: float, k_rounded: float) -> float:
 
 
 def contact_free_dcpa(ct_deg: float, k: float) -> float:
-    """Smallest centre DCPA at which an overtaker's hull never touches the own
-    ship's (collision hulls, margins included), for relative course `ct_deg`
-    and speed ratio `k`.  A21.  Cached on 0.5 deg and 0.05 of speed ratio,
-    rounded up in the conservative direction of the angle."""
+    """Smallest DCPA at which the two hulls (with margin) never touch.
+
+    For a relative course `ct_deg` and speed ratio `k`, rounded to 0.5 deg and 0.05 for the cache.
+    """
     ct = ((float(ct_deg) + 180.0) % 360.0) - 180.0
     ct_r = math.copysign(math.ceil(abs(ct) * 2.0) / 2.0, ct)
     k_r = round(float(k) * 20.0) / 20.0
     return float(_contact_free_dcpa_cached(ct_r, k_r))
 ```
 
-`contact_free_dcpa(ct, k)` is the smallest centre-to-centre closest approach at which an overtaker's
-hull never touches the own ship's. It is found by **bisection** on the offset d: slide the target's
-hull along the relative motion line at offset d, in 2 cm steps, and test for overlap. Results are
-cached at 0.5° and 0.05 of speed ratio, rounded conservatively.
+</details>
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 721-732</sub>
+<a id="polygon_geometry.polygons_overlap"></a>
+
+#### `polygons_overlap()`
+
+Do two convex polygons overlap? (separating-axis test)
 
 ```python
-def _convex_overlap(poly_a, poly_b) -> bool:
-    """Separating-axis test for two convex polygons (as `env._overlaps`)."""
-    for poly in (poly_a, poly_b):
-        for i in range(len(poly)):
-            x1, y1 = poly[i]
-            x2, y2 = poly[(i + 1) % len(poly)]
-            ax, ay = -(y2 - y1), x2 - x1
-            a = [p[0] * ax + p[1] * ay for p in poly_a]
-            b = [p[0] * ax + p[1] * ay for p in poly_b]
+polygons_overlap(polygon_a, polygon_b) -> bool
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `polygon_a`, `polygon_b` | `Sequence` | corners of the two convex polygons, (x, y) [m] |
+
+**Returns** `bool`
+
+**How it works**
+
+The **separating-axis test**: two convex polygons do not overlap exactly when, along some edge
+normal of either polygon, their projections do not overlap.
+
+**Used by** [`env.ASVLidarEnv.collision_kind`](rl_policy_env.md#env.ASVLidarEnv.collision_kind), [`metrics.polygon_distance`](rl_policy_evaluation.md#metrics.polygon_distance), [`polygon_gap`](rl_policy_env.md#polygon_geometry.polygon_gap), `scenario._contact_free_dcpa_cached`, [`scenario.crossing_escape_feasible`](#scenario.crossing_escape_feasible)
+
+<sub>Source: [`static_dynamic_obstacles/src/polygon_geometry.py`](../asv-lidar/static_dynamic_obstacles/src/polygon_geometry.py#L14), lines 14–25</sub>
+
+```python
+def polygons_overlap(polygon_a: Sequence, polygon_b: Sequence) -> bool:
+    """Separating-axis test."""
+    for polygon in (polygon_a, polygon_b):
+        for i in range(len(polygon)):
+            x1, y1 = polygon[i]
+            x2, y2 = polygon[(i + 1) % len(polygon)]
+            axis_x, axis_y = -(y2 - y1), x2 - x1
+            a = [p[0] * axis_x + p[1] * axis_y for p in polygon_a]
+            b = [p[0] * axis_x + p[1] * axis_y for p in polygon_b]
             if max(a) < min(b) or max(b) < min(a):
                 return False
     return True
 ```
 
-The **separating-axis test**: two convex polygons do not overlap exactly when, along some edge
-normal of either polygon, their projections do not overlap.
+<a id="scenario.crossing_escape_feasible"></a>
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 735-809</sub>
+#### `crossing_escape_feasible()`
+
+Can the own ship still avoid this crossing by a lawful action?
+
+```python
+crossing_escape_feasible(own, own_heading, solved, channel) -> bool
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `own` |  | own position (x, y) at the start [m] |
+| `own_heading` | `float` | own heading at the start [deg] |
+| `solved` | `dict` | the target's start: position, heading, speed, TCPA and crossing angle |
+| `channel` |  | the navigable geometry (`Corridor` or `Basin`) |
+
+**Returns** `bool`
+
+**How it works**
+
+Can a lawful response clear this crossing? The own ship starts at cruise and holds course for 1.5 s
+(the tracker's latency). It then either coasts to a stop, or makes a committed 60° alteration in
+the compliant direction: starboard for a target from starboard, port from port. Each response is
+simulated on the identified hull, with rudder commands from a proportional heading controller at
+the decision rate, until 6 s past the closest approach. It counts as clear only if the hulls never
+touch and the own hull stays inside the navigable area.
+
+**Used by** [`ScenarioGenerator._attempt`](#scenario.ScenarioGenerator._attempt)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L591"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 591–659 (69 lines)</summary>
 
 ```python
 def crossing_escape_feasible(own, own_heading: float, solved: dict, channel) -> bool:
-    """A22: does either lawful escape clear this crossing in the own ship's physics?
+    """Can the own ship still avoid this crossing by a lawful action?
 
-    The own ship starts where the environment starts it -- on the path, at
-    `U_NOM`, nominal hull -- holds course for `CROSSING_ESCAPE_DELAY_S`, then
-    either coasts to a stop or makes a committed `CROSSING_ESCAPE_TURN_DEG`
-    alteration in the A17 compliant sense (starboard for a target from
-    starboard, port from port).  The target is constant-velocity and
-    unconfined, as a crossing target is.  An escape counts only if the hulls
-    never touch and the own hull stays inside the corridor, up to
-    `CROSSING_ESCAPE_TAIL_S` past the drawn TCPA.
+    It holds course for `CROSSING_ESCAPE_DELAY_S`, then either coasts to a stop or turns by
+    `CROSSING_ESCAPE_TURN_DEG` to pass astern, on the nominal hull.  An action works if the hulls
+    never touch and the own ship stays inside the boundary until `CROSSING_ESCAPE_TAIL_S` after
+    the TCPA.
     """
     import boundary_raycast as br
     full = channel.polygon()
-    # The wall test runs every physics step; a straight corridor's outline at
-    # every 8th station (0.4 m) is exact to well under a centimetre.  Basin
-    # mode's `P_nav` has four corners and is used as it is.
+    # A coarser outline of a straight corridor is exact enough and much faster.
     poly = (list(full[::8]) + ([full[-1]] if (len(full) - 1) % 8 else [])
             if len(full) > 16 else list(full))
     sense = -1.0 if float(solved["ct"]) < 180.0 else +1.0
@@ -2920,15 +4155,15 @@ def crossing_escape_feasible(own, own_heading: float, solved: dict, channel) -> 
         for i in range(int(math.ceil(horizon / dt))):
             t = (i + 1) * dt
             if i % per_decision == 0:
-                # Commands at the environment's decision rate, held for the step.
+                # Commands change at the decision rate.
                 responding = t > float(cfg.CROSSING_ESCAPE_DELAY_S)
-                want = float(own_heading)
+                required = float(own_heading)
                 rpm = float(cfg.CRUISE_RPM)
                 if responding and response == "turn":
-                    want = float(own_heading) + sense * float(cfg.CROSSING_ESCAPE_TURN_DEG)
+                    required = float(own_heading) + sense * float(cfg.CROSSING_ESCAPE_TURN_DEG)
                 if responding and response == "stop":
                     rpm = float(cfg.CROSSING_ESCAPE_STOP_RPM)
-                error = ((want - heading) + 180.0) % 360.0 - 180.0
+                error = ((required - heading) + 180.0) % 360.0 - 180.0
                 rudder = float(np.clip(error / 20.0, -1.0, 1.0)) * 100.0
             dx, dy, heading, _ = model.update(rpm, rudder, dt)
             x += dx
@@ -2936,12 +4171,12 @@ def crossing_escape_feasible(own, own_heading: float, solved: dict, channel) -> 
             hull = own_hull(x, y, heading)
             tx = float(solved["x"]) + float(t_vel[0]) * t
             ty = float(solved["y"]) + float(t_vel[1]) * t
-            if _convex_overlap(hull, tgt.hull_polygon(tx, ty, t_heading)):
+            if polygons_overlap(hull, tgt.hull_polygon(tx, ty, t_heading)):
                 clear = False
                 break
             rng_now = math.hypot(tx - x, ty - y)
             if t > float(solved.get("tcpa", 0.0)) and rng_now > 3.0 and rng_now > last_range:
-                break                        # passed and opening: nothing left to hit
+                break                    # passed and opening
             last_range = rng_now
             xs = np.array([p[0] for p in hull])
             ys = np.array([p[1] for p in hull])
@@ -2953,27 +4188,49 @@ def crossing_escape_feasible(own, own_heading: float, solved: dict, channel) -> 
     return False
 ```
 
-Can a lawful response clear this crossing? The own ship starts at cruise and holds course for 1.5 s
-(the tracker's latency). It then either coasts to a stop, or makes a committed 60° alteration in
-the compliant direction: starboard for a target from starboard, port from port. Each response is
-simulated on the identified hull, with rudder commands from a proportional heading controller at
-the decision rate, until 6 s past the closest approach. It counts as clear only if the hulls never
-touch and the own hull stays inside the navigable area.
+</details>
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 812-829</sub>
+<a id="scenario._sample_ct"></a>
+
+#### `_sample_ct()`
+
+Draw the heading-crossing angle of an encounter type.
+
+```python
+_sample_ct(rng, cls, side=None, port_share=None) -> float
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `rng` |  |  | random number generator (`numpy.random.Generator`) |
+| `cls` | `str` |  | encounter type |
+| `side` | `Optional[str]` | `None` | side that a crossing target comes from: `port` or `starboard`; None draws it |
+| `port_share` | `Optional[float]` | `None` | probability that a crossing target comes from port; None makes both sides equal |
+
+**Returns** `float` – angle [deg]
+
+**How it works**
+
+The crossing angle: near-parallel for the confined classes. For crossings, one of the two bands (from
+port or from starboard), with port drawn 60 % of the time in training only.
+
+**Used by** [`ScenarioGenerator._backward_solve`](#scenario.ScenarioGenerator._backward_solve), [`ScenarioGenerator._place_null`](#scenario.ScenarioGenerator._place_null)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L662"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 662–677 (16 lines)</summary>
 
 ```python
 def _sample_ct(rng, cls: str, side: Optional[str] = None,
                port_share: Optional[float] = None) -> float:
     if cls in cfg.CONFINED_CT_CLASSES:
-        # A21: channel users run near-parallel to a straight fairway.
+        # Users of the channel run nearly parallel to it.
         half = float(cfg.CONFINED_CT_HALF_DEG)
         return float(rng.uniform(-half, half))
     band = cfg.CLASS_CT_DEG[cls]
     if cls == "crossing":
-        # The first band (CT < 180) crosses from port, the second from starboard.
-        # A27 option 2: training draws port at `port_share`; every other
-        # namespace keeps the even integer draw, so its scenarios are unchanged.
+        # First band: from port; second band: from starboard.
         index = (int(rng.integers(0, 2)) if port_share is None
                  else (0 if rng.uniform() < float(port_share) else 1))
         if side in ("port", "starboard"):
@@ -2983,30 +4240,66 @@ def _sample_ct(rng, cls: str, side: Optional[str] = None,
     return float(rng.uniform(*band))
 ```
 
-The crossing angle: near-parallel for the confined classes. For crossings, one of the two bands (from
-port or from starboard), with port drawn 60 % of the time in training only.
+</details>
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 832-836</sub>
+**`seed_for` and `namespaces_are_disjoint`**
+
+Each use (training, validation (code name `development`), frozen evaluation, the studies) draws seeds
+from its own range, and the ranges never overlap. The validation set therefore never shares a scenario with the reported
+test.
+
+<a id="scenario.seed_for"></a>
+
+#### `seed_for()`
+
+The seed with this index in a namespace.
+
+```python
+seed_for(namespace, index) -> int
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `namespace` | `str` | name of the seed range, one per use (training, evaluation, ...) |
+| `index` | `int` | number of the seed within the range |
+
+**Returns** `int`
+
+**Used by** [`env_scenarios.ScenarioMixin._draw_scenario`](rl_policy_env.md#env_scenarios.ScenarioMixin._draw_scenario), `suite._build_case`, `suite.build_tier_b`, [`validation.development_set`](rl_policy_training.md#validation.development_set), `common.head_on_width_set` and 2 more
+
+<sub>Source: [`static_dynamic_obstacles/src/scenario.py`](../asv-lidar/static_dynamic_obstacles/src/scenario.py#L680), lines 680–684</sub>
 
 ```python
 def seed_for(namespace: str, index: int) -> int:
-    """A seed inside a namespace, so the five uses can never collide (04a section 9.2)."""
+    """The seed with this index in a namespace."""
     lo, hi = cfg.SEED_NAMESPACES[namespace]
     span = hi - lo + 1
     return int(lo + (int(index) % span))
 ```
 
-<sub>`static_dynamic_obstacles/src/scenario.py`, lines 839-841</sub>
+<a id="scenario.namespaces_are_disjoint"></a>
+
+#### `namespaces_are_disjoint()`
+
+True when no two seed ranges share a seed.
+
+```python
+namespaces_are_disjoint() -> bool
+```
+
+**Returns** `bool`
+
+**Used by** `suite.freeze_checklist`
+
+<sub>Source: [`static_dynamic_obstacles/src/scenario.py`](../asv-lidar/static_dynamic_obstacles/src/scenario.py#L687), lines 687–689</sub>
 
 ```python
 def namespaces_are_disjoint() -> bool:
     spans = sorted(cfg.SEED_NAMESPACES.values())
     return all(a[1] < b[0] for a, b in zip(spans, spans[1:]))
 ```
-
-Each use (training, validation (code name `development`), frozen evaluation, the studies) draws seeds
-from its own range, and the ranges never overlap. The validation set therefore never shares a scenario with the reported
-test.
 
 ---
 
@@ -3017,7 +4310,38 @@ test.
 A layout must leave a route, or it teaches only that collision is unavoidable. The check is
 kinematic (a grid route), not a dynamics proof: hard layouts stay, impossible ones do not.
 
-<sub>`static_dynamic_obstacles/src/feasibility.py`, lines 33-66</sub>
+<a id="feasibility.free_grid"></a>
+
+#### `free_grid()`
+
+Boolean occupancy over `nav`'s bounding box: True where the hull fits.
+
+```python
+free_grid(nav, obstacles, res=None, wall=None, panel=None)
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `nav` | `Polygon` |  | corners of the navigable area, (x, y) [m] |
+| `obstacles` | `Sequence[Polygon]` |  | static obstacles, each a list of corners (x, y) [m] |
+| `res` | `float` | `None` | size of a cell [m]; None takes the setting |
+| `wall` | `float` | `None` | distance kept from the boundary [m]; None takes the setting |
+| `panel` | `float` | `None` | distance kept from the panels [m]; None takes the setting |
+
+**Returns** `(grid, (x0, y0, cell size))`
+
+**How it works**
+
+A 0.25 m occupancy grid over the navigable area. A cell is free if it lies inside the area, at least
+the hull half-breadth plus margin (0.40 m) from the edge, and outside every panel inflated by 0.45 m.
+Only cells near each panel are tested against it.
+
+**Used by** [`route_length`](#feasibility.route_length), [`feasibility_st.solvable`](#feasibility_st.solvable), `oracle_feasibility.Route.__init__`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/feasibility.py#L23"><code>static_dynamic_obstacles/src/feasibility.py</code></a>, lines 23–56 (34 lines)</summary>
 
 ```python
 def free_grid(nav: Polygon, obstacles: Sequence[Polygon], *,
@@ -3044,9 +4368,9 @@ def free_grid(nav: Polygon, obstacles: Sequence[Polygon], *,
         if not idx.size:
             break
         # Only cells near the panel can be blocked by it.
-        pxs, pys = [p[0] for p in poly], [p[1] for p in poly]
-        near = ((px[idx] >= min(pxs) - panel) & (px[idx] <= max(pxs) + panel)
-                & (py[idx] >= min(pys) - panel) & (py[idx] <= max(pys) + panel))
+        poly_x, poly_y = [p[0] for p in poly], [p[1] for p in poly]
+        near = ((px[idx] >= min(poly_x) - panel) & (px[idx] <= max(poly_x) + panel)
+                & (py[idx] >= min(poly_y) - panel) & (py[idx] <= max(poly_y) + panel))
         idx = idx[near]
         if not idx.size:
             continue
@@ -3056,11 +4380,45 @@ def free_grid(nav: Polygon, obstacles: Sequence[Polygon], *,
     return free.reshape(nx, ny), (x0, y0, res)
 ```
 
-A 0.25 m occupancy grid over the navigable area. A cell is free if it lies inside the area, at least
-the hull half-breadth plus margin (0.40 m) from the edge, and outside every panel inflated by 0.45 m.
-Only cells near each panel are tested against it.
+</details>
 
-<sub>`static_dynamic_obstacles/src/feasibility.py`, lines 69-103</sub>
+<a id="feasibility.route_length"></a>
+
+#### `route_length()`
+
+A* route length in metres (8-connected), or None if there is none.
+
+```python
+route_length(start, goal, nav, obstacles, **kw) -> Optional[float]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `start`, `goal` | `Point` | start and goal of the path (x, y) [m] |
+| `nav` | `Polygon` | corners of the navigable area, (x, y) [m] |
+| `obstacles` | `Sequence[Polygon]` | static obstacles, each a list of corners (x, y) [m] |
+| `**kw` |  | options of `free_grid` |
+
+**Returns** `Optional[float]`
+
+**How it works**
+
+**A\* search** on the grid:
+
+- 8-connected moves cost 1 (sideways) or √2 (diagonal);
+- the heuristic is the straight-line distance to the goal, which never overestimates, so the first
+  path found is the shortest;
+- the frontier is a priority queue (`heapq`) ordered by cost plus heuristic;
+- diagonal moves may not cut between two blocked cells.
+
+It returns the route length in metres, or `None`.
+
+**Used by** [`layout_feasible`](#feasibility.layout_feasible)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/feasibility.py#L59"><code>static_dynamic_obstacles/src/feasibility.py</code></a>, lines 59–93 (35 lines)</summary>
 
 ```python
 def route_length(start: Point, goal: Point, nav: Polygon,
@@ -3100,17 +4458,36 @@ def route_length(start: Point, goal: Point, nav: Polygon,
     return None
 ```
 
-**A\* search** on the grid:
+</details>
 
-- 8-connected moves cost 1 (sideways) or √2 (diagonal);
-- the heuristic is the straight-line distance to the goal, which never overestimates, so the first
-  path found is the shortest;
-- the frontier is a priority queue (`heapq`) ordered by cost plus heuristic;
-- diagonal moves may not cut between two blocked cells.
+**`layout_feasible` and `thin_to_feasible`**
 
-It returns the route length in metres, or `None`.
+A route must exist and be no longer than 2.25 × the straight leg. A failing layout is thinned,
+nearest-the-path panel first, until it passes.
 
-<sub>`static_dynamic_obstacles/src/feasibility.py`, lines 106-113</sub>
+<a id="feasibility.layout_feasible"></a>
+
+#### `layout_feasible()`
+
+A route exists and is no longer than the Paper 2 ratio allows.
+
+```python
+layout_feasible(start, goal, nav, obstacles) -> bool
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `start`, `goal` | `Point` | start and goal of the path (x, y) [m] |
+| `nav` | `Polygon` | corners of the navigable area, (x, y) [m] |
+| `obstacles` | `Sequence[Polygon]` | static obstacles, each a list of corners (x, y) [m] |
+
+**Returns** `bool`
+
+**Used by** [`env_scenarios.ScenarioMixin._feasible_layout`](rl_policy_env.md#env_scenarios.ScenarioMixin._feasible_layout), [`env_scenarios.ScenarioMixin._flagged_panels`](rl_policy_env.md#env_scenarios.ScenarioMixin._flagged_panels), [`thin_to_feasible`](#feasibility.thin_to_feasible), [`feasibility_st.solvable`](#feasibility_st.solvable), [`field_training._checked`](rl_policy_training.md#field_training._checked)
+
+<sub>Source: [`static_dynamic_obstacles/src/feasibility.py`](../asv-lidar/static_dynamic_obstacles/src/feasibility.py#L96), lines 96–103</sub>
 
 ```python
 def layout_feasible(start: Point, goal: Point, nav: Polygon,
@@ -3123,7 +4500,30 @@ def layout_feasible(start: Point, goal: Point, nav: Polygon,
     return length <= float(cfg.FEASIBILITY_MAX_ROUTE_RATIO) * straight
 ```
 
-<sub>`static_dynamic_obstacles/src/feasibility.py`, lines 116-126</sub>
+<a id="feasibility.thin_to_feasible"></a>
+
+#### `thin_to_feasible()`
+
+Drop panels, nearest the reference path first, until a route exists.
+
+```python
+thin_to_feasible(start, goal, nav, obstacles, path_points) -> List[Polygon]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `start`, `goal` | `Point` | start and goal of the path (x, y) [m] |
+| `nav` | `Polygon` | corners of the navigable area, (x, y) [m] |
+| `obstacles` | `List[Polygon]` | static obstacles, each a list of corners (x, y) [m] |
+| `path_points` |  | points of the reference path (x, y) [m] |
+
+**Returns** `List[Polygon]` – the panels that remain
+
+**Used by** [`env_scenarios.ScenarioMixin._feasible_layout`](rl_policy_env.md#env_scenarios.ScenarioMixin._feasible_layout)
+
+<sub>Source: [`static_dynamic_obstacles/src/feasibility.py`](../asv-lidar/static_dynamic_obstacles/src/feasibility.py#L106), lines 106–116</sub>
 
 ```python
 def thin_to_feasible(start: Point, goal: Point, nav: Polygon,
@@ -3139,12 +4539,13 @@ def thin_to_feasible(start: Point, goal: Point, nav: Polygon,
     return kept
 ```
 
-A route must exist and be no longer than 2.25 × the straight leg. A failing layout is thinned,
-nearest-the-path panel first, until it passes.
-
 ### 7.2 Space-time: `feasibility_st.py`
 
-<sub>`static_dynamic_obstacles/src/feasibility_st.py`, lines 38-41</sub>
+A static route is not enough once a moving target can sweep the only gap when the own ship needs it.
+This check asks whether **some** trajectory reaches the goal before the episode ends, clear of the
+panels and the target at every instant.
+
+<sub>Source: [`static_dynamic_obstacles/src/feasibility_st.py`](../asv-lidar/static_dynamic_obstacles/src/feasibility_st.py#L22), lines 22–25</sub>
 
 ```python
 DT_S = 0.5                         # the decision interval
@@ -3153,11 +4554,34 @@ TARGET_SEPARATION_M = 1.3          # centre to centre; > one hull length (1.725 
 GOAL_TOL_M = cfg.GOAL_RADIUS
 ```
 
-A static route is not enough once a moving target can sweep the only gap when the own ship needs it.
-This check asks whether **some** trajectory reaches the goal before the episode ends, clear of the
-panels and the target at every instant.
+<a id="feasibility_st.target_track"></a>
 
-<sub>`static_dynamic_obstacles/src/feasibility_st.py`, lines 44-59</sub>
+#### `target_track()`
+
+(n, 2) target positions every `dt`, as the scenario moves it (no reaction).
+
+```python
+target_track(built, horizon_s, dt=DT_S) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `built` |  |  | the generated episode (`Scenario`) |
+| `horizon_s` | `float` |  | length of the prediction [s] |
+| `dt` | `float` | `DT_S` | time step [s] |
+
+**Returns** `np.ndarray`
+
+**How it works**
+
+The target's positions every 0.5 s, as the scenario moves it (no reaction).
+
+**Used by** [`solvable`](#feasibility_st.solvable)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/feasibility_st.py#L28"><code>static_dynamic_obstacles/src/feasibility_st.py</code></a>, lines 28–43 (16 lines)</summary>
 
 ```python
 def target_track(built, horizon_s: float, dt: float = DT_S) -> np.ndarray:
@@ -3178,9 +4602,35 @@ def target_track(built, horizon_s: float, dt: float = DT_S) -> np.ndarray:
     return np.asarray(out)
 ```
 
-The target's positions every 0.5 s, as the scenario moves it (no reaction).
+</details>
 
-<sub>`static_dynamic_obstacles/src/feasibility_st.py`, lines 62-71</sub>
+<a id="feasibility_st._dilate"></a>
+
+#### `_dilate()`
+
+Grow the marked area of a grid.
+
+```python
+_dilate(mask, r_cells) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `mask` | `np.ndarray` | grid of truth values |
+| `r_cells` | `int` | number of cells to grow by |
+
+**Returns** `np.ndarray` – the grown grid
+
+**How it works**
+
+Grows a set of grid cells by r cells: a cell joins if a neighbour (up, down, left, right) is in the
+set, repeated r times.
+
+**Used by** [`solvable`](#feasibility_st.solvable)
+
+<sub>Source: [`static_dynamic_obstacles/src/feasibility_st.py`](../asv-lidar/static_dynamic_obstacles/src/feasibility_st.py#L46), lines 46–55</sub>
 
 ```python
 def _dilate(mask: np.ndarray, r_cells: int) -> np.ndarray:
@@ -3195,26 +4645,68 @@ def _dilate(mask: np.ndarray, r_cells: int) -> np.ndarray:
     return out
 ```
 
-Grows a set of grid cells by r cells: a cell joins if a neighbour (up, down, left, right) is in the
-set, repeated r times.
+<a id="feasibility_st.solvable"></a>
 
-<sub>`static_dynamic_obstacles/src/feasibility_st.py`, lines 74-121</sub>
+#### `solvable()`
+
+Is there a trajectory from `start` to `goal` clear of the panels and of the target?
+
+```python
+solvable(
+    start, goal, panels, built=None, nav=None, horizon_s=None, speed=OWN_SPEED_MPS,
+    separation=TARGET_SEPARATION_M, dt=DT_S, domain=False) -> dict
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `start`, `goal` | `Tuple[float, float]` |  | start and goal of the path (x, y) [m] |
+| `panels` | `Sequence` |  | static panels, each a list of corners (x, y) [m] |
+| `built` |  | `None` | the generated episode (`Scenario`) |
+| `nav` | `Optional[Sequence]` | `None` | corners of the navigable area (x, y) [m]; None takes the basin's |
+| `horizon_s` | `Optional[float]` | `None` | longest time to the goal [s]; None takes the length of an episode |
+| `speed` | `float` | `OWN_SPEED_MPS` | own speed [m/s] |
+| `separation` | `float` | `TARGET_SEPARATION_M` | distance kept between the vessels' centres [m] |
+| `dt` | `float` | `DT_S` | time step [s] |
+| `domain` | `bool` | `False` | also keep out of the target's ship domain |
+
+**Returns** `dict` – `solvable`, `t_goal_s` [s] and `static_route`
+
+**How it works**
+
+**Forward reachability.** The own ship is treated as a point that can move at up to 1.1 m/s in any
+direction, or wait:
+
+1. Start with the start cell reachable.
+2. Each 0.5 s step, the reachable set grows by speed × 0.5 s (dilation), is cut to free cells, and
+   loses every cell within 1.3 m of the target's position at that time.
+3. With `domain=True`, it also loses every cell inside the target's asymmetric ship domain: an
+   ellipse longer ahead (3.14 m) than astern (1.57 m) and 1.25 m abeam, oriented with the target's
+   heading. Its test is $(a/A)^2 + (c/C)^2 \le 1$ for along-track distance a and cross-track distance c.
+4. Solvable as soon as a cell within the goal radius is reached; unsolvable if the set empties or
+   the horizon passes.
+
+The check is optimistic (no turning radius or acceleration) and conservative (the target keeps a
+large separation). It is a necessary condition: it removes scenarios no controller could solve, and
+does not promise the policy solves the rest.
+
+**Used by** `env_scenarios.ScenarioMixin._solvable_in_space_and_time`, [`scenario_solvable`](#feasibility_st.scenario_solvable)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/feasibility_st.py#L58"><code>static_dynamic_obstacles/src/feasibility_st.py</code></a>, lines 58–101 (44 lines)</summary>
 
 ```python
 def solvable(start: Tuple[float, float], goal: Tuple[float, float], panels: Sequence,
              built=None, *, nav: Optional[Sequence] = None, horizon_s: Optional[float] = None,
              speed: float = OWN_SPEED_MPS, separation: float = TARGET_SEPARATION_M,
              dt: float = DT_S, domain: bool = False) -> dict:
-    """Is there a trajectory from `start` to `goal` clear of `panels` and of the
-    target of `built` (if any) at every step?  Returns {"solvable", "t_goal_s",
-    "static_route"}; `static_route` is F74's answer without the target.
+    """Is there a trajectory from `start` to `goal` clear of the panels and of the target?
 
-    `domain=True` (rule-aware solvability, 2026-10-01): the own ship must also stay
-    out of the target's asymmetric ship domain (fore 3.14 m, aft 1.57 m, abeam
-    1.25 m -- the domain the reward and d_req use) at every step.  Longer ahead
-    than astern, it forbids cutting close across the target's bow and allows a
-    pass astern, so a case unsolvable with it has no encounter-consistent
-    trajectory at all."""
+    Returns {"solvable", "t_goal_s", "static_route"}; `static_route` leaves the target out.  With
+    `domain=True` the own ship must also stay out of the target's ship domain, which rules out
+    crossing close ahead of it.
+    """
     nav = list(nav_polygon((cfg.MAP_WIDTH, cfg.MAP_HEIGHT))) if nav is None else list(nav)
     horizon_s = cfg.MAX_EPISODE_STEPS * cfg.UPDATE_RATE if horizon_s is None else float(horizon_s)
     free, (x0, y0, res) = feas.free_grid(nav, [list(p) for p in panels])
@@ -3251,23 +4743,31 @@ def solvable(start: Tuple[float, float], goal: Tuple[float, float], panels: Sequ
     return {"solvable": False, "t_goal_s": None, "static_route": bool(static)}
 ```
 
-**Forward reachability.** The own ship is treated as a point that can move at up to 1.1 m/s in any
-direction, or wait:
+</details>
 
-1. Start with the start cell reachable.
-2. Each 0.5 s step, the reachable set grows by speed × 0.5 s (dilation), is cut to free cells, and
-   loses every cell within 1.3 m of the target's position at that time.
-3. With `domain=True`, it also loses every cell inside the target's asymmetric ship domain: an
-   ellipse longer ahead (3.14 m) than astern (1.57 m) and 1.25 m abeam, oriented with the target's
-   heading. Its test is $(a/A)^2 + (c/C)^2 \le 1$ for along-track distance a and cross-track distance c.
-4. Solvable as soon as a cell within the goal radius is reached; unsolvable if the set empties or
-   the horizon passes.
+<a id="feasibility_st.scenario_solvable"></a>
 
-The check is optimistic (no turning radius or acceleration) and conservative (the target keeps a
-large separation). It is a necessary condition: it removes scenarios no controller could solve, and
-does not promise the policy solves the rest.
+#### `scenario_solvable()`
 
-<sub>`static_dynamic_obstacles/src/feasibility_st.py`, lines 124-130</sub>
+`solvable` for a generated scenario: its own-ship spawn and leg goal.
+
+```python
+scenario_solvable(built, panels, **kw) -> dict
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `built` |  | the generated episode (`Scenario`) |
+| `panels` | `Sequence` | static panels, each a list of corners (x, y) [m] |
+| `**kw` |  | options of `solvable` |
+
+**Returns** `dict` – as `solvable`
+
+**Used by** [`field_training.sample`](rl_policy_training.md#field_training.sample), `test_set_builder._frozen_straight`
+
+<sub>Source: [`static_dynamic_obstacles/src/feasibility_st.py`](../asv-lidar/static_dynamic_obstacles/src/feasibility_st.py#L104), lines 104–110</sub>
 
 ```python
 def scenario_solvable(built, panels: Sequence, **kw) -> dict:
@@ -3283,51 +4783,25 @@ def scenario_solvable(built, panels: Sequence, **kw) -> dict:
 
 ## 8. The nominal encounter (`nominal.py`)
 
-<sub>`static_dynamic_obstacles/src/nominal.py`, lines 19-59</sub>
+<a id="nominal.nominal_encounter"></a>
+
+### `nominal_encounter()`
+
+Both tracks with the own ship on its path at `U_NOM`; call after `env.reset(...)`.
 
 ```python
-def nominal_encounter(env) -> dict:
-    """Both tracks with the own ship holding the leg at cruise (`U_NOM`).
-
-    Call after `env.reset(...)`.  The target is stepped exactly as the
-    environment steps it -- its behaviour model sees the own ship's state, and
-    confined classes are clamped to the fairway -- so the track is what that
-    target would do if the own ship stood on.  A policy that manoeuvres changes
-    a reactive target's track; the trajectory under a policy is `run_test.py`'s.
-    """
-    pts = np.asarray(env.path.points, dtype=float)
-    seg = np.linalg.norm(np.diff(pts, axis=0), axis=1)
-    s_cum = np.r_[0.0, np.cumsum(seg)]
-    length = float(s_cum[-1])
-    horizon = min(length / cfg.U_NOM, cfg.MAX_EPISODE_STEPS * cfg.UPDATE_RATE)
-    dt = cfg.PHYSICS_DT
-    n = int(round(horizon / dt))
-    target = copy.deepcopy(env.targets[0]) if env.targets else None
-    own, trk = [], []
-    for k in range(n + 1):
-        s = min(cfg.U_NOM * k * dt, length)
-        x, y = np.interp(s, s_cum, pts[:, 0]), np.interp(s, s_cum, pts[:, 1])
-        j = min(int(np.searchsorted(s_cum, s, side="right")) - 1, len(seg) - 1)
-        tangent = (pts[j + 1] - pts[j]) / max(seg[j], 1e-9)
-        heading = math.degrees(math.atan2(tangent[0], tangent[1])) % 360.0
-        own.append((x, y, heading))
-        if target is not None:
-            trk.append((target.x, target.y, target.heading))
-            if k < n:
-                state = {"x": x, "y": y, "velocity": cfg.U_NOM * tangent, "heading": heading}
-                target.step(dt, own=state)
-                tgt.clamp_to_corridor(target, env._confine_geom or env.channel,
-                                      env._confine_poly or env.boundary_polygon)
-    own, trk = np.array(own), np.array(trk)
-    out = {"own": own, "target": trk, "dt": dt, "cpa_k": None, "cpa_range": float("nan"),
-           "turned_deg": 0.0}
-    if len(trk):
-        rng = np.hypot(trk[:, 0] - own[:, 0], trk[:, 1] - own[:, 1])
-        k = int(np.argmin(rng))
-        out.update(cpa_k=k, cpa_range=float(rng[k]), cpa_t=k * dt,
-                   turned_deg=float(np.max(np.abs((trk[:, 2] - trk[0, 2] + 180.0) % 360.0 - 180.0))))
-    return out
+nominal_encounter(env) -> dict
 ```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `env` | the environment (`ASVLidarEnv`, or `LiveEnv` on the vessel) |
+
+**Returns** `dict` – both tracks, the closest approach and its time
+
+**How it works**
 
 Both tracks when the own ship **holds its leg at cruise**, for the scenario galleries and for
 checking a target's clearance in the Paper 2 layout set:
@@ -3338,6 +4812,50 @@ checking a target's clearance in the Paper 2 layout set:
 
 It returns both tracks, the time and range of their closest approach, and the target's largest
 heading change.
+
+**Used by** [`paper2_set.nominal_check`](rl_policy_evaluation.md#paper2_set.nominal_check), `field_suite.nominal_check`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/nominal.py#L13"><code>static_dynamic_obstacles/src/nominal.py</code></a>, lines 13–46 (34 lines)</summary>
+
+```python
+def nominal_encounter(env) -> dict:
+    """Both tracks with the own ship on its path at `U_NOM`; call after `env.reset(...)`."""
+    pts = np.asarray(env.path.points, dtype=float)
+    seg = np.linalg.norm(np.diff(pts, axis=0), axis=1)
+    s_cum = np.r_[0.0, np.cumsum(seg)]
+    length = float(s_cum[-1])
+    horizon = min(length / cfg.U_NOM, cfg.MAX_EPISODE_STEPS * cfg.UPDATE_RATE)
+    dt = cfg.PHYSICS_DT
+    n = int(round(horizon / dt))
+    target = copy.deepcopy(env.targets[0]) if env.targets else None
+    own, track = [], []
+    for k in range(n + 1):
+        s = min(cfg.U_NOM * k * dt, length)
+        x, y = np.interp(s, s_cum, pts[:, 0]), np.interp(s, s_cum, pts[:, 1])
+        j = min(int(np.searchsorted(s_cum, s, side="right")) - 1, len(seg) - 1)
+        tangent = (pts[j + 1] - pts[j]) / max(seg[j], 1e-9)
+        heading = math.degrees(math.atan2(tangent[0], tangent[1])) % 360.0
+        own.append((x, y, heading))
+        if target is not None:
+            track.append((target.x, target.y, target.heading))
+            if k < n:
+                state = {"x": x, "y": y, "velocity": cfg.U_NOM * tangent, "heading": heading}
+                target.step(dt, own=state)
+                tgt.clamp_to_corridor(target, env._confine_geom or env.channel,
+                                      env._confine_poly or env.boundary_polygon)
+    own, track = np.array(own), np.array(track)
+    out = {"own": own, "target": track, "dt": dt, "cpa_k": None, "cpa_range": float("nan"),
+           "turned_deg": 0.0}
+    if len(track):
+        rng = np.hypot(track[:, 0] - own[:, 0], track[:, 1] - own[:, 1])
+        k = int(np.argmin(rng))
+        out.update(cpa_k=k, cpa_range=float(rng[k]), cpa_t=k * dt,
+                   turned_deg=float(np.max(np.abs((track[:, 2] - track[0, 2] + 180.0) % 360.0 - 180.0))))
+    return out
+```
+
+</details>
 
 ---
 
@@ -3357,3 +4875,124 @@ heading change.
 | A\* | a shortest-path search guided by an estimate of the remaining distance |
 | Reachability | the set of places the own ship could be at each time |
 | Separating-axis test | an exact overlap test for convex polygons |
+
+---
+
+## Index
+
+Every class and function explained above, by file.
+
+**`static_dynamic_obstacles/src/path.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`ReferencePath.__init__()`](#path.ReferencePath.__init__) | Store the points of the path and the distance along it. |
+| [`ReferencePath.tangent()`](#path.ReferencePath.tangent) | Unit tangent at a path index, by central difference where possible. |
+| [`ReferencePath.curvature()`](#path.ReferencePath.curvature) | Signed curvature at a vertex [1/m], positive to starboard (Menger curvature). |
+| [`ReferencePath.yaw_rate_for_tracking()`](#path.ReferencePath.yaw_rate_for_tracking) | Yaw rate that follows the path at `speed` [rad/s]: `u * kappa`. |
+| [`ReferencePath.arclength()`](#path.ReferencePath.arclength) | Arc length of the vessel's projection on the path [m]. |
+| [`ReferencePath.project()`](#path.ReferencePath.project) | Locate the vessel on the path and compute the tracking errors. |
+| [`straight_points()`](#path.straight_points) | Points of a straight path. |
+| [`curved_points()`](#path.curved_points) | Quadratic Bezier curve with a random control point (path modes "curve" and "mixed"). |
+
+**`static_dynamic_obstacles/src/corridor.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`Corridor.polygon()`](#corridor.Corridor.polygon) | The navigable polygon: left edge forward, right edge back. |
+| [`Corridor.reference_path_points()`](#corridor.Corridor.reference_path_points) | The reference path: the centreline offset towards starboard (Rule 9(a)). |
+| [`_heading_profile()`](#corridor._heading_profile) | Heading along the corridor, from a raised-cosine turn rate. |
+| [`_width_profile()`](#corridor._width_profile) | Piecewise-linear width over 2-4 control points, honouring `W_max/W_min`. |
+| [`build()`](#corridor.build) | Build one corridor from explicit parameters, centred in the basin. |
+| [`_centre_in_basin()`](#corridor._centre_in_basin) | Rotate the corridor so that its chord lies on the basin's long axis, then centre it. |
+| [`sample()`](#corridor.sample) | Sample one corridor. |
+| [`rectangle()`](#corridor.rectangle) | A straight corridor of constant width. |
+| [`nav_polygon()`](#corridor.nav_polygon) | Navigable polygon of basin mode: the basin shrunk by `inset`. |
+| [`_ray_to_rectangle()`](#corridor._ray_to_rectangle) | Distance from each point along `direction` to the rectangle's boundary. |
+| [`_clip_convex()`](#corridor._clip_convex) | Sutherland-Hodgman: `subject` clipped to the convex, CCW `clip`. |
+| [`class _Band`](#corridor._Band) | The strip along the path that head-on targets keep to in basin mode. |
+| [`class Basin`](#corridor.Basin) | A straight path inside the whole basin. |
+| [`build_basin()`](#corridor.build_basin) | Build a leg across the open basin from its two end points. |
+| [`sample_basin()`](#corridor.sample_basin) | Basin layout: fixed start and goal lines, both x drawn independently. |
+| [`facility_walls()`](#corridor.facility_walls) | The room around the basin, as seen by the LiDAR before the boundary gate. |
+
+**`static_dynamic_obstacles/src/targets.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`hull_polygon()`](#targets.hull_polygon) | `HULL_OFFSETS` placed at a pose; heading 0 is +y, clockwise positive. |
+| [`Target.step()`](#targets.Target.step) | Move the target ship by one time step, and let it react if its behaviour says so. |
+| [`Target._react()`](#targets.Target._react) | Behaviours other than constant velocity. |
+| [`Target._vary_speed()`](#targets.Target._vary_speed) | T-VS: keep the speed until the time of the change, then approach the final speed. |
+| [`Target._react_vo()`](#targets.Target._react_vo) | T-RE: the COLREGs-VO rule, applied from the target's side. |
+| [`is_confined()`](#targets.is_confined) | Does this class keep the target inside the channel? |
+| [`confinement_violation()`](#targets.confinement_violation) | How far a confined target is outside its channel [m]; None if inside or unconfined. |
+| [`clamp_to_corridor()`](#targets.clamp_to_corridor) | Keep a confined target inside the channel by turning it towards the channel's direction. |
+
+**`static_dynamic_obstacles/src/obstacles.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`ObstacleSampler.sample()`](#obstacles.ObstacleSampler.sample) | Draw a layout of panels from one of five families. |
+| [`ObstacleSampler.one_near_path()`](#obstacles.ObstacleSampler.one_near_path) | One obstacle on or slightly beside the reference path. |
+| [`ObstacleSampler.one_offpath()`](#obstacles.ObstacleSampler.one_offpath) | One distractor obstacle, far enough off the path to be ignorable. |
+| [`ObstacleSampler.normal()`](#obstacles.ObstacleSampler.normal) | Independent near-path obstacles, rejecting overlaps. |
+| [`ObstacleSampler.gate()`](#obstacles.ObstacleSampler.gate) | Two obstacles either side of the path, leaving a drivable gap. |
+| [`ObstacleSampler.field_repair()`](#obstacles.ObstacleSampler.field_repair) | Perturbations of the recorded side-choice failure layout. |
+| [`ObstacleSampler.target_side()`](#obstacles.ObstacleSampler.target_side) | Leave the side towards the path passable and block the wide side. |
+| [`ObstacleSampler._one_target_side()`](#obstacles.ObstacleSampler._one_target_side) | Single slightly off-centre obstacle, so the clearer side is a choice. |
+
+**`static_dynamic_obstacles/src/scenario.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`class Scenario`](#scenario.Scenario) | One generated episode: channel, path, panels, target and the encounter they give. |
+| [`class RejectionLog`](#scenario.RejectionLog) | Rejected draws by (class, width group, reason). |
+| [`_width_bucket()`](#scenario._width_bucket) | Width group, cut at the predicted thresholds; "basin" is a group of its own. |
+| [`width_thresholds()`](#scenario.width_thresholds) | Channel width [m] below which the usual manoeuvre of each class has no room. |
+| [`ScenarioGenerator.sample()`](#scenario.ScenarioGenerator.sample) | One scenario, or None if no draw passed the checks. |
+| [`ScenarioGenerator._sample_geometry()`](#scenario.ScenarioGenerator._sample_geometry) | Basin or channel for this episode. |
+| [`ScenarioGenerator._sample_class()`](#scenario.ScenarioGenerator._sample_class) | Draw the encounter type with the weights of the stage. |
+| [`ScenarioGenerator._sample_corridor()`](#scenario.ScenarioGenerator._sample_corridor) | Channel for this episode. |
+| [`ScenarioGenerator._attempt()`](#scenario.ScenarioGenerator._attempt) | Draw one candidate and check it. |
+| [`ScenarioGenerator._backward_solve()`](#scenario.ScenarioGenerator._backward_solve) | Find the start of a target that will produce the wanted DCPA and TCPA. |
+| [`ScenarioGenerator._place_null()`](#scenario.ScenarioGenerator._place_null) | Place a null target: at range, on a nearly parallel course, without a close approach. |
+| [`ScenarioGenerator._classify()`](#scenario.ScenarioGenerator._classify) | Class computed from the finished geometry. |
+| [`ScenarioGenerator._containment_ok()`](#scenario.ScenarioGenerator._containment_ok) | Confined targets start and stay inside the channel; crossing targets start outside it. |
+| [`ScenarioGenerator._track_inside()`](#scenario.ScenarioGenerator._track_inside) | True when the whole hull stays inside the area along the target's track. |
+| [`own_start_s()`](#scenario.own_start_s) | Distance along the corridor at which the own ship starts [m]. |
+| [`confinement_geometry()`](#scenario.confinement_geometry) | The water a confined target keeps to. |
+| [`crossing_escape_feasible()`](#scenario.crossing_escape_feasible) | Can the own ship still avoid this crossing by a lawful action? |
+| [`_sample_ct()`](#scenario._sample_ct) | Draw the heading-crossing angle of an encounter type. |
+| [`seed_for()`](#scenario.seed_for) | The seed with this index in a namespace. |
+| [`namespaces_are_disjoint()`](#scenario.namespaces_are_disjoint) | True when no two seed ranges share a seed. |
+
+**`static_dynamic_obstacles/src/polygon_geometry.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`polygons_overlap()`](#polygon_geometry.polygons_overlap) | Do two convex polygons overlap? (separating-axis test) |
+
+**`static_dynamic_obstacles/src/feasibility.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`free_grid()`](#feasibility.free_grid) | Boolean occupancy over `nav`'s bounding box: True where the hull fits. |
+| [`route_length()`](#feasibility.route_length) | A* route length in metres (8-connected), or None if there is none. |
+| [`layout_feasible()`](#feasibility.layout_feasible) | A route exists and is no longer than the Paper 2 ratio allows. |
+| [`thin_to_feasible()`](#feasibility.thin_to_feasible) | Drop panels, nearest the reference path first, until a route exists. |
+
+**`static_dynamic_obstacles/src/feasibility_st.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`target_track()`](#feasibility_st.target_track) | (n, 2) target positions every `dt`, as the scenario moves it (no reaction). |
+| [`_dilate()`](#feasibility_st._dilate) | Grow the marked area of a grid. |
+| [`solvable()`](#feasibility_st.solvable) | Is there a trajectory from `start` to `goal` clear of the panels and of the target? |
+| [`scenario_solvable()`](#feasibility_st.scenario_solvable) | `solvable` for a generated scenario: its own-ship spawn and leg goal. |
+
+**`static_dynamic_obstacles/src/nominal.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`nominal_encounter()`](#nominal.nominal_encounter) | Both tracks with the own ship on its path at `U_NOM`; call after `env.reset(...)`. |

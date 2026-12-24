@@ -1,6 +1,6 @@
 """Sector pooling: allocation, coverage, and Algorithm 1 behaviour.
 
-Kickoff section 7: "beam counts per sector, total = 27, no gaps or overlaps across
+Covers: "beam counts per sector, total = 27, no gaps or overlaps across
 +/-135 deg".
 """
 
@@ -20,7 +20,7 @@ def test_sector_count():
 
 
 def test_bands_sum_to_declared_sector_count():
-    """15 bow + 8 mid + 4 outer = 27 (01 section 2.2)."""
+    """15 bow + 8 mid + 4 outer = 27."""
     counts = [int(round((hi - lo) / w)) for lo, hi, w in cfg.POOL_BANDS]
     assert counts == [2, 4, 15, 4, 2]
     assert sum(counts) == 27
@@ -65,7 +65,7 @@ def test_beam_resolution_is_half_a_degree():
 
 
 def test_beams_per_sector():
-    """01 section 2.2: 12 beams in a 6 deg sector, 22-23 in 11.25 deg, 45 in 22.5 deg."""
+    """12 beams in a 6 deg sector, 22-23 in 11.25 deg, 45 in 22.5 deg."""
     labels = lp.sector_assignment()
     counts = np.array([int(np.sum(labels == s)) for s in range(cfg.LIDAR_SECTORS)])
 

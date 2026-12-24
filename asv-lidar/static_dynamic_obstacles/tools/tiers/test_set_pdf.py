@@ -1,18 +1,9 @@
-"""Draw a test set as one light PDF: every episode's starting scene, grouped by cell, up to
-twenty panels to a page, each panel named by its test ID (2026-11-23).
-
-The scene geometry and drawing come from `test_set_images.py`: each episode is reset with its
-own seed (decoupled-episode panels are placed at reset, so the cache alone does not hold them)
-and drawn with the map boundary, static panels, reference path, start and goal, the own hull,
-and the target hull with its next 10 s at constant velocity.  Panels carry the test ID, the
-variant code and the panel count from `definition.csv`; no outcome is shown.  Pages are vector
-graphics with embedded TrueType text, so a test ID can be searched in a PDF reader.
+"""Draws the starting scenes of a test set into one PDF, up to twenty to a page.
 
     python tools/tiers/test_set_pdf.py [--version 4] [--processes 2] [--geometry-cache FILE]
 
-Writes `results/test_set/v<version>/test_set_v<version>_scenes.pdf`: a contents page (cells,
-episode counts, first page of each cell), then the cells in `definition.csv` order, the cells
-of one map family (basin, channel, L1, L2, L3, FS) sharing pages.
+The scenes are drawn by `test_set_images.py` and labelled with test ID, variant and number of panels.
+Output: `results/test_set/v<version>/test_set_v<version>_scenes.pdf`, with a contents page.
 """
 from __future__ import annotations
 

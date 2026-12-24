@@ -1,37 +1,16 @@
-"""Field-layout scenarios for fine-tuning (2026-09-27): Paper 2-style layouts with and
-without a target, drawn fresh, for the 2 M -> 3 M fine-tune (`finetune_field.py`).
+"""Coupled scenarios: field layouts with static panels, with or without a target.
 
-The Paper 2 deployment-layout set (`paper2_set.py`) showed the baseline policies
-fail when an encounter happens beside static panels (F105): training keeps
-+-0.4 T_0 of own travel around the CPA clear of panels, and the deployment
-layouts put 90 % of encounters within 3 m of one.  These scenarios are the
-missing experience, drawn from the same *family* as the deployment layouts but
-never the layouts themselves:
+* Layout: a path from y = 2 to y = 22 with a slant of at most `MAX_SLANT_DEG`, and three 1 m panels
+  arranged like the layouts of Paper 2 (a gate, a panel on the path, panels at the side), each
+  shifted at random.  An A* route must exist.
+* Test layouts are excluded: a draw within `EXCLUDE_M` of one of them is repeated.
+* Target: none, or one of the encounters, generated on the path with the panels in place, so that
+  the encounter may happen beside a panel.  It starts inside the basin, stops short of the wall and
+  passes clear of the panels.  A share `P_VARYING_SPEED` changes speed once.
+* Near layouts (`near_share`): a test layout with every panel and path end moved, at a distance of
+  `NEAR_DISTANCE_M` from the original.
 
-* **Layout.** A Paper 2 leg -- start y = 2, goal y = 22, both x in [2, 8],
-  slant at most `MAX_SLANT_DEG` -- and three 1 m panels arranged as the published
-  scenarios are (a gate across the leg, a panel on the leg, panels off to the
-  side), each jittered, at least `PANEL_WALL_M` from the walls and
-  `PANEL_GAP_M` apart, with an A* route from start to goal (F74's test).
-* **Fairness.** A layout within `EXCLUDE_M` of one of the three deployment
-  layouts (leg ends and all three panels matched) is redrawn, so the test set
-  stays unseen.  Training draws from the training namespace; the validation set
-  from its own seed block (`VALIDATION_SEED_BASE`), disjoint from both.
-* **Encounter.** No target (`P_NO_TARGET`), or head-on, crossing from port or
-  starboard, overtaking or being overtaken, generated on the leg with the panels
-  fixed -- so **no CPA guard**: the encounter may happen beside a panel -- and the
-  field rules of the deployment set: the target starts inside the basin, stops
-  short of the wall, keeps 0.20-1.10 m/s, and its straight track clears every
-  panel by 0.3 m.  `P_VARYING_SPEED` of targets change speed once (`T-VS`).
-* **Near-deployment layouts** (baseline-v3 only, `near_share`; 2026-09-28).  The
-  family above rarely lands close to a deployment layout (0.4 % of draws within
-  1.5 m).  A near draw takes one of the three deployment layouts and moves every
-  panel `NEAR_PANEL_SHIFT_M` and each leg end up to `NEAR_END_SHIFT_M`, keeping
-  it `NEAR_DISTANCE_M` from the original (the largest panel or leg-end mismatch)
-  -- similar to the field, never the tested layout itself.
-
-Parameters are recorded in `configs/finetune_field_v1.json`; none is a
-baseline-v2 constant, so the base formulation's digest is untouched.
+Training and validation draw from separate seeds.
 """
 from __future__ import annotations
 
@@ -92,11 +71,11 @@ def layout_distance(start, goal, centres, lay) -> float:
 
 
 def _near_deployment_layout(start, goal, panels) -> bool:
-    for lay in p2.LAYOUTS.values():
-        if (np.hypot(*(np.subtract(start, lay["start"]))) > EXCLUDE_M
-                or np.hypot(*(np.subtract(goal, lay["goal"]))) > EXCLUDE_M):
+    for layout in p2.LAYOUTS.values():
+        if (np.hypot(*(np.subtract(start, layout["start"]))) > EXCLUDE_M
+                or np.hypot(*(np.subtract(goal, layout["goal"]))) > EXCLUDE_M):
             continue
-        if all(min(np.hypot(*(np.subtract(c, q))) for q in panels) <= EXCLUDE_M for c in lay["panels"]):
+        if all(min(np.hypot(*(np.subtract(c, q))) for q in panels) <= EXCLUDE_M for c in layout["panels"]):
             return True
     return False
 
@@ -105,17 +84,17 @@ def sample_near_layout(rng) -> Optional[dict]:
     """One layout close to a deployment layout (see the module docstring), or
     None if this draw failed a check."""
     key = str(rng.choice(sorted(p2.LAYOUTS)))
-    lay = p2.LAYOUTS[key]
+    layout = p2.LAYOUTS[key]
     max_dx = 20.0 * math.tan(math.radians(MAX_SLANT_DEG))
-    xs = float(np.clip(lay["start"][0] + rng.uniform(-NEAR_END_SHIFT_M, NEAR_END_SHIFT_M), *LEG_X_RANGE))
-    xg = float(np.clip(lay["goal"][0] + rng.uniform(-NEAR_END_SHIFT_M, NEAR_END_SHIFT_M), *LEG_X_RANGE))
+    xs = float(np.clip(layout["start"][0] + rng.uniform(-NEAR_END_SHIFT_M, NEAR_END_SHIFT_M), *LEG_X_RANGE))
+    xg = float(np.clip(layout["goal"][0] + rng.uniform(-NEAR_END_SHIFT_M, NEAR_END_SHIFT_M), *LEG_X_RANGE))
     xg = float(np.clip(xg, xs - max_dx, xs + max_dx))
     start, goal = (xs, float(cfg.BASIN_START_Y)), (xg, float(cfg.BASIN_GOAL_Y))
     centres = []
-    for c in lay["panels"]:
+    for c in layout["panels"]:
         r, a = rng.uniform(*NEAR_PANEL_SHIFT_M), rng.uniform(0.0, 2.0 * math.pi)
         centres.append((float(c[0] + r * math.cos(a)), float(c[1] + r * math.sin(a))))
-    if not NEAR_DISTANCE_M[0] <= layout_distance(start, goal, centres, lay) <= NEAR_DISTANCE_M[1]:
+    if not NEAR_DISTANCE_M[0] <= layout_distance(start, goal, centres, layout) <= NEAR_DISTANCE_M[1]:
         return None
     return _checked(start, goal, centres, f"near-{key}")
 
@@ -140,9 +119,8 @@ def _checked(start, goal, centres, motif) -> Optional[dict]:
 
 
 def sample_layout(rng, straight: bool = False) -> Optional[dict]:
-    """One Paper 2-style layout, or None if this draw failed a check.  `straight`
-    (test set v3, 2026-10-03) puts the goal straight ahead of the start -- a
-    boustrophedon survey lane; the default draw and its random stream are unchanged."""
+    """One field layout, or None if this draw failed a check.  `straight` puts the goal straight ahead
+    of the start."""
     xs = float(rng.uniform(*LEG_X_RANGE))
     max_dx = 20.0 * math.tan(math.radians(MAX_SLANT_DEG))
     xg = xs if straight else float(np.clip(xs + rng.uniform(-max_dx, max_dx), *LEG_X_RANGE))
@@ -199,16 +177,15 @@ def sample(rng, namespace: str = "training", generator: Optional[scn.ScenarioGen
            varying_share: Optional[float] = None, solvable_only: bool = False,
            near_share: float = 0.0, near: Optional[bool] = None,
            straight: bool = False, straight_share: Optional[float] = None) -> scn.Scenario:
-    """One field-layout scenario.  `encounter` / `varying` force the draw (the
-    validation set); otherwise they are drawn -- from `weights` over "NT" and the
-    encounter codes when given (finetune-field-v2's failure weighting), else no
-    target at `P_NO_TARGET` and the encounters evenly.  `seed_fn(k)` gives the
-    k-th generator seed (default: from `rng` inside `namespace`).  `varying_share`
-    overrides `P_VARYING_SPEED`; `solvable_only` (baseline-v3) redraws any target
-    scenario the space-time check (`feasibility_st.py`) finds unsolvable.
-    `near_share` (baseline-v3) draws that share of layouts near a deployment
-    layout; `near` forces it either way (the v3 development set).  With neither,
-    the draw -- and its random stream -- is v1/v2's exactly."""
+    """One field scenario.
+
+    encounter, varying   fix the draw (validation set); otherwise they are drawn
+    weights              weights over "NT" (no target) and the encounter codes
+    seed_fn(k)           k-th seed of the generator; by default drawn inside `namespace`
+    varying_share        replaces `P_VARYING_SPEED`
+    solvable_only        repeats a draw that has no collision-free trajectory (`feasibility_st.py`)
+    near_share, near     share of near layouts, or force one
+    """
     generator = generator or scn.ScenarioGenerator(stage=5, seed_namespace=namespace)
     lo_ns, hi_ns = cfg.SEED_NAMESPACES[namespace] if namespace in cfg.SEED_NAMESPACES else (0, 99_999)
     seed_fn = seed_fn or (lambda k: int(rng.integers(lo_ns, hi_ns + 1)))

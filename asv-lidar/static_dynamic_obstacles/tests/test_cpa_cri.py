@@ -1,6 +1,6 @@
 """CPA geometry, ship domain, and the risk index.
 
-Kickoff section 7: "head-on gives TCPA > 0 and DCPA ~ 0; already-passed geometry gives
+Covers: "head-on gives TCPA > 0 and DCPA ~ 0; already-passed geometry gives
 TCPA < 0; near-parallel courses give a large |TCPA| and must be caught by the
 Euclidean-distance risk term rather than by CPA".
 
@@ -109,7 +109,7 @@ def test_domain_matches_the_resolved_multiples():
 
 
 def test_the_abeam_extent_sits_on_the_sensor_floor_not_on_the_lpp_multiple():
-    """F21: 02b section 3.1's floor binds, so `0.75 * Lpp` is not the abeam extent.
+    """02b section 3.1's floor binds, so `0.75 * Lpp` is not the abeam extent.
 
     02a section 1 states the abeam domain as `0.75 * Lpp = 1.18 m`, which does not
     clear 02b section 3.1's hard floor of `LIDAR_MIN_RANGE + B/2 = 1.25 m`.  Section 3.1
@@ -140,7 +140,7 @@ def test_chun_domain_would_not_fit_but_the_compressed_one_does():
 
 
 def test_the_width_sweep_brackets_the_head_on_threshold():
-    """03 section 5: a compliant port-to-port head-on stops fitting between 4.0 and 3.5 m.
+    """A compliant port-to-port head-on stops fitting between 4.0 and 3.5 m.
 
     Two non-overlapping domains abeam plus wall clearance each side.
     """

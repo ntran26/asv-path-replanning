@@ -9,6 +9,17 @@ The bridge that runs the policy on this data (`p3_bridge.py`, `udp_live_p3.py`) 
 `field_trials_bridge.md`, and the calibration sender (`udp_manoeuvre.py`) in
 `field_trials_manoeuvre.md`.
 
+**At a glance**
+
+| Item | Description |
+| --- | --- |
+| **Purpose** | Bring the vessel's data to the shore laptop, record it and show it. |
+| **Input** | text lines over UDP, ROS 2 topics or a recorded bag |
+| **Output** | a raw log, and `BluefinFrame` objects: one LiDAR scan with pose and motion |
+| **Run** | `python udp_raw_logger.py --server-ip <vessel> --out <log>` records; `python log_replay_view.py <log>` replays |
+| **Read first** | nothing; this is the first document of the field trials |
+| **Read next** | [field_trials_bridge.md](field_trials_bridge.md) |
+
 ## Contents
 
 1. Purpose and scope
@@ -144,7 +155,7 @@ Two behaviours are available:
 
 ### 4.2 Module header and imports
 
-@code field_deployment/DYNAMIC/log_parser.py:33-38
+@code field_deployment/DYNAMIC/log_parser.py | from __future__ | import time
 
 - `from __future__ import annotations` lets type hints refer to classes defined later in the file.
 - `re` provides regular expressions, used to recognise each line format.
@@ -210,7 +221,7 @@ Keeps `out_n` evenly spaced beams: indices ⌊k·n/out_n⌋ for k = 0 … out_n�
 
 ### 4.5 Pose layouts
 
-@code field_deployment/DYNAMIC/log_parser.py:158-165
+@code field_deployment/DYNAMIC/log_parser.py | # Streaming | }
 
 `POSE_MAPS` holds one small function per layout (section 3.3). Each takes the three numbers
 (A, B, C) and returns (x, y, heading). `lambda a, b, c: (b, -a, -c)` is an unnamed function, the
@@ -218,7 +229,7 @@ same as a three-line `def`.
 
 ### 4.6 The line patterns
 
-@code field_deployment/DYNAMIC/log_parser.py:194-217
+@code field_deployment/DYNAMIC/log_parser.py | _re_hdg | < def __init__
 
 Each pattern is compiled once, when the class is defined. The pieces:
 
@@ -276,7 +287,7 @@ later time is relative to it.
 `feed` tries the patterns in a fixed order. Every kind except LiDAR only updates the stored
 state and returns `None`; a LiDAR line returns a frame.
 
-@code field_deployment/DYNAMIC/log_parser.py::BluefinStreamDecoder.feed:1-35
+@code field_deployment/DYNAMIC/log_parser.py::BluefinStreamDecoder.feed | def feed | < # 0. RC
 
 - Blank lines are skipped.
 - **IMU and servo lines.** The values are converted to floats, and a malformed line is ignored.
@@ -287,11 +298,11 @@ state and returns `None`; a LiDAR line returns a frame.
   stays the first pose, LiDAR, RC or HDG line, as it was before IMU lines were read. This keeps
   every earlier result unchanged.
 
-@code field_deployment/DYNAMIC/log_parser.py::BluefinStreamDecoder.feed:37-50
+@code field_deployment/DYNAMIC/log_parser.py::BluefinStreamDecoder.feed | # 0. RC | < # 2. Pose
 
 RC and HDG lines (July) latch their sequence number and values.
 
-@code field_deployment/DYNAMIC/log_parser.py::BluefinStreamDecoder.feed:52-85
+@code field_deployment/DYNAMIC/log_parser.py::BluefinStreamDecoder.feed | # 2. Pose | return None
 
 **Pose line, windowed speeds** (`velocity_window_s` > 0):
 
@@ -316,13 +327,13 @@ $$u = v_x \sin\psi + v_y \cos\psi,\qquad v = -v_x\cos\psi + v_y\sin\psi$$
 6. A new highest speed is printed (a diagnostic kept from July), and the pose is stored as the
    latest.
 
-@code field_deployment/DYNAMIC/log_parser.py::BluefinStreamDecoder.feed:87-111
+@code field_deployment/DYNAMIC/log_parser.py::BluefinStreamDecoder.feed | # Velocity and | return None
 
 **Pose line, consecutive speeds** (default, July). The same formulas, applied to the previous
 pose line. The time step must exceed 1 µs, which guards against duplicate stamps. The heading
 change goes through `_wrap_180` because the July path does not unwrap.
 
-@code field_deployment/DYNAMIC/log_parser.py::BluefinStreamDecoder.feed:113-160
+@code field_deployment/DYNAMIC/log_parser.py::BluefinStreamDecoder.feed | # 3. LiDAR
 
 **LiDAR line.** This is the only branch that returns a frame.
 
@@ -359,7 +370,7 @@ observation is built by the simulator's own code (`field_trials_bridge.md`).
 
 ### 4.11 Command-line demonstration
 
-@code field_deployment/DYNAMIC/log_parser.py:504-532
+@code field_deployment/DYNAMIC/log_parser.py | if __name__ | print(f"Decoded
 
 `python log_parser.py test_1.log` decodes `data/test_1.log` and prints each frame's pose, speeds
 and LiDAR extremes, at about ten frames per second.
@@ -380,22 +391,22 @@ python fake_vessel_replay.py --log 2026-07-03/1.log --port 15050 --bind-ip 127.0
 
 ### 5.2 Code
 
-@code field_deployment/DYNAMIC/fake_vessel_replay.py:10-26
+@code field_deployment/DYNAMIC/fake_vessel_replay.py | # Timestamp | return hh
 
 The stamp at the start of a line is converted to seconds of the day. A line without a stamp
 returns `None` and is not sent. The variable named `ms` holds microseconds, hence the division by
 10⁶.
 
-@code field_deployment/DYNAMIC/fake_vessel_replay.py:28-53
+@code field_deployment/DYNAMIC/fake_vessel_replay.py | def main | print("[FAKE VESSEL] Ignoring
 
 - The options give the address to listen on (`--bind-ip`, `--port`), the log, the replay speed,
   whether to drop RC lines, and whether to loop.
-- `SO_REUSEADDR` lets the port be reused at once after a previous run.
+- `bind_udp` takes the port for this program alone (`field_common.py`, bridge document, section 5.3).
 - The loop waits for a datagram whose text is exactly `START` and remembers the address it came
   from; anything else is printed and ignored. The format strings print their `{}` literally,
   since `print` is given extra arguments and not `.format`.
 
-@code field_deployment/DYNAMIC/fake_vessel_replay.py:55-90
+@code field_deployment/DYNAMIC/fake_vessel_replay.py | def replay_once | time.sleep(1
 
 `replay_once` reads the log line by line. For each stamped line it sleeps for the gap since the
 previous line, divided by `--speed`, then sends the line with its newline. Lines are sent one per
@@ -418,11 +429,12 @@ vessel's own text format. Several tools can listen at once.
 | `/scan` | `sensor_msgs/LaserScan` | LiDAR | `--lidar-hz` (default 2; 0: every scan, 10 Hz) |
 | `/imu/data_raw` | `sensor_msgs/Imu` | GYRO, ACCEL, QUAT | `--imu-hz` (default 10; 0: every message; −1: none) |
 
-Three modes:
+Two modes:
 
 - **live:** ROS subscriptions;
-- **`--bag`:** a recorded bag written as a raw log, without a network;
-- **`--selftest`:** formats and the UDP link checked without ROS.
+- **`--bag`:** a recorded bag written as a raw log, without a network.
+
+Its tests are in a script of their own (section 6.9).
 
 **Pose source.** `--pose-source map` takes `/map_odom`: base_link in the SLAM map of the pool, tied
 to its walls, with SLAM's corrections (jumps of up to 2.5 m on 2026-11-26). `--pose-source odom`
@@ -437,12 +449,12 @@ are reproduced character for character.
 
 ### 6.2 Imports and constants
 
-@code field_deployment/DYNAMIC/ros2_relay.py:63-77
+@code field_deployment/DYNAMIC/ros2_relay.py | import argparse | IMU_COUNTER_MOD
 
 - The standard library covers the network (`socket`), times and dates, and the command line.
   `numpy` converts the LiDAR array.
 - The ROS modules (`rclpy`, message types, `rosbag2_py`) are imported **inside** the functions
-  that need them, so `--selftest` and `--help` work without ROS.
+  that need them, so `--help` and the tests work without ROS.
 - `SESSION` names the current session's folder.
 - `LISTEN_PORT = 5051` keeps the relay off the tools' 5000 and the vessel's 5050.
 - `POSE_SOURCES` maps `--pose-source` to its topic: `map` to `/map_odom`, `odom` to
@@ -532,8 +544,9 @@ message. The times are the messages' own stamps, so the gate behaves the same li
 
 - One UDP socket is bound to the listening address and set non-blocking, so `poll` can check for
   datagrams without waiting. `getsockname()[1]` reads back the port actually bound, which matters
-  when 0 (any free port) is given in the self-test.
-- A second socket is created only with `--vessel`, for forwarding commands.
+  when 0 (any free port) is given in the tests.
+- A second socket is created only with `--vessel`, for forwarding commands. `last_cmd` keeps the last
+  command passed on.
 - `clients` lists the addresses that sent a handshake.
 - `log` is an optional text file, line-buffered (`buffering=1`) so each line reaches the disk at
   once.
@@ -546,7 +559,9 @@ Called every 10 ms by a ROS timer:
 1. Reads every waiting datagram. `BlockingIOError` means none is left. `ConnectionResetError`
    (Windows, after a send to a closed port) is skipped.
 2. A datagram starting with `$` is a command. With `--vessel` it is forwarded unchanged to the
-   vessel's command port; otherwise it is counted and dropped, and the first drop is reported.
+   vessel's command port; otherwise it is counted and dropped, and the first drop is reported. If the
+   network to the vessel is down, the failed send is counted and the relay goes on: `poll` runs in a
+   ROS timer, where an error would end the program.
 3. Any other datagram is treated as a handshake. A new sender address is added to `clients`, and
    every sender gets an immediate `hey`.
 4. Every `1/hey_hz` seconds each client gets another `hey`, as the vessel sends them.
@@ -563,7 +578,9 @@ takes a copy, so the list may change while it is being walked.
 
 @code field_deployment/DYNAMIC/ros2_relay.py::UdpLink.close
 
-Closes the log and both sockets.
+Closes the log and both sockets. If the last command passed on was not zero, the zero command is sent
+to the vessel three times first: once the relay has ended, the tools' own zero commands can no longer
+reach it.
 
 ### 6.6 Turning messages into lines: `Formatter`
 
@@ -592,7 +609,7 @@ decimals, the layout, the scan and IMU topics and rates, the stamp, and the list
 command target and `ROS_DOMAIN_ID` (live) or the bag (bag mode). A relay log therefore says which
 source it carries. The line starts with `#`, so every tool that reads logs skips it as a comment.
 
-@code field_deployment/DYNAMIC/ros2_relay.py::run_live:1-28
+@code field_deployment/DYNAMIC/ros2_relay.py::run_live | def run_live | return f
 
 1. The ROS modules are imported here. Without ROS loaded, the program stops with the command that
    loads it.
@@ -604,7 +621,7 @@ source it carries. The line starts with `#`, so every tool that reads logs skips
 4. `cb(kind_fn)` builds a callback for one topic: each message is formatted with the arrival time
    `time.time()`, and every resulting line is emitted.
 
-@code field_deployment/DYNAMIC/ros2_relay.py::run_live:29-65
+@code field_deployment/DYNAMIC/ros2_relay.py::run_live | node.create_subscription | rclpy.shutdown
 
 5. One subscription per topic; the IMU is skipped with `--imu-hz -1`.
 6. A 10 ms timer runs `link.poll`, so handshakes and commands are handled between messages.
@@ -613,7 +630,7 @@ source it carries. The line starts with `#`, so every tool that reads logs skips
    `ROS_DOMAIN_ID` to check: a wrong domain is the most common reason for silence.
    The start-up lines name the pose source and topic first (with odom: heading 0 is the
    odometry's last reset), then the address, topics, rates, layout, domain and command target.
-8. `rclpy.spin(node)` runs the callbacks until Ctrl+C. Both ways ROS can end (a keyboard
+8. `rclpy.spin(node)` runs the callbacks until Ctrl+C or a closed terminal (`stop_on_signals`). Both ways ROS can end (a keyboard
    interrupt or an external shutdown) are caught, so the program ends without an error trace.
    The `finally` block prints the totals and closes everything.
 
@@ -634,11 +651,11 @@ Writes a recorded bag as a raw log, without a ROS network:
    recorded order. The bag's receive time (nanoseconds) is the arrival time, so the written
    stamps match what a live relay would have written during the recording.
 
-### 6.9 Self-test
+### 6.9 Tests: `field_script_tests.py relay`
 
-@code field_deployment/DYNAMIC/ros2_relay.py::selftest:1-25
+@code field_deployment/DYNAMIC/field_script_tests.py::test_relay | def test_relay | < # The parser
 
-The self-test needs no ROS. It compares the output with lines taken from the vessel's own log of
+The tests are kept apart from the deployed scripts and need no ROS. This one compares the output with lines taken from the vessel's own log of
 2026-11-26:
 
 - pose lines in both layouts;
@@ -647,19 +664,22 @@ The self-test needs no ROS. It compares the output with lines taken from the ves
 - the rate gate on scans 0.0977 s apart: 12 passes in 60 scans, intervals between 0.425 s and
   0.6 s.
 
-@code field_deployment/DYNAMIC/ros2_relay.py::selftest:26-42
+@code field_deployment/DYNAMIC/field_script_tests.py::test_relay | # The parser | < # UDP: two tools
 
 It then feeds the relay's own lines to `log_parser` in raw-log mode and checks the result:
 exactly one frame, the gyro value read, and the pose decoded as x = −2, y = 1, heading 330°.
 That is what the `nov2026` reading of (A, B, C) = (1, 2, 30) must give.
 
-@code field_deployment/DYNAMIC/ros2_relay.py::selftest:43-87
+@code field_deployment/DYNAMIC/field_script_tests.py::test_relay | # UDP: two tools | return 0
 
-Finally, the UDP link on loopback ports chosen by the system:
+Finally, the UDP link, on loopback ports chosen by the system:
 
 1. Two stand-in tools send `START`.
 2. Each must receive `hey` followed by every emitted line, in order.
 3. A `$CMD` from one tool must arrive unchanged at a stand-in vessel socket.
+4. The network to the vessel drops and returns: one error is counted, and the next command arrives.
+5. The relay ends while a tool commands propulsion: the vessel must receive three zero commands, also
+   when further signals arrive during them (`second_signal`).
 
 Problems are collected in a list, and the result is reported as PASSED or FAILED with the
 reasons.
@@ -670,7 +690,7 @@ reasons.
 
 `allow_abbrev=False` refuses shortened option names, so a typo cannot select a different option.
 `--pose-topic`, when given, overrides `--pose-source`. The relay refuses ports 5000 and 5050, which belong to a field tool and to the vessel. It then
-runs the self-test, bag mode or live mode.
+runs bag mode or live mode.
 
 ---
 
@@ -687,7 +707,6 @@ kinds and an optional window are computed after the data is on disk, inside guar
 python udp_raw_logger.py --server-ip 10.201.205.110 --out 2026-11-26/D0-1.log
 python udp_raw_logger.py --server-ip 127.0.0.1 --server-port 5051 --local-port 5001 --out lab/B2.log
 python udp_raw_logger.py --check 2026-11-26/D0-1.log
-python udp_raw_logger.py --selftest
 ```
 
 | File | Content |
@@ -703,10 +722,10 @@ opencv-python. Without any of these, one message is printed and the log is recor
 
 ### 7.2 Constants and patterns
 
-@code field_deployment/DYNAMIC/udp_raw_logger.py:58-84
+@code field_deployment/DYNAMIC/udp_raw_logger.py | HELLO = " | MAX_KINDS
 
 - `HELLO` is the handshake text.
-- The five line patterns are **copies** of the decoder's (section 4.6). The self-test checks that
+- The five line patterns are **copies** of the decoder's (section 4.6). The tests check that
   they are still identical whenever `log_parser` can be imported.
 - `RE_TS` reads the stamp with any number of fraction digits.
 - `RE_INT`, `RE_NUMBERS`, `RE_SEQ_WORD` and `RE_WORD` describe lines the decoder does not know, to
@@ -760,13 +779,13 @@ after the more specific patterns.
 
 Never overwrites: if the file exists, `_2`, `_3`, … is added before the extension.
 
-@code field_deployment/DYNAMIC/udp_raw_logger.py::record:1-49
+@code field_deployment/DYNAMIC/udp_raw_logger.py::record | def record | write_meta
 
 Set-up, in order:
 
 1. `say` prints a message and also passes it to the window, if there is one. `view_box` is a
    one-element list so that the inner function can see a window created later.
-2. The UDP socket is created with `SO_REUSEADDR` and a 4 MB receive buffer (room for bursts; the
+2. The UDP socket is bound (`bind_udp`) and given a 4 MB receive buffer (room for bursts; the
    system may grant less). Binding fails if another program holds the port, and the message says
    so.
 3. The output file is opened **unbuffered** (`buffering=0`): each write goes straight to the
@@ -774,7 +793,7 @@ Set-up, in order:
 4. The meta file is written at once, with `finished_utc` empty, so even a crash leaves a record of
    the options.
 
-@code field_deployment/DYNAMIC/udp_raw_logger.py::record:50-111
+@code field_deployment/DYNAMIC/udp_raw_logger.py::record | say("[RAW] recording | t_hello = time
 
 5. The window is opened inside `try`. Any failure (no pygame, no screen) prints one line, and the
    recording goes on without it. Unless `--no-record-video` is given, the window is also recorded
@@ -786,11 +805,11 @@ Set-up, in order:
    since the last datagram, whether `hey` was seen, and the seven most frequent kinds.
 8. `hello` sends the handshake and counts it.
 
-@code field_deployment/DYNAMIC/udp_raw_logger.py::record:112-183
+@code field_deployment/DYNAMIC/udp_raw_logger.py::record | hello() | say(kinds
 
 The main loop:
 
-1. It stops on the stop event (self-test), the deadline (`--duration-s`) or Ctrl+C.
+1. It stops on the stop event (tests), the deadline (`--duration-s`) or Ctrl+C.
 2. Until the first datagram arrives, the handshake is sent again every `--hello-every-s`
    seconds. After that it is never repeated: if the source restarts (for example a relay), the
    logger has to be restarted too.
@@ -807,7 +826,7 @@ The main loop:
    the last datagram, with `NO DATA` after 2 s of silence. Every `--table-s` seconds the table of
    kinds is printed.
 
-@code field_deployment/DYNAMIC/udp_raw_logger.py::record:184-205
+@code field_deployment/DYNAMIC/udp_raw_logger.py::record | except KeyboardInterrupt | return meta
 
 The `finally` block always runs, after Ctrl+C or an error. It closes the window (which finishes
 the video, whose summary replaces the path in the meta record), the socket and both files,
@@ -822,14 +841,14 @@ Classifies every line of a saved file, with no network. A first pass finds the f
 that unstamped lines before it get a time. The second pass counts kinds, using the last stamp
 seen for unstamped lines. It prints the table and one example per kind.
 
-### 7.7 Self-test
+### 7.7 Tests: `field_script_tests.py logger`
 
-@code field_deployment/DYNAMIC/udp_raw_logger.py:447-463
+@code field_deployment/DYNAMIC/field_script_tests.py | SAMPLE_LINES = | < def test_logger
 
 Thirteen sample lines and the verdict each must get. They cover every branch of `classify`,
 including IMU formats that were considered before the vessel's real one was known.
 
-@code field_deployment/DYNAMIC/udp_raw_logger.py::selftest
+@code field_deployment/DYNAMIC/field_script_tests.py::test_logger
 
 1. The copied patterns are compared with `log_parser`'s, when it can be imported.
 2. Each sample line is classified and compared with its expected verdict.
@@ -865,7 +884,7 @@ It only reads lines the tool has already recorded and never sends anything.
 
 ### 8.2 Constants and pose reading
 
-@code field_deployment/DYNAMIC/telemetry_view.py:42-66
+@code field_deployment/DYNAMIC/telemetry_view.py | RE_POSE = | FENCE, MARGIN
 
 - The pose and LiDAR patterns are copies of the decoder's. The LiDAR pattern here accepts only
   digits, commas and spaces, because the window draws only real scans.
@@ -1004,7 +1023,7 @@ python log_replay_view.py 2026-07-03/1.log --pose-map july
 
 ### 9.2 Code
 
-@code field_deployment/DYNAMIC/log_replay_view.py:33-56
+@code field_deployment/DYNAMIC/log_replay_view.py | import telemetry_view | return "other
 
 - `stamp` reads a line's time in seconds of the day.
 - `kind` names a line for the panel's counts: pose, LiDAR, the vessel's labels (GYRO, …), `hey`,
@@ -1016,7 +1035,7 @@ Reads every stamped line. A stamp more than 12 hours earlier than the previous o
 a pass through midnight and moved forward a day. The rows are then sorted by time: the vessel's
 own logs are not strictly in time order, because several threads write them.
 
-@code field_deployment/DYNAMIC/log_replay_view.py::main:1-60
+@code field_deployment/DYNAMIC/log_replay_view.py::main | def main | return lines
 
 1. The options are read, the log is loaded and the rows are cut to `--start-s`/`--end-s`.
 2. The window is opened directly (no `SafeView`: the replay *is* the window, so without one the
@@ -1027,7 +1046,7 @@ own logs are not strictly in time order, because several threads write them.
 3. The whole track is collected in advance for `--full-track`.
 4. `status` builds the panel: log time, rate, current pose, and the counts of each kind.
 
-@code field_deployment/DYNAMIC/log_replay_view.py::main:61-93
+@code field_deployment/DYNAMIC/log_replay_view.py::main | wall0, | < if not view.closed
 
 **Playback loop.**
 
@@ -1039,7 +1058,7 @@ own logs are not strictly in time order, because several threads write them.
 - The last-telemetry time is kept current, so the `NO TELEMETRY` banner never appears in a replay.
 - When ahead of the log, the loop sleeps briefly (at most 10 ms).
 
-@code field_deployment/DYNAMIC/log_replay_view.py::main:94-112
+@code field_deployment/DYNAMIC/log_replay_view.py::main | if not view | print("[REPLAY] done
 
 At the end of the log:
 

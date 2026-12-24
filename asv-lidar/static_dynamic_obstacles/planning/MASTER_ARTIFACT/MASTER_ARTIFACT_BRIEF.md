@@ -352,7 +352,7 @@ Use `FORMULATION_EQUATIONS.md` exactly.
   | Proximity gate ρ | rule penalties grow only as the pass gets close | no gate: distant encounters penalized |
   | v_port weighted by peak ρ since engagement | a wrong-way swerve opens DCPA and would otherwise discount its own penalty | current ρ: wrong-way swerves become cheap |
   | v_port held-heading form (5° dead band, 20° scale) | charging only yaw rate let a wrong-way heading, once reached, cost nothing | yaw-rate only: policies hold the wrong heading |
-  | v_r8 deficit-based (a_req = Δy_req/d_req) | when the target is already clear (9(a) channel-keeping), no alteration is owed | fixed "always alter": the policy learns to always swerve |
+  | v_act (Rule 8, action owed; `v_r8` in the code) deficit-based (a_req = Δy_req/d_req) | when the target is already clear (9(a) channel-keeping), no alteration is owed | fixed "always alter": the policy learns to always swerve |
   | v_hold speed part keeps rising (up to 3×) | saturating at 0.10 m/s made fleeing an overtaker free | saturating: the policy outruns overtakers |
   | Smoothness free window (σ = 0.25 for 4 steps after engagement) | Rule 8(b) wants one large alteration, not many small ones | no window: the committed turn is too costly |
   | Carve-outs R-2 (U_eff = 0.4 U_ref) and R-5 (hold astern) | without them the rule-consistent Rule 8(e) slowdown is structurally unlearnable; gated so "always slow" is not rewarded | ungated: the degenerate always-slow policy |
@@ -362,7 +362,7 @@ Use `FORMULATION_EQUATIONS.md` exactly.
 ### 8. Scenarios, curriculum and data sets
 Use facts section 6.
 - Workspace generation (basin legs, channels, path offset).
-- ▶ **Backward-solve widget:** sliders for crossing angle c, speed ratio k,
+- ▶ **Backward-solve widget:** sliders for crossing angle C_T, speed ratio k,
   time to CPA T₀, miss distance d₀ and side; draw the spawn point, both tracks
   and the CPA; show the validation checks passing or failing.
 - Static obstacles and the A* feasibility check (▶ grid view with inflation).
@@ -520,8 +520,8 @@ is across seeds and checkpoint choice. / Which results are still to come.
 **10.5 Basin and channel**
 - ▶ **Figure: basin versus channel** — paired dots (basin, channel) per method, over the classes
   both places hold (head-on, crossing, overtaking), seed dots and mean. Text: the decoupled
-  channel cells use recorded nominal widths of about 6.9–10.6 m (median 8.7 m; 16 of 240 below
-  the 7.60 m crossing width of Section 8); width is a geometric variable here, the test set does
+  channel cells use recorded nominal widths of about 6.9–10.6 m (median 8.7 m; 110 of 240 below
+  the 8.60 m crossing width of Section 8); width is a geometric variable here, the test set does
   not sweep it, and the reference widths of Section 8 remain design reasoning.
 
 **10.6 By target behavior** (the paper's Table R3 as a figure)

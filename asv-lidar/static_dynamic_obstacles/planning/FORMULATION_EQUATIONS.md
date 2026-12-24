@@ -13,7 +13,7 @@ reward) in the style of Paper 2.
 Notation. Own ship (OS) position **p**_OS, heading ψ (compass, clockwise from
 north, degrees), surge u, sway v, yaw rate r. Target (TS) quantities carry
 subscript TS. World frame: x east, y north. Relative bearing α ∈ [0°, 360°)
-(0° dead ahead, 90° starboard); heading-crossing angle c = (ψ_TS − ψ) mod 360°
+(0° dead ahead, 90° starboard); heading-crossing angle C_T = (ψ_TS − ψ) mod 360°
 (180° reciprocal). `clip(x, a, b)` limits x to [a, b]. Δt = 0.5 s per decision.
 Perceived quantities (tracker, estimated pose) carry a hat where the distinction
 matters: \hat{·}.
@@ -82,7 +82,7 @@ From the tracked target and the estimated own ship:
 |---|---|---|
 | 0 | distance to the target's domain d_dom (Eq. 5) | clip(d_dom / 16, 0, 1) |
 | 1–2 | relative bearing α | sin α, cos α |
-| 3–4 | heading-crossing angle c | sin c, cos c |
+| 3–4 | heading-crossing angle C_T | sin C_T, cos C_T |
 | 5 | target speed U_TS | clip(U_TS / U_s, 0, 1) |
 | 6 | relative speed |**v**_TS − **v**_OS| | clip(v_rel / U_s, 0, 1) |
 | 7 | DCPA measured to the domain, DCPA_dom = max(0, DCPA − R_dom(α)) | clip(DCPA_dom / 1.25, 0, 12.8) / 12.8 |
@@ -139,13 +139,13 @@ target's bow (φ = bearing of the OS from the TS's heading), else 1.
 **4.4 Classification** (against the path tangent ψ_p at the own ship, not ψ;
 3° bearing hysteresis; a new class must persist 2 steps). Tested in order:
 
-1. c ∈ [−67.5°, 67.5°] (near-parallel): **overtaking** if the OS lies in the
+1. C_T ∈ [−67.5°, 67.5°] (near-parallel): **overtaking** if the OS lies in the
    TS's stern arc [112.5°, 247.5°] and U_OS > U_TS + 0.15 U_ref;
    **being overtaken** if the TS lies in the OS's stern arc and
    U_TS > U_OS + 0.15 U_ref.
-2. **head-on**: α ∈ [−10°, 10°] and c ∈ [170°, 190°].
-3. **crossing from starboard**: α ∈ [10°, 112.5°] and c ∈ [190°, 292.5°];
-   **crossing from port**: α ∈ [247.5°, 350°] and c ∈ [67.5°, 170°].
+2. **head-on**: α ∈ [−10°, 10°] and C_T ∈ [170°, 190°].
+3. **crossing from starboard**: α ∈ [10°, 112.5°] and C_T ∈ [190°, 292.5°];
+   **crossing from port**: α ∈ [247.5°, 350°] and C_T ∈ [67.5°, 170°].
 4. **none** otherwise.
 
 **4.5 Engagement and latch** (κ_eng = 1.5, κ_rel = 2.5, T_eng = 25 s):
@@ -161,7 +161,7 @@ TCPA < 0 and range > d_req.
 
   Δy_req = max(0, d_req − DCPA)   (Eq. 8)
 
-  ρ = clip(1 − DCPA / (κ_eng d_req), 0, 1),  ρ_pk = max ρ since engagement   (Eq. 9)
+  ρ = clip(1 − DCPA / (κ_eng d_req), 0, 1),  ρ_max = max ρ since engagement   (Eq. 9)
 
 Room on each side: beam-on map distance from the own ship (current cross-track
 offset carried forward) to the boundary, minimized over the along-path interval
@@ -245,7 +245,7 @@ static obstacle within ±135°; r_obs = 0 beyond 2.0 m.
 
 **5.6 COLREGs group** (perceived, latched encounter; zero unless engaged):
 
-  v_col = clip(0.55 v_port + 0.55 v_bow + 0.40 v_side + 0.45 v_hold + 0.50 v_r8, 0, 1),
+  v_col = clip(0.55 v_port + 0.55 v_bow + 0.40 v_side + 0.45 v_hold + 0.50 v_act, 0, 1),
   r_col = −v_col   (Eq. 19)
 
 With σ the required turn sense, r_p the yaw rate needed to track the path, and
@@ -253,7 +253,7 @@ headings on the perceived frame:
 
 - **Wrong-way turn or heading** (give-way classes, σ ≠ 0):
 
-  v_port = max(ρ, ρ_pk) · clip(max(m_r, m_ψ), 0, 1),
+  v_port = max(ρ, ρ_max) · clip(max(m_r, m_ψ), 0, 1),
   m_r = (max(0, −σ(r − r_p)) − 0.02 rad/s) / 0.2 rad/s,
   m_ψ = (max(0, −σ wrap(ψ̂ − ψ_e)) − 5°) / 20°   (Eq. 20)
 
@@ -282,7 +282,7 @@ headings on the perceived frame:
   a_req = clip(Δy_req / d_req, 0, 1)
   Δψ_c = max(0, σ wrap(ψ̂ − ψ_e)),  Δu = max(0, u_e − û)
   A_t = Δu / 0.167 m/s + [A = 1 ∨ S_stop = 0] · Δψ_c / 20°
-  v_r8 = clip(1 − TCPA/15 s, 0, 1) · clip(a_req − A_t, 0, 1)   (Eq. 24)
+  v_act = clip(1 − TCPA/15 s, 0, 1) · clip(a_req − A_t, 0, 1)   (Eq. 24)
 
   (Δu_min = 0.30 U_ref = 0.167 m/s. Heading change counts when the turn is
   admissible, or when slowing cannot clear and turning is the only help.)
@@ -304,8 +304,8 @@ bounded before weighting (Eq. 13).
 ## 7. Consistency notes for the drafts
 
 - Formulation_v2 Table 3 crossing bands use the source's ±5° edges; the code
-  uses the widened head-on band: α ∈ [10°, 112.5°], c ∈ [190°, 292.5°]
-  (starboard) and α ∈ [247.5°, 350°], c ∈ [67.5°, 170°] (port).
+  uses the widened head-on band: α ∈ [10°, 112.5°], C_T ∈ [190°, 292.5°]
+  (starboard) and α ∈ [247.5°, 350°], C_T ∈ [67.5°, 170°] (port).
 - Formulation_v2 Eq. 8 (full-astern braking path for the reward's slowdown
   credit) is **correct** for baseline-v2 (`R2_SLOWDOWN_TEST = "stop"`); the
   observation's flag uses the coasting profile (Section 4.7 above).

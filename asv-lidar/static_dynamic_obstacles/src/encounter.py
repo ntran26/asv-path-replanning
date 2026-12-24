@@ -1,46 +1,19 @@
-"""COLREGs encounter classification.  **One module, two consumers.**
+"""COLREGs encounter classification, used by both the observation and the reward.
 
-**Revision 2** — five classes.  Port and starboard crossing collapse into one.
+| Class           | Rule         | Own ship                                   |
+|-----------------|--------------|--------------------------------------------|
+| none            | -            | follows the path                           |
+| head_on         | 14           | turns to starboard, if there is room       |
+| crossing        | 15, 16, 9(b) | gives way, whichever side the target is on |
+| overtaking      | 13, 16, 9(e) | keeps clear of the overtaken vessel        |
+| being_overtaken | 13, 17(a)(i) | holds course and speed                     |
 
-This is the only place the encounter geometry is defined.  The observation
-(01 section 6) and the reward gate (02 section 4.2) must both call `classify` or
-`EncounterClassifier` -- never reimplement the thresholds.  If the two diverge,
-even only at a sector boundary, the agent is penalised for a role it was never
-shown, and that failure is close to undiagnosable from training curves.
-Hysteresis is applied **once**, here, for the same reason.
+The thresholds follow Table 1 of Waltz and Okhrin (2023), after Xu et al. (2020), with three
+changes: both crossing sides form one class (Rule 9(b)), the head-on band is wider, and "being
+overtaken" is added.
 
-The five classes and what each obliges the own ship to do (01 section 5.3):
-
-| Class           | Governing rule | Own-ship obligation                     |
-|-----------------|----------------|-----------------------------------------|
-| none            | --             | Follow path                             |
-| head_on         | 14             | Alter to starboard, subject to width    |
-| crossing        | 15, 16, 9(b)   | Give way **regardless of approach side**|
-| overtaking      | 13, 16, 9(e)   | Keep clear of the vessel overtaken      |
-| being_overtaken | 13, 17(a)(i)   | Hold course and speed                   |
-
-Baseline thresholds are Waltz & Okhrin (2023) Table 1, after Xu et al. (2020),
-with the three modifications 01 section 5.3 requires:
-
-1. **Port and starboard crossing collapse into one class** under Rule 9(b): a
-   vessel under 20 m shall not impede a vessel that can navigate only within a
-   narrow channel, so the own ship gives way either way (S3).  This replaces the
-   Rule 18 route used by Meyer et al., whose premise -- own ship much smaller
-   than the vessels it meets -- fails here, because own ship and target are
-   similarly sized model vessels.  The geometric side is still computed and
-   returned by `crossing_side`, because 02's passing-side reward term needs it.
-2. **The head-on band is widened** from +/-5 deg toward the +/-6-10 deg of
-   common practice.
-3. **A "being overtaken" class is added.**  The source table has no equivalent:
-   Waltz & Okhrin assume linear deterministic targets and cover only give-way
-   cases, so Rule 17(a)(i) passive course-keeping is unrepresented there.  Only
-   17(a)(i) is in scope -- active release under 17(a)(ii) is future work (S5).
-
-Angle conventions
------------------
-`alpha` is the relative bearing OS->TS in [0, 360): 0 dead ahead, 90 abeam to
-starboard.  `ct` is the heading intersection angle in [0, 360): 180 means
-reciprocal courses, 0 means the same course.
+`alpha` is the bearing from own ship to target relative to the own heading, in [0, 360): 0 ahead,
+90 to starboard.  `ct` is the angle between the headings: 0 same course, 180 reciprocal.
 """
 
 from __future__ import annotations
@@ -61,20 +34,13 @@ SIDE_STARBOARD = "starboard"
 SIDE_PORT = "port"
 
 
-# ---------------------------------------------------------------------------
-# Angle helpers
-# ---------------------------------------------------------------------------
+# --- Angle helpers ---------------------------------------------------------------------------
 def _wrap360(angle: float) -> float:
     return float(angle) % 360.0
 
 
 def _in_arc(angle: float, lo: float, hi: float, widen: float = 0.0) -> bool:
-    """Is `angle` inside the arc [lo, hi], walking clockwise from lo to hi?
-
-    Handles wraparound, so `_in_arc(355, 350, 10)` is True.  `widen` grows the
-    arc symmetrically at both ends, which is how the sticky hysteresis below
-    keeps a held class from flickering at its own boundary.
-    """
+    """Is `angle` inside the arc from lo clockwise to hi, grown by `widen` at both ends?"""
     lo = _wrap360(lo - widen)
     hi = _wrap360(hi + widen)
     a = _wrap360(angle)
@@ -83,18 +49,14 @@ def _in_arc(angle: float, lo: float, hi: float, widen: float = 0.0) -> bool:
     return a >= lo or a <= hi          # the arc crosses 0
 
 
-# ---------------------------------------------------------------------------
-# The pure classifier
-# ---------------------------------------------------------------------------
+# --- The pure classifier ---------------------------------------------------------------------
 def classify(p_os, heading_os_deg: float, speed_os: float,
              p_ts, heading_ts_deg: float, speed_ts: float,
              *, widen: float = 0.0, sticky: Optional[str] = None) -> str:
-    """Classify one encounter.  Pure: no state, no side effects.
+    """Classify one encounter from its geometry; no state.
 
-    `widen` and `sticky` exist only for `EncounterClassifier`.  When `sticky`
-    names a class, that class's angular bands are widened by `widen` degrees so
-    a held classification survives small excursions across its own threshold.
-    Callers wanting a plain geometric answer should pass neither.
+    `EncounterClassifier` passes the class it holds as `sticky`, whose angular bands are then
+    widened by `widen` degrees.
     """
     alpha = relative_bearing_deg(p_os, heading_os_deg, p_ts)          # OS -> TS
     beta = relative_bearing_deg(p_ts, heading_ts_deg, p_os)           # TS -> OS
@@ -110,11 +72,8 @@ def classify(p_os, heading_os_deg: float, speed_os: float,
     bearing_half = cfg.HEAD_ON_BEARING_HALF_DEG
     ct_head_half = cfg.HEAD_ON_CT_HALF_DEG
 
-    # --- Rule 13 first -----------------------------------------------------
-    # Overtaking overrides the crossing rules ("notwithstanding anything
-    # contained in the Rules of Part B, Sections I and II"), so it is tested
-    # before them.  The CT bands are in fact disjoint from the crossing bands,
-    # but the precedence should be structural rather than accidental.
+    # --- Rule 13 first -----------------------------------------------------------------------
+    # Overtaking (Rule 13) comes first: it overrides the crossing rules.
     near_parallel = _in_arc(ct, 360.0 - ct_half, ct_half,
                             w(OVERTAKING) or w(BEING_OVERTAKEN))
 
@@ -127,12 +86,12 @@ def classify(p_os, heading_os_deg: float, speed_os: float,
         if _in_arc(alpha, stern_lo, stern_hi, w(BEING_OVERTAKEN)) and speed_ts > speed_os + margin:
             return BEING_OVERTAKEN
 
-    # --- Rule 14, head-on --------------------------------------------------
+    # --- Rule 14, head-on --------------------------------------------------------------------
     if (_in_arc(alpha, 360.0 - bearing_half, bearing_half, w(HEAD_ON))
             and _in_arc(ct, 180.0 - ct_head_half, 180.0 + ct_head_half, w(HEAD_ON))):
         return HEAD_ON
 
-    # --- Rule 15 crossing, collapsed under Rule 9(b) -----------------------
+    # --- Rule 15 crossing, collapsed under Rule 9(b) -----------------------------------------
     # Both approach sides return the same class.  The own ship gives way either
     # way, so the observation does not need to distinguish them; 02 gets the
     # side from `crossing_side` when the passing-side term needs it.
@@ -145,25 +104,19 @@ def classify(p_os, heading_os_deg: float, speed_os: float,
 
 
 def _crossing_starboard(alpha, ct, bearing_half, ct_head_half, widen) -> bool:
-    """Target on the starboard bow, crossing left to right."""
+    """Target on the starboard bow, crossing right to left."""
     return (_in_arc(alpha, bearing_half, cfg.CROSSING_STBD_MAX_DEG, widen)
             and _in_arc(ct, 180.0 + ct_head_half, 292.5, widen))
 
 
 def _crossing_port(alpha, ct, bearing_half, ct_head_half, widen) -> bool:
-    """Target on the port bow, crossing right to left."""
+    """Target on the port bow, crossing left to right."""
     return (_in_arc(alpha, cfg.CROSSING_PORT_MIN_DEG, 360.0 - bearing_half, widen)
             and _in_arc(ct, cfg.OVERTAKING_CT_HALF_DEG, 180.0 - ct_head_half, widen))
 
 
 def crossing_side(p_os, heading_os_deg: float, p_ts, heading_ts_deg: float) -> str:
-    """Which bow the target crosses from: "starboard", "port", or "none".
-
-    The observation one-hot deliberately does **not** carry this -- Rule 9(b)
-    makes the own ship give way either way, so the side is not a different
-    obligation.  02's passing-side reward term does need it, which is why the
-    geometric distinction is kept here rather than discarded.
-    """
+    """Side the target crosses from: "starboard", "port" or "none"."""
     alpha = relative_bearing_deg(p_os, heading_os_deg, p_ts)
     ct = heading_intersection_deg(heading_os_deg, heading_ts_deg)
     bearing_half = cfg.HEAD_ON_BEARING_HALF_DEG
@@ -184,22 +137,12 @@ def one_hot(name: str):
     return vec
 
 
-# ---------------------------------------------------------------------------
-# The hysteresis wrapper -- the only stateful part
-# ---------------------------------------------------------------------------
+# --- The hysteresis wrapper ------------------------------------------------------------------
 class EncounterClassifier:
-    """Holds a class per track until a different one has persisted.
+    """Holds the class of each track until another one has persisted.
 
-    Two mechanisms, both from `constants.py` section 10:
-
-    * **Sticky bands.**  The currently-held class is re-tested with its angular
-      bands widened by `ENCOUNTER_BEARING_HYSTERESIS_DEG`, so a target sitting
-      exactly on a threshold does not oscillate.
-    * **Hold steps.**  A genuinely different class must persist for
-      `ENCOUNTER_HOLD_STEPS` consecutive updates before it is adopted.
-
-    State is keyed by track id, so slot re-use cannot leak one target's history
-    into another's.
+    The bands of the held class are widened by `ENCOUNTER_BEARING_HYSTERESIS_DEG`, and a new class
+    must last `ENCOUNTER_HOLD_STEPS` updates before it is adopted.
     """
 
     def __init__(self, *, hold_steps: int = cfg.ENCOUNTER_HOLD_STEPS,
@@ -230,11 +173,7 @@ class EncounterClassifier:
         return self._held.get(track_id, NONE)
 
     def classification_latency(self, track_id: int) -> Optional[int]:
-        """Steps between first sight and the first non-`none` class.
-
-        A reported perception metric (04 section 7): classification latency and
-        stability are part of the N1 evidence.
-        """
+        """Steps between the first sight of a target and its first class other than `none`."""
         return self._first_seen.get(track_id)
 
     def update(self, track_id: int, p_os, heading_os_deg: float, speed_os: float,

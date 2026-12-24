@@ -1,22 +1,7 @@
-"""Per-episode metric computation and aggregation for the baseline comparison.
+"""Metrics of one episode, and their aggregation over episodes.
 
-Split out of `evaluate.py` so the tuning search can import the scoring pieces
-without pulling in the CLI.
-
-Geometry note
--------------
-`min_obstacle_clearance` is computed here rather than read from `info`, because
-the environment does not compute it.  The nearest thing it exports,
-`info["min_lidar_reward"]`, is a beam range from a sensor mounted 0.8625 m
-forward of the vessel origin -- neither footprint-based nor a surface distance.
-On a spot check it read 0.523 m where the true footprint-to-surface distance was
-0.091 m.
-
-What is computed instead is the exact distance between the inflated hull polygon
-and each obstacle polygon, zero on intersection.  Both are convex, so the
-minimum is attained at a vertex of one against an edge of the other, and the
-vertex/edge sweep below is exact.  `env.hull_polygon()` and `env.obstacles` are
-already public, so this needs no change to `env.py`.
+`min_obstacle_clearance` is the exact distance between the inflated hull and the obstacle polygons;
+0 if they overlap.
 """
 
 from __future__ import annotations
@@ -27,16 +12,14 @@ from typing import Any, Dict, List, Optional, Sequence
 import numpy as np
 
 import constants as cfg
-from env import _polygons_intersect
+from polygon_geometry import polygons_overlap
 from ship import MAX_RUD_ANGLE
 
 # |action[0]| at or above this counts as a saturated rudder command.
 SATURATION_THRESHOLD = 0.99
 
 
-# ---------------------------------------------------------------------------
-# Geometry
-# ---------------------------------------------------------------------------
+# --- Geometry --------------------------------------------------------------------------------
 def _point_segment_distances(points: np.ndarray, seg_a: np.ndarray,
                              seg_b: np.ndarray) -> np.ndarray:
     """Distances from each point to each segment.  points (n,2), segs (m,2)."""
@@ -55,7 +38,7 @@ def _point_segment_distances(points: np.ndarray, seg_a: np.ndarray,
 
 def polygon_distance(poly_a: Sequence, poly_b: Sequence) -> float:
     """Exact minimum distance between two convex polygons; 0.0 if they overlap."""
-    if _polygons_intersect(list(poly_a), list(poly_b)):
+    if polygons_overlap(list(poly_a), list(poly_b)):
         return 0.0
     a = np.asarray(poly_a, dtype=np.float64)
     b = np.asarray(poly_b, dtype=np.float64)
@@ -72,22 +55,16 @@ def min_obstacle_clearance(hull: Sequence, obstacles: Sequence) -> float:
 
 
 def lateral_border_clearance(hull: Sequence, bounds) -> float:
-    """Distance from the hull to the nearer *side* wall.
+    """Distance from the hull to the nearer side wall [m].
 
-    The environment's `true_border_clearance` minimises over all four walls,
-    which makes it dominated by the start pose: START_Y = 2.0 minus an inflated
-    hull half-length of 1.0125 floors it at ~0.9875 m in every episode before
-    the controller acts.  The lateral component is the one that actually
-    measures corridor keeping.  See BASELINES_NOTES.md section 9.
+    The end walls are left out, because the start position alone would fix their distance.
     """
     xs = [p[0] for p in hull]
     lo, hi = (0.0, float(bounds)) if np.isscalar(bounds) else bounds
     return float(min(min(xs) - lo, hi - max(xs)))
 
 
-# ---------------------------------------------------------------------------
-# Per-episode accumulator
-# ---------------------------------------------------------------------------
+# --- Per-episode accumulator -----------------------------------------------------------------
 class EpisodeRecorder:
     """Accumulates the per-step traces one episode's metrics are built from."""
 
@@ -189,9 +166,7 @@ class EpisodeRecorder:
             "timeout": int(reason == "timeout"),
             "term_reason": reason,
 
-            # Cross-track error.  `mean_cte` is the mean *absolute* error, which
-            # is what the existing suite evaluator reports as `mean_abs_cte`;
-            # the signed mean is kept alongside it because it shows side bias.
+            # Cross-track error [m]; `mean_cte` is the mean absolute error, the signed mean shows a bias
             "rms_cte": float(np.sqrt(np.mean(cte ** 2))) if cte.size else float("nan"),
             "mean_cte": float(np.mean(np.abs(cte))) if cte.size else float("nan"),
             "mean_signed_cte": float(np.mean(cte)) if cte.size else float("nan"),
@@ -203,7 +178,6 @@ class EpisodeRecorder:
             "min_border_clearance": float(self.min_border_clear),
             "min_lateral_border_clearance": float(self.min_lateral_clear),
 
-            # Stated in both units, per the brief's request.
             "path_completion_steps": int(self.steps),
             "path_completion_time_s": float(self.steps * cfg.UPDATE_RATE),
 
@@ -215,9 +189,7 @@ class EpisodeRecorder:
             "control_effort_deg2s": float(
                 np.sum(np.square(self.rudder_deg)) * cfg.UPDATE_RATE),
 
-            # Commanded rate is the actuator demand; achieved rate is what the
-            # servo delivered after its 20 deg/s limit.  Both are reported
-            # because the reviewer comment is about actuator behaviour.
+            # Commanded rate, and the rate after the limit of the servo
             "mean_abs_rudder_rate": self._rudder_rate(self.rudder_deg),
             "mean_abs_rudder_rate_achieved": self._rudder_rate(self.rudder_deg_actual),
             "mean_abs_rudder_deg": float(np.mean(np.abs(self.rudder_deg))) if self.rudder_deg else 0.0,
@@ -239,9 +211,7 @@ def _polyline_length(points) -> float:
     return float(np.sum(np.linalg.norm(np.diff(p, axis=0), axis=1)))
 
 
-# ---------------------------------------------------------------------------
-# Aggregation
-# ---------------------------------------------------------------------------
+# --- Aggregation -----------------------------------------------------------------------------
 def iqm(values: np.ndarray) -> float:
     """Interquartile mean: mean of the middle 50 % of the data."""
     v = np.asarray(values, dtype=np.float64)
@@ -259,13 +229,7 @@ def stratified_bootstrap_ci(values: np.ndarray, strata: np.ndarray,
                             statistic=np.mean, n_boot: int = 10_000,
                             alpha: float = 0.05,
                             rng: Optional[np.random.Generator] = None):
-    """Percentile bootstrap CI, resampling within strata.
-
-    Layout difficulty varies systematically with obstacle count, so resampling
-    the pooled set would let a draw over- or under-represent a group and inflate
-    the interval.  Resampling within each obstacle-count group preserves the
-    design of the evaluation set.
-    """
+    """Percentile bootstrap interval, resampled within the groups of equal obstacle count."""
     rng = np.random.default_rng(12345) if rng is None else rng
     v = np.asarray(values, dtype=np.float64)
     s = np.asarray(strata)

@@ -24,6 +24,7 @@ F96 (baseline-v2), F102 (the frozen suite, suite 3.4), F107 (baseline-v3); `OPEN
 
 | Thing | Location |
 |---|---|
+| Which script and helper module does what, and the naming rules | `CODE_GUIDE.md` |
 | The frozen formulation, and the planned learners × seeds | `configs/baseline_v3.json` (`campaign` block: 4 learners × seeds 0–2; `configs/baseline_v1.json` and `_v2.json` are kept for the record) |
 | Train and evaluate one run | `results/train_seed.sh` |
 | Train one run from Python (new, continue, extend) | `src/train_asv.py` (section 3, *From Python*) |

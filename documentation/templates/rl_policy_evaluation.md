@@ -6,25 +6,40 @@ watching a policy. Paths are under `asv-lidar/static_dynamic_obstacles/`.
 
 | File | Role |
 | --- | --- |
-| `tools/tiers/test_set.py` | test set v4: how its 1,000 episodes were built, and the evaluation of a policy on it |
-| `tools/tiers/common.py` | one evaluation episode with every recorded metric, and the process pool |
+| `tools/tiers/test_set.py` | the evaluation of a policy on test set v4 |
+| `tools/tiers/test_set_builder.py` | how the 1,000 episodes of the test set were built |
+| `tools/tiers/common.py` | the policies that can be run, one evaluation episode, and the process pool |
+| `tools/tiers/episode_record.py` | the metrics recorded in an episode |
 | `src/metrics.py` | exact clearance geometry, and the summary statistics of the Paper 2 comparison |
 | `src/paper2_set.py` | the three published field layouts L1–L3 and the field rules for a sailable target |
 | `src/field_test_cases.py` | the field test suite: 15 named cases, easy_1 … hard_5 |
 | `tools/tiers/field_suite.py` | the search that produced the field test suite's cases |
 | `src/setups.py` | loads a test-set episode or a field case by name, in one format |
 | `src/test_asv.py` | watches a policy on any set, optionally recorded as MP4 |
+| `src/trained_runs.py` | finds a trained policy, its learner and its formulation |
+| `src/episode_viewer.py` | the window, its keys and the video of `test_asv.py` |
 | `src/reference_controller.py` | a predictive line-of-sight comparator using onboard measurements only |
 | `src/play.py`, `src/render.py` | manual driving, and the window with its telemetry panel |
 
 Training and the validation set are in `rl_policy_training.md`; the environment, its `info` keys and
 the panel's source (`_panel_view`) in `rl_policy_env.md`.
 
+**At a glance**
+
+| Item | Description |
+| --- | --- |
+| **Purpose** | Measure a trained policy on scenarios it has not seen, and watch it. |
+| **Input** | a model file and a test set |
+| **Output** | one row per episode (`episodes.csv`) and summary tables |
+| **Run** | `python src/test_asv.py --algo sac --seed 0 --scenario easy_1` shows one episode; `python tools/tiers/test_set.py` runs the test set (from `static_dynamic_obstacles/`) |
+| **Read first** | [rl_policy_env.md](rl_policy_env.md) |
+| **Read next** | [safety_layer.md](safety_layer.md) |
+
 ## Contents
 
 1. Purpose and conventions
-2. Test set v4 (`test_set.py`)
-3. One evaluation episode (`common.py`)
+2. Test set v4 (`test_set_builder.py`, `test_set.py`)
+3. One evaluation episode (`common.py`, `episode_record.py`)
 4. Clearance geometry and summary statistics (`metrics.py`)
 5. The published field layouts (`paper2_set.py`)
 6. The field test suite (`field_test_cases.py`, `field_suite.py`)
@@ -42,7 +57,7 @@ A policy is judged on scenarios it never saw in training or checkpoint selection
 here follows the same rules:
 
 - **Deterministic actions**: the mean of the policy's action distribution (`EpisodeActor`, see
-  `rl_policy_training.md`, section 4.4).
+  `rl_policy_training.md`, section 4.10).
 - **Fixed scenarios and seeds**: each episode is a stored scenario plus an episode seed, which fixes
   sensor noise and, where the plant is randomised, the hull parameters. The same policy on the same
   episode gives the same result, so a result can be reproduced and compared row by row.
@@ -60,7 +75,7 @@ scenarios are named "field" or "FS-" (field set); the name refers to the layout 
 
 ---
 
-## 2. Test set v4 (`test_set.py`)
+## 2. Test set v4 (`test_set_builder.py`, `test_set.py`)
 
 ### 2.1 Composition
 
@@ -92,59 +107,82 @@ manoeuvre that starts at or after the moment the onboard perception first tracks
 the goal while keeping 0.2 m clearance. Episodes failing it fell in three groups: tight (solvable only
 below the margin, 35), decided before the target can be seen (25) and unsolvable (7).
 
-@code static_dynamic_obstacles/tools/tiers/test_set.py:111-142
+@code static_dynamic_obstacles/tools/tiers/test_set_builder.py | OUT = ROOT | V4_ROUNDS
 
 The constants: the target size and largest cut per cell, the frozen suite's seed base, the start gap of
 regenerated episodes, the L1 being-overtaken start fix, the version 3 replacement shares, and for each
 version its own seed blocks, unused by any other set, so no test episode can coincide with a training,
 validation or other test episode.
 
-### 2.2 Building version 4
+### 2.2 Shared parts of the builder
 
-@code static_dynamic_obstacles/tools/tiers/test_set.py::build
+@code static_dynamic_obstacles/tools/tiers/test_set_builder.py::build
 
 Dispatches to the build of the selected version.
 
-@code static_dynamic_obstacles/tools/tiers/test_set.py:595-613
+@code static_dynamic_obstacles/tools/tiers/test_set_builder.py::_load
 
-Each process of the oracle pool holds one environment (safety layer off). `_passes` is the version 4
-test: solved after tracking, with the margin kept.
+@code static_dynamic_obstacles/tools/tiers/test_set_builder.py::_save
 
-@code static_dynamic_obstacles/tools/tiers/test_set.py::build_v4:1-35
+@code static_dynamic_obstacles/tools/tiers/test_set_builder.py::_manifest_digest
 
-A cached build is reused when its digest matches the recorded definition. Otherwise version 3 is built,
-the oracle's verdict on every version 3 episode is read, and each episode is graded `unsolvable`,
-`decided before tracking`, `tight` or `ok`. Every episode not `ok` opens a replacement slot.
+A built version is cached and reused as long as its digest matches the recorded definition. The
+**manifest digest** is the SHA-256 of every episode's scenario digest: any change to any episode changes
+it.
 
-@code static_dynamic_obstacles/tools/tiers/test_set.py::build_v4:36-60
+@code static_dynamic_obstacles/tools/tiers/test_set_builder.py::_start_clear
+
+@code static_dynamic_obstacles/tools/tiers/test_set_builder.py::_features
+
+@code static_dynamic_obstacles/tools/tiers/test_set_builder.py::_trim
+
+The start check of version 2, and the feature vector and near-duplicate removal of version 1
+(section 2.1).
+
+### 2.3 Building version 4
+
+@code static_dynamic_obstacles/tools/tiers/test_set_builder.py::_oracle_init
+
+@code static_dynamic_obstacles/tools/tiers/test_set_builder.py::_oracle_job
+
+Each process of the oracle pool holds one environment (safety layer off).
+
+@code static_dynamic_obstacles/tools/tiers/test_set_builder.py::_verdict
+
+The oracle's verdict on a version 3 episode: `unsolvable`, `decided before tracking`, `tight` or `ok`.
+
+@code static_dynamic_obstacles/tools/tiers/test_set_builder.py::build_v4
+
+1. Version 3 is built and the oracle's verdict on each of its episodes is read. Every episode not `ok`
+   opens a replacement slot.
+2. The slots are filled (`_fill_slots`).
+3. Each replacement gets an identifier ending in `-R<nnn>` and records which episode it replaces and why.
+4. The new set is version 3 minus the dropped episodes plus the replacements. The set and its report are
+   cached.
+
+@code static_dynamic_obstacles/tools/tiers/test_set_builder.py::_Replacements
 
 `draw` makes one replacement candidate of the same kind: a frozen-suite episode (straight or slanted)
 of the same class and target behaviour, a coupled `FS-` episode of the same encounter, speed variant
 and leg type, or a layout episode of the same cell, each from version 4's own seed blocks.
 
-@code static_dynamic_obstacles/tools/tiers/test_set.py::build_v4:61-80
+@code static_dynamic_obstacles/tools/tiers/test_set_builder.py::_fill_slots
 
 Up to 8 rounds: two candidates per open slot are drawn and graded by the oracle in parallel; the first
-passing candidate fills the slot. The build stops with an error if any slot is still open.
+candidate that is solved after tracking, with the margin kept, fills the slot. The build stops with an
+error if any slot is still open.
 
-@code static_dynamic_obstacles/tools/tiers/test_set.py::build_v4:81-115
+### 2.4 Records and evaluation (`test_set.py`)
 
-Each replacement gets an identifier ending in `-R<nnn>` and records which episode it replaces and why.
-The new set is version 3 minus the dropped episodes plus the replacements. The **manifest digest** is
-the SHA-256 of every episode's scenario digest: any change to any episode changes it. The set and its
-report are cached.
-
-### 2.3 Records and evaluation
-
-@code static_dynamic_obstacles/tools/tiers/test_set.py::_write_definition
+@code static_dynamic_obstacles/tools/tiers/test_set.py::write_definition
 
 `definition.csv` lists every episode (identifier, source, cell, class, variant, episode seed, panel
 count, leg type, scenario digest); `definition.json` holds the build report and the manifest digest.
 
-@code static_dynamic_obstacles/tools/tiers/test_set.py::_summary
+@code static_dynamic_obstacles/tools/tiers/common.py | OUTCOME_COLUMNS = | return pd.DataFrame(table).round(3)
 
 Per group: the episode count, success rate, target-collision rate, other-collision rate (boundary or
-panel) and time-out rate.
+panel), and the further columns asked for; the test set adds the time-out rate.
 
 @code static_dynamic_obstacles/tools/tiers/test_set.py::main
 
@@ -153,8 +191,8 @@ with `--policy` one or more classical comparators, with neither it only writes t
 
 @code static_dynamic_obstacles/tools/tiers/test_set.py::_reusable
 
-Evaluation is deterministic, so rows of the previous version are reused for episodes whose identifier,
-scenario digest and seed are unchanged; only new episodes are run.
+Evaluation is deterministic, so rows of the previous version are reused for episodes whose identifier
+and scenario digest are unchanged; only new episodes are run.
 
 @code static_dynamic_obstacles/tools/tiers/test_set.py::evaluate
 
@@ -165,34 +203,52 @@ variant) to `results/test_set/v4/<tag>/`.
 
 ---
 
-## 3. One evaluation episode (`common.py`)
+## 3. One evaluation episode (`common.py`, `episode_record.py`)
+
+### 3.1 The policies
+
+@code static_dynamic_obstacles/tools/tiers/common.py | CONTROLLERS = | "wrong_way":
 
 @code static_dynamic_obstacles/tools/tiers/common.py::make_controller
 
+@code static_dynamic_obstacles/tools/tiers/common.py::make_policy
+
 The comparators a test can run instead of a model: line-of-sight with a dynamic window (`los_dwa`), two
 velocity-obstacle controllers (`colregs_vo`, `encounter_vo`) and the reference controller (section 9).
+Three **scripted** policies serve checks of the reward: a path follower, and the same follower turning the
+compliant way or the wrong way when it gives way. `make_policy` turns any of them, or a trained model,
+into one function from the observation to the action.
 
-### 3.1 `run_episode`
+### 3.2 `run_episode` and its record
 
-@code static_dynamic_obstacles/tools/tiers/common.py::run_episode:1-35
+@code static_dynamic_obstacles/tools/tiers/common.py::run_episode
 
-Resets the environment on the stored scenario and seed, and prepares the accumulators. `record_state`
-stores the true own and target poses at every step, for the per-rule COLREGs checks computed offline.
+Resets the environment on the stored scenario and seed, runs the policy to the end of the episode and
+returns the record's row. `keep_traj` adds the true own and target tracks, for the per-rule COLREGs checks
+computed offline.
 
-@code static_dynamic_obstacles/tools/tiers/common.py::run_episode:36-96
+@code static_dynamic_obstacles/tools/tiers/episode_record.py::EpisodeRecord.__init__
 
-Each step: choose the action (model, comparator or one of the scripted test policies), step, then
-accumulate:
+@code static_dynamic_obstacles/tools/tiers/episode_record.py::EpisodeRecord.add
 
-- the return, the weighted COLREGs penalty, and every reward term's weighted integral and active steps
-  (the reward scale audit);
+@code static_dynamic_obstacles/tools/tiers/episode_record.py::EpisodeRecord._add_reward
+
+@code static_dynamic_obstacles/tools/tiers/episode_record.py::EpisodeRecord._add_clearances
+
+@code static_dynamic_obstacles/tools/tiers/episode_record.py::EpisodeRecord._add_encounters
+
+Each step accumulates:
+
+- the return, and every reward term's weighted integral and active steps (the reward scale audit);
 - the frames and integral of each COLREGs violation part;
 - the rudder command, and the exact hull clearances to panels, walls and targets (section 4);
 - the ship-domain intrusion (deepest and time inside), from the reward's state;
 - the engaged encounters and how often the compliant turn was to port outside an overtake;
 - emergency stops and their reasons, and the closest range to any target.
 
-@code static_dynamic_obstacles/tools/tiers/common.py::run_episode:97-159
+@code static_dynamic_obstacles/tools/tiers/episode_record.py::EpisodeRecord.trajectories
+
+@code static_dynamic_obstacles/tools/tiers/episode_record.py::EpisodeRecord.row
 
 The result row. Beside the outcome and classification it holds the metrics of the results table:
 
@@ -208,7 +264,7 @@ The result row. Beside the outcome and classification it holds the metrics of th
 | `domain_intrusion_max`, `domain_time_s` | deepest intrusion into the target's ship domain (fraction of its radius), and time inside it |
 | `colregs_violation_time_s` | time with any COLREGs penalty term active |
 
-### 3.2 The pool
+### 3.3 The pool
 
 @code static_dynamic_obstacles/tools/tiers/common.py::_init_worker
 
@@ -270,7 +326,7 @@ comparison; the Paper 3 runner (section 3) uses the same definitions through the
 
 ## 5. The published field layouts (`paper2_set.py`)
 
-@code static_dynamic_obstacles/src/paper2_set.py:71-99
+@code static_dynamic_obstacles/src/paper2_set.py | LAYOUTS: | EPISODE_SEED_BASE
 
 The three layouts of the published field trials, measured from the published figure (calibrated on the
 10 × 25 m workspace, ±0.02 m) and rounded to 0.1 m. Each has a leg from $y = 2$ to $y = 22$ m and three
@@ -341,7 +397,7 @@ So `easy_1` is the open-basin head-on, and `hard_3` the crossing from port on L2
 
 ### 6.1 Building a case
 
-@code static_dynamic_obstacles/src/field_test_cases.py:63-74
+@code static_dynamic_obstacles/src/field_test_cases.py | MODES = ( | GENERATOR_NAMESPACE
 
 The modes, encounter numbering, layouts per mode, the open leg, the L1 being-overtaken start fix (the
 default start would place the own ship on the (5, 8) panel), and the generator stage and seed namespace.
@@ -358,7 +414,7 @@ the candidates during the search and the cases here, so a case is rebuilt exactl
 
 ### 6.2 The case records
 
-@code static_dynamic_obstacles/src/field_test_cases.py:120-148
+@code static_dynamic_obstacles/src/field_test_cases.py | # --- The | "nominal_min_target_range_m
 
 Each record holds:
 
@@ -402,7 +458,7 @@ prints a field sheet, or simulates cases over several seeds (exit status 1 if an
 
 ## 7. Set-ups by name (`setups.py`)
 
-@code static_dynamic_obstacles/src/setups.py:1-31
+@code static_dynamic_obstacles/src/setups.py | """Scenarios by name | FIELD_NAME
 
 A **set-up** is everything `ASVLidarEnv.reset` needs to replay an episode: the scenario, the episode
 seed, the class, a description, the set and the plant. Test-set episodes and field cases load through
@@ -441,22 +497,39 @@ python src/test_asv.py --algo sac --set test --encounter crossing --episodes 3
 python src/test_asv.py --algo sac --scenario BAS-CR-CV-003 --save-mp4 --headless
 ```
 
-@code static_dynamic_obstacles/src/test_asv.py:55-85
+@code static_dynamic_obstacles/src/test_asv.py | SETS = | TRAINING_STAGE
+
+@code static_dynamic_obstacles/src/test_asv.py::parse_args
 
 The sets: `test` (test set v4, the default), `field` (the 15 cases, every case in order unless
 `--episodes` is given), `validation` (the 270 episodes as training evaluates them) and `training`
 (fresh stage-7 scenarios). `--plant` overrides the set's plant; `--safety on` adds the safety layer.
 
-@code static_dynamic_obstacles/src/test_asv.py::resolve_model
+### 8.1 Finding the policy (`trained_runs.py`)
+
+@code static_dynamic_obstacles/src/trained_runs.py::find_model
 
 The run's `best_model.zip` from `--algo` and `--seed`, or a named run folder or `.zip`.
 
-@code static_dynamic_obstacles/src/test_asv.py::learner_of
+@code static_dynamic_obstacles/src/trained_runs.py::run_config
 
-@code static_dynamic_obstacles/src/test_asv.py::install_overlay
+@code static_dynamic_obstacles/src/trained_runs.py::learner_of
+
+@code static_dynamic_obstacles/src/trained_runs.py::run_label
+
+@code static_dynamic_obstacles/src/trained_runs.py::frozen_baseline
+
+@code static_dynamic_obstacles/src/trained_runs.py::install_overlay
 
 The validation and training sets are built with the formulation overlay the run trained with; the test
 set and the field suite run without it, as their own scripts run them.
+
+### 8.2 Choosing the episodes
+
+@code static_dynamic_obstacles/src/test_asv.py::choose_episodes
+
+The named episodes in order, or a random choice from the filtered set (printed, so an episode can be
+replayed by name).
 
 @code static_dynamic_obstacles/src/test_asv.py::validation_set
 
@@ -464,22 +537,28 @@ The validation set as `FieldEvalCallback` builds and seeds it (episode $i$ with 
 named `DEV-<class>-<nn>` for the decoupled part and by case identifier for the coupled part. Building it
 takes several minutes, so it is cached per formulation digest.
 
-@code static_dynamic_obstacles/src/test_asv.py::pick
+@code static_dynamic_obstacles/src/test_asv.py::vessel_model
 
-The episodes to run: the named ones in order, or a random choice from the filtered set (printed, so an
-episode can be replayed by name).
+### 8.3 Running and showing them
 
-@code static_dynamic_obstacles/src/test_asv.py::main:1-60
+@code static_dynamic_obstacles/src/test_asv.py::main
 
-Resolves the set, the model and its learner, installs the overlay where needed, chooses the episodes
-and the plant, and builds the environment (window only when shown or recorded).
+Resolves the model and its learner, installs the overlay where needed, chooses the episodes and the
+plant, and builds the environment (window only when shown or recorded). One line per episode reports the
+outcome, steps, duration and return.
 
-@code static_dynamic_obstacles/src/test_asv.py::main:61-147
+@code static_dynamic_obstacles/src/test_asv.py::run_episode
 
-Per episode: open the video writer, reset on the set-up, draw the overlay, then step with
-deterministic actions, handling the keys (SPACE pause, N next, 1–7 panel blocks, `,` `.` `L` panel
-history) and appending each frame to the video. The last frame is held for 1.5 s. One line per
-episode reports the outcome, steps, duration and return.
+Resets on the set-up, then steps with deterministic actions while the viewer handles the keys and appends
+each frame to the video.
+
+@code static_dynamic_obstacles/src/episode_viewer.py::EpisodeViewer
+
+@code static_dynamic_obstacles/src/episode_viewer.py::_FrameClock
+
+Keys: SPACE pause, N next, 1–7 panel blocks, `,` `.` `L` panel history, ESC or Q quit. The last frame is
+held for 1.5 s. The renderer's own clock is replaced, so the window runs at the asked rate and a recording
+without a window does not wait.
 
 ---
 
@@ -496,13 +575,13 @@ A conservative gap between two inflated vessel rectangles by the separating-axis
 four rectangle axes, the projected centre distance minus both half-extents. A positive maximum
 separates the hulls, and is a lower bound on the true distance.
 
-@code static_dynamic_obstacles/src/reference_controller.py::ReferenceController.action:1-16
+@code static_dynamic_obstacles/src/reference_controller.py::ReferenceController.action | def action | return self
 
 The current state from estimates: pose, velocities, the path's tangent and starboard normal, the lateral
 offset from the path and the distance remaining. With nothing in sensor range and no tracks it simply
 follows the path at cruise.
 
-@code static_dynamic_obstacles/src/reference_controller.py::ReferenceController.action:17-67
+@code static_dynamic_obstacles/src/reference_controller.py::ReferenceController.action | overtaking | terminal_lateral
 
 **Candidates.** A grid of lateral offsets (−3.5 to 3.5 m in 0.5 m steps) × speed fractions (stop to
 cruise, up to 1.5 × cruise when overtaking) × return times (6 s, 10 s, never). Each is rolled out over
@@ -510,7 +589,7 @@ cruise, up to 1.5 × cruise when overtaking) × return times (6 s, 10 s, never).
 rudder servo state, its dead time and the command rate limit, and with a line-of-sight steering law to
 the offset path.
 
-@code static_dynamic_obstacles/src/reference_controller.py::ReferenceController.action:68-100
+@code static_dynamic_obstacles/src/reference_controller.py::ReferenceController.action | cost = 0 | feasible &
 
 **Cost and feasibility.** The base cost prefers small and steady offsets, progress and a return to the
 path:
@@ -520,13 +599,13 @@ $$J = 0.6\,o^2 + 0.25\,(o - o_{prev})^2 - 1.6\,\text{progress} + 1.4\,y_{end}^2.
 A heavy penalty stops a candidate from crossing the goal gate off the path. The predicted hull must
 keep 0.10 m from every wall, using the oriented hull's support distance to each wall's half-plane.
 
-@code static_dynamic_obstacles/src/reference_controller.py::ReferenceController.action:101-128
+@code static_dynamic_obstacles/src/reference_controller.py::ReferenceController.action | mask = ranges | feasible
 
 **Static returns.** Scan points (with returns near tracks removed) are kept for 20 frames, thinned to a
 0.25 m grid, and scored by an elliptic clearance around the predicted hull,
 $\ell = \sqrt{(x_{long}/1.40)^2 + (y_{lat}/1.10)^2}$; a candidate needs $\ell \ge 1$.
 
-@code static_dynamic_obstacles/src/reference_controller.py::ReferenceController.action:129-176
+@code static_dynamic_obstacles/src/reference_controller.py::ReferenceController.action | target_gaps | cost -= 18
 
 **Targets.** Each track is predicted at constant velocity. A candidate must keep a separating-axis
 hull gap of 0.4 m; a centre distance below 2.6 m adds cost. When the own ship gives way, the compliant
@@ -534,7 +613,7 @@ side is latched per target and only offsets on that side are allowed while the e
 When being overtaken, offsets are expensive (stand on). When overtaking, the cost commits to a complete
 pass instead of returning to the path too early.
 
-@code static_dynamic_obstacles/src/reference_controller.py::ReferenceController.action:177-203
+@code static_dynamic_obstacles/src/reference_controller.py::ReferenceController.action | eligible | return self
 
 **Selection.** While standing on, holding the path at cruise wins if it is feasible. With no feasible
 rule-compliant candidate, the rule is relaxed in extremis; otherwise the least-cost permitted candidate
@@ -565,7 +644,7 @@ values the environment put in `info`** (assembled once in `env._panel_view`), ne
 computation, so the panel and the logs cannot disagree. Each COLREGs sub-term is shown with the reason
 it holds its value, so a zero can be told apart from a stuck gate.
 
-@code static_dynamic_obstacles/src/render.py:73-79
+@code static_dynamic_obstacles/src/render.py | CLIP_WARN | HISTORY =
 
 Seven blocks, toggled by the number keys (run, ego, perception, COLREGs, reward, observation health,
 clearance); COLREGs and reward are open by default. Colour has four meanings only: red for a class

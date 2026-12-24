@@ -1,22 +1,11 @@
-"""The Paper 2 deployment-layout set on one policy -- a separate evaluation set.
-
-The three published Paper 2 field layouts with and without a target ship
-(`src/paper2_set.py`): 30 no-target episodes, and 300 target scenarios (five
-COLREGs encounters x 3 layouts x 20), each run with a constant-velocity target
-(FIX) and with the same target varying its speed once (VAR) -- 630 episodes per
-safety layer mode.  **Not part of the frozen suite**, and not in the paper's
-headline tables.
+"""Evaluates policies on the field layouts of Paper 2 (`paper2_set.py`): 630 episodes.
 
     python tools/tiers/paper2_suite.py --model runs/sac_formulation_seed0_bl2/best_model.zip
     python tools/tiers/paper2_suite.py --model runs/*_formulation_seed0_bl2/best_model.zip   # built once
     python tools/tiers/paper2_suite.py --policy colregs_vo --tag colregs_vo
 
-Writes `results/paper2_set/<tag>/`: `episodes.csv`, `summary.txt`, `index.csv`
-(every scenario: leg, encounter, target speed, drawn DCPA/TCPA, the VAR speed
-change), `field_sheet.csv` (each run's field set-up: target start, heading to
-hold, speed, when to change speed and to what) and `manifest.json` (the scenario
-digests the run was scored against).  Every target scenario is field feasible
-(set revision 2.0; `src/paper2_set.py`).
+Output in `results/paper2_set/<tag>/`: `episodes.csv`, `summary.txt`, `index.csv` (the scenarios),
+`field_sheet.csv` (how to set up each run in the field) and `manifest.json` (their digests).
 """
 import argparse
 import hashlib
@@ -35,22 +24,13 @@ sys.path.insert(0, str(ROOT / "tools" / "tiers"))
 import curriculum  # noqa: E402
 import paper2_set as p2  # noqa: E402
 import train_formulation as tf  # noqa: E402
-from common import run_pool  # noqa: E402
+from common import outcome_table, run_pool  # noqa: E402
 
 OUT = ROOT / "results" / "paper2_set"
 
 
-def _summarise(d: pd.DataFrame, group) -> pd.DataFrame:
-    g = d.groupby(group)
-    return pd.DataFrame({
-        "n": g.size(),
-        "success": g.apply(lambda x: (x.outcome == "goal").mean(), include_groups=False),
-        "coll_target": g.collided_target.mean(),
-        "coll_other": g.apply(lambda x: (x.collided & ~x.collided_target).mean(), include_groups=False),
-        "rms_cte": g.rms_cte.mean(),
-        "min_range": g.min_target_range.median(),
-        "estops": g.estops.mean(),
-    }).round(3)
+def table(episodes, group) -> str:
+    return outcome_table(episodes, group, ("rms_cte", "min_range", "estops")).to_string()
 
 
 def index_frame(records) -> pd.DataFrame:
@@ -78,7 +58,7 @@ def _tag_for(model: Path) -> str:
 
 def evaluate(records, short, manifest, *, tag, model=None, policy="model", safety_version=1,
              supervisor="both", processes=None) -> str:
-    """Run the set on one policy; write `results/paper2_set/<tag>/`."""
+    """Run the set on one policy and write `results/paper2_set/<tag>/`."""
     out = OUT / tag
     out.mkdir(parents=True, exist_ok=True)
     started = time.time()
@@ -107,11 +87,11 @@ def evaluate(records, short, manifest, *, tag, model=None, policy="model", safet
             f"{time.time() - started:.0f} s", ""]
     if short:
         text += [f"== {len(short)} cell(s) short of their count: {short}", ""]
-    text += ["-- by safety layer", _summarise(d, "supervisor").to_string(), "",
+    text += ["-- by safety layer", table(d, "supervisor"), "",
              f"-- no target, by layout (safety layer {off.supervisor.iloc[0]})",
-             _summarise(off[off.encounter == "NT"], "layout").to_string(), "",
-             "-- with a target, by encounter and speed", _summarise(tgt, ["encounter", "speed"]).to_string(), "",
-             "-- with a target, by layout and speed", _summarise(tgt, ["layout", "speed"]).to_string(), ""]
+             table(off[off.encounter == "NT"], "layout"), "",
+             "-- with a target, by encounter and speed", table(tgt, ["encounter", "speed"]), "",
+             "-- with a target, by layout and speed", table(tgt, ["layout", "speed"]), ""]
     var = tgt[tgt.speed == "VAR"][["test_id", "twin", "outcome"]]
     fix = tgt[tgt.speed == "FIX"][["test_id", "outcome"]].rename(columns={"test_id": "twin", "outcome": "fix_outcome"})
     pair = var.merge(fix, on="twin")
@@ -138,8 +118,8 @@ def main() -> int:
     ap.add_argument("--policy", choices=("los_dwa", "colregs_vo", "encounter_vo", "reference"),
                     help="a classical comparator instead of a model")
     ap.add_argument("--tag", help="output folder (default for a model: e.g. sacs0_bl2 from its run folder)")
-    ap.add_argument("--safety-version", type=int, choices=(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19), default=1,
-                    help="safety layer used when it is on: 1 = stop latch, 2/3 = predictive filter, 4 = selected observer/memory filter, 5-7 = development filters, 8 = v7 without hold-back, 9 = experimental current-plan checks")
+    ap.add_argument("--safety-version", type=int, choices=range(1, 20), metavar="N", default=1,
+                    help="safety layer used when it is on: 1 the emergency stop alone, 2 to 19 the filters `src/safety_v<N>.py`")
     ap.add_argument("--safety", "--supervisor", dest="supervisor", choices=("off", "on", "both"), default="both")
     ap.add_argument("--processes", type=int, default=None)
     args = ap.parse_args()
@@ -154,10 +134,10 @@ def main() -> int:
     from env import ASVLidarEnv
     records, short = p2.build(ASVLidarEnv(render_mode=None, emergency_stop=False))
     digests = {r["test_id"]: r["built"].digest() for r in records}
-    blob = json.dumps(digests, sort_keys=True, separators=(",", ":"))
+    serialised = json.dumps(digests, sort_keys=True, separators=(",", ":"))
     manifest = {"set": "paper2", "revision": p2.SET_REVISION, "n_episodes": len(records),
                 "shortfall": short, "case_digests": digests,
-                "manifest_digest": hashlib.sha256(blob.encode("utf-8")).hexdigest(),
+                "manifest_digest": hashlib.sha256(serialised.encode("utf-8")).hexdigest(),
                 "layouts": p2.LAYOUTS}
     if args.policy:
         evaluate(records, short, manifest, tag=args.tag, policy=args.policy,

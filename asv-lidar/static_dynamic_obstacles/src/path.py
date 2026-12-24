@@ -1,9 +1,6 @@
-"""Reference path geometry: construction, arc length, and vessel-relative errors.
+"""The reference path: construction, arc length and tracking errors.
 
-**Cross-track error is positive to STARBOARD** (02b C4), the textbook LOS
-convention.  This differs from Paper 2, which used positive-to-port; see
-`project()` for why it was flipped.  Anything comparing numbers across the two
-papers must account for it.
+The cross-track error is positive to starboard (in Paper 2 it was positive to port).
 """
 
 from __future__ import annotations
@@ -69,17 +66,7 @@ class ReferencePath:
         return (vec / norm).astype(np.float32)
 
     def curvature(self, idx: int) -> float:
-        """Signed path curvature at a vertex, 1/m.  **Positive = to starboard.**
-
-        Menger curvature over the three vertices centred on `idx`, signed so it
-        matches the vessel's yaw-rate convention (`r > 0` is a starboard turn).
-        A straight path returns 0.
-
-        The sign comes from the cross product of the two segment vectors: in
-        this frame (+y north, +x east, headings clockwise) a starboard turn
-        rotates the tangent from +y toward +x, which gives a *negative* cross
-        product -- hence the negation.
-        """
+        """Signed curvature at a vertex [1/m], positive to starboard (Menger curvature)."""
         n = len(self.points)
         if n < 3:
             return 0.0
@@ -99,32 +86,14 @@ class ReferencePath:
         return 0.0 if abs(kappa) < cfg.CURVATURE_EPS else float(kappa)
 
     def yaw_rate_for_tracking(self, idx: int, speed: float) -> float:
-        """Yaw rate required to follow the path at `speed`, rad/s.
-
-        `r_path = u * kappa` (02b T3).  02a `R-8` measures every yaw-based
-        COLREGs term as `r - r_path`, so that following a channel which bends to
-        port is not scored as an evasive port turn -- which is what withdrew
-        `R-3` and removed the unwinnable state it was patching.
-
-        Returns rad/s to match `r_ref = 0.20 rad/s` in 02a section 6.2.  Note the
-        environment reports its own yaw rate in **degrees** per second; `info`
-        emits both in rad/s so the difference cannot be taken in mixed units.
-        """
+        """Yaw rate that follows the path at `speed` [rad/s]: `u * kappa`."""
         return float(speed) * self.curvature(idx)
 
     def arclength(self, x: float, y: float, closest_idx: int = None) -> float:
-        """Continuous along-path arclength at the vessel's projection, m.
+        """Arc length of the vessel's projection on the path [m].
 
-        **`self.s[closest_idx]` is not good enough for `r_prog`.**  The vertex
-        spacing is ~0.2 m and a step at cruise covers ~0.11 m, so the nearest
-        vertex advances on some steps and not others.  The increment would then
-        be 0 or 0.2 m rather than a smooth 0.11, `r_prog` would alternate
-        between 0 and its clip, and 02a section 10.4 test 3 -- the direct test of
-        `R-9`'s telescoping claim -- would fail for a purely numerical reason.
-
-        Projecting onto the two segments adjacent to the nearest vertex and
-        taking the better fit gives an arclength that advances smoothly with the
-        vessel, so the sum telescopes exactly.
+        Projected onto the two segments next to the nearest vertex, so that it grows smoothly: the
+        vertices are further apart than one step of motion.
         """
         pos = np.array([x, y], dtype=np.float64)
         if closest_idx is None:
@@ -172,18 +141,7 @@ class ReferencePath:
         tangent = self.tangent(closest_idx)
         offset = pos - self.points[closest_idx]
         cross_z = float(tangent[0] * offset[1] - tangent[1] * offset[0])
-        # Positive to STARBOARD -- the textbook LOS convention (02b C4).
-        #
-        # Paper 2 used positive-to-port, which its own `verify_los_apf.py`
-        # flagged as non-standard.  Flipped here because this paper's
-        # contribution is COLREGs *geometry*: 02a section 6.4's passing-side term has
-        # two opposite branches keyed on the sign of the lateral offset
-        # (head-on penalises one, overtaking the other), and carrying a
-        # non-standard lateral sign through them invites exactly the class of
-        # error the paper is about.
-        #
-        # `cross_z > 0` means the vessel lies to the LEFT of the path tangent,
-        # hence the negation.
+        # Positive to starboard; `cross_z > 0` means that the vessel is left of the path.
         sign = -1.0 if cross_z > 0.0 else (1.0 if cross_z < 0.0 else 0.0)
         cte = sign * float(distances[closest_idx])
 
@@ -215,11 +173,7 @@ def straight_points(start_x: float, start_y: float, goal_x: float, goal_y: float
 
 def curved_points(start_x: float, start_y: float, goal_x: float, goal_y: float,
                   map_width: float, map_height: float) -> np.ndarray:
-    """Quadratic Bezier with a randomly offset control point.
-
-    Only reachable with path_mode "curve"/"mixed"; the published runs use
-    straight reference paths.
-    """
+    """Quadratic Bezier curve with a random control point (path modes "curve" and "mixed")."""
     start = np.array([start_x, start_y], dtype=np.float32)
     goal = np.array([goal_x, goal_y], dtype=np.float32)
     vec = goal - start

@@ -14,7 +14,7 @@ def north_path():
 
 
 # ---------------------------------------------------------------------------
-# T2 -- cross-track error is positive to starboard
+# Cross-track error is positive to starboard
 # ---------------------------------------------------------------------------
 def test_cross_track_sign_is_positive_to_starboard():
     """02b C4 / F17.1, the exact case that was measured.
@@ -60,7 +60,7 @@ def test_goal_acceptance_is_unaffected_by_the_flip():
 
 
 # ---------------------------------------------------------------------------
-# T3 -- r_path
+# The path rate `r_path`
 # ---------------------------------------------------------------------------
 def arc(radius: float, starboard: bool, n: int = 200):
     """A circular arc starting due north; curvature is exactly 1/radius."""

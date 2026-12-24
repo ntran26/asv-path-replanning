@@ -431,7 +431,7 @@ def main() -> int:
     ref = load([runs[0]["best_tag"]])
     w = ref[(ref.source == "frozen") & (ref.stratum == "channel")].width.astype(float)
     NOTES["channel_widths"] = (f"Decoupled channel cells: recorded nominal widths {w.min():.1f}-{w.max():.1f} m "
-                               f"(median {w.median():.1f} m); {int((w < 7.60).sum())} of {len(w)} below 7.60 m.")
+                               f"(median {w.median():.1f} m); {int((w < 8.60).sum())} of {len(w)} below 8.60 m.")
     pool, paired = pooled()
     meta = {
         "generated": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),

@@ -1,28 +1,19 @@
-"""Re-pick one field case under the from-rest protocol (FIELD_SESSIONS_PLAN.md section 7.1).
-
-On the water both ships start from rest and the target is released at an offset from the own
-ship. Under that protocol `medium_3` (L1, crossing from port) reached the goal on only 4 of 10
-seeds. This re-runs the suite's selection for one cell with the protocol built in:
-
-1. candidates: the cell's kept candidates of the original search (`candidates*.csv`, 10/10 with
-   both ships moving at t = 0), then fresh draws from an unused seed block (generator seeds
-   980,000 + k, episode seeds 985,000 + k), each first required to reach the goal on all 10
-   seeds as verified (so its designed encounter is defined);
-2. the release offset: as `tools/diagnostics/field_suite_both_from_rest.py`, the offset that best
-   reproduces the designed encounter (closest range and own along-track position at the closest
-   approach) on 3 seeds, searched at 2 s steps over -20 to +10 s, then at 1 s around the best;
-3. from rest at that offset: the goal on the 10 nominal seeds (identified plant); 10 robust runs
-   (plant from the training randomisation, start heading +/-5 deg, lateral +/-0.20 m, release
-   +/-1 s); the Section 3.4.3 rule conditions on the first nominal run;
-4. selection, the suite's rule with the protocol: kept if 10/10 from rest; then the most robust
-   from rest, then the rule conditions met, then the smallest drawn DCPA.
+"""Chooses a field test case again for a start from rest.
 
     python tools/tiers/field_suite_repick.py --case medium_3 --processes 4 [--max-draws 400] [--wanted 3]
-    python tools/tiers/field_suite_repick.py --case medium_3 --write    # the chosen case into src/field_test_cases.py
+    python tools/tiers/field_suite_repick.py --case medium_3 --write    # into src/field_test_cases.py
 
-Output: results/field_suite/repick_<case>/ (candidates.csv, chosen.json). `--write` replaces that
-case's entry in `CASES` (its fields as the suite records them, both ships moving at t = 0) and adds
-nothing else to the module.
+In the field both ships start from rest, and the target is released with a delay to the own ship.
+For each candidate (first those of the original search, then new draws):
+
+1. the deployed policy must reach the goal on all seeds with both ships moving at t = 0;
+2. the release delay that best reproduces the designed encounter is searched;
+3. with that delay and a start from rest, it runs on the nominal seeds and with perturbations.
+
+Kept are candidates that reach the goal on all nominal seeds from rest; then the most robust wins,
+then one that meets the COLREGs conditions, then the smallest DCPA.
+
+Output in `results/field_suite/repick_<case>/`: `candidates.csv` and `chosen.json`.
 """
 from __future__ import annotations
 
@@ -122,14 +113,14 @@ def _init() -> None:
 
 
 def geometry(row: Dict, built) -> Optional[tuple]:
-    tr = row.get("_traj")
-    if tr is None or "tgt_x" not in tr:
+    traj = row.get("_traj")
+    if traj is None or "tgt_x" not in traj:
         return None
-    d = np.hypot(tr["tgt_x"] - tr["own_x"], tr["tgt_y"] - tr["own_y"])
+    d = np.hypot(traj["tgt_x"] - traj["own_x"], traj["tgt_y"] - traj["own_y"])
     k = int(np.argmin(d))
     h = math.radians(float(built.own_heading))
     ox, oy = float(built.own_spawn[0]), float(built.own_spawn[1])
-    s = (float(tr["own_x"][k]) - ox) * math.sin(h) + (float(tr["own_y"][k]) - oy) * math.cos(h)
+    s = (float(traj["own_x"][k]) - ox) * math.sin(h) + (float(traj["own_y"][k]) - oy) * math.cos(h)
     return float(d[k]), s
 
 

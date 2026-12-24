@@ -51,7 +51,7 @@ def head_on_env(steps: int = cfg.steps_for(4.0), width: float = 8.0) -> ASVLidar
 # The panel is a view on `info`
 # ---------------------------------------------------------------------------
 def test_the_panel_is_carried_in_info_and_is_the_same_object():
-    """RENDER_PANEL_SPEC section 0.  Same principle as the single `EncounterContext`:
+    """Same principle as the single `EncounterContext`:
     two consumers, one source, or they diverge."""
     env = ASVLidarEnv(render_mode=None)
     env.reset(seed=0)
@@ -237,9 +237,9 @@ def test_angle_errors_are_wrapped_on_the_circle(render_mod):
     """A bearing estimate of -7.2 against a truth of 330.7 is a 22 degree error,
     not a 338 degree one, and the naive subtraction made the tracker look broken
     on the first frame the panel was ever looked at."""
-    assert render_mod._wrap180(-7.2 - 330.7) == pytest.approx(22.1, abs=0.1)
-    assert render_mod._wrap180(0.0) == 0.0
-    assert render_mod._wrap180(181.0) == pytest.approx(-179.0)
+    assert render_mod.wrap180(-7.2 - 330.7) == pytest.approx(22.1, abs=0.1)
+    assert render_mod.wrap180(0.0) == 0.0
+    assert render_mod.wrap180(181.0) == pytest.approx(-179.0)
 
 
 def test_infinite_clearances_render_as_inf(render_mod):

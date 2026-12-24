@@ -113,11 +113,12 @@ confirmed as written (decision, 2026-10-10).
   always in the basin.
 - **F31** With the own ship at the Rule 9(a) station a quarter-width from the starboard wall, a
   give-way alteration needs one abeam semi-axis of starboard room:
-  W_crossing ≥ 4 (a_abeam + w_wall) = 4 (1.25 + 0.65) = 7.60 m. Head-on needs two vessels
-  abreast: W_head-on ≥ 2 a_abeam + 2 w_wall = 2.50 + 1.30 = 3.80 m. Overtaking adds a pose-drift
-  margin over the time the vessels stay abreast: W_overtaking ≈ 3.80 + 2 ρ_pose t_exp =
-  3.80 + 2 × 0.0101 m/s × 22.8 s = 4.26 m, with t_exp = (a_ahead + a_astern + L_pp)/(U_OS − U_TS)
-  at a speed ratio of 0.5 (w_wall = 0.65 m).
+  W_crossing ≥ 4 (a_abeam + d_wall) = 4 (1.25 + 0.90) = 8.60 m, when the projected pass already
+  gives half the required distance (at contact 13.6 m). Head-on needs two vessels abreast:
+  W_head-on ≥ 2 a_abeam + 2 d_wall = 2.50 + 1.80 = 4.30 m, or 6.80 m with the target on the
+  centreline. Overtaking needs slightly more than the head-on width; no value is given. The wall
+  clearance of 0.65 m is an assumed value, measured from the hull side, so d_wall = 0.65 + B/2 =
+  0.90 m. (Revised 2026-12-24; the earlier 7.60, 3.80 and 4.26 m were measured from the track.)
 - **F32** Coupled test episodes come from dedicated blocks at 310,000–349,999, 450,000+ and
   600,000+, used by no training or validation draw. (The coupled validation episodes are at
   360,000+; the facts file said 350,000+, which was an older block.)

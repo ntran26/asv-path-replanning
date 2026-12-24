@@ -378,7 +378,7 @@ together with these cover all 82 references.
 - **Link:** none found (no DOI); IHO standards page https://iho.int/en/standards-and-specifications
 - **Purpose:** Section 1.1: harbors, berthing areas, and critical areas of fairways and shipping channels are among the areas surveyed to the standard's two most demanding orders, the Exclusive Order and the Special Order.
 - **Full text held:** yes, Edition 6.0.0 (`[14] IHO Standards for Hydrographic Surveys, S-44, Edition 6.0.0.pdf`); Edition 6.2.0 not held
-- **Claim checked against the full text:** yes for Ed. 6.0.0 (block X wording; sections 1.5–1.6; findings, item 2); Edition 6.2.0 not checked ([CHECK — S-44 edition]).
+- **Claim checked against the full text:** yes for Ed. 6.0.0 (block X wording; sections 1.5–1.6; findings, item 2); Edition 6.2.0 (October 2024) read on 2026-12-24, Sections 1.5 and 1.6 name the same areas; it is the edition now cited.
 
 ### 15. Schmidt 2020
 - **Title:** Hydrographic survey with autonomous surface vehicles
@@ -592,7 +592,7 @@ together with these cover all 82 references.
 - **Authors:** Meyer, E.; Robinson, H.; Rasheed, A.; San, O.
 - **Venue and year:** IEEE Access 8, 41466–41481; 2020
 - **Link:** https://doi.org/10.1109/ACCESS.2020.2976586
-- **Purpose:** Section 1.2.2: path following combined with avoidance of nonmoving obstacles, PPO, range-based observations. Section 2.3.1: the feasibility pooling of the range-sensor sectors, as stated in [13], with three changes.
+- **Purpose:** Section 1.2.2: path following combined with avoidance of nonmoving obstacles, PPO, range-based observations. Section 2.3.1: the feasibility pooling of the range-sensor sectors, as stated in [13], with four changes.
 - **Full text held:** yes (`[38] Taming an autonomous surface vehicle for path following and collision avoidance using deep reinforcement learning.pdf`)
 - **Claim checked against the full text:** yes. PPO; scope limited to non-moving circular obstacles; rangefinder sectors summarized by feasibility pooling (Algorithm 3).
 

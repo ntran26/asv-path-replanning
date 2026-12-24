@@ -16,6 +16,17 @@ Code reference for the modules that build each training and evaluation episode's
 All paths are under `asv-lidar/static_dynamic_obstacles/`. The constants are in
 `rl_policy_constants.md`, and the environment that uses all this is in `rl_policy_env.md`.
 
+**At a glance**
+
+| Item | Description |
+| --- | --- |
+| **Purpose** | Build the scene of an episode: path, channel, panels and target. |
+| **Input** | a random seed and the settings of the curriculum stage |
+| **Output** | one `Scenario`: everything the environment needs to start an episode |
+| **Used by** | the environment, the validation set and the test set |
+| **Read first** | [rl_policy_vessel_sensors.md](rl_policy_vessel_sensors.md) |
+| **Read next** | [rl_policy_perception.md](rl_policy_perception.md) |
+
 ## Contents
 
 1. Concepts
@@ -52,7 +63,7 @@ exactly.
 
 ## 2. The reference path (`path.py`)
 
-@code static_dynamic_obstacles/src/path.py:19-37
+@code static_dynamic_obstacles/src/path.py | def wrap180 | s_along:
 
 - `wrap180` maps an angle into [−180°, 180°).
 - `bearing_deg` is the compass bearing from one point to another: atan2(Δx, Δy), 0° = +y,
@@ -99,7 +110,7 @@ vessel is projected onto the two segments next to the nearest vertex, and the be
 The projection parameter on a segment from a with direction d is
 $t = \operatorname{clip}\bigl((p - a)\cdot d / |d|^2,\ 0,\ 1\bigr)$.
 
-@code static_dynamic_obstacles/src/path.py:153-164
+@code static_dynamic_obstacles/src/path.py | def left_normal | return self
 
 - `left_normal` is the tangent rotated a quarter turn to port.
 - `index_at_frac` and `frame_at_frac` give the point, tangent and normal at a fraction of the path
@@ -139,7 +150,7 @@ offset sideways at random. It is unused in Paper 3 (straight paths only).
 | Basin envelope | the physical water, 10 m × 25 m | no |
 | Facility walls | the room, 1.5 m beyond the basin | yes, then gated out |
 
-@code static_dynamic_obstacles/src/corridor.py:64-77
+@code static_dynamic_obstacles/src/corridor.py | STATION_SPACING_M | POLYGON_SPACING_M
 
 The centreline is sampled every 5 cm, fine enough to differentiate twice. The **polygon** is thinned
 to 0.5 m spacing, because every consumer iterates its edges (720 gated beams, the boundary rays,
@@ -147,14 +158,14 @@ hull tests). At full resolution the environment ran 250 times slower.
 
 ### 3.2 The `Corridor` class
 
-@code static_dynamic_obstacles/src/corridor.py:80-115
+@code static_dynamic_obstacles/src/corridor.py | @dataclass | return abs(self.bend_requested_deg
 
 A corridor holds its centreline stations, the width at each, the arc length, the bend (realised and
 requested), the reference path's lateral offset (positive to starboard), and the basin size. The
 derived properties are the length, the mean width, the width ratio (widest over narrowest), whether
 it has a bend, and whether the basin forced a smaller bend than requested.
 
-@code static_dynamic_obstacles/src/corridor.py:118-143
+@code static_dynamic_obstacles/src/corridor.py | def tangent | return self
 
 The tangent, the port normal, and the station, width and frame at an arc length.
 
@@ -163,7 +174,7 @@ The tangent, the port normal, and the station, width and frame at an arc length.
 The navigable polygon: the port edge going forward, then the starboard edge coming back, thinned. The
 last station is kept explicitly, or the corridor could end short of its own goal.
 
-@code static_dynamic_obstacles/src/corridor.py:163-212
+@code static_dynamic_obstacles/src/corridor.py | def tangents | return out
 
 - `tangents` and `normals` are vectorised over all stations: `np.gradient` gives central differences
   in one call.
@@ -179,7 +190,7 @@ With straight paths only, the shift is a constant fraction of the **narrowest** 
 path stays straight and inside the channel where the width varies. Normals point to port, so a
 negative multiple moves to starboard.
 
-@code static_dynamic_obstacles/src/corridor.py:241-278
+@code static_dynamic_obstacles/src/corridor.py | def contains | }
 
 The interface shared with basin mode:
 
@@ -220,7 +231,7 @@ Rotates the corridor so the line between its ends (the **chord**) runs along the
 then centres it. Aligning the chord instead of the entry heading reduces a bend's sideways excursion
 from the whole dog-leg to its sagitta, about $L\,\Delta\psi/8$.
 
-@code static_dynamic_obstacles/src/corridor.py:408-477
+@code static_dynamic_obstacles/src/corridor.py | # Width grid | return bool
 
 **The largest bend that fits.** A wide channel cannot bend inside a 10 m basin.
 `_solve_max_bend` finds the largest bend that still fits by **bisection**: build a trial corridor at
@@ -303,7 +314,7 @@ remove them, so the gate does the same work in simulation as at the basin.
 Only constant-velocity targets are used in training. A policy trained against co-operative targets
 would learn to rely on co-operation, which COLREGs exists because no vessel can assume.
 
-@code static_dynamic_obstacles/src/targets.py:46-75
+@code static_dynamic_obstacles/src/targets.py | # Behaviour | )
 
 - The behaviour identifiers.
 - Which classes are **confined** to the fairway: all but crossing, because a vessel crossing a
@@ -319,7 +330,7 @@ starboard vector (cos ψ, −sin ψ).
 
 ### 4.2 The `Target` class
 
-@code static_dynamic_obstacles/src/targets.py:95-145
+@code static_dynamic_obstacles/src/targets.py | @dataclass | return hull_polygon
 
 A target has a position, a heading, a speed, a behaviour, its encounter class and confinement, and
 optional extras:
@@ -358,7 +369,7 @@ velocity, unless the hull would leave the stop box, in which case it stops for g
 It turns toward that course at 8°/s at most. A confined target that has met the fairway edge stops
 manoeuvring and keeps the edge heading.
 
-@code static_dynamic_obstacles/src/targets.py:270-281
+@code static_dynamic_obstacles/src/targets.py | def _turn | TURN_RATE_DPS
 
 ### 4.3 Confinement
 
@@ -387,7 +398,7 @@ Keeps a confined target in the fairway without making it reactive:
 Paper 2's sampler of 1 m square panels around the path. It draws from NumPy's global random stream,
 which the environment seeds at reset, so a seed reproduces the layout.
 
-@code static_dynamic_obstacles/src/obstacles.py:26-48
+@code static_dynamic_obstacles/src/obstacles.py | # Placement | )
 
 - `make_box` builds a square.
 - `boxes_overlap` tests two boxes' bounding boxes, with padding.
@@ -404,7 +415,7 @@ Chooses one of five layout families with the configured probabilities:
 | gate | two panels either side of the path, leaving a passable gap |
 | off path | distractors far enough off the path to ignore |
 
-@code static_dynamic_obstacles/src/obstacles.py:90-121
+@code static_dynamic_obstacles/src/obstacles.py | def inside_map | return layout
 
 - `inside_map` checks a panel lies inside the map.
 - `_accept` adds a panel if it fits, does not overlap the others, and is at least 2.5 m from the
@@ -572,7 +583,7 @@ is to hold course.
 
 @code static_dynamic_obstacles/src/scenario.py::ScenarioGenerator._track_inside
 
-@code static_dynamic_obstacles/src/scenario.py:578-591
+@code static_dynamic_obstacles/src/scenario.py | def _obstacle_count | return int(rng.integers
 
 The panel count is drawn uniformly from the stage's range, or with weights where the stage gives
 them.
@@ -593,16 +604,16 @@ How far along the leg the own ship starts:
 The water a confined target keeps to: the whole basin in basin mode, except head-on traffic, which
 keeps the leg's band; the channel in channel mode.
 
-@code static_dynamic_obstacles/src/scenario.py:653-675
+@code static_dynamic_obstacles/src/scenario.py | def _ledger_key | return np
 
-@code static_dynamic_obstacles/src/scenario.py:678-718
+@code static_dynamic_obstacles/src/scenario.py | @lru_cache | return float
 
 `contact_free_dcpa(ct, k)` is the smallest centre-to-centre closest approach at which an overtaker's
 hull never touches the own ship's. It is found by **bisection** on the offset d: slide the target's
 hull along the relative motion line at offset d, in 2 cm steps, and test for overlap. Results are
 cached at 0.5° and 0.05 of speed ratio, rounded conservatively.
 
-@code static_dynamic_obstacles/src/scenario.py::_convex_overlap
+@code static_dynamic_obstacles/src/polygon_geometry.py::polygons_overlap
 
 The **separating-axis test**: two convex polygons do not overlap exactly when, along some edge
 normal of either polygon, their projections do not overlap.
@@ -665,7 +676,7 @@ nearest-the-path panel first, until it passes.
 
 ### 7.2 Space-time: `feasibility_st.py`
 
-@code static_dynamic_obstacles/src/feasibility_st.py:38-41
+@code static_dynamic_obstacles/src/feasibility_st.py | DT_S = 0 | GOAL_TOL_M
 
 A static route is not enough once a moving target can sweep the only gap when the own ship needs it.
 This check asks whether **some** trajectory reaches the goal before the episode ends, clear of the

@@ -1,0 +1,61 @@
+# Parameters that mean the same in every document. A document or a single entry may override them.
+# Format: see documentation/tools/build_code_docs.py
+
+# Random numbers, environment, time
+seed : seed of the random numbers
+rng : random number generator (`numpy.random.Generator`)
+env : the environment (`ASVLidarEnv`, or `LiveEnv` on the vessel)
+dt : time step [s]
+now : time of the call on the computer's monotonic clock [s]
+obs : one observation: the arrays of its branches by name
+action : action in [-1, 1]: (rudder, throttle)
+model : trained policy (Stable-Baselines3 model)
+kw, kwargs : further options, passed on unchanged
+
+# Positions and headings
+heading_deg : heading [deg], clockwise from +y
+p_os : own position (x, y) [m]
+v_os : own velocity (x, y) [m/s]
+heading_os_deg : own heading [deg], clockwise from +y
+speed_os : own speed [m/s]
+u_os : own surge speed [m/s]
+p_ts : target position (x, y) [m]
+v_ts : target velocity (x, y) [m/s]
+heading_ts_deg : target heading [deg], clockwise from +y
+speed_ts : target speed [m/s]
+px, py : x and y of the points [m]
+hull : corners of the own hull, (x, y) [m]
+polygon : corners of the polygon, (x, y) [m]
+polygon_a, polygon_b : corners of the two convex polygons, (x, y) [m]
+
+# LiDAR
+ranges : range of every beam [m]
+bearings_deg : bearing of every beam from the bow [deg], clockwise
+max_range : LiDAR range [m]; a beam without a return reads this value
+
+# Scenarios
+built : the generated episode (`Scenario`)
+generated : the generated episode (`Scenario`), or None
+channel, corridor : the navigable geometry (`Corridor` or `Basin`)
+encounter_class : encounter type: `head_on`, `crossing`, `overtaking`, `being_overtaken`, `null` (an unrelated target) or `no_target`
+case_id : name of the episode in the logs
+panels : static panels, each a list of corners (x, y) [m]
+obstacles : static obstacles, each a list of corners (x, y) [m]
+num_obs : number of panels asked for
+true_targets : the targets' true states
+contexts : the encounter contexts by track id (`EncounterContext`)
+horizon_s : length of the prediction [s]
+
+# Outcome of an episode
+collision : what the hull hit (`boundary`, `obstacle` or `target`), or None
+reached_goal : the goal was reached in this step
+truncated : the time limit was reached
+
+# Files and processes
+args : parsed command-line options
+run_dir : folder of the run
+model_path : file of the trained policy (`.zip`)
+processes : number of parallel processes
+verbose : print the progress
+fps : frames per second
+title : window title

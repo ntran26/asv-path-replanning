@@ -11,9 +11,23 @@ vessel. All are in `asv-lidar/field_deployment/DYNAMIC/` and write their results
 | `p3_timing.py` | How long does each part of a decision take on this computer? |
 | `ros2_relay_check.py` | Does the ROS 2 relay reproduce the vessel's own log? |
 | `ego_estimate_check.py` | How good are the possible estimates of surge, sway and yaw rate? |
+| `p3_closed_loop.py` | Does the bridge steer a vessel that answers its commands to the goal? |
+| `p3_disturbance_study.py` | How do pose jumps and false moving objects change those runs? |
+| `p3_stop_tests.py`, `field_script_tests.py`, `calibration_tests.py` | Do the automatic stops, the link programs and the calibration report work? |
 
 The bridge itself is described in `field_trials_bridge.md`, and the relay in
 `field_trials_link.md`.
+
+**At a glance**
+
+| Item | Description |
+| --- | --- |
+| **Purpose** | Test the bridge and the link on a laptop, without the vessel. |
+| **Input** | test-set episodes, saved logs or a simulated vessel |
+| **Output** | tables and `summary.json` files under `p3_bench/` |
+| **Run** | `python p3_parity_replay.py`, then `python p3_closed_loop.py` |
+| **Read first** | [field_trials_bridge.md](field_trials_bridge.md) |
+| **Read next** | [field_trial_analysis.md](field_trial_analysis.md) |
 
 ## Contents
 
@@ -22,7 +36,10 @@ The bridge itself is described in `field_trials_bridge.md`, and the relay in
 3. `p3_timing.py`: run time per decision
 4. `ros2_relay_check.py`: relay log against the vessel's log
 5. `ego_estimate_check.py`: own-motion estimates
-6. Reading the results
+6. `p3_closed_loop.py`: the bridge steering a simulated vessel
+7. `p3_disturbance_study.py`: the same runs, disturbed
+8. The test scripts
+9. Reading the results
 
 ---
 
@@ -67,7 +84,7 @@ Result on this laptop: 32 of 32 runs pass, 1,497 decisions, traces 16 of 16.
 
 ### 1.2 Imports and cases
 
-@code field_deployment/DYNAMIC/p3_parity_replay.py:42-80
+@code field_deployment/DYNAMIC/p3_parity_replay.py | from __future__ | )
 
 - `p3_bridge` comes first (simulator modules ahead of the field folder's).
 - `estop_protocol` is the simulator-side stop protocol of the reported E1 runs, loaded from the
@@ -87,7 +104,7 @@ programs would.
 Prepares a decision's diagnostics for comparison: converted to JSON form, with run times (any key
 ending in `seconds`) and the bulky keys removed.
 
-@code field_deployment/DYNAMIC/p3_parity_replay.py:98-103
+@code field_deployment/DYNAMIC/p3_parity_replay.py | # Tolerance | TRACE_FLOAT_TOL
 
 @code field_deployment/DYNAMIC/p3_parity_replay.py::first_difference
 
@@ -241,7 +258,7 @@ python p3_shadow_replay.py --logs "data/test_*.log" --udp-logs data/test_3.log -
 
 ### 2.2 Helpers
 
-@code field_deployment/DYNAMIC/p3_shadow_replay.py:32-91
+@code field_deployment/DYNAMIC/p3_shadow_replay.py | from __future__ | "--pose-
 
 - `udp_live_p3` is imported first, which imports `p3_bridge` first in turn.
 - `line_time` reads a stamp as `fake_vessel_replay` does; unstamped lines are not sent.
@@ -254,9 +271,13 @@ python p3_shadow_replay.py --logs "data/test_*.log" --udp-logs data/test_3.log -
 
 ### 2.3 Part A
 
+@code field_deployment/DYNAMIC/p3_shadow_replay.py::RunnerShadow
+
 @code field_deployment/DYNAMIC/p3_shadow_replay.py::replay_inproc
 
-The live bridge's set-up, with the shadow sink in the worker's code path (`runner`). Each stamped
+The live bridge's set-up, with the shadow sink replaced by `RunnerShadow`: the worker's code path in
+this process, so the replay can check that the worker's environment reproduces the bridge's
+observation. Each stamped
 line is fed through `handler.take` with its log time as "now", so the pose sync waits on the log's
 clock. Each released frame is handled with a `send` that sends nothing.
 
@@ -401,7 +422,7 @@ python ros2_relay_check.py relay_from_bag.log 2026-11-26/RAW_LOG.log --out p3_be
 
 ### 4.2 Code
 
-@code field_deployment/DYNAMIC/ros2_relay_check.py:22-53
+@code field_deployment/DYNAMIC/ros2_relay_check.py | RE = re. | return out
 
 `read` sorts a log's stamped lines by kind: a bracketed body is LiDAR, three signed numbers are a
 pose, and labelled lines are IMU or servo values. Midnight is handled as in the other tools, and
@@ -461,7 +482,7 @@ The log is in the relay's vessel layout: A, B = map x, y and C = yaw, counter-cl
 
 ### 5.2 Code
 
-@code field_deployment/DYNAMIC/ego_estimate_check.py:35-59
+@code field_deployment/DYNAMIC/ego_estimate_check.py | SIM_NOISE | return P
 
 `read` collects the pose lines (time, x, y, yaw) and the gyro's z values (yaw rate) as arrays sorted
 by time.
@@ -501,7 +522,7 @@ so the sum over any range is the difference of two entries, computed for all ins
 smallest median absolute error. A positive delay means the estimate lags. The median is used
 because SLAM jumps produce a few very large errors.
 
-@code field_deployment/DYNAMIC/ego_estimate_check.py::main:1-37
+@code field_deployment/DYNAMIC/ego_estimate_check.py::main | def main | gyro_info[
 
 1. The evaluation instants are every 0.1 s, at least 1 s inside the log.
 2. The reference is computed, and the instants classified as **at rest** (speed under 0.02 m/s,
@@ -510,14 +531,14 @@ because SLAM jumps produce a few very large errors.
 4. For the gyro: the bias (the median of the 0.1 s mean at rest), the noise at rest, the sample
    rate, and the scale against the reference while moving.
 
-@code field_deployment/DYNAMIC/ego_estimate_check.py::main:38-54
+@code field_deployment/DYNAMIC/ego_estimate_check.py::main | refs = { | "heading_deg_median
 
 **SLAM jumps.** Consecutive poses implying more than 3 m/s or 90°/s cannot be real motion: they
 are SLAM corrections. Instants from 0.3 s before to 0.8 s after a jump are marked as near it (the
 reference spans ±0.25 s, an estimate 0.5 s). The jump count, rate and sizes are reported. The
 statistics are given both for all moving instants and for those away from jumps.
 
-@code field_deployment/DYNAMIC/ego_estimate_check.py::main:55-102
+@code field_deployment/DYNAMIC/ego_estimate_check.py::main | out = {" | print("\nwritten
 
 For each estimate and component, the statistics of the error are computed:
 
@@ -545,7 +566,110 @@ the most turning. That window is found by a moving sum (`np.convolve` with a box
 
 ---
 
-## 6. Reading the results
+## 6. `p3_closed_loop.py`: the bridge steering a simulated vessel
+
+The replays above feed the bridge a fixed stream, so they cannot show how the vessel answers its
+commands. Here the simulator plays the vessel and the target, and the real bridge drives it: its own
+`setup`, `take` and `handle` read telemetry lines in the vessel's format, and its `$CMD` text drives the
+identified model.
+
+```bash
+python p3_closed_loop.py                                   # the 20 m pool leg and the 15 field cases
+python p3_closed_loop.py --cases leg,easy_1 --heading-error 3
+python p3_closed_loop.py --cases easy_1 --live             # the whole program over UDP, in real time
+```
+
+@code field_deployment/DYNAMIC/p3_closed_loop.py::Vessel
+
+- Both ships start from rest. `own_release` and `target_release` hold one of them back, by the offsets
+  that restore the planned encounter from a standing start.
+- `obey` reads a `$CMD` message and undoes the vessel's rudder sign.
+- `lines` writes the pose as odometry from the start mark (x ahead, y left) at 10 Hz, and a scan at 2 Hz.
+- `step` moves both ships by 0.1 s and returns what the own ship's hull touches. Collisions therefore
+  use the true positions.
+
+@code field_deployment/DYNAMIC/p3_closed_loop.py::run
+
+One case in simulated time: decisions take effect at once and no socket is opened.
+
+1. The live program's options and `setup` build the bridge, as on the water, with
+   `--anchor-heading --stop-at-goal`.
+2. `sensor_frame` wraps the bridge's `frame_to_sensor`. It adds the pose noise of training (0.03 m, 0.2°)
+   and, with `--ego`, replaces the own-motion input to compare estimates.
+3. The run ends at the bridge's own stop, a contact or 150 s. After a stop the vessel coasts on, and what
+   it then touches is recorded (`after_stop`): the time left to take over by radio.
+
+@code field_deployment/DYNAMIC/p3_closed_loop.py::run_live
+
+The same, with `udp_live_p3.py` started as its own program and the vessel simulated in real time on a
+free loopback port. `--link-down FROM TO` cuts the link both ways for a time, and `--silence` says what
+the vessel then does with its last command.
+
+Result: with 10 noise draws per case, 141 of 150 runs of the 15 field cases reach the goal.
+
+---
+
+## 7. `p3_disturbance_study.py`: the same runs, disturbed
+
+@code field_deployment/DYNAMIC/p3_disturbance_study.py | JUMPS_PER_MIN | CONDITIONS
+
+@code field_deployment/DYNAMIC/p3_disturbance_study.py::run
+
+The class `Disturbed` changes only what the bridge receives. The vessel, the target, the walls and every
+contact stay the simulator's.
+
+- **`jumps`:** the pose error is drawn anew at random times, 23 per minute with a median step of 0.13 m,
+  as the SLAM pose jumped on 2026-11-26. `jumps_x3` makes them three times as large.
+- **`shift`:** one sideways jump of 0.9 m that stays.
+- **`ghost`:** a small moving return just inside the map's side edge, 5 s on and 5 s off, as the false
+  tracks of the July logs.
+- **`_filt`:** the same disturbance with the bridge's `--ego-jump-m 0.15`.
+
+`watched` counts how often a moving track lies away from the true target. The random numbers depend on
+the case and the repeat only, so every condition meets the same draws.
+
+| Condition | Runs reaching the goal, of 150 |
+| --- | --- |
+| none | 141 |
+| jumps as measured | 137 |
+| jumps three times as large | 113 |
+| lasting shift of 0.9 m | 114 |
+| false moving object | 120 |
+
+---
+
+## 8. The test scripts
+
+Tests are kept apart from the programs that run on the water. All use free loopback ports, never the
+field ports.
+
+| Script | Content |
+| --- | --- |
+| `p3_stop_tests.py` | the bridge's automatic stops, frame by frame and with the whole program against a stand-in vessel; the speed estimate with queued pose lines |
+| `field_script_tests.py` | the relay, the manoeuvre sender and the raw logger (link document, sections 6.9 and 7.7; manoeuvre document, section 8) |
+| `calibration_tests.py` | the calibration report on a simulated vessel whose parameters are known (manoeuvre document, section 10) |
+
+```bash
+python p3_stop_tests.py
+python field_script_tests.py
+python calibration_tests.py
+```
+
+@code field_deployment/DYNAMIC/p3_stop_tests.py::frame_tests
+
+The bridge and the deployed policy on synthetic telemetry. Each check names the item of
+`FIELD_CODE_REVIEW_2026-12-23.md` it covers: a lost pose stops the run and a returned one does not restart
+it; single stale frames do not stop it; the goal and the end of the path stop it; E still commands astern
+after an automatic stop; the watchdog acts after 1.5 s and repeats its zeros.
+
+@code field_deployment/DYNAMIC/p3_stop_tests.py::live_tests
+
+The live program itself (`udp_live_p3.main`), sending to a stand-in vessel: a LiDAR lost for some seconds,
+a network drop, an end by signal, and a port already in use.
+
+---
+
+## 9. Reading the results
 
 | Folder | Written by | Key files |
 | --- | --- | --- |
@@ -554,6 +678,8 @@ the most turning. That window is found by a moving sum (`np.convolve` with a box
 | `p3_bench/timing/<tag>/` | `p3_timing.py` | `summary.json`, `timing.csv`, `decisions.csv` |
 | `p3_bench/relay_check/` | `ros2_relay_check.py` | `summary.json`, `live_logger_summary.json` |
 | `p3_bench/ego_estimate_check/` | `ego_estimate_check.py` | `summary.json`, `ego_estimates.png` |
+| `p3_bench/closed_loop/` | `p3_closed_loop.py` | `<tag>.json`, one row per run |
+| `p3_bench/disturbance/` | `p3_disturbance_study.py` | `<tag>.json`, one row per run |
 
 Percentiles: p50 is the median, and p99 is the value 99 % of the decisions stay below. The p99 is
 the figure checked against the 0.5 s decision interval.

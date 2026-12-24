@@ -1,0 +1,372 @@
+p, params : model parameters by name (`PARAM_NAMES`); None takes the identified ones
+theta : parameter vectors in the order of `PARAM_NAMES`, one candidate per row
+s : state u, v, r, psi, rudder angle, x, y, one column per vessel
+u : surge speed [m/s]
+v : sway speed [m/s]
+r : yaw rate [rad/s]
+delta : rudder angle [rad]
+delta_cmd : commanded rudder angle [rad]
+rpm : propeller command [rpm-units]
+run : one field run (`Run`)
+runs : field runs (`Run`)
+batch : the runs on a common time grid (`Batch`)
+b_tr : the July training runs (`Batch`)
+b_feb : the February segments (`Batch`)
+reset_every : return to the measured state after this time [s]; None never returns (free run)
+reset_state : return yaw rate and surge speed too, not only position and heading
+window : prediction window [s]; None is a free run
+H : prediction window [s]
+w_pos : weight of the position error against the heading error
+psi_hist : simulated headings, (candidates, runs, times) [rad]
+x_hist, y_hist : simulated positions, (candidates, runs, times) [m]
+fun : function to minimise: takes (candidates, parameters), returns one value per candidate
+lo, hi : lower and upper bound of every parameter
+popsize : number of candidates tried at once
+iters : number of generations
+x0 : starting point; None starts at random
+x : parameter vector
+f : its objective value
+mode : `freeze` keeps the heading of the window's start, `constr` its yaw rate too
+quiet : do not print the result
+t : time [s]
+logs : the February logs by number, from `load()`
+kin : their motion by number, from `kinematics()`
+scale : spread of the draws about the mean
+jitter : extra random spread, as a share of each parameter's standard deviation
+d : one log, from `load()`
+
+[Run]
+name : name of the log and segment
+session : date of the session
+meta : settings and times found in the log
+
+[_ts_to_seconds]
+. Time stamp to seconds of the day.
+ts : time stamp, `HH:MM:SS.ffffff`
+
+[_parse_kv]
+. A `#CONFIG` or `#ACTION` line as a dictionary.
+body : the line after its tag
+
+[load_segments]
+. Cut one log into continuous runs.
+path : the log file
+
+[load_all]
+. Every run of the chosen sessions.
+data_dir : folder with one subfolder per session
+sessions : names of the sessions
+
+[as_vector]
+. Parameters as a vector, in the order of `PARAM_NAMES`.
+
+[as_dict]
+. A parameter vector as a dictionary by name.
+v : the parameter vector
+
+[thrust]
+>>> round(float(thrust(np.array([12.0]), np.array([1.0]), {"T12": 5.0, "t_boost": 0.0, "u_boost": 0.5})[0]), 3)
+5.0
+
+[rk4_step]
+. Advance the vessel by one time step.
+
+[cmd_percent_to_angle]
+cmd_percent : transmitted rudder command [%]
+
+[Batch]
+rpm : propeller command [rpm-units], (R, F)
+dt : step of the common time grid [s]
+meas_psi : measured heading at the pose times [rad], one array per run
+meas_x, meas_y : measured position at the pose times [m], one array per run
+mpsi_f : measured heading on the time grid [rad], (R, F)
+mx_f, my_f : measured position on the time grid [m], (R, F)
+
+[_smooth_derivative]
+z : the signal
+half : samples used on each side
+
+[make_batch]
+. Put the runs on one common time grid.
+
+[_tile_params]
+R : number of runs
+
+[simulate_pop]
+-> headings [rad] and x and y [m], each (candidates, runs, times)
+
+[residuals]
+. Heading and position errors against the measurement.
+pred : the prediction, from `simulate()`
+skip_after_reset : number of samples left out at the start of every run
+-> heading errors [deg] and position errors [m], one array per run
+
+[rms]
+. Root mean square over several arrays.
+seq : the arrays
+>>> rms([np.array([3.0, 4.0]), np.array([0.0])])
+2.886751345948129
+
+[objective_pop]
+run_weights : weight of every run; None weighs them equally
+
+[measured_turn_rate_p90]
+. The same percentile of the measured yaw rate [deg/s].
+
+[measured_drift_iqr]
+. The same range of the measured drift angle [deg].
+
+[steady_turn]
+rudders : rudder commands to hold [%]
+T : time simulated [s]
+-> surge speed [m/s] and yaw rate [deg/s], each (candidates, rudders)
+
+[objective_multi]
+horizons : prediction windows [s]
+w_free : weight of the free run
+w_dist : weight of the yaw-rate percentile
+w_drift : weight of the drift range
+w_prior : weight of the steady-turn penalty
+
+[objective]
+. The windowed prediction error of one parameter set.
+
+[report]
+. Heading and position errors of one parameter set, per run and pooled.
+
+[differential_evolution]
+F : step length of a mutation
+CR : probability that a parameter is taken from the mutant
+-> the best vector and its objective value
+
+[polish]
+x : where the search starts
+rounds : number of rounds; the search range halves after each
+-> the best vector and its objective value
+
+[fit]
+. Fit the model to the runs with the windowed objective.
+-> the best vector and its objective value
+
+[fit_final.py:fit_once]
+. One fit: differential evolution, then `polish()`.
+-> the best vector and its objective value
+
+[refit_v4.py:fit_once]
+. One fit: differential evolution, then `polish()`.
+-> the best vector and its objective value
+
+[multistart]
+. The best of several fits from different starting points.
+-> the best vector and its objective value
+
+[bootstrap]
+batch_runs : the runs to draw from
+n_boot : number of resamples
+
+[load_best]
+-> the vector and its objective value, or (None, inf)
+
+[save_best]
+. Keep a vector as the best so far.
+
+[cmd_start]
+k : the start: 0 physics anchor, 1 best so far, 2 random
+
+[cmd_boot]
+n0 : first resample
+n1 : resample to stop before
+rounds : rounds of `polish()`
+
+[simulate_v2]
+. Replay the runs through the previous model.
+
+[report_v2]
+. The errors of the previous model, as in `report()`.
+
+[naive_heading]
+H : length of the window [s]
+
+[validate.py:naive_rms]
+. RMS heading error of a naive rule [deg].
+H : length of the window [s]
+
+[refit_v4.py:naive_rms]
+. RMS heading error of a naive rule [deg].
+H : length of the window [s]
+
+[model_errors]
+. Errors of the previous model and of this one, at one window.
+-> for each of the two models: heading errors [deg] and position errors [m]
+
+[v1_horizon_table]
+. V1: errors against the length of the prediction.
+
+[v3_paired]
+-> RMS heading error per run of the previous model and of this one [deg], and the p-value
+
+[v4_turn_rates]
+. V4: distribution of the yaw rate, measured and simulated.
+-> the yaw rates [deg/s] and the Kolmogorov-Smirnov distance of each model
+
+[v5_path]
+. V5: length of the path travelled, measured and simulated.
+-> one row per run with the lengths [m]
+
+[v6_drift]
+-> the drift angles [deg]: measured, previous model, this model
+
+[fmt]
+. Write a dictionary as Python source.
+d : the dictionary
+-> the text
+
+[ShipModel]
+dt_hint : usual time step [s]; stored, but not used
+
+[VesselState]
+. The vessel's state after a control step.
+x, y : position [m]
+yaw_rate_degps : yaw rate [deg/s]
+speed : speed over ground [m/s]
+rudder_deg : rudder angle [deg]
+
+[VesselSim]
+control_dt : time between two commands [s]
+sub_dt : integration step [s]
+command_rate_pct_s : fastest change of the rudder command [%/s]; None sets no limit
+obs_delay_steps : age of the state shown, in control steps
+
+[turning_circle]
+sim : the vessel
+helm : rudder command in [-1, 1]
+duration : time the rudder is held [s]
+-> speed before and in the turn, yaw rate, radius and speed ratio
+
+[check]
+. Print and record the result of one test.
+name : name of the test
+ok : whether it passed
+detail : the measured values
+
+[a4_determinism]
+. Two identical runs must give identical results.
+
+[a5_randomisation]
+n : number of draws
+
+[trim]
+. Cut a run where the vessel starts to move against its heading.
+-> the run, and what was cut (empty when nothing was)
+
+[refit_v4.py:datasets]
+. The July runs, split into training and test, before and after `trim()`.
+-> training runs untrimmed and trimmed, test runs untrimmed and trimmed, and the cuts
+
+[refit_feb.py:datasets]
+. The July runs and the February segments.
+-> July training runs, July test runs, February segments, and the cuts
+
+[cmd_dry]
+. Report the cuts and time one evaluation of the objective.
+
+[refit_v4.py:cmd_fit]
+. Fit from three starts and save the best.
+
+[refit_feb.py:cmd_fit]
+. Fit to the July and February data together.
+
+[metrics]
+. All error measures of one parameter set over the runs.
+
+[sample_from]
+bootstrap : the bootstrap solutions, one per row
+
+[cmd_report]
+. Compare the refit with the present model on the test runs.
+
+[load]
+k : number of the log
+data_dir : folder of the logs
+
+[kinematics]
+win : samples in the smoothing window
+
+[zoh]
+t_src : times of the samples [s]
+val : the samples
+t : times wanted [s]
+>>> zoh(np.array([0.0, 1.0]), np.array([5, 7]), np.array([-0.5, 0.2, 1.5]))
+array([nan,  5.,  7.])
+
+[rudder_cmd_from_s2]
+s2 : receiver channel S2
+
+[ThrottleMap]
+points : pairs (S1, speed [m/s])
+speed_per_rpm : steady speed per rpm-unit [m/s]
+
+[as_run]
+t_start : start of the segment [s]
+t_end : end of the segment [s]
+throttle : the map from S1 to rpm-units
+rate : pose samples per second
+name : name of the run; None makes one from the log and times
+-> the segment (`Run`)
+
+[kasa]
+x, y : positions on the circle [m]
+-> the radius and the RMS distance from the circle [m]
+
+[measure_turns]
+bias : drift angle measured on straight runs [deg], subtracted
+
+[model_stop]
+stop : the measured stop, one entry of `measure_stops()`
+F : reverse force [N]
+onset : delay before the force acts [s]
+-> time to stop [s], distance [m] and heading changes [deg]
+
+[replay_pop]
+-> headings [rad] and x and y [m], each (candidates, runs, times)
+
+[tie]
+. Set the yaw damping `N_rr` as a fixed multiple of the sway damping `Y_vv`.
+-> the parameter vectors with the tie applied
+
+[feb_objective]
+. Prediction error on the February segments.
+-> one value per candidate
+
+[structural]
+. Penalty for a turn that reverses or weakens as the rudder increases.
+-> one value per candidate, 0 when the behaviour is sound
+
+[make_objective]
+. The objective of the joint fit, as one function.
+-> the function to minimise
+
+[forces]
+rpm : propeller command [rpm-units]
+-> every force [N] and moment [N m] by name
+
+[derivatives]
+. Rate of change of the vessel's state: the equations of motion.
+
+[fit_model.py:main]
+. Fit the model once to the first day of logs.
+
+[fit_final.py:main]
+. Collect the fits and the bootstrap into the final parameters.
+
+[validate.py:main]
+. Run the validation tests, with the second day of logs held out.
+
+[make_model.py:main]
+. Write `ship_model_v3.py` from the final parameters.
+
+[acceptance.py:main]
+. Run the seven acceptance tests.
+
+[july_full_command.py:main]
+. Measure the yaw rate the vessel reached under full rudder commands in the July logs.

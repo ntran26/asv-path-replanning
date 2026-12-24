@@ -37,7 +37,7 @@ development history, never for the final design.
 
 | Component | Cite | Wording |
 |---|---|---|
-| Feasibility sector pooling | Meyer et al. (2020) for the idea; P2 Algorithm 1 for the form; P3 for the three changes | "the feasibility pooling of [Meyer], in the form of [P2], with three changes [P3]" |
+| Feasibility sector pooling | Meyer et al. (2020) for the idea; P2 Algorithm 1 for the form; P3 for the four changes (map-gated input, 27 sectors by bearing, true beam spacing, safe width 0.80 m instead of Paper 2's 0.50 m) | "the feasibility pooling of [Meyer], in the form of [P2], with three changes [P3]" |
 | Path-relative frame; joint rudder and propulsion action; staged propulsion curriculum | P2, carried into P3 | "introduced in [P2]" |
 | Reward (bounded terms, hierarchy), boundary branch, target and context branches, encounter classification, Rule 9 framework, safety layer, test set and feasibility check, deployment bridge | P3, or thesis-only for the bridge and the safety-layer detail | "[P3]" |
 | Raw-beam observation with global position; first SAC-over-PPO selection | P1, in the development sections only | "the first study [P1]" |

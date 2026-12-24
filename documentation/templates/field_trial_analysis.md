@@ -6,6 +6,17 @@ the verdicts of the field claims C-15 to C-20. They read files only; the bridge
 (`udp_live_p3.py`, `field_trials_bridge.md`) writes the logs during the trials, and the analysis
 runs afterwards.
 
+**At a glance**
+
+| Item | Description |
+| --- | --- |
+| **Purpose** | Turn the logs of the field trials into results. |
+| **Input** | a session folder: run sheet, bridge logs and measured tracks |
+| **Output** | tables F1 to F5 and a verdict for every field claim |
+| **Run** | `python twin.py <session>`, then `python make_tables.py <session>` (from `trial_analysis/`) |
+| **Read first** | [field_trials_bridge.md](field_trials_bridge.md), section 8 |
+| **Related** | [rl_policy_evaluation.md](rl_policy_evaluation.md): the same measures in simulation |
+
 ## Contents
 
 1. Purpose and the claims
@@ -72,7 +83,7 @@ it, using the simulator's own functions wherever they exist.
 
 ### 3.1 Paths and constants
 
-@code field_deployment/DYNAMIC/trial_analysis/trial_io.py:42-78
+@code field_deployment/DYNAMIC/trial_analysis/trial_io.py | HERE = Path | "contact_target
 
 - The simulator's sources go first on the import path.
 - Next comes the identified vessel model (`bluefin/`), placed **ahead of the installed packages**.
@@ -103,12 +114,18 @@ One bridge run, with one array entry per decision:
 - the times;
 - the pose and ego motion that perception read;
 - the policy's action, and the issued rudder (simulator and vessel conventions), rpm and S2;
-- who issued each command, and the operator-stop state;
+- who issued each command (the policy, the layer, the operator's stop or an automatic stop), and the
+  operator-stop state;
+- the command the vessel last received (`tx_vessel_rudder`, `tx_rpm`) and whether each one was sent. This
+  differs from the issued command after a failed send and after an automatic stop;
+- the bridge's automatic stop, if there was one: its kind, reason and decision;
 - the tracks and encounter contexts, and the shadow layer's records;
 - the observations, and the command latency.
 
-`policy_span` is the number of decisions before the first command not from the policy or the layer,
-in practice the operator's stop. Everything after it is no longer the policy's behaviour.
+`policy_span` is the number of decisions before the first command not from the policy or the layer: the
+operator's stop or the bridge's automatic stop. Everything after it is no longer the policy's behaviour.
+`stop_kind` names what ended it (`goal`, `path end`, `pose lost`, `telemetry lost`, `operator`, or empty
+when the log ends under the policy). `no_send` marks a run in which nothing reached the vessel.
 
 @code field_deployment/DYNAMIC/trial_analysis/trial_io.py::load_run
 
@@ -121,7 +138,10 @@ in practice the operator's stop. Everything after it is no longer the policy's b
    and either is read.
 3. The pose and ego motion are taken from the perception record (what perception actually used),
    or from the sensor frame if absent.
-4. Every column is filled as an array.
+4. **Automatic stops.** The stop is read from its own record, or from `summary.json`. In the decisions
+   that follow, `sent_message` holds the zero command sent in place of the policy's, and the source
+   becomes `auto stop: <kind>`. `parse_cmd` reads rudder and propulsion from the text sent.
+5. Every column is filled as an array.
 
 ### 3.3 The run sheet
 
@@ -184,7 +204,7 @@ track is an error only when required.
 
 ### 4.1 Imports and the field-only choices
 
-@code field_deployment/DYNAMIC/trial_analysis/trial_metrics.py:43-55
+@code field_deployment/DYNAMIC/trial_analysis/trial_metrics.py | import trial_io | TRACK_HEADING_MIN_SPEED
 
 - The simulator's geometry, compliance, encounter, metrics, targets and hull modules are imported.
 - `ASSOC_GATE_M` is the simulator's track-to-target pairing radius (one hull length, 1.73 m).
@@ -229,7 +249,8 @@ segment's tangent) and outside the lateral radius does not count.
 
 The states the simulator scores run from the first state after the start to the goal capture or,
 without a goal, to the last decision under the policy. The decisions whose actions led to those
-states are returned as well.
+states are returned as well. The goal test includes the state at the first decision not from the policy:
+the bridge's goal stop is taken on that very state, which the policy still reached.
 
 @code field_deployment/DYNAMIC/trial_analysis/trial_metrics.py::run_metrics
 
@@ -246,7 +267,14 @@ For each run:
   - control effort, the sum of a0² × Δt;
   - reversals, sign changes between consecutive commands of at least 5 %;
 - **geometric contacts**, reported beside the operator's outcome;
+- **the stop:** its kind, reason and decision, and how many commands were sent;
+- **`log_check`:** where the run sheet and the log disagree;
 - the target and shadow metrics below.
+
+@code field_deployment/DYNAMIC/trial_analysis/trial_metrics.py::log_check
+
+The run sheet's outcome stays the reported one. `log_check` lists contradictions for the operator to
+resolve, for example a goal in the sheet for a run the bridge ended on a lost pose.
 
 @code field_deployment/DYNAMIC/trial_analysis/trial_metrics.py::target_metrics
 
@@ -280,7 +308,8 @@ From the shadow layer's records:
      bearing;
    - the speed at engagement, and the speed reduction to the closest approach.
 4. **Closest approach reached without a stop:** the minimum true range over the whole log lies
-   before its end and inside the policy's span. Only such runs count for C-16.
+   before its end and inside the policy's span, so neither the operator nor the bridge had stopped the
+   run. Only such runs count for C-16.
 
 @code field_deployment/DYNAMIC/trial_analysis/trial_metrics.py::c16_verdict
 
@@ -330,7 +359,7 @@ Comparing the field run with its twins shows how much of any difference is due t
 
 ### 5.2 Code
 
-@code field_deployment/DYNAMIC/trial_analysis/twin.py:44-50
+@code field_deployment/DYNAMIC/trial_analysis/twin.py | tiers = tio | "mean_abs_rudder_rate
 
 The seeds start at 910,000, a block no other evaluation uses. The compared metrics are listed.
 
@@ -358,10 +387,10 @@ layout, a July case, or the logged start and goal.
 @code field_deployment/DYNAMIC/trial_analysis/twin.py::twin_spec
 
 The twin's inputs: the start pose and speed, the encounter class, the target track, and the logged
-path and boundary for the check. Without own-ship ground truth, the start speed is the measured
-surge of the first decision.
+path and boundary for the check. The start speed is the ground speed of the own track, not the bridge's
+logged estimate, which is zero at the first decision because no pose window exists yet.
 
-@code field_deployment/DYNAMIC/trial_analysis/twin.py:146-177
+@code field_deployment/DYNAMIC/trial_analysis/twin.py | _W: Dict | return row
 
 Worker-process functions:
 
@@ -411,12 +440,13 @@ horizon. The calibrated model must beat the training model at every horizon.
 
 @code field_deployment/DYNAMIC/trial_analysis/open_loop.py::bluefin_run
 
-Converts a trial run into the identified model's `Run` format, up to the first command not from the
-policy (an operator stop, which uses astern; the identified dynamics do not model astern):
+Converts a trial run into the identified model's `Run` format, from the first command sent up to the
+first one not from the policy (an operator stop uses astern, which the identified dynamics do not
+model). A run without any command sent is skipped.
 
 - the times, positions (relative to the start) and unwrapped heading from the ground truth, or from
   the logged pose;
-- the vessel's rudder and rpm commands.
+- the rudder and rpm commands the vessel received, held over a failed send.
 
 @code field_deployment/DYNAMIC/trial_analysis/open_loop.py::simulate_from_state
 
@@ -466,7 +496,7 @@ can produce the same behaviour.
 
 ### 7.2 Code
 
-@code field_deployment/DYNAMIC/trial_analysis/coverage.py:40-44
+@code field_deployment/DYNAMIC/trial_analysis/coverage.py | # (rpm, helms | GROUPS =
 
 The steady-turn points: the S1-D turning circles at rpm 12 (helm ±25 to ±100 %), and the cruise
 setting rpm 6 (helm ±50 and ±100 %). Then the thrust-curve rpms, and the four registered groups.
@@ -508,7 +538,7 @@ Met when every quantity of the four registered groups is inside.
 
 ## 8. `make_tables.py`: tables and verdicts
 
-@code field_deployment/DYNAMIC/trial_analysis/make_tables.py:30-32
+@code field_deployment/DYNAMIC/trial_analysis/make_tables.py | TEST_SET_RESULTS | C17_LOWER_QUANTILE
 
 - `TEST_SET_RESULTS` holds the deployed policy's simulated episodes on test set v4: the reference
   for C-17 and F1.
@@ -546,11 +576,13 @@ would have committed to a stop.
 
 - the valid and total runs;
 - the outcome counts (goals, contacts, operator stops);
+- the bridge's automatic stops, at the goal and on a fault;
 - the would-be layer stops;
 - the minimum target range (median and range);
-- the simulated twin cell's goals over episodes.
+- the simulated twin cell's goals over episodes, layer off, for the target variants in `--variants` (the
+  same as for C-17).
 
-@code field_deployment/DYNAMIC/trial_analysis/make_tables.py:123-149
+@code field_deployment/DYNAMIC/trial_analysis/make_tables.py | F2_COLUMNS | return pd
 
 - **F2** lists the encounter behaviour columns of the family B runs.
 - **F3** puts each valid run beside its twins (via `twin.compare`) and its open-loop errors, and

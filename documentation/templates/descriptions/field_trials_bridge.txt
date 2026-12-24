@@ -1,0 +1,334 @@
+t : time [s] on the vessel's clock
+frame : the frame of one LiDAR scan with its pose (`BluefinFrame`)
+fresh : the pose in the frame belongs to this scan
+pose_age_s : age of the pose at the scan [s]
+pose_wait_s : time the scan waited for its pose [s]
+t_release : time the frame was released to the policy [s]
+send : function that sends one message to the vessel and says whether it went out
+layer : the safety layer (`SafetyLayer`), or None
+policy : the deployed policy (`Policy`)
+decision : one decision with its inputs and outputs (`Decision`)
+executed_action : command issued since the last frame, in [-1, 1]: (rudder, throttle)
+rudder_pct : issued rudder [%], simulator sign
+rpm : issued propeller command [rpm-units], negative astern
+s2 : propulsion command S2 [%], negative astern
+rpm_max : rpm-units at full propulsion
+s2_max : S2 at full propulsion [%]
+compact : leave out the layer's bulky diagnostics
+run_id : name of the run
+handler : the frame handler (`FrameHandler`)
+pose_sync : the pairing of scans and poses (`PoseSync`)
+geometry : text naming the scenario, for the panel and the summary
+stats : counts of the program's loop
+line : one received line of text
+latch : the operator's stop latch (`EmergencyStop`)
+pose_map : how a pose line is read: `july` or `nov2026`
+pose_point : the point the pose belongs to: `origin` (the vessel's reference point) or `sensor` (the LiDAR)
+lidar_index0_deg : bearing of the scan's first beam [deg], clockwise from the bow
+pose_stale : no new pose arrived for this scan
+transform : telemetry position to map position (`PoseTransform`); None anchors the first pose at the start
+start : start of the path (x, y) [m]
+goal : end of the path (x, y) [m]
+sock : the open UDP socket
+server : address of the vessel (IP, port)
+k : number of the decision
+sensor : the sensor input (`SensorFrame`)
+missed_cycles : decision intervals skipped since the last frame
+executed_prev : command issued before this decision, in [-1, 1]: (rudder, throttle)
+command : the command issued (`Command`)
+raw_beams : number of values a scan must have; 0 accepts any
+
+[SensorFrame]
+ranges : range of every beam [m], beam 0 dead ahead, clockwise
+pose : estimated x [m], y [m] and heading [deg]
+ego : measured surge [m/s], sway [m/s] and yaw rate [deg/s]
+
+[_Draw]
+value : the value every draw returns
+
+[LiveEnv.__init__]
+. The simulator's environment, fed with measurements.
+
+[LiveEnv._supplied_scan]
+pos : sensor position; not used, the scan is measured
+obstacles : not used, the scan is measured
+-> range of every beam after the sensor model [m]
+
+[LiveEnv._sample_ego]
+. The measured own motion, without added noise.
+
+[LiveEnv._load_generated]
+. Load the map and path, without simulated targets.
+_depth : not used; kept so that the call matches the simulator's
+
+[LiveEnv._perceive]
+. Put the frame's pose and motion in place, then run the simulator's perception.
+
+[_TabledProfile]
+native : the function that computes a stopping profile
+table : results by (speed [cm/s], stopping mode)
+
+[_native_profile]
+. The function that computes a stopping profile, behind the table.
+-> the function
+
+[build_stopping_table]
+. Compute the stopping profiles for all speeds and save them.
+path : file to write
+max_cmps : highest speed in the table [cm/s]
+
+[use_stopping_table]
+path : file of the table
+spot_checks : number of entries computed again to test the table
+
+[layout_scenario]
+name : `L1`, `L2` or `L3`
+
+[load_test_case]
+test_id : ID in test set v4
+
+[geometry_record]
+. The map, path and panels, for the run's log.
+
+[PoseTransform]
+rotation_deg : clockwise rotation from telemetry to map [deg]
+dx, dy : translation after the rotation [m]
+>>> PoseTransform(rotation_deg=90.0).apply(0.0, 1.0, 0.0)[2]
+90.0
+
+[missed_cycles]
+. Number of decision intervals skipped between two frames.
+t_now : time of this frame [s]
+t_prev : time of the last frame [s]; None for the first
+>>> missed_cycles(10.0, 9.5), missed_cycles(10.0, 8.5)
+(0, 2)
+
+[sha256_file]
+. The SHA-256 hash of a file.
+path : the file
+
+[Policy]
+path : file of the trained policy (`.zip`)
+expected_sha256 : hash the file must have; None accepts any
+
+[check_formulation]
+config : the run's `config.json`
+-> one message per difference; empty when all agree
+
+[Command]
+. One command to the vessel.
+
+[resolve_command]
+brake : the safety layer asks for a stop (active mode only)
+observed_surge : measured surge [m/s]
+override_s2 : S2 of the operator's stop [%]; None while it is idle
+source : who gives the command, for the log
+
+[SafetyDecision]
+. One decision of the safety layer.
+brake : the layer asks for a stop
+why : result of the check
+mode : state of the layer, `nominal` or `recovery`
+seconds : run time [s]
+details : diagnostics for the log
+plan : the checked plan, one (rudder, throttle) per decision
+
+[SafetyLayer.__init__]
+. Create the layer in its E1 configuration.
+mode : `shadow` (observe only) or `active`
+
+[Decision]
+. Everything about one decision.
+obs : the observation, by branch
+safety : the safety layer's decision, or None
+seconds : run time of each part [s]
+
+[shadow_worker]
+inbox : queue with one item per decision, None to finish
+path : the log file to write
+header : first line of that log
+outbox : queue for messages to the bridge, or None
+
+[jsonable]
+value : any value
+-> the copy
+>>> jsonable({"a": np.array([1.0, float("inf")])})
+{'a': [1.0, 'inf']}
+
+[without_keys]
+. A copy of a nested dictionary without some keys.
+value : the dictionary
+drop : the keys to leave out
+-> the copy
+>>> without_keys({"a": 1, "b": {"c": 2, "d": 3}}, ["c"])
+{'a': 1, 'b': {'d': 3}}
+
+[obs_equal]
+. Are two observations exactly equal?
+a, b : the two observations
+
+[obs_record]
+. An observation as plain lists.
+
+[track_record]
+. One track as plain values.
+track : the track (`Track`)
+dynamic_ids : ids of the tracks that count as moving
+
+[safety_record]
+. A decision of the safety layer as plain values.
+decision : the layer's decision (`SafetyDecision`)
+
+[decision_record]
+. A decision as one line of `decisions.jsonl`.
+
+[source_hashes]
+. The SHA-256 hash of every source file the bridge uses.
+
+[git_head]
+. The commit of the repository, or `unknown`.
+
+[constants_record]
+. The constants that define the observation and the commands.
+
+[run_header]
+. The first line of a run's log.
+safety : safety mode: `shadow`, `active` or `off`
+extra : further entries
+
+[PoseSync]
+decoder : the line decoder (`BluefinStreamDecoder`)
+enabled : hold a scan until its pose arrives; False passes it on at once
+match_s : largest time between a scan and its pose [s]
+wait_s : longest wait for the pose [s]
+
+[apply_emergency_stop]
+. Advance the operator's stop by one frame, and give the propulsion it asks for.
+policy_s2 : S2 the policy asks for [%]
+dt : time since the last frame [s]
+u : measured surge [m/s], negative astern
+request : reason for a new stop, or None
+release : the operator allows the stop to end
+
+[bind_udp]
+ip : address to listen on
+port : port to listen on
+
+[uninterrupted]
+-> a context manager: use it in a `with` statement
+
+[StopEvent]
+reason : why the stop was asked for
+t_request : time of the request [s]
+speed_at_request : speed at the request [m/s]
+t_released : time the stop ended [s]
+
+[EmergencyStop]
+. The operator's stop: full astern until the vessel has stopped, then a hold until it may end.
+stop_speed : speed that counts as stopped [m/s]
+min_hold_s : shortest hold after the vessel has stopped [s]
+max_hold_s : hold after which the stop ends by itself [s]; 0 waits for the operator
+max_brake_s : longest time astern [s]
+state : `idle`, `braking` or `holding`
+events : the stops so far (`StopEvent`)
+_t_state : time spent in the present state [s]
+
+[s2_to_rpm]
+>>> s2_to_rpm(-100.0)
+-24.0
+
+[rpm_to_s2]
+. The simulator's rpm-units as the vessel's S2 [%].
+>>> rpm_to_s2(12.0)
+50.0
+
+[not_decodable]
+-> the reason, or None when the line may be decoded
+
+[scenario_from_args]
+. The scenario the command line names.
+-> the scenario, its seed or None, and a text naming it
+
+[test_case_scenario]
+number : number of the case
+-> the scenario
+
+[make_latch]
+. The operator's stop latch with the options of the command line.
+
+[InlineShadow]
+bridge : the bridge (`Bridge`)
+path : the log file to write
+
+[WorkerShadow]
+path : the log file to write
+timeout_s : longest wait for the process to start [s]
+
+[EgoWindow]
+window_s : time over which the pose is differenced [s]; 0 takes consecutive poses
+keep_s : poses older than this are dropped [s]
+jump_m : a step of the position above this is not counted as motion [m]; 0 switches this off
+
+[FrameHandler.__init__]
+. Set up one run: logs, counters and stops.
+bridge : the bridge (`Bridge`)
+start_xy : start of the path on the map (x, y) [m]
+map_rotation : clockwise rotation from telemetry to map [deg]
+safety_mode : `shadow`, `active` or `off`
+config : options and versions written at the head of the log
+shadow : function called after every decision, or None
+min_interval_s : a scan that comes sooner after the last decision is skipped [s]
+ego_window_s, ego_jump_m : `window_s` and `jump_m` of `EgoWindow`
+lidar_raw_beams : number of values a scan must have; 0 accepts any
+start_heading : heading of the path at its start [deg]; None trusts the telemetry's heading
+stop_at_goal : send zero commands once the goal is reached
+max_stale_frames : stop after this many decisions without a new pose; 0 switches this off
+
+[FrameHandler.note_line]
+-> why the line must not be decoded, or None
+
+[FrameHandler.take]
+-> a frame ready for the policy, or None
+
+[FrameHandler.handle]
+. Make one decision and send its command.
+-> the decision, or None when the frame was skipped or failed
+
+[VideoRecorder]
+path : the video file (MP4)
+size : width and height of the window [pixels]
+
+[status_lines]
+. The text of the operator's panel.
+safety : safety mode
+send : whether commands are sent
+-> the lines
+
+[FrameHandler.stop]
+kind : kind of stop, which selects the banner
+reason : text for the console and the log
+
+[panel_banner]
+quiet_s : time since the last line [s], or None
+-> the text and its colour, or None
+
+[Watchdog]
+limit_s : longest time without a decision [s]; 0 switches the check off
+
+[build_parser]
+. The command-line options.
+
+[setup]
+make_shadow : replacement for the shadow layer's process, for tests
+-> the frame handler, the run folder and the text naming the scenario
+
+[finish]
+. Close the logs and write `summary.json`.
+-> the summary
+
+[send_zero_on_exit]
+enabled : False sends nothing
+-> number of messages sent
+
+[stop_required]
+. The reason why the vessel must stop now, or None.

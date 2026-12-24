@@ -1,49 +1,37 @@
-"""
-Field test cases for Paper 3 (Section 5): three difficulty modes x the five COLREGs encounters.
+"""Field test cases of Paper 3: three difficulty modes x five COLREGs encounters.
 
-Every case is a constant-velocity target encounter that a second model vessel can sail in the
-10 x 25 m basin (the field rules of `paper2_set.py`: the target starts at least 0.5 m inside the
-walls, holds one heading, its speed lies in 0.20-1.10 m/s, and it stops short of the wall only
-after the encounter is over), and every case is executed successfully by the deployed policy in
-simulation (`tools/tiers/field_suite.py`, which selected them; the record is in `CASES` and in
-`results/field_suite/`).
+Names are <mode>_<number>, for example easy_1, medium_5, hard_3.
 
-Naming: <mode>_<number>, for example easy_1, medium_5, hard_3.
+Modes:
+    easy    open basin, straight path (5, 2) -> (5, 22), no panels
+    medium  layout L1 of Paper 2: the same path with three 1 m panels
+    hard    layout L2 or L3 of Paper 2: a slanted path across three 1 m panels
 
-Modes (the static scene; the target encounter is the same kind of draw in all three):
-    easy    open basin: the straight leg (5, 2) -> (5, 22), no panels
-            (FIELD_TRIALS_PLAN.md family B, open-basin encounters)
-    medium  layout L1 of Paper 2: the straight leg (5, 2) -> (5, 22) with its three 1 m panels
-            (family C on L1, coupled encounters)
-    hard    layout L2 or L3 of Paper 2: a slanted leg across three 1 m panels
-            (family C on L2/L3; the layout of each case is in CASES)
+Numbers:
+    1  head-on                        Rule 14
+    2  crossing, target to starboard  Rules 15 and 16: the own ship gives way
+    3  crossing, target to port       Rule 17: the own ship stands on
+    4  overtaking                     Rule 13: the own ship overtakes
+    5  being overtaken                Rule 13: the own ship stands on
 
-Numbers (the COLREGs encounter; the same number is the same encounter in every mode):
-    1  head-on                       Rule 14: both alter to starboard
-    2  crossing, target to starboard Rules 15 and 16: the own ship gives way
-    3  crossing, target to port      Rule 17: the own ship stands on
-    4  overtaking                    Rule 13: the own ship overtakes a slower target
-    5  being overtaken               Rule 13: a faster target overtakes; the own ship stands on
+The target keeps its velocity, and a second model vessel can sail its track in the 10 x 25 m basin
+(rules in `paper2_set.py`).  `tools/tiers/field_suite.py` selected the cases with the deployed policy
+in simulation; the results are in `CASES` and in `results/field_suite/`.
 
-So easy_1 is the open-basin head-on, medium_5 being overtaken on L1, hard_3 the crossing from
-port on L2 or L3.
-
-Use:
     from field_test_cases import TestCase
     case = TestCase()
-    built, seed = case.scenario("medium_2")          # for ASVLidarEnv.reset(seed=seed, options={"generated": built})
-    sx, sy, gx, gy = case.position("medium_2")       # the leg
-    panels = case.obstacles("medium_2")              # panel polygons
-    sheet = case.field_sheet("medium_2")             # where and how to launch the target
+    built, seed = case.scenario("medium_2")    # for env.reset(seed=seed, options={"generated": built})
+    sx, sy, gx, gy = case.position("medium_2")
+    panels = case.obstacles("medium_2")
+    sheet = case.field_sheet("medium_2")       # where and how to launch the target
 
     python src/field_test_cases.py list
     python src/field_test_cases.py sheet hard_4
     python src/field_test_cases.py run easy_1 [--seeds 10] [--randomised] [--render]
-    python src/test_asv.py --algo sac --scenario easy_1 [--save-mp4]      # through setups.py
-    python ../field_deployment/udp_live_p3.py --scenario easy_1 --server-ip ... --run-id ...
+    python src/test_asv.py --algo sac --scenario easy_1 [--save-mp4]
 
-Coordinates are the basin's map frame in metres (x across, 0-10; y along, 0-25); headings are
-compass degrees (0 = +y, 90 = +x).
+Coordinates are in metres (x across, 0-10; y along, 0-25); headings are compass degrees (0 = +y,
+90 = +x).
 """
 
 from __future__ import annotations
@@ -117,14 +105,12 @@ def build(name: str, layout: str, code: str, generator_seed: int) -> Optional[sc
     return built
 
 
-# ---------------------------------------------------------------------------
-# The cases (written by tools/tiers/field_suite.py --write; do not edit by hand)
-# ---------------------------------------------------------------------------
-# Per case: the draw (layout, encounter, generator seed), the episode seed and the scenario's
-# digest; the field set-up (own ship at t = 0 at cruise, target start, heading and speed; times
-# from the moment the own ship passes `own_at_t0`); and the simulated verification of the
-# deployed policy: `nominal` on the identified plant over sensor-noise seeds, `robust` with the
-# plant drawn from the training randomisation and the start and the target's launch perturbed.
+# --- The cases (written by tools/tiers/field_suite.py --write; do not edit by hand) ----------
+# The cases, written by tools/tiers/field_suite.py --write; do not edit by hand.
+#
+# Each holds the draw (layout, encounter, seeds, digest), the set-up in the field, and the simulated
+# results of the deployed policy: `nominal` on the identified vessel model, `robust` with a
+# randomised model and perturbed starts.
 # BEGIN CASES
 CASES: Dict[str, Dict] = {
     "easy_1": {
@@ -464,9 +450,7 @@ class TestCase:
                 "closest_approach_s": c["tcpa_s"], "note": c.get("note", "")}
 
 
-# ---------------------------------------------------------------------------
-# Simulation
-# ---------------------------------------------------------------------------
+# --- Simulation ------------------------------------------------------------------------------
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MODEL = ROOT / "runs" / "sac_formulation_seed0_bl3" / "best_model.zip"
 
@@ -518,11 +502,11 @@ def simulate(name: str, *, seed: Optional[int] = None, randomised: bool = False,
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Field test cases: list, show the field sheet, or simulate.")
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("list")
-    s = sub.add_parser("sheet")
+    subparsers = ap.add_subparsers(dest="cmd", required=True)
+    subparsers.add_parser("list")
+    s = subparsers.add_parser("sheet")
     s.add_argument("name")
-    r = sub.add_parser("run")
+    r = subparsers.add_parser("run")
     r.add_argument("names", nargs="+", help="case names, or easy / medium / hard / all")
     r.add_argument("--seeds", type=int, default=1, help="sensor-noise seeds from the case's episode seed")
     r.add_argument("--randomised", action="store_true", help="draw the plant from the training randomisation")

@@ -200,8 +200,7 @@ def test_pose_noise_degrades_tracking_of_a_head_on_target():
     frames at 0.00, 0.10 and 0.25 m, 4 at 0.50 m, and 0 at 0.75 m.  A
     displacement inside the gate and the free-space tolerance costs nothing.
 
-    That matters for choosing Study 2's nominal (04a section 7.1 sweeps this axis at
-    {0, 0.5, 1, 2, 4} x nominal): a nominal at or below 0.10 m puts three of the
+    That matters for choosing Study 2's nominal: a nominal at or below 0.10 m puts three of the
     five levels on the flat part of the curve and the axis would report
     robustness that is really insensitivity.
     """

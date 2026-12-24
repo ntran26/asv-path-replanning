@@ -9,6 +9,17 @@ Code reference for the files that fix every number of the Paper 3 formulation:
 
 The other `rl_policy_*.md` documents describe the modules that consume these values.
 
+**At a glance**
+
+| Item | Description |
+| --- | --- |
+| **Purpose** | Hold every value of the formulation in one place, and stop a run whose code differs from it. |
+| **Input** | `configs/baseline_v3.json`, the frozen configuration |
+| **Output** | constants that every other module imports |
+| **Run** | `python src/baseline_config.py --check` (from `static_dynamic_obstacles/`) |
+| **Read first** | nothing; this is the first document |
+| **Read next** | [rl_policy_vessel_sensors.md](rl_policy_vessel_sensors.md) |
+
 ## Contents
 
 1. Purpose and conventions
@@ -72,7 +83,7 @@ The literature behind several values:
 
 ### 2.1 Vessel reference lengths
 
-@code static_dynamic_obstacles/src/constants.py:24-39
+@code static_dynamic_obstacles/src/constants.py | from __future__ | BREADTH =
 
 | Name | Value | Meaning |
 | --- | --- | --- |
@@ -84,7 +95,7 @@ The hull dynamics and the collision hull live in `ship.py` (`rl_policy_vessel_se
 
 ### 2.2 Simulation rate and workspace
 
-@code static_dynamic_obstacles/src/constants.py:41-82
+@code static_dynamic_obstacles/src/constants.py | # --- 2. | PHYSICS_DT
 
 | Name | Value | Meaning |
 | --- | --- | --- |
@@ -98,7 +109,7 @@ The hull dynamics and the collision hull live in `ship.py` (`rl_policy_vessel_se
   $\gamma_{2\,Hz} = \gamma_{10\,Hz}^{\,0.5/0.1}$. A γ of 0.99 per 0.1 s is a horizon of about 10 s.
   Kept at 0.99 per 0.5 s step, the horizon would grow to 50 s.
 
-@code static_dynamic_obstacles/src/constants.py:84-101
+@code static_dynamic_obstacles/src/constants.py | # Long enough | MAP_HEIGHT
 
 | Name | Value | Meaning |
 | --- | --- | --- |
@@ -106,7 +117,7 @@ The hull dynamics and the collision hull live in `ship.py` (`rl_policy_vessel_se
 | `RENDER_FPS`, `RENDER_SCALE` | 2, 25 px/m | display only |
 | `MAP_WIDTH`, `MAP_HEIGHT` | 10 m, 25 m | the workspace, equal to the basin, so every simulated geometry can be reproduced on the water |
 
-@code static_dynamic_obstacles/src/constants.py:103-166
+@code static_dynamic_obstacles/src/constants.py | CORRIDOR_WIDTHS_M | OVERTAKING_PRUDENCE
 
 | Name | Value | Meaning |
 | --- | --- | --- |
@@ -128,7 +139,7 @@ $d_{req} = 2\,d_{abeam}$ (two vessels abeam), the wall clearance and the breadth
 It is a function rather than a list because every input will move when the turning circle is
 measured. `widths_in_breadths()` expresses the widths in hull breadths.
 
-@code static_dynamic_obstacles/src/constants.py:168-193
+@code static_dynamic_obstacles/src/constants.py | # Reference | GOAL_CTE_RADIUS
 
 | Name | Value | Meaning |
 | --- | --- | --- |
@@ -141,7 +152,7 @@ measured. `widths_in_breadths()` expresses the widths in hull breadths.
 
 ### 2.3 Actuation, the emergency stop and plant randomisation
 
-@code static_dynamic_obstacles/src/constants.py:195-245
+@code static_dynamic_obstacles/src/constants.py | # --- 3. | RUDDER_COMMAND_LIMIT
 
 The action is `[rudder, throttle]`, both in [−1, 1].
 
@@ -156,7 +167,7 @@ The action is `[rudder, throttle]`, both in [−1, 1].
 
 Propulsion command = cruise + delta × throttle, clipped to [floor, ceiling].
 
-@code static_dynamic_obstacles/src/constants.py:247-284
+@code static_dynamic_obstacles/src/constants.py | # --- Emergency | ESTOP_MAX_BRAKE_S
 
 | Name | Value | Meaning |
 | --- | --- | --- |
@@ -166,7 +177,7 @@ Propulsion command = cruise + delta × throttle, clipped to [floor, ceiling].
 | `ESTOP_MIN_HOLD_S`, `ESTOP_MAX_HOLD_S` | 2 s, 10 s | the shortest hold before release, and the unconditional release |
 | `ESTOP_MAX_BRAKE_S` | 8 s | full astern for at most this long |
 
-@code static_dynamic_obstacles/src/constants.py:286-315
+@code static_dynamic_obstacles/src/constants.py | # --- Plant | POSE_STALE_PROB
 
 | Name | Value | Meaning |
 | --- | --- | --- |
@@ -177,7 +188,7 @@ Propulsion command = cruise + delta × throttle, clipped to [floor, ceiling].
 
 ### 2.4 The reference speed `U_REF`
 
-@code static_dynamic_obstacles/src/constants.py:317-394
+@code static_dynamic_obstacles/src/constants.py | # --- U_REF | }
 
 | Name | Value | Meaning |
 | --- | --- | --- |
@@ -193,7 +204,7 @@ Propulsion command = cruise + delta × throttle, clipped to [floor, ceiling].
 
 ### 2.5 Raw LiDAR
 
-@code static_dynamic_obstacles/src/constants.py:397-431
+@code static_dynamic_obstacles/src/constants.py | # --- 4. | LIDAR_AFT_MASK_HALF_DEG
 
 | Name | Value | Meaning |
 | --- | --- | --- |
@@ -206,7 +217,7 @@ Propulsion command = cruise + delta × throttle, clipped to [floor, ceiling].
 
 ### 2.6 Sector pooling
 
-@code static_dynamic_obstacles/src/constants.py:433-473
+@code static_dynamic_obstacles/src/constants.py | # --- 5. | assert np
 
 The 720 beams are pooled into **27 sectors** covering ±135° about the bow (the aft 90° is left to
 the tracker). The sectors are narrow ahead and wide on the quarters:
@@ -226,7 +237,7 @@ pooling's feasibility test.
 
 ### 2.7 Boundary branch
 
-@code static_dynamic_obstacles/src/constants.py:475-513
+@code static_dynamic_obstacles/src/constants.py | # --- 6. | BOUNDARY_POSE_NOISE_WALK
 
 The channel boundary is often invisible to a LiDAR (a depth contour, a buoyed line). The policy
 therefore receives 7 **virtual rays** cast against the known boundary polygon from the estimated
@@ -242,7 +253,7 @@ pose.
 
 ### 2.8 Target tracking
 
-@code static_dynamic_obstacles/src/constants.py:515-576
+@code static_dynamic_obstacles/src/constants.py | # --- 7. | DYNAMIC_SPEED_OFF
 
 | Name | Value | Meaning |
 | --- | --- | --- |
@@ -257,7 +268,7 @@ pose.
 | `STOP_TEST_USES_HULL_FIT`, `STOP_TEST_FIT_RANGE_M` | False, 4 m | the stop test uses the centroid |
 | `DYNAMIC_SPEED_ON`, `_OFF` | 0.15, 0.08 m/s | the old speed-based static/dynamic split, with hysteresis |
 
-@code static_dynamic_obstacles/src/constants.py:578-617
+@code static_dynamic_obstacles/src/constants.py | # --- classify | DYNAMIC_HOLD_STEPS
 
 **The free-space motion classifier.** A track counts as moving only when it violates free space:
 
@@ -276,7 +287,7 @@ as the own ship passes) no longer creates phantom vessels.
 | `MOTION_MIN_POINTS`, `MOTION_MIN_FRAC` | 3, 10 % | violations needed in one update |
 | `DYNAMIC_PROMOTE_STEPS`, `_DEMOTE_STEPS` | 2, 4 | 0.8 s of evidence to promote, 2 s without to demote |
 
-@code static_dynamic_obstacles/src/constants.py:619-639
+@code static_dynamic_obstacles/src/constants.py | # --- Study | EGO_YAW_RATE_NOISE_DPS
 
 | Name | Value | Meaning |
 | --- | --- | --- |
@@ -286,7 +297,7 @@ as the own ship passes) no longer creates phantom vessels.
 
 ### 2.9 Ship domain
 
-@code static_dynamic_obstacles/src/constants.py:641-722
+@code static_dynamic_obstacles/src/constants.py | # --- 8. | PREDICTED_THRESHOLDS_M
 
 The **ship domain** is the area around the own ship that another vessel should not enter.
 
@@ -303,7 +314,7 @@ domains can be screened in a loop.
 
 ### 2.10 Collision risk index
 
-@code static_dynamic_obstacles/src/constants.py:724-762
+@code static_dynamic_obstacles/src/constants.py | # --- 9. | CRI_BOW_CROSSING_HALF_DEG
 
 The collision risk (CR) feature follows Waltz & Okhrin. It is 1 inside the ship domain, otherwise
 $\max(CR_{CPA}, CR_{ED})$. Their scales, re-derived in ship lengths, would exceed the 16 m sensor
@@ -319,7 +330,7 @@ does not.
 
 ### 2.11 Encounter classifier
 
-@code static_dynamic_obstacles/src/constants.py:764-823
+@code static_dynamic_obstacles/src/constants.py | # Thresholds of Waltz | assert N_ENCOUNTER_CLASSES
 
 The classifier uses two angles: α, the bearing of the target from the own ship, and CT, the angle
 between the two headings.
@@ -340,7 +351,7 @@ side is still computed for the reward.
 
 ### 2.12 Target slot and observation scales
 
-@code static_dynamic_obstacles/src/constants.py:825-860
+@code static_dynamic_obstacles/src/constants.py | # --- 11 | DCPA_CLIP_DOMAINS
 
 | Name | Value | Meaning |
 | --- | --- | --- |
@@ -353,7 +364,7 @@ side is still computed for the reward.
 
 ### 2.13 Policy architecture
 
-@code static_dynamic_obstacles/src/constants.py:862-883
+@code static_dynamic_obstacles/src/constants.py | # --- 12 | USE_RECURRENCE
 
 The observation branches are concatenated into the policy network. The encoder sizes are kept for a
 multi-target extension. `USE_RECURRENCE = False`: the main policy is feedforward, so that the
@@ -366,7 +377,7 @@ The reward has eight dense terms and three terminal payoffs. Every dense term is
 [−1, 0] (progress to [−1, +1]) before weighting, so **each weight is that term's largest possible
 contribution per step**, and the priority order holds by construction.
 
-@code static_dynamic_obstacles/src/constants.py:885-922
+@code static_dynamic_obstacles/src/constants.py | # --- 13 | R_ESTOP =
 
 | Name | Value | Meaning |
 | --- | --- | --- |
@@ -375,7 +386,7 @@ contribution per step**, and the priority order holds by construction.
 | `R_TIMEOUT` | 0 | **must be zero**: at the step limit the episode is *truncated* and its value bootstrapped, so running out of time is not catastrophic and loitering earns nothing |
 | `R_ESTOP` | −20 | once per emergency stop: far better than a collision, never free |
 
-@code static_dynamic_obstacles/src/constants.py:924-950
+@code static_dynamic_obstacles/src/constants.py | # --- 13.1 | MAX_ENCOUNTER_STEPS
 
 The priority order of the weights:
 
@@ -396,7 +407,7 @@ $$\text{collision} \gg w_{bnd} > w_{dom} > w_{obs} > w_{col} > w_{pf} > w_{prog}
 10 s) is the encounter length that the ordering check
 $|R_{collision}| > w_{col} \times 20$ guards.
 
-@code static_dynamic_obstacles/src/constants.py:952-977
+@code static_dynamic_obstacles/src/constants.py | # --- 13.2 | PF_OVERSPEED_SPAN
 
 | Name | Value | Meaning |
 | --- | --- | --- |
@@ -405,7 +416,7 @@ $|R_{collision}| > w_{col} \times 20$ guards.
 | `U_REF_SLOW_FACTOR` | 0.40 | when a give-way vessel cannot turn lawfully, the speed reference drops to 40 %, so slowing under Rule 8(e) is not penalised |
 | `PF_OVERSPEED_TOL`, `_SPAN` | 0.20, 0.50 | the speed gate falls from 1.2 to 1.7 × U_REF; at 1.9 × cruise the path term is fully negative, so speeding is not free |
 
-@code static_dynamic_obstacles/src/constants.py:979-1042
+@code static_dynamic_obstacles/src/constants.py | # --- 13.3 | OBS_SWATH_HALF_DEG
 
 | Name | Value | Meaning |
 | --- | --- | --- |
@@ -421,14 +432,14 @@ $|R_{collision}| > w_{col} \times 20$ guards.
 | `D_CUT` | 2 m | beyond this the obstacle penalty is exactly zero |
 | `OBS_SWATH_HALF_DEG` | 135° | obstacles are scored over the same arc as the LiDAR sectors |
 
-@code static_dynamic_obstacles/src/constants.py:1044-1068
+@code static_dynamic_obstacles/src/constants.py | # --- 13.4 | N_REF_PROG
 
 **Progress.** $r_{prog} = \operatorname{clip}(N_{ref}\,(s_t - s_{t-1}) / L_{path}, -1, +1)$, where s is
 the arc length along the path. Without clipping it sums to exactly $N_{ref}$ over a whole path
 whatever the speed, so slowing costs no progress reward and speeding gains none.
 $N_{ref} = L_{ref} / (U_{ref}\,\Delta t)$ = 71.7 is derived so that the clip binds only above cruise.
 
-@code static_dynamic_obstacles/src/constants.py:1070-1095
+@code static_dynamic_obstacles/src/constants.py | # --- 13.5 | N_SWITCH_STEPS
 
 | Name | Value | Meaning |
 | --- | --- | --- |
@@ -439,7 +450,7 @@ $N_{ref} = L_{ref} / (U_{ref}\,\Delta t)$ = 71.7 is derived so that the clip bin
 | `KAPPA_ENG`, `KAPPA_REL` | 1.5, 2.5 | engage at 1.5 × d_req, clear at 2.5 × d_req of distance at closest approach |
 | `N_CLEAR_STEPS` | 6 | 3 s in "clearing" before returning to idle |
 
-@code static_dynamic_obstacles/src/constants.py:1097-1157
+@code static_dynamic_obstacles/src/constants.py | # --- 13.7 | U_MIN_REACHABLE
 
 The COLREGs penalty sub-weights:
 
@@ -469,14 +480,14 @@ Thresholds and switches:
 - `T_ACT` (15 s): the time within which it must be made.
 - `U_MIN_REACHABLE` (0.20 m/s): the lowest steady speed without reverse.
 
-@code static_dynamic_obstacles/src/constants.py:1159-1169
+@code static_dynamic_obstacles/src/constants.py | # --- 13.8 | W_REF_OPEN_WATER
 
 `W_REF_OPEN_WATER` (10 m) is the width used where no channel exists, equal to the widest trained
 channel, so open-water scores are comparable with the widest channel.
 
 ### 2.15 Static obstacles
 
-@code static_dynamic_obstacles/src/constants.py:1171-1209
+@code static_dynamic_obstacles/src/constants.py | # --- 14 | OFFPATH_LATERAL_MAX
 
 Paper 2's obstacle sampler:
 
@@ -486,7 +497,7 @@ Paper 2's obstacle sampler:
 
 ### 2.16 Dynamic target
 
-@code static_dynamic_obstacles/src/constants.py:1211-1245
+@code static_dynamic_obstacles/src/constants.py | # --- 15 | TARGET_COMPLIANT_SPAWN_PROB
 
 | Name | Value | Meaning |
 | --- | --- | --- |
@@ -501,7 +512,7 @@ evaluation, because a reactive opponent makes training non-stationary.
 
 ### 2.17 Corridor
 
-@code static_dynamic_obstacles/src/constants.py:1248-1318
+@code static_dynamic_obstacles/src/constants.py | # --- 16 | CORRIDOR_BASIN_MARGIN
 
 Three polygons are kept distinct:
 
@@ -523,7 +534,7 @@ simulation as on the water.
 
 ### 2.18 Scenario generator and curriculum
 
-@code static_dynamic_obstacles/src/constants.py:1320-1365
+@code static_dynamic_obstacles/src/constants.py | ENCOUNTER_SAMPLE_CLASSES | _TCPA_REF_SPEED
 
 Each encounter class is drawn from class-specific ranges:
 
@@ -535,7 +546,7 @@ Each encounter class is drawn from class-specific ranges:
 | being overtaken | −67.5° to 67.5° | 1.50–2.20 |
 | null (similar course and speed) | −20° to 20° | 0.85–1.15 |
 
-@code static_dynamic_obstacles/src/constants.py:1367-1474
+@code static_dynamic_obstacles/src/constants.py | def class_tcpa_range | GENERATOR_MAX_ATTEMPTS
 
 - `class_tcpa_range(name)`: the spawn time-to-closest-approach interval. The table was written at
   0.55 m/s and is rescaled by 0.55 / U_nom, because the same geometry takes proportionally less time
@@ -555,7 +566,7 @@ Each encounter class is drawn from class-specific ranges:
 - `CLASS_SAMPLE_WEIGHTS`: how often each class is drawn.
 - `GENERATOR_MAX_ATTEMPTS`: 200 tries per draw.
 
-@code static_dynamic_obstacles/src/constants.py:1476-1520
+@code static_dynamic_obstacles/src/constants.py | # --- 17.2 | CROSSING_PORT_SHARE_TRAINING
 
 `OBSTACLE_CPA_GUARD_FRAC` keeps the water around the closest approach clear of panels.
 `OCCLUSION_DURATIONS_S` are the occlusion lengths of the robustness study.
@@ -573,7 +584,7 @@ Each encounter class is drawn from class-specific ranges:
 Stage 3 introduces encounters only where the compliant manoeuvre always fits.
 `CROSSING_PORT_SHARE_TRAINING` (0.60) draws crossings from port more often in training only.
 
-@code static_dynamic_obstacles/src/constants.py:1522-1551
+@code static_dynamic_obstacles/src/constants.py | # A narrower | "being_overtaken
 
 - `DEFAULT_GEOMETRY_MODE = "basin"`: Paper 2's open basin is the default. Channels are used only for
   the classes whose rule depends on width (`CHANNEL_CLASSES`).
@@ -583,7 +594,7 @@ Stage 3 introduces encounters only where the compliant manoeuvre always fits.
   has water astern.
 - Null and being-overtaken channels are at least 4.26 m wide.
 
-@code static_dynamic_obstacles/src/constants.py:1553-1580
+@code static_dynamic_obstacles/src/constants.py | # --- 17.5 | NO_TARGET_TRAINING_FRACTION
 
 - **Static feasibility (Paper 2's A\* filter).** Every layout must leave a route: an A\* search on a
   0.25 m grid with the walls and panels inflated by the hull half-breadth plus margins, and the
@@ -593,7 +604,7 @@ Stage 3 introduces encounters only where the compliant manoeuvre always fits.
 
 ### 2.19 Evaluation suite
 
-@code static_dynamic_obstacles/src/constants.py:1582-1640
+@code static_dynamic_obstacles/src/constants.py | # --- 18 | SUITE_VERSION
 
 | Name | Meaning |
 | --- | --- |
@@ -614,30 +625,20 @@ those module attributes, without touching the environment. The Paper 3 bridge ca
 `apply_stage(tf.PROPULSION_STAGE)` at import to put every evaluation at the deployed policy's
 stage 4.
 
-@code static_dynamic_obstacles/src/curriculum.py:69-91
-
-- `PUBLISHED_SCHEDULE` is fixed rpm for the whole run: what produced Paper 2's published checkpoint.
-- `STAGED_SCHEDULE` is kept for the record only.
-- Stage 0 is fixed rpm. Its delta is defined only so a division in the old thrust term stays valid.
+@code static_dynamic_obstacles/src/curriculum.py | PROPULSION_STAGE = | STAGE_0
 
 @code static_dynamic_obstacles/src/curriculum.py::stage_params
 
-@code static_dynamic_obstacles/src/curriculum.py::stage_for_timestep
-
-`stage_for_timestep` returns the last stage whose boundary the total step count has passed.
-
 @code static_dynamic_obstacles/src/curriculum.py::apply_stage
 
-Rebinds the five constants for a stage. Stage 0 means fixed rpm. It returns the values, for logging.
+- Stages 1 to 4 are the rows of `constants.RPM_STAGES`. Stage 4, the one trained and deployed, lets the
+  policy command anything from stopped to twice the cruise speed.
+- Stage 0 holds the cruise speed and ignores the throttle. Its delta is defined only so that divisions by
+  it stay valid.
+- `apply_stage` rebinds the five constants in this process and returns the values, for logging.
 
-@code static_dynamic_obstacles/src/curriculum.py::CurriculumASVLidarEnv
-
-@code static_dynamic_obstacles/src/curriculum.py::RpmCurriculumCallback
-
-A Stable-Baselines3 callback. At the start of training and whenever the step count crosses a
-boundary, it sets the stage in every worker process (`env_method`) and in its own process, where the
-evaluation environment runs, and logs the transition. `num_timesteps` counts total environment
-interactions across all workers, so the boundaries do not depend on the number of workers.
+An earlier schedule that widened the propulsion range during training is not used by any Paper 3 run. It
+is kept in `archive/src/rpm_curriculum.py`.
 
 ---
 
@@ -660,7 +661,7 @@ python src/baseline_config.py --verify-run runs/sac_formulation_seed0_bl3
 
 ### 4.2 Code
 
-@code static_dynamic_obstacles/src/baseline_config.py:25-46
+@code static_dynamic_obstacles/src/baseline_config.py | ROOT = Path | CHECKPOINT
 
 - The config file and its identifier.
 - `RUN_ARGS`: the frozen training arguments:
@@ -691,14 +692,14 @@ The formulation block (switches, observation schema, curriculum, propulsion stag
 each learner's hyperparameters. The networks have two hidden layers of 256 units. Off-policy
 learners take one gradient step per collected transition.
 
-@code static_dynamic_obstacles/src/baseline_config.py:94-124
+@code static_dynamic_obstacles/src/baseline_config.py | OVERLAYS | return body
 
 - `OVERLAYS` names the formulation overlays: baseline-v3 and v4 modify the curriculum without
   changing a constant.
 - `snapshot` builds everything the code decides, applying the overlay first when the saved config
   names one.
 
-@code static_dynamic_obstacles/src/baseline_config.py:127-165
+@code static_dynamic_obstacles/src/baseline_config.py | def _git | return diff
 
 - `_git` and `_code_dirty` record the repository version and whether source files had uncommitted
   changes.

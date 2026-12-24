@@ -1,27 +1,21 @@
-"""Tier 0 — does the reward point the right way?  (minutes, no training)
-
-Three scripted policies over the same fixed development scenarios, obstacles
-off so the encounter is the only thing being scored:
-
-* `follower`   — keeps the path, ignores the target;
-* `compliant`  — one committed 30 deg alteration in the sense the reward calls
-                 compliant, held until the encounter clears;
-* `wrong_way`  — the same alteration in the opposite sense.
-
-Checks, each PASS/FAIL:
-
-T0.1  for each give-way class, the COLREGs penalty of `compliant` is smaller
-      than `wrong_way`'s, and `v_port` fires less;
-T0.2  being overtaken: holding course (`compliant`, which holds for this
-      class) accrues less `v_hold` than leaving the stand-on role
-      (`wrong_way`, a 30 deg alteration);
-T0.3  null encounters carry (almost) no COLREGs penalty for a path follower;
-T0.4  head-on encounters do not latch a port sense (A19/A20), follower <= 0.10;
-T0.5  every reference path is straight (F59): `r_path` is zero throughout;
-T0.6  safety layer stops are rarely followed by a target collision (A18): <= 0.25
-      of stopped episodes, per policy.
+"""Does the reward favour the right behaviour?  Scripted policies, a few minutes, no training.
 
     python tools/tiers/tier0_scripted.py [--per-class 12] [--tag name]
+
+On the same validation scenarios without static obstacles run
+
+    follower    keeps to the path and ignores the target
+    compliant   turns once by 30 deg to the compliant side until the encounter is over
+    wrong_way   turns to the other side
+
+Checks (PASS or FAIL):
+
+    T0.1  giving way: `compliant` gets a smaller COLREGs penalty than `wrong_way`
+    T0.2  being overtaken: keeping the course is penalised less than leaving it
+    T0.3  null encounters give almost no COLREGs penalty
+    T0.4  a head-on rarely asks for a turn to port
+    T0.5  every reference path is straight
+    T0.6  an emergency stop is rarely followed by a collision with the target
 """
 from __future__ import annotations
 
@@ -46,8 +40,8 @@ def main() -> int:
     out = RESULTS / f"tier0_{args.tag}"
     out.mkdir(parents=True, exist_ok=True)
     started = time.time()
-    scen = development_set(args.per_class, classes=GIVE_WAY + ("being_overtaken", "null"))
-    jobs = [(b, 900_000 + i, p, 0, {"scenario": i}) for p in POLICIES for i, b in enumerate(scen)]
+    scenarios = development_set(args.per_class, classes=GIVE_WAY + ("being_overtaken", "null"))
+    jobs = [(b, 900_000 + i, p, 0, {"scenario": i}) for p in POLICIES for i, b in enumerate(scenarios)]
     d = pd.DataFrame(run_pool(jobs))
     d.to_csv(out / "episodes.csv", index=False)
 

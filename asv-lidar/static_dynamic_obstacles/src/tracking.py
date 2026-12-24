@@ -1,62 +1,23 @@
-"""Target tracking: gated returns -> tracks with estimated velocity.
+"""Target tracking: from a LiDAR scan to tracks with an estimated velocity.
 
-Why this exists (01 section 4)
------------------------
-Sector closeness is velocity-blind.  A wall at 4 m and a vessel closing at
-1 m/s at 4 m produce an identical `c_t`.  Explicit tracking is the chosen
-resolution rather than frame-stacking a pooled scan, because it also delivers
-information parity with the VO and DWA baselines, which need tracked target
-state anyway.
+Steps of one update:
 
-Pipeline, in order:
+1. remove returns from beyond the water's edge   `boundary_raycast.gate_beams`
+2. group the rest into clusters                  `segment_scan`
+3. express them in the world frame               `scan_to_points`, with the *estimated* pose
+4. assign clusters to tracks                     nearest neighbour
+5. estimate each velocity                        constant-velocity Kalman filter
+6. label each track static or dynamic            free-space test, `MotionEvidence`
 
-1. **Gate** beyond-boundary returns          -> `boundary_raycast.gate_beams`
-2. **Cluster** the survivors                 -> `segment_scan`
-3. **Ego-motion compensate** using odometry  -> world-frame points, via the pose
-4. **Associate** clusters to tracks          -> nearest-neighbour
-5. **Estimate** velocity per track           -> constant-velocity Kalman filter
-6. **Classify** static vs dynamic            -> free-space consistency (F31)
+Step 6 does not use a speed threshold.  The sensor sees only the near face of an object, so the
+centroid of a static panel slides along it as the own ship passes, at speeds similar to those of
+a slow vessel.  Instead, an object counts as moving when, over a time window, it
 
-Static clusters keep feeding `c_t`; dynamic tracks feed the target branch.
+* appears: it has returns in space that a ray passed through at the start of the window, or
+* vacates: a ray now passes through space where it had returns.
 
-Step 6, and why it is not a speed threshold (F31)
--------------------------------------------------
-01 classified by the Kalman speed of the cluster **centroid**.  A centroid is
-the mean of whatever face the sensor can see, and that face changes as the own
-ship moves past a panel: the centroid slides along it at 0.17-0.24 m/s with pose
-noise off, and panels were promoted to target vessels on 28-33 % of frames.  No
-threshold separates that from a 0.39 m/s target, so the fix is a different
-question, not a different number.
-
-`MotionEvidence` asks what motion physically is.  Over a window `T_w` it counts
-
-* **appear** -- returns in space a ray passed straight through `T_w` ago, with
-  no return near them then;
-* **vacate** -- the track's returns from `T_w` ago, in space a ray now passes
-  straight through, with no return near them now.
-
-A static solid can do neither from any viewpoint: a ray passing through a point
-on its boundary must already have hit it.  A newly revealed face was occluded,
-not empty, so revealing it produces nothing.  Centroid sliding therefore cannot
-reach the classifier at all.  What can is pose error, which moves every point
-by the same amount -- and that is what `MOTION_PASS_TOL_M` is sized from,
-exactly as 03a section 6.3 sizes its velocity threshold.  The speed classifier is kept
-(`classifier="speed"`) as 01's original and as the ablation.
-
-The coupling that matters
--------------------------
-Step 3 is where 01 and 05 meet.  Clusters are lifted into the world frame using
-the *estimated* pose, so odometry drift appears directly as apparent motion of
-genuinely **static** objects, and scan-matching odometry is itself corrupted by
-the moving objects in the scan.  `Tracker` therefore takes the estimated pose,
-never a ground-truth one -- and lifts from the **sensor** origin, which sits
-`LIDAR_OFFSET_M` ahead of the vessel reference point.  Lifting from the vessel
-origin moved every point 0.86 m along the heading, so a static object appeared
-to move by 0.86 m per radian of heading change.
-
-Biased toward **under**-detection throughout: promoting a static panel to a
-target ship is a false positive with COLREGs consequences, and now an emergency
-stop.
+A static solid can do neither from any viewpoint; `MOTION_PASS_TOL_M` allows for pose error.
+Doubtful cases stay static, because a panel taken for a vessel triggers COLREGs behaviour.
 """
 
 from __future__ import annotations
@@ -73,23 +34,16 @@ import constants as cfg
 _next_track_id = itertools.count(1)
 _next_scan_serial = itertools.count(1)
 
-# The lateral pose margin in `ScanFrame.passes_through` spans `atan(tol/rho)`
-# either side of a point; at the 1 m dead-zone edge and 0.25 m that is 14 deg,
-# 28 beams.  Capped so a point near the sensor cannot demand a quarter-sweep.
+# Largest number of beams checked on each side of a point in `ScanFrame.passes_through`.
 _MAX_LATERAL_BEAMS = 30
 
 
-# ---------------------------------------------------------------------------
-# Step 2 -- clustering
-# ---------------------------------------------------------------------------
+# --- Step 2 ----------------------------------------------------------------------------------
 def scan_to_points(ranges, bearings_deg, x: float, y: float,
                    heading_deg: float, *, max_range: float = cfg.LIDAR_RANGE) -> np.ndarray:
-    """Lift a body-frame scan into world coordinates, dropping no-returns.
+    """World coordinates of the returns in a scan; empty beams are dropped.
 
-    `(x, y)` is the **sensor** position.  This is the ego-motion compensation
-    step: expressing every return in a common frame is what makes motion
-    meaningful across scans.  Pass the **estimated** pose -- see the module
-    docstring.
+    `(x, y)` is the position of the sensor, from the estimated pose.
     """
     r = np.asarray(ranges, dtype=np.float64)
     b = np.asarray(bearings_deg, dtype=np.float64)
@@ -104,7 +58,7 @@ def scan_to_points(ranges, bearings_deg, x: float, y: float,
 
 def sensor_origin(x: float, y: float, heading_deg: float,
                   offset: float = None) -> Tuple[float, float]:
-    """Where the LiDAR sits for a vessel reference point and heading."""
+    """Position of the LiDAR for a given vessel position and heading."""
     if offset is None:
         from ship import LIDAR_OFFSET_M
         offset = LIDAR_OFFSET_M
@@ -114,10 +68,9 @@ def sensor_origin(x: float, y: float, heading_deg: float,
 
 @dataclass
 class Cluster:
-    """One segment of the scan: its centroid and the world-frame returns in it.
+    """One segment of the scan: its centroid and returns in the world frame.
 
-    `origin` is the sensor position the returns were lifted from, which the
-    hull fit needs to know which faces are the near ones (C15).
+    `origin` is the sensor position; the hull fit uses it to tell near faces from far ones.
     """
 
     centroid: np.ndarray
@@ -139,17 +92,10 @@ def segment_scan(ranges, bearings_deg, x: float, y: float, heading_deg: float, *
                  min_points: int = cfg.CLUSTER_MIN_POINTS,
                  beam_res_deg: float = cfg.LIDAR_BEAM_RES_DEG,
                  max_range: float = cfg.LIDAR_RANGE) -> List[Cluster]:
-    """Adaptive-breakpoint segmentation over the angularly ordered scan.
+    """Split the scan into clusters of neighbouring returns.
 
-    Two consecutive returns join the same cluster when they are closer than
-    `eps` **plus** the arc a single beam subtends at that range.  The adaptive
-    term matters: at 0.5 deg spacing, neighbouring beams are 0.017 m apart at
-    2 m but 0.14 m apart at 16 m, so a fixed threshold either over-segments
-    distant objects or merges nearby ones.
-
-    Preferred over DBSCAN here because a laser scan is already ordered by
-    bearing, which turns the problem into a single linear pass and drops the
-    scikit-learn dependency.
+    Two consecutive returns belong together when they are closer than `eps` plus the arc of one
+    beam at that range, because the spacing between beams grows with distance.
     """
     r = np.asarray(ranges, dtype=np.float64)
     b = np.asarray(bearings_deg, dtype=np.float64)
@@ -162,8 +108,7 @@ def segment_scan(ranges, bearings_deg, x: float, y: float, heading_deg: float, *
 
     groups: List[List[int]] = [[0]]
     for k in range(1, valid.size):
-        # Adjacent in the scan? A skipped beam means a no-return in between,
-        # which is itself evidence of a boundary between objects.
+        # A beam without a return in between marks the edge of an object.
         contiguous = (valid[k] - valid[k - 1]) == 1
         gap = float(np.linalg.norm(pts[k] - pts[k - 1]))
         threshold = float(eps) + float(beam_arc[k])
@@ -172,8 +117,7 @@ def segment_scan(ranges, bearings_deg, x: float, y: float, heading_deg: float, *
         else:
             groups.append([k])
 
-    # A full revolution wraps, so a cluster straddling the 180/-180 seam would
-    # otherwise be split in two.
+    # Join a cluster that was split at the first and last beam.
     if len(groups) > 1 and (valid[0] % len(r)) == 0 and (valid[-1] == len(r) - 1):
         gap = float(np.linalg.norm(pts[0] - pts[-1]))
         if gap <= float(eps) + float(beam_arc[-1]):
@@ -185,32 +129,20 @@ def segment_scan(ranges, bearings_deg, x: float, y: float, heading_deg: float, *
             for g in groups if len(g) >= int(min_points)]
 
 
-# ---------------------------------------------------------------------------
-# C15 -- hull-fitted measurement
-# ---------------------------------------------------------------------------
+# --- Hull-fitted measurement -----------------------------------------------------------------
 def hull_fit_centre(points, origin, *, length: float = None, breadth: float = None,
                     prior_axis_deg: Optional[float] = None,
                     step_deg: float = None, return_heading: bool = False):
-    """Centre of a known-size hull fitted to the returns from its visible faces.
+    """Centre of a hull of known size fitted to the returns from its visible faces.
 
-    **C15.**  A centroid is the mean of the faces the sensor can see, so it sits
-    up to half a hull length toward the own ship, and it slides along the hull
-    as the aspect changes and as the 1 m dead zone cuts the near end off.  At
-    close range that slide became a false velocity: the perceived
-    heading-intersection angle was 21 deg worse than the truth at a median 3.6 m
-    (F56), and the stop test's perceived DCPA inherits the same error (F60).
+    The centroid of the returns lies up to half a hull length towards the own ship and moves as
+    the view changes.  The orientation is the one that brings the returns closest to the edges
+    of a rectangle (L-shape fit, Zhang et al., 2017).  Each side is then completed to `length`
+    or `breadth` away from the sensor, since the unseen faces are the far ones.
 
-    L-shape fit (Zhang et al., 2017, "Efficient L-shape fitting for vehicle
-    detection using laser scanners"): the orientation maximising the closeness
-    criterion gives the rectangle's axes.  Each axis's extent is then completed
-    to the known dimension **away from the sensor** -- the unseen faces are the
-    far ones -- or centred when the full dimension is already visible.  Targets
-    and own ship are the same class of vessel (S3), so the dimensions are
-    `LOA` x `BREADTH`.
-
-    `prior_axis_deg` (the track's course) says which axis is the length; without
-    it the longer observed extent is taken, and a cluster too short to tell
-    returns `None` so the caller keeps the centroid.
+    `prior_axis_deg` (the track's course) says which axis is the length.  Without it the longer
+    side is taken, and None is returned when the cluster is too short to tell.  With
+    `return_heading`, returns `(centre, heading)`.
     """
     pts = np.asarray(points, dtype=np.float64)
     if pts.ndim != 2 or len(pts) < 3:
@@ -254,8 +186,7 @@ def hull_fit_centre(points, origin, *, length: float = None, breadth: float = No
         lo, hi = float(proj.min()), float(proj.max())
         mid = 0.5 * (lo + hi)
         s = float(origin @ axis)
-        # An observed end that sits on the dead-zone circle is where the sensor
-        # stopped seeing, not where the hull stops; anchor on the other end.
+        # An end on the edge of the sensor's dead zone is not the end of the hull.
         lo_clipped = bool(np.min(ranges[proj <= lo + 0.05]) <= clip_at)
         hi_clipped = bool(np.min(ranges[proj >= hi - 0.05]) <= clip_at)
         if hi - lo >= size - tol and not (lo_clipped or hi_clipped):
@@ -273,7 +204,7 @@ def hull_fit_centre(points, origin, *, length: float = None, breadth: float = No
         centre += c * axis
     if not return_heading:
         return centre
-    # The length axis as a compass heading, pointed the way the track moves.
+    # Heading of the length axis, pointed along the track's course.
     heading_deg = None
     if prior_axis_deg is not None:
         length_axis = axes[0][0] if axes[0][1] == length else axes[1][0]
@@ -285,28 +216,18 @@ def hull_fit_centre(points, origin, *, length: float = None, breadth: float = No
 
 def cluster_scan(ranges, bearings_deg, x: float, y: float, heading_deg: float,
                  **kwargs) -> List[np.ndarray]:
-    """`segment_scan`, returning centroids only -- the 01 interface."""
+    """`segment_scan`, but only the centroids."""
     return [c.centroid for c in segment_scan(ranges, bearings_deg, x, y, heading_deg, **kwargs)]
 
 
-# ---------------------------------------------------------------------------
-# Step 6 -- free-space consistency
-# ---------------------------------------------------------------------------
+# --- Step 6 ----------------------------------------------------------------------------------
 @dataclass
 class ScanFrame:
-    """One revolution as the free-space test needs it: where every ray went.
+    """One scan with the end point of every ray, for the free-space test.
 
-    Built from the **raw** scan -- facility walls included -- because a ray that
-    ends on a wall has passed through everything in front of it, and that
-    pass-through is the evidence.
-
-    **A no-return is not evidence of anything.**  The first version counted it
-    as free space to the horizon, and T8 found the flaw at 1.1 % of frames: the
-    C1 reports nothing for a surface inside its 1 m dead zone, so a panel the
-    vessel was brushing past read as empty, and its far face "appeared" there
-    two seconds later.  Dropout, the aft mask and the matte black wall produce
-    the same ambiguity.  Only a ray that returned from beyond a point has seen
-    through it.
+    Built from the raw scan, facility walls included: a ray that ends on a wall has passed
+    through everything in front of it.  A beam without a return says nothing, because the
+    sensor also returns nothing for a surface inside its dead zone.
     """
 
     origin: np.ndarray
@@ -321,8 +242,7 @@ class ScanFrame:
                   max_range: float = cfg.LIDAR_RANGE) -> "ScanFrame":
         b = np.asarray(bearings_deg, dtype=np.float64)
         n = b.size
-        # The beam lookup below assumes the C1's layout: bin 0 dead ahead,
-        # bins advancing clockwise at 360/n.  `lidar_pooling.beam_bearings`.
+        # The beam lookup assumes that beam 0 points ahead and that bearings increase clockwise.
         assert abs(b[0]) < 1e-9 and abs(((b[1] - b[0]) % 360.0) - 360.0 / n) < 1e-9
         r = np.asarray(ranges, dtype=np.float64).copy()
         origin = np.asarray(origin_xy, dtype=np.float64)
@@ -332,11 +252,11 @@ class ScanFrame:
                    serial=next(_next_scan_serial), max_range=float(max_range))
 
     def passes_through(self, points: np.ndarray, tol: float) -> np.ndarray:
-        """True where this scan's rays went at least `tol` beyond each point.
+        """True where the rays of this scan went at least `tol` beyond each point.
 
-        The beam toward the point **and both neighbours** must clear it, so a
-        point between two beams is judged by the more conservative of them and a
-        grazing corner cannot count.  Points inside the dead zone are unknown.
+        The beam towards the point must have returned from beyond it.  The beams within `tol` to
+        either side must not end short of it, so that a small pose error cannot make a ray graze
+        past a corner.  Points inside the dead zone give False.
         """
         pts = np.atleast_2d(np.asarray(points, dtype=np.float64))
         if pts.size == 0:
@@ -347,21 +267,8 @@ class ScanFrame:
         bearing = np.degrees(np.arctan2(rel[:, 0], rel[:, 1])) - self.heading_deg
         idx = np.rint((bearing % 360.0) / (360.0 / n)).astype(np.int64) % n
         ok = rho >= cfg.LIDAR_MIN_RANGE
-        # The beam toward the point must have *returned* from beyond it: that is
-        # the only certificate of empty space.  An empty beam certifies nothing
-        # but blocks nothing, so the others need only not be short of it --
-        # demanding returns from all of them cost 1.5 s of head-on latency,
-        # because a 0.5 m beam at 15 m spans four beams and the outer two look
-        # past the hull into open water.
         centre = self.ranges[idx]
         ok &= (centre < self.max_range - 1e-6) & (centre > rho + float(tol))
-        # **The certificate must survive a pose error of `tol` in any direction,
-        # not only along the ray.**  Checking the two adjacent beams guarded the
-        # radial direction alone, and T8 with 3 cm of pose noise found the gap at
-        # 0.17 % of frames: a panel face seen edge-on, as the vessel runs
-        # parallel to it, needs only a centimetre of sideways error for the ray
-        # toward a face point to graze past the corner and return from the wall.
-        # So every beam within `tol` laterally of the point must clear it too.
         spread = np.degrees(np.arctan2(float(tol), np.maximum(rho, 1e-6)))
         half = np.clip(np.ceil(spread / (360.0 / n)), 1, _MAX_LATERAL_BEAMS).astype(np.int64)
         for k in range(1, int(half.max()) + 1):
@@ -386,7 +293,7 @@ class ScanFrame:
 
 @dataclass
 class MotionEvidence:
-    """One update's verdict on whether a track moved over the window."""
+    """Points of a track that appeared or vacated over the window."""
 
     appear: int
     vacate: int
@@ -406,7 +313,7 @@ def motion_evidence(current_points: np.ndarray, current_scan: ScanFrame,
                     reference_points: np.ndarray, reference_scan: ScanFrame, *,
                     tol: float = cfg.MOTION_PASS_TOL_M,
                     explain: float = cfg.MOTION_EXPLAIN_M) -> MotionEvidence:
-    """Appear and vacate counts between a track's two observations."""
+    """Count the points that appeared and vacated between two observations of a track."""
     cur = np.atleast_2d(np.asarray(current_points, dtype=np.float64))
     ref = np.atleast_2d(np.asarray(reference_points, dtype=np.float64))
     appear = vacate = 0
@@ -419,17 +326,12 @@ def motion_evidence(current_points: np.ndarray, current_scan: ScanFrame,
     return MotionEvidence(appear, vacate, len(cur) + len(ref))
 
 
-# ---------------------------------------------------------------------------
-# Step 5 -- constant-velocity Kalman filter
-# ---------------------------------------------------------------------------
+# --- Step 5 ----------------------------------------------------------------------------------
 class Track:
-    """One tracked object: constant-velocity Kalman filter over [x, y, vx, vy].
+    """One tracked object: a constant-velocity Kalman filter over [x, y, vx, vy].
 
-    `slot` is assigned by the observation layer on first publication and held
-    until track loss (01 section 6.2), so it is stored here rather than recomputed.
-
-    `max_coast` records the longest run of consecutive missed updates: the
-    tracker's occlusion tolerance, and a Study 2 reported metric.
+    `slot` is the place of the track in the observation, kept until the track is lost.
+    `max_coast` is the longest run of missed updates it survived.
     """
 
     def __init__(self, position, *, dt: float = cfg.UPDATE_RATE,
@@ -448,22 +350,16 @@ class Track:
         self.max_coast = 0
         self.age = 1
         self.slot: Optional[int] = None
-        # Velocity-estimate noise (Study 2 axis).  Held for the step rather than
-        # resampled per read, so every consumer in one step sees one value.
+        # Error added to the velocity estimate, held for one step.
         self._vel_noise = np.zeros(2, dtype=np.float64)
-        # C15: the learned offset from this track's cluster centroid to its
-        # hull-fitted centre, applied on every update so the measurement never
-        # jumps between the two.
+        # Offset from the cluster's centroid to the centre of the fitted hull.
         self.fit_offset = np.zeros(2, dtype=np.float64)
         self.fit_offset_known = False
-        # The latest hull fit, whichever measurement mode feeds the filter:
-        # the A18 stop test reads it at close range (C15, F66).  None when this
-        # update produced no reliable fit.
+        # Latest hull fit, whichever measurement feeds the filter; None without a reliable one.
         self.last_fit_centre: Optional[np.ndarray] = None
         self.last_fit_heading_deg: Optional[float] = None
 
-        # Step 6 state.  `history` holds (scan serial, world points) for the
-        # last `MOTION_WINDOW_STEPS` detections, oldest first.
+        # `history`: (scan number, returns) of the last detections in the window, oldest first.
         self.is_dynamic = False
         self._pending: Optional[bool] = None
         self._pending_steps = 0
@@ -534,23 +430,14 @@ class Track:
         self.max_coast = max(self.max_coast, self.misses)
 
     def set_velocity_noise(self, noise) -> None:
-        """Inject velocity-estimate error for this step (Study 2 axis).
-
-        Physically this stands in for scan motion distortion plus filter
-        residual: the sweep is captured across a range of poses, so a target's
-        apparent displacement between revolutions carries an error that lands
-        directly on the one quantity the tracker exists to produce.
-        """
+        """Add an error to the velocity estimate for this step (degradation study)."""
         self._vel_noise = np.asarray(noise, dtype=np.float64)
 
     # -- step 6 ------------------------------------------------------------
     def update_motion_class(self) -> None:
-        """01's speed classifier: two thresholds, held for `DYNAMIC_HOLD_STEPS`.
+        """The "speed" classifier: two thresholds, held for `DYNAMIC_HOLD_STEPS`.
 
-        A static track must exceed `DYNAMIC_SPEED_ON` to become dynamic, and a
-        dynamic track must fall below `DYNAMIC_SPEED_OFF` to go back.  Kept as
-        the ablation of the free-space classifier and for detections that carry
-        no points.
+        Also used for detections that carry no returns.
         """
         speed = self.speed
         candidate = speed > cfg.DYNAMIC_SPEED_ON if not self.is_dynamic \
@@ -573,11 +460,10 @@ class Track:
             self._pending_steps = 0
 
     def apply_evidence(self, evidence: Optional[MotionEvidence]) -> None:
-        """03a section 6.3's asymmetric hysteresis, over free-space evidence.
+        """Label the track from the free-space evidence.
 
-        Promote after `DYNAMIC_PROMOTE_STEPS` consecutive updates showing motion;
-        demote after `DYNAMIC_DEMOTE_STEPS` consecutive updates showing none.
-        `None` -- a track too young to have a reference -- changes nothing.
+        It becomes dynamic after `DYNAMIC_PROMOTE_STEPS` updates in a row with motion, and static
+        after `DYNAMIC_DEMOTE_STEPS` without.  None (a track too young to compare) changes nothing.
         """
         self.last_evidence = evidence
         if evidence is None:
@@ -594,29 +480,12 @@ class Track:
             self.is_dynamic = False
 
 
-# ---------------------------------------------------------------------------
-# Steps 3-6 -- the tracker
-# ---------------------------------------------------------------------------
+# --- Steps 3-6 -------------------------------------------------------------------------------
 class Tracker:
-    """Nearest-neighbour multi-target tracker.
+    """Nearest-neighbour tracker for several targets.
 
-    Nearest-neighbour rather than JPDA: 01 section 4 states it is sufficient at one
-    target, and JPDA's advantage appears in clutter densities this problem does
-    not reach once beyond-boundary returns are gated out.
-
-    Two Study 2 degradation axes live here (04 section 6).  Both default to the nominal
-    zero case, so the tracker is exact unless a sweep asks otherwise:
-
-    * `dropout_p` -- per-detection probability of a miss, standing in for the
-      no-return process characterised from the field logs.  Sweeping it to the
-      point of track loss is the "detection dropout" axis.
-    * `velocity_noise` -- 1-sigma error added to each track's velocity estimate,
-      standing in for scan motion distortion plus filter residual.  Sweeping it
-      to the point of encounter misclassification is the "velocity noise" axis.
-
-    The remaining two axes are injected upstream: pose drift through the
-    estimated pose passed to `segment_scan`, and occlusion through the scenario
-    geometry, measured here as `max_coast`.
+    `dropout_p` (probability that a detection is missed) and `velocity_noise` (standard deviation
+    of the error added to each velocity) are the perception errors of the degradation study.
     """
 
     def __init__(self, *, dt: float = cfg.UPDATE_RATE,
@@ -650,12 +519,10 @@ class Tracker:
 
     def update(self, detections: Sequence, dt: Optional[float] = None, *,
                scan: Optional[ScanFrame] = None) -> List[Track]:
-        """Advance one step against world-frame detections.
+        """Advance one step with the detections of a scan, given in the world frame.
 
-        `detections` are `Cluster`s, or bare centroids for callers that have no
-        points.  The free-space classifier needs both the clusters' points and
-        this revolution's `scan`; without them a track falls back to 01's speed
-        classifier for that update.
+        `detections` are `Cluster`s or bare centroids.  The free-space test needs the returns of
+        the clusters and this `scan`; without them the speed classifier is used.
         """
         dt = self.dt if dt is None else float(dt)
         detections = self._apply_dropout(detections)
@@ -706,7 +573,7 @@ class Tracker:
 
     def _evidence(self, track: Track, points: np.ndarray,
                   scan: ScanFrame) -> Optional[MotionEvidence]:
-        """Compare against the track's oldest observation inside the window."""
+        """Compare a detection with the track's oldest observation inside the window."""
         if not track.history:
             return None
         serial, reference_points = track.history[0]
@@ -716,10 +583,9 @@ class Tracker:
         return motion_evidence(points, scan, reference_points, reference)
 
     def _fit(self, detection, track: Optional[Track], *, with_heading: bool = False):
-        """A reliable hull fit for a detection, or None (C15).
+        """A reliable hull fit for a detection, or None.
 
-        The centre, or `(centre, heading_deg)` with `with_heading`; the heading
-        is None without a course prior to orient the length axis.
+        Returns the centre, or `(centre, heading)` with `with_heading`.
         """
         if not isinstance(detection, Cluster) or detection.origin is None \
                 or len(detection.points) < int(cfg.TRACK_FIT_MIN_POINTS):
@@ -731,14 +597,11 @@ class Tracker:
                                return_heading=with_heading)
 
     def _measure(self, detection, track: Track, *, fitted: Optional[np.ndarray] = None) -> np.ndarray:
-        """The Kalman measurement for a matched detection (C15).
+        """Position given to the Kalman filter for a matched detection.
 
-        `centroid`: the centroid.  `hull_fit`: the centroid **plus the track's
-        learned offset** to the fitted centre.  The offset is refreshed (a
-        `TRACK_FIT_OFFSET_GAIN` blend) whenever a fit is reliable and held when
-        it is not.  Feeding the fit directly made the measurement jump ~0.7 m
-        whenever a sparse far cluster fell back to its centroid, which read as
-        velocity, broke associations and made the stop test worse at range.
+        "centroid": the centroid.  "hull_fit": the centroid plus the track's offset to the fitted
+        centre.  The offset is updated gradually, since using each fit directly makes the
+        position jump whenever a distant cluster falls back to its centroid.
         """
         centroid = _centroid(detection)
         if self.measurement != "hull_fit":
@@ -751,13 +614,13 @@ class Tracker:
         return centroid + track.fit_offset
 
     def _apply_dropout(self, detections):
-        """Randomly discard detections (Study 2 axis)."""
-        dets = list(detections)
-        if self.dropout_p <= 0.0 or not dets:
-            return dets
-        keep = self.rng.random(len(dets)) >= self.dropout_p
-        self.dropped_detections += int(len(dets) - int(keep.sum()))
-        return [d for d, k in zip(dets, keep) if k]
+        """Randomly discard detections (degradation study)."""
+        found_detections = list(detections)
+        if self.dropout_p <= 0.0 or not found_detections:
+            return found_detections
+        keep = self.rng.random(len(found_detections)) >= self.dropout_p
+        self.dropped_detections += int(len(found_detections) - int(keep.sum()))
+        return [d for d, k in zip(found_detections, keep) if k]
 
     def _draw_velocity_noise(self) -> np.ndarray:
         if self.velocity_noise <= 0.0:
@@ -766,23 +629,16 @@ class Tracker:
 
     @property
     def max_coast(self) -> int:
-        """Longest occlusion any live track has survived, in steps."""
+        """Longest run of missed updates that any live track has survived."""
         return max((t.max_coast for t in self.tracks), default=0)
 
     def _associate(self, detections):
-        """Greedy nearest-neighbour on the global distance matrix.
+        """Greedy nearest-neighbour assignment of detections to tracks."""
+        found_detections = list(detections)
+        if not self.tracks or not found_detections:
+            return [], found_detections
 
-        Greedy rather than Hungarian: at three targets the two agree except in
-        contrived geometries, and greedy keeps the association order stable and
-        inspectable, which matters more here than optimality.
-        """
-        dets = list(detections)
-        if not self.tracks or not dets:
-            return [], dets
-
-        # Association compares like with like: each track against the detection
-        # as that track would measure it -- centroid plus its learned offset.
-        centres = np.array([_centroid(d) for d in dets])
+        centres = np.array([_centroid(d) for d in found_detections])
         cost = np.array([[float(np.linalg.norm(t.position - (c + t.fit_offset))) for c in centres]
                          for t in self.tracks])
         matches = []
@@ -795,11 +651,11 @@ class Tracker:
                 continue
             if cost[ti, di] > self.gate_dist:
                 break
-            matches.append((self.tracks[ti], dets[di]))
+            matches.append((self.tracks[ti], found_detections[di]))
             used_t.add(ti)
             used_d.add(di)
 
-        unmatched = [d for i, d in enumerate(dets) if i not in used_d]
+        unmatched = [d for i, d in enumerate(found_detections) if i not in used_d]
         return matches, unmatched
 
     def confirmed_tracks(self) -> List[Track]:
@@ -810,7 +666,7 @@ class Tracker:
         return [t for t in self.confirmed_tracks() if t.is_dynamic]
 
     def static_tracks(self) -> List[Track]:
-        """Tracks whose returns continue to feed `c_t`."""
+        """Confirmed tracks that are not moving."""
         return [t for t in self.confirmed_tracks() if not t.is_dynamic]
 
 

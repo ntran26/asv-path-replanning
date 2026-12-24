@@ -20,6 +20,8 @@ currently blocking a full training run and a full evaluation.**
 
 ### 1.1 Modules
 
+`CODE_GUIDE.md` has the current map of scripts and helper modules, and the naming rules.
+
 | Module | Owns | Spec |
 |---|---|---|
 | `constants.py` | every constant, one place, each with a `TODO` marker | kickoff section 5 |
@@ -43,11 +45,13 @@ currently blocking a full training run and a full evaluation.**
 | `observation.py` | **six branches, 70 dims** (`a25-v3-context`), frozen index order | `OBSERVATION_SPEC.md`, F72 |
 | `features_extractor.py` | scene MLP + presence-gated shared slot encoder, every learner | `OBSERVATION_SPEC.md` section 7 |
 | `env.py` | the Gymnasium environment — **2 Hz decisions, 0.1 s physics and collision sub-steps, optional pose staleness** | 03a section 4 |
+| `env_scenarios.py`, `env_info.py` | parts of the environment, split out on 2026-12-24: how an episode starts; what a step reports | `CODE_GUIDE.md` |
 | `render.py` | field view + seven-block telemetry panel | RENDER_PANEL_SPEC |
 | `play.py` | manual and random harness | — |
 | `classical/` | **LOS-PID + DWA, encounter-specific VO and COLREGs-VO (Kuwata)** (B8), perception-only; shared LOS, PID, model rollout, clearances; parameters in `constant_temp.py`, tuned and pinned in `configs/comparators_v1.json` | 04 section 5, F83, F97 |
 | `reference_controller.py` | classical reference controller from the prototype working copy (supplementary comparator) | F71 |
 | `train_formulation.py` | **the shared trainer for every learner** (baseline: PPO, RecurrentPPO, SAC, TQC; TD3 still runnable) — curriculum, validation-set evaluation, checkpoints, `--resume`, `--config` baseline gate, replay buffers outside the repository | F76–F77, F86, F93, F95 |
+| `training_options.py`, `training_support.py`, `validation.py` | parts of the trainer, split out on 2026-12-24: options and resuming; callbacks and replay buffers; the validation set | `CODE_GUIDE.md` |
 | `baseline_config.py` | freeze, check and verify runs against `configs/baseline_v2.json` | F93, F96 |
 | `constant_temp.py` | **the classical comparators' parameters**, staged out of `constants.py` so tuning one cannot change the formulation digest; merged in after the campaign | decision, 2026-09-23 |
 | `tools/scale_audit.py` | 02a section 8.2's reward scale audit over the generator | rev 8 |

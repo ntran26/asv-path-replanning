@@ -1,18 +1,11 @@
-"""Draw test set v2 (2026-10-03): every episode's starting scene, as images.
-
-Each episode is reset with its own seed (frozen-suite panels are placed at reset,
-so the cache alone does not hold them) and drawn: map boundary, static panels,
-reference path, start and goal, the own hull, and the target hull with its
-heading and its next 10 s at constant velocity.  The title gives the test id,
-the variant, and the outcome of SAC 3 M alone and of SAC + safety v8 (from the
-trigger-counterfactual closed-loop results, where available).
+"""Draws the starting scene of every episode of a test set as images.
 
     python tools/tiers/test_set_images.py [--processes 2]
 
-Writes under `results/test_set/v<version>/images/` (default v3):
-* `episodes/<test_id>.png`          -- one image per episode (1,000, one folder)
-* `sheet_<cell>.png`                -- a contact sheet per cell (23)
-* `test_set_v2_sheets.pdf`          -- every contact sheet, one page each
+Shown are boundary, panels, reference path, start, goal, and both hulls with the target's next 10 s.
+
+Output in `results/test_set/v<version>/images/`: `episodes/<test_id>.png`, one `sheet_<cell>.png` per
+cell, and `test_set_v2_sheets.pdf` with all sheets.
 """
 from __future__ import annotations
 
@@ -65,13 +58,13 @@ def _init(out=None):
 
 
 def _geometry(job):
-    tid, built, seed, cell, variant = job
+    test_id, built, seed, cell, variant = job
     env = _W["env"]
     env.reset(seed=seed, options={"generated": built})
     targets = [{"hull": [tuple(map(float, p)) for p in t.hull()], "x": float(t.x), "y": float(t.y),
                 "heading": float(t.heading), "speed": float(t.speed), "behaviour": str(t.behaviour)}
                for t in env.targets]
-    return {"test_id": tid, "cell": cell, "variant": variant,
+    return {"test_id": test_id, "cell": cell, "variant": variant,
             "boundary": [tuple(map(float, p)) for p in env.boundary_polygon],
             "obstacles": [[tuple(map(float, p)) for p in poly] for poly in env.obstacles],
             "path": np.asarray(env.path.points, dtype=float).tolist(),
@@ -183,8 +176,8 @@ def main():
             fails = sum(1 for g in gs if sac.get(g["test_id"]) != "goal")
             extra = ""
             if v8:
-                fails8 = sum(1 for g in gs if v8.get(g["test_id"], sac.get(g["test_id"])) != "goal")
-                extra = f", SAC + v8 fails {fails8}"
+                v8_failures = sum(1 for g in gs if v8.get(g["test_id"], sac.get(g["test_id"])) != "goal")
+                extra = f", SAC + v8 fails {v8_failures}"
             fig.suptitle(f"Test set v{a.version} -- {cell}: {n} episodes; SAC 3M fails {fails}{extra}  "
                          f"(blue own ship, red target with its next {TRACK_S:.0f} s at constant velocity)", fontsize=9)
             fig.tight_layout(rect=(0, 0, 1, 0.97))

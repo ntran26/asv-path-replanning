@@ -398,3 +398,5 @@ Paper 3 text is the thesis-check session's work, not a reference question.
    confirmed.
 9. **Published versions of Wabersich (Automatica 2021) and Bastani (ACC 2021)**: low priority; the
    arXiv texts were read.
+
+**Applied on 2026-12-24** (master AW21, Paper 3 Z25): the settled markers are replaced by keys; S-44 Edition 6.2.0 was read in full text and is the edition cited. Items still open are in the AW21 entry of `WORD_MASTER_LOG.md`.

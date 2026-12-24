@@ -2,7 +2,7 @@
 
 Revision 3: target slots plus explicit encounter memory and previous action.
 
-Kickoff section 7, restated for the new scope:
+Covers:
 * shape and dtype exactly match `observation_space`; 0- and 1-target cases both
   produce finite values with the correct presence bit
 * an absent slot filled with arbitrary garbage produces byte-identical extractor
@@ -70,7 +70,7 @@ def test_there_are_exactly_six_branches():
 
 
 def test_one_target_slot_but_the_count_stays_configurable():
-    """S1: N_MAX_TARGETS is a config parameter, so multi-vessel is a retrain."""
+    """N_MAX_TARGETS is a config parameter, so multi-vessel is a retrain."""
     assert cfg.N_MAX_TARGETS == 1
     assert cfg.TARGET_FEATURES == 16
     assert len(obs.SLOT_FEATURE_NAMES) == 16
@@ -170,7 +170,7 @@ def test_bearing_is_encoded_as_sin_cos():
 
 
 def test_encounter_one_hot_is_five_wide_and_single():
-    """S4: five classes, not six.  Port/starboard crossing collapsed."""
+    """Five classes, not six.  Port/starboard crossing collapsed."""
     builder = obs.ObservationBuilder()
     o = builder.build(**base_kwargs([make_track(5.0, 16.0, 0.0, -0.5)]))
     slots, _ = obs.split_target(o["target"])
@@ -200,7 +200,7 @@ def test_feature_names_match_the_frozen_layout():
 # Slot management
 # ---------------------------------------------------------------------------
 def test_slot_is_held_across_steps():
-    """01 section 6.2: track-ID persistence, so discontinuities are real events."""
+    """Track-ID persistence, so discontinuities are real events."""
     builder = obs.ObservationBuilder()
     track = make_track(5.0, 18.0, 0.0, -0.2)
     builder.build(**base_kwargs([track]))

@@ -4,7 +4,8 @@ import numpy as np
 import pytest
 
 import boundary_raycast as br
-from env import ASVLidarEnv, _normalised_indices
+from env import ASVLidarEnv
+from env_info import normalised_indices
 from metrics import EpisodeRecorder
 
 
@@ -88,7 +89,7 @@ def test_recovery_start_is_reproducible_and_rejects_invalid_geometry():
 
 
 def test_context_health_excludes_indicator_and_action_limits():
-    np.testing.assert_array_equal(_normalised_indices("context", 14), [3, 4, 11])
+    np.testing.assert_array_equal(normalised_indices("context", 14), [3, 4, 11])
 
 
 @pytest.mark.parametrize("kind", ["boundary", "obstacle", "target"])
@@ -104,6 +105,6 @@ def test_metrics_preserve_physics_collision_kind(kind):
     assert row["border_collision"] == int(kind == "boundary")
     assert not row["timeout"]
 
-# A25: the prototype's goal test assumed its tightened `GOAL_CTE_RADIUS` (0.60 m).
+# The prototype's goal test assumed its tightened `GOAL_CTE_RADIUS` (0.60 m).
 # This project keeps 1.60 m so runs 1-6 stay comparable; the overshoot guard
 # itself is covered by `test_env.py`'s goal tests.

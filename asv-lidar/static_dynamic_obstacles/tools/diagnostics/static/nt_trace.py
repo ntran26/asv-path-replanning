@@ -76,7 +76,7 @@ def _path_coords(env, x, y):
 def _job(args):
     import oracle_feasibility as of
     from common import _WORKER
-    from env import _polygon_gap
+    from polygon_geometry import polygon_gap
     key, built, seed, meta = args
     env, model = _WORKER["env"], _WORKER["model"]
     obs, _ = env.reset(seed=seed, options={"generated": built})
@@ -107,7 +107,7 @@ def _job(args):
         k += 1
         tx, ty = env.path.tangent(env.closest_idx)
         hull = env.hull_polygon()
-        gaps = [float(_polygon_gap(hull, o)[0]) for o in env.obstacles]
+        gaps = [float(polygon_gap(hull, o)[0]) for o in env.obstacles]
         rel = np.array([_wrap180(b) for b in env.lidar.bearings]) if hasattr(env.lidar, "bearings") else None   # deg off the bow
         front = float(np.min(env.raw_ranges[np.abs(rel) <= 45.0])) if rel is not None and len(rel) == len(env.raw_ranges) else np.nan
         s, e = float(env.s_along), float(env.cross_track_error)

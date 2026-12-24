@@ -1,60 +1,26 @@
-"""Encounter-specific velocity obstacles (the third classical comparator, B8).
+"""Encounter-specific velocity obstacles, after Thyri and Breivik (2022).
 
-After Thyri & Breivik (2022): a velocity-obstacle search whose constraints
-depend on the encounter the own ship is in, rather than one COLREGs rule set
-applied to every target (Kuwata et al. 2014, the COLREGs-VO comparator, which
-is not built here).  **This is an interpretation of that method, not a port of
-their code**; every choice below is a named constant.
+An interpretation of the method, not a port of its code.  Candidates are straight-line velocities:
+courses around the present heading and the LOS course, speeds from zero to cruise.  Every tracked
+target keeps its velocity over `TAU_S`.  A candidate is judged by
 
-Search space: straight-line velocities, course x speed -- courses around the
-present heading and the LOS course, speeds from stop to cruise.  For each
-candidate and each tracked target (constant velocity, over `TAU_S`):
+* hard limit: the hulls must stay `HARD_GAP_M` apart;
+* ship domain (soft): a target inside the domain, scaled per class, is penalised by its depth;
+* side to pass on (hard, released when a collision is imminent): port to port in a head-on, astern
+  of a crossing target, and the side of `compliant_turn_sense` when overtaking.  It is judged for
+  the encounter, not per candidate;
+* static margin (soft): scan points and map edges closer than `STATIC_SOFT_M`;
+* standing on: when overtaken, hold the LOS course at cruise unless a collision threatens within
+  `STAND_ON_RELEASE_S`.
 
-* **hard VO** -- the own hull, held on the candidate course, comes within
-  `HARD_GAP_M` of the target's hull (separating-axis gap).  Excluded always.
-* **encounter domain (soft)** -- the target enters the own ship's domain
-  (`DOMAIN_FORE` / `DOMAIN_AFT` / `DOMAIN_LATERAL`, 01 section 5.2), scaled per
-  encounter class.  Penalised in proportion to the deepest penetration, so
-  in a narrow channel a small intrusion is allowed where a clear pass is not
-  available -- the confined-water relaxation that motivates the method.
-* **passing side (hard, released in extremis)** -- give-way classes only:
-    - head-on: the target passes down the own ship's port side (Rule 14);
-    - crossing: pass astern of the target (Rules 15/16; this project's S3
-      makes the own ship give way from either side, A17);
-    - overtaking: pass on the side `compliant_turn_sense` names (Rule 13).
-  Judged on the encounter (`SIDE_ON_ENCOUNTER`, comparators v2, A35): while
-  the encounter context reports the encounter engaged, every candidate that
-  closes on the target must keep the side.  (v1 judged it per candidate: one
-  whose own CPA was outside `SIDE_FREE_DCPA_M` was free of it, so a quick
-  turn to port opened a head-on pass and counted as compliant.)
-* **static margin (soft)** -- scan points and the map inside `STATIC_SOFT_M`
-  are penalised, as the domain is for targets;
-* **stand-on** -- being overtaken: hold the LOS course at cruise (Rule 17(a))
-  while that velocity is outside every hard VO within `STAND_ON_RELEASE_S`;
-  otherwise act as for any other obstacle (Rule 17(b)).
+Static obstacles and the map are velocity obstacles too, over the shorter `TAU_STATIC_S`.
 
-Static returns and the map polygon are velocity obstacles too, over the
-shorter `TAU_STATIC_S`.
+The hull answers slowly, so each candidate is tested along a simple manoeuvre: hold the heading for
+`TURN_LAG_S`, turn at `TURN_RATE_DPS`, and approach the speed with the lag of the hull.
 
-**Reachability.**  A textbook VO assumes the new velocity is taken at once.
-On this hull that assumption is badly wrong (full rudder builds ~6 deg/s only
-after ~5 s), and the first version showed the consequence: every decision the
-VO found a slightly larger alteration "still clear", the heading barely moved,
-and it procrastinated into static obstacles.  Each candidate is therefore
-swept along a simple manoeuvre model -- hold the present heading for
-`TURN_LAG_S`, turn at `TURN_RATE_DPS` onto the candidate course, speed
-approaching the candidate with the hull's surge lags -- and every VO
-test runs on that swept path.  The passing-side test keeps the candidate
-velocity itself, since it states intent, not the transient.
-
-Cost (lower is better): deviation from the LOS course, from cruise speed,
-from the previous choice, plus the domain penalty.  The chosen `(course,
-speed)` is then flown by a cascaded course autopilot (at the sweep's turn
-rate) and the speed loop the LOS-PID comparator uses.
-
-`select_velocity` is free of the environment on purpose: 03a section 5.3 asks that
-`T-RE`'s reactive target and this comparator be one implementation, so a
-target can call it with its own state and the own ship as its one obstacle.
+The cost is the deviation from the LOS course, from cruise speed and from the previous choice, plus
+the soft penalties.  `select_velocity` does not depend on the environment, so that a target ship
+can use it as well.
 """
 from __future__ import annotations
 
@@ -138,12 +104,12 @@ def sweep(position: np.ndarray, heading: float, speed: float, courses: np.ndarra
     """Positions (K, n, 2) and headings (K, n) along the manoeuvre model."""
     turn = cc.wrap_pi(courses - heading)
     progress = np.radians(TURN_RATE_DPS) * np.maximum(0.0, times[:, None] - TURN_LAG_S)
-    hdg = heading + np.sign(turn) * np.minimum(np.abs(turn), progress)                 # (K, n)
+    headings = heading + np.sign(turn) * np.minimum(np.abs(turn), progress)                 # (K, n)
     tau = np.where(speeds < speed, SPEED_TAU_DOWN_S, SPEED_TAU_UP_S)
     spd = speeds + (speed - speeds) * np.exp(-times[:, None] / tau)
     dt = np.diff(times, prepend=0.0)[:, None]
-    step = (spd * dt)[..., None] * np.stack([np.sin(hdg), np.cos(hdg)], axis=-1)
-    return position + np.cumsum(step, axis=0), hdg
+    step = (spd * dt)[..., None] * np.stack([np.sin(headings), np.cos(headings)], axis=-1)
+    return position + np.cumsum(step, axis=0), headings
 
 
 def select_velocity(position: np.ndarray, heading: float, speed: float, chi_pref: float,
@@ -179,8 +145,8 @@ def select_velocity(position: np.ndarray, heading: float, speed: float, chi_pref
         lat = np.sum(rel * stbd, axis=-1)
         f, a, l = DOMAIN_SCALE.get(ob.cls, DOMAIN_SCALE["none"])
         ax_lon = np.where(lon >= 0.0, f * cfg.DOMAIN_FORE, a * cfg.DOMAIN_AFT)
-        ell = np.hypot(lon / ax_lon, lat / (l * cfg.DOMAIN_LATERAL))
-        domain_pen = np.maximum(domain_pen, np.max(np.maximum(0.0, 1.0 - ell), axis=0))
+        ellipse_distance = np.hypot(lon / ax_lon, lat / (l * cfg.DOMAIN_LATERAL))
+        domain_pen = np.maximum(domain_pen, np.max(np.maximum(0.0, 1.0 - ellipse_distance), axis=0))
 
         extremis |= bool(ob.in_extremis)
         if ob.cls == "being_overtaken":

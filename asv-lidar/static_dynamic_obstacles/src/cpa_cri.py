@@ -1,21 +1,11 @@
-"""Closest-point-of-approach geometry, the ship domain, and the risk index.
+"""Closest point of approach, ship domain and collision risk index.
 
-Follows Waltz & Okhrin (2023, *Neural Networks* 165:634-653) section 3.3 in structure.
-**None of their constants are reused** -- see `constants.py` section 9 for why a
-straight re-derivation in ship lengths does not work at this scale.
+The structure follows Waltz and Okhrin (2023, Neural Networks 165:634-653, Section 3.3); the
+constants are set for this vessel in `constants.py`.
 
-The known failure mode, and the patch (01 section 5.1)
-----------------------------------------------
-CPA assumes both vessels hold course and speed.  Two ships on near-parallel
-courses have a CPA far in the past or future, so CPA-based risk reads low --
-but a slight turn by either collapses |TCPA| and the situation becomes urgent
-instantly.  In a narrow channel near-parallel geometry is the *normal* case, not
-the exception, so this matters far more here than in the open-water literature
-the formulation comes from.
-
-`CR_ED`, the plain Euclidean-distance term, is what covers that gap.  It is not
-optional in a channel: without it a vessel 2 m abeam on a parallel course scores
-near-zero risk.
+The CPA assumes that both vessels hold course and speed.  On nearly parallel courses, common in
+narrow water, it can lie far ahead or behind although a small turn would make the situation
+urgent.  The distance term of the risk covers this case.
 """
 
 from __future__ import annotations
@@ -28,20 +18,15 @@ import numpy as np
 import constants as cfg
 
 
-# ---------------------------------------------------------------------------
-# CPA geometry
-# ---------------------------------------------------------------------------
+# --- CPA geometry ----------------------------------------------------------------------------
 def cpa(p_os, v_os, p_ts, v_ts) -> Tuple[float, float]:
-    """Return (DCPA, TCPA) in metres and seconds.
+    """Distance [m] and time [s] of the closest point of approach.
 
-    With relative position p = p_TS - p_OS and relative velocity v = v_TS - v_OS:
-
+        p = p_TS - p_OS,  v = v_TS - v_OS
         TCPA = -(p . v) / |v|^2
         DCPA = |p + v * TCPA|
 
-    TCPA > 0 means the CPA lies ahead; TCPA < 0 means it is already passed and
-    the range is opening.  When the relative velocity vanishes the geometry is
-    frozen, so the CPA is the current separation, now, and TCPA is 0.
+    A negative TCPA means that the CPA has passed.  Without relative motion TCPA is 0.
     """
     p = np.asarray(p_ts, dtype=np.float64) - np.asarray(p_os, dtype=np.float64)
     v = np.asarray(v_ts, dtype=np.float64) - np.asarray(v_os, dtype=np.float64)
@@ -56,37 +41,25 @@ def cpa(p_os, v_os, p_ts, v_ts) -> Tuple[float, float]:
 
 
 def relative_bearing_deg(p_os, heading_os_deg: float, p_ts) -> float:
-    """Bearing of the target from the own ship, relative to its heading.
-
-    Returned in [0, 360): 0 is dead ahead, 90 is abeam to starboard.  This is
-    the convention the encounter table in 01 section 5.3 is written in.
-    """
+    """Bearing of the target relative to the own heading, in [0, 360); 90 is to starboard."""
     d = np.asarray(p_ts, dtype=np.float64) - np.asarray(p_os, dtype=np.float64)
     absolute = math.degrees(math.atan2(float(d[0]), float(d[1])))
     return (absolute - float(heading_os_deg)) % 360.0
 
 
 def heading_intersection_deg(heading_os_deg: float, heading_ts_deg: float) -> float:
-    """Heading intersection angle CT, in [0, 360).
-
-    CT near 180 means reciprocal courses (head-on); CT near 0 means the two are
-    on the same course, which is the overtaking geometry.
-    """
+    """Angle between the headings, in [0, 360); 180 means reciprocal courses."""
     return (float(heading_ts_deg) - float(heading_os_deg)) % 360.0
 
 
-# ---------------------------------------------------------------------------
-# Ship domain
-# ---------------------------------------------------------------------------
+# --- Ship domain -----------------------------------------------------------------------------
 def domain_scale(bearing_deg: float, *, fore: float = cfg.DOMAIN_FORE,
                  aft: float = cfg.DOMAIN_AFT,
                  lateral: float = cfg.DOMAIN_LATERAL) -> float:
-    """Radius of the asymmetric ship domain at a given relative bearing.
+    """Radius of the ship domain at a relative bearing.
 
-    A half-ellipse fore and a half-ellipse aft, sharing the lateral semi-axis,
-    after Chun et al. as used by Waltz & Okhrin -- but compressed.  Their
-    3*Lpp fore-aft is 4.71 m at LBP = 1.57 m, which does not fit a 10 m channel
-    (`constants.py` section 8 carries the reasoning and the TODO).
+    Half an ellipse ahead and half an ellipse astern, with a common lateral axis (after Chun et
+    al., with smaller radii so that it fits the basin).
     """
     a = math.radians(float(bearing_deg))
     # Body frame: +y is ahead, +x is starboard.
@@ -98,11 +71,7 @@ def domain_scale(bearing_deg: float, *, fore: float = cfg.DOMAIN_FORE,
 
 
 def distance_to_domain(p_os, heading_os_deg: float, p_ts) -> float:
-    """Range from the domain boundary to the target; 0 when inside.
-
-    DCPA and the distance feature are both measured to the **domain**, not to
-    the hull (01 section 5.2).
-    """
+    """Distance from the edge of the ship domain to the target; 0 inside it."""
     d = float(np.linalg.norm(np.asarray(p_ts, dtype=np.float64)
                              - np.asarray(p_os, dtype=np.float64)))
     bearing = relative_bearing_deg(p_os, heading_os_deg, p_ts)
@@ -113,18 +82,11 @@ def inside_domain(p_os, heading_os_deg: float, p_ts) -> bool:
     return distance_to_domain(p_os, heading_os_deg, p_ts) <= 0.0
 
 
-# ---------------------------------------------------------------------------
-# Collision Risk Index
-# ---------------------------------------------------------------------------
+# --- Collision Risk Index --------------------------------------------------------------------
 def bow_crossing_factor(p_os, p_ts, heading_ts_deg: float, *,
                         gain: float = cfg.CRI_BOW_CROSSING_GAIN,
                         half_deg: float = cfg.CRI_BOW_CROSSING_HALF_DEG) -> float:
-    """Inflate risk when the own ship sits across the target's bow.
-
-    Crossing ahead of a vessel is more dangerous than crossing astern of it at
-    the same distance, and COLREGs treats the two very differently.  A plain
-    distance metric cannot see the difference.
-    """
+    """Higher risk when the own ship lies across the target's bow."""
     bearing_os_from_ts = relative_bearing_deg(p_ts, heading_ts_deg, p_os)
     off_bow = abs((bearing_os_from_ts + 180.0) % 360.0 - 180.0)
     if off_bow >= float(half_deg):
@@ -134,20 +96,16 @@ def bow_crossing_factor(p_os, p_ts, heading_ts_deg: float, *,
 
 
 def cri(p_os, v_os, heading_os_deg: float, p_ts, v_ts, heading_ts_deg: float) -> float:
-    """Collision Risk Index in [0, 1].
+    """Collision risk index in [0, 1].
 
-        CR = 1                     if the TS is inside the OS ship domain
-        CR = max(CR_CPA, CR_ED)    otherwise
-
-    `CR_CPA` decays exponentially in DCPA and |TCPA|, with **different rates
-    before and after** the CPA so risk falls away quickly once it is passed.
-    `CR_ED` is the Euclidean-distance patch described in the module docstring.
+    1 inside the ship domain, otherwise the larger of the CPA term and the distance term.  The CPA
+    term decays with DCPA and |TCPA|, faster once the CPA has passed.
     """
     if inside_domain(p_os, heading_os_deg, p_ts):
         return 1.0
 
     dcpa, tcpa = cpa(p_os, v_os, p_ts, v_ts)
-    # DCPA is measured to the domain boundary, not to the hull (01 section 5.2).
+    # DCPA is measured to the domain boundary, not to the hull.
     bearing = relative_bearing_deg(p_os, heading_os_deg, p_ts)
     dcpa_eff = max(0.0, dcpa - domain_scale(bearing))
 

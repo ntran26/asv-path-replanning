@@ -1,0 +1,268 @@
+start, goal : start and goal of the path (x, y) [m]
+start_x, start_y : start of the path [m]
+goal_x, goal_y : goal of the path [m]
+idx : index of the point on the path
+basin : width and length of the basin [m]; None takes the setting
+length : length of the corridor [m]; None takes the setting
+slant_requested_deg : slant of the path that was asked for [deg]
+slant_realised_deg : slant of the path that resulted [deg]
+nav : corners of the navigable area, (x, y) [m]
+own : own position (x, y) at the start [m]
+own_heading : own heading at the start [deg]
+cls : encounter type
+stage : settings of the curriculum stage
+width : channel width [m]; None leaves it to the stage
+flags : fixed choices of a named case, such as the path, the crossing side or the speed ratio
+geometry_mode : `basin` or `channel`; None leaves it to the stage
+behaviour : how the target moves: `T-CV` keeps its course and speed; the others react or change speed
+solved : the target's start: position, heading, speed, TCPA and crossing angle
+target : the target vessel (`Target`)
+n_control : number of places at which the width is drawn
+width_ratio : largest width over smallest width
+
+[ReferencePath.__init__]
+. Store the points of the path and the distance along it.
+points : points of the path (x, y) [m]
+lookahead_fraction : look-ahead distance as a share of the path's length; at least 2 m
+
+[ReferencePath.tangent]
+-> unit vector (x, y)
+
+[ReferencePath.yaw_rate_for_tracking]
+speed : speed along the path [m/s]
+
+[ReferencePath.arclength]
+x, y : position of the vessel [m]
+closest_idx : index of the closest point on the path
+-> distance along the path [m]
+
+[ReferencePath.project]
+x, y : position of the vessel [m]
+course_deg : course of the vessel [deg]
+-> the closest point, cross-track error [m], course errors [deg] and distance along the path [m]
+
+[straight_points]
+. Points of a straight path.
+-> array (n, 2) of points (x, y) [m]
+
+[curved_points]
+map_width, map_height : size of the map [m]
+-> array (n, 2) of points (x, y) [m]
+
+[Corridor.polygon]
+spacing : distance between the points of each edge [m]
+-> corners (x, y) [m]
+
+[Corridor.reference_path_points]
+length : length of the path [m]; None runs to the end of the corridor
+start_s : distance along the corridor at which the path begins [m]
+-> array (n, 2) of points (x, y) [m]
+
+[_heading_profile]
+s : distances along the corridor [m]
+bend_rad : total change of heading [rad]
+centre_frac : place of the bend, as a share of the length
+span_frac : length of the bend, as a share of the length
+-> heading at each distance [rad]
+
+[_width_profile]
+s : distances along the corridor [m]
+nominal : mean width [m]
+ratio : largest width over smallest width
+-> width at each distance [m]
+
+[build]
+nominal_width : mean width [m]
+bend_deg : total change of heading [deg]
+offset_frac : offset of the path towards starboard, as a share of the half-width
+bend_centre_frac : place of the bend, as a share of the length
+bend_span_frac : length of the bend, as a share of the length
+
+[sample]
+width_range : smallest and largest width [m]; None takes the setting
+vary_width : let the width change along the corridor
+allow_bend : let the corridor bend
+force_bend : ask for a bend (True) or for none (False); None leaves it to chance
+
+[rectangle]
+width : width of the corridor [m]
+
+[nav_polygon]
+inset : distance kept from the basin's edge [m]; None takes the setting
+-> corners (x, y) [m]
+>>> nav_polygon((12.0, 26.0), inset=1.0)
+[(1.0, 1.0), (11.0, 1.0), (11.0, 25.0), (1.0, 25.0)]
+
+[_ray_to_rectangle]
+points : points inside the rectangle (x, y) [m]
+direction : unit vector (x, y) of the rays
+rect : corners of the rectangle (x, y) [m]
+-> distances [m]
+
+[_clip_convex]
+subject : corners of the polygon to clip (x, y) [m]
+clip : corners of the convex polygon to clip to (x, y) [m]
+-> corners of the part they share (x, y) [m]
+
+[_Band]
+_clipped : corners of the strip inside the navigable area (x, y) [m]
+
+[Basin]
+nav : corners of the navigable area (x, y) [m]
+
+[sample_basin]
+slant_max_deg : largest slant of the path [deg]; None sets no limit
+
+[facility_walls]
+margin : distance from the basin's edge to the wall [m]; None takes the setting
+-> corners (x, y) [m]
+
+[hull_polygon]
+x, y : position of the vessel [m]
+offsets : corners of the hull relative to its position, as (ahead, to starboard) [m]
+-> corners (x, y) [m]
+
+[Target.step]
+. Move the target ship by one time step, and let it react if its behaviour says so.
+own : state of the own ship, for targets that react to it; None for the others
+
+[Target._react]
+own : state of the own ship
+
+[Target._react_vo]
+own : state of the own ship
+
+[confinement_violation]
+-> distance [m], or None
+
+[ObstacleSampler.sample]
+. Draw a layout of panels from one of five families.
+-> the panels
+
+[Scenario]
+. One generated episode: channel, path, panels, target and the encounter they give.
+nominal_width : mean channel width [m]
+bend_deg : bend of the channel that resulted [deg]
+bend_requested_deg : bend that was asked for [deg]
+path_offset_frac : offset of the path towards starboard, as a share of the half-width
+target_spawn : start of the target (x, y) [m]
+target_heading : its heading [deg]
+target_speed : its speed [m/s]
+target_behaviour : how it moves (`T-CV`: constant course and speed)
+target_confined : it stays inside the channel
+speed_ratio : target speed over own speed
+ct_deg : heading-crossing angle: target heading less own heading [deg]
+dcpa_m : drawn distance of the closest point of approach [m]
+tcpa_s : drawn time to it [s]
+spawn_range_m : range between the vessels at the start [m]
+own_spawn : start of the own ship (x, y) [m]
+own_heading : its heading [deg]
+n_obstacles : number of panels asked for
+flags : fixed choices and labels of the case
+rejection_count : draws rejected before this one
+suite_version : version of the generator
+geometry_mode : `basin` or `channel`
+path_midpoint : middle of the path (x, y) [m]
+clearance_profile : clear water on each side along the path
+w_eff_at_cpa : channel width at the own start [m] (the name says CPA, but the start is what is stored)
+field_replicable : the layout can be set up in the basin
+
+[RejectionLog]
+counts : rejected draws by (class, width group, reason)
+attempts : draws by (class, width group)
+capped : scenarios given up by (class, width group)
+
+[_width_bucket]
+width : channel width [m], or `basin`
+
+[width_thresholds]
+a_abeam : radius of the ship domain abeam [m]; None takes the setting
+w_wall : clearance to the wall [m]; None takes the setting
+u_nom : own speed [m/s]; None takes the setting
+k : speed of the overtaken vessel as a share of the own speed
+-> width for each class [m], and the time abreast in an overtaking [s]
+
+[ScenarioGenerator._sample_geometry]
+-> the geometry (`Basin` or `Corridor`)
+
+[ScenarioGenerator._sample_class]
+. Draw the encounter type with the weights of the stage.
+-> encounter type
+
+[ScenarioGenerator._sample_corridor]
+-> the corridor
+
+[ScenarioGenerator._attempt]
+. Draw one candidate and check it.
+attempt : number of the draw
+-> the scenario, or None when a check failed
+
+[ScenarioGenerator._backward_solve]
+. Find the start of a target that will produce the wanted DCPA and TCPA.
+-> the target's start, or None
+
+[ScenarioGenerator._place_null]
+-> the target's start, or None
+
+[ScenarioGenerator._track_inside]
+. True when the whole hull stays inside the area along the target's track.
+poly : corners of the area (x, y) [m]
+
+[own_start_s]
+-> distance [m]
+
+[confinement_geometry]
+-> the geometry (`Basin` or `Corridor`)
+
+[_sample_ct]
+. Draw the heading-crossing angle of an encounter type.
+side : side that a crossing target comes from: `port` or `starboard`; None draws it
+port_share : probability that a crossing target comes from port; None makes both sides equal
+-> angle [deg]
+
+[seed_for]
+namespace : name of the seed range, one per use (training, evaluation, ...)
+index : number of the seed within the range
+
+[namespaces_are_disjoint]
+. True when no two seed ranges share a seed.
+
+[free_grid]
+res : size of a cell [m]; None takes the setting
+wall : distance kept from the boundary [m]; None takes the setting
+panel : distance kept from the panels [m]; None takes the setting
+-> `(grid, (x0, y0, cell size))`
+
+[route_length]
+kw : options of `free_grid`
+
+[thin_to_feasible]
+path_points : points of the reference path (x, y) [m]
+-> the panels that remain
+
+[_dilate]
+. Grow the marked area of a grid.
+mask : grid of truth values
+r_cells : number of cells to grow by
+-> the grown grid
+
+[solvable]
+nav : corners of the navigable area (x, y) [m]; None takes the basin's
+horizon_s : longest time to the goal [s]; None takes the length of an episode
+speed : own speed [m/s]
+separation : distance kept between the vessels' centres [m]
+domain : also keep out of the target's ship domain
+-> `solvable`, `t_goal_s` [s] and `static_route`
+
+[scenario_solvable]
+kw : options of `solvable`
+-> as `solvable`
+
+[nominal_encounter]
+-> both tracks, the closest approach and its time
+
+[polygons_overlap]
+. Do two convex polygons overlap? (separating-axis test)
+
+[build_basin]
+. Build a leg across the open basin from its two end points.

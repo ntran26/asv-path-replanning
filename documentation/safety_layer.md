@@ -1,4 +1,4 @@
-<!-- Built by documentation/tools/build_code_docs.py from templates/safety_layer.md; edit the template, not this file. -->
+<!-- Built by documentation/tools/build_code_docs.py from templates/safety_layer.md and the source code; edit the template or templates/descriptions, not this file. -->
 # Safety layer (E1)
 
 Code reference for the safety layer evaluated with the deployed policy, configuration **E1**:
@@ -14,20 +14,32 @@ own method notes and references.
 How the field bridge runs the layer, in shadow mode on the water, is in `field_trials_bridge.md`
 (section 4.8); the environment's own emergency-stop latch (`emergency_stop.py`) is described there too.
 
+**At a glance**
+
+| Item | Description |
+| --- | --- |
+| **Purpose** | Check every command of the policy, and replace it when it leads to a collision. |
+| **Input** | the policy's action, and the environment's perception (never its true state) |
+| **Output** | the command to execute, and the reason |
+| **Used by** | the simulator (active) and the field bridge (shadow: it only records) |
+| **Read first** | [rl_policy_env.md](rl_policy_env.md) |
+| **Related** | [field_trials_bridge.md](field_trials_bridge.md), section 4.8 |
+
 ## Contents
 
-1. Purpose and the E1 configuration
-2. One decision at a glance
-3. Shared pieces (`classical/common.py`)
-4. The predictive check (`safety_v2.py`)
-5. The committed plan and recovery mode (`safety_v3.py`)
-6. The ego observer and the scan memory (`safety_v4.py`)
-7. The decision rule E1 runs (`safety_v6.py`)
-8. Versions 7 to 16
-9. The emergency-stop detector (`safety_estop.py`, `safety_v20_contingency.py`)
-10. V21 and E1 (`safety_v21.py`)
-11. Files not used by E1
-12. Glossary
+- [1. Purpose and the E1 configuration](#1-purpose-and-the-e1-configuration)
+- [2. One decision at a glance](#2-one-decision-at-a-glance)
+- [3. Shared pieces (`classical/common.py`)](#3-shared-pieces-classicalcommonpy)
+- [4. The predictive check (`safety_v2.py`)](#4-the-predictive-check-safety_v2py)
+- [5. The committed plan and recovery mode (`safety_v3.py`)](#5-the-committed-plan-and-recovery-mode-safety_v3py)
+- [6. The ego observer and the scan memory (`safety_v4.py`)](#6-the-ego-observer-and-the-scan-memory-safety_v4py)
+- [7. The decision rule E1 runs (`safety_v6.py`)](#7-the-decision-rule-e1-runs-safety_v6py)
+- [8. Versions 7 to 16](#8-versions-7-to-16)
+- [9. The emergency-stop detector (`safety_estop.py`, `safety_v20_contingency.py`)](#9-the-emergency-stop-detector-safety_estoppy-safety_v20_contingencypy)
+- [10. V21 and E1 (`safety_v21.py`)](#10-v21-and-e1-safety_v21py)
+- [11. Files not used by E1](#11-files-not-used-by-e1)
+- [12. Glossary](#12-glossary)
+- [Index](#index)
 
 ---
 
@@ -92,7 +104,13 @@ filter(env, action)                                  (V4: keeps the pre-command 
 
 The prediction and geometry are shared with the classical comparators.
 
-<sub>`static_dynamic_obstacles/src/classical/common.py`, lines 87-125</sub>
+A `TrackView` is one tracked target as the layer sees it: position, velocity, heading (the fitted hull
+heading when available, else the velocity direction) and its encounter context. A `Snapshot` is the
+state for one decision: pose, ego motion, the path frame (tangent, starboard normal, lateral offset,
+distance remaining), the static points, the tracks and the map polygon as edges.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/classical/common.py#L71"><code>static_dynamic_obstacles/src/classical/common.py</code></a>, lines 71–109 (39 lines)</summary>
 
 ```python
 @dataclass
@@ -136,12 +154,36 @@ class Snapshot:
         return float(np.clip(math.atan2(self.v, max(0.15, self.u)), -MAX_SIDESLIP_RAD, MAX_SIDESLIP_RAD))
 ```
 
-A `TrackView` is one tracked target as the layer sees it: position, velocity, heading (the fitted hull
-heading when available, else the velocity direction) and its encounter context. A `Snapshot` is the
-state for one decision: pose, ego motion, the path frame (tangent, starboard normal, lateral offset,
-distance remaining), the static points, the tracks and the map polygon as edges.
+</details>
 
-<sub>`static_dynamic_obstacles/src/classical/common.py`, lines 128-176</sub>
+<a id="common.Perception"></a>
+
+### `class Perception`
+
+Builds one `Snapshot` per decision from onboard-available state only.
+
+```python
+class Perception(memory_frames=SCAN_MEMORY_FRAMES)
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `memory_frames` | `int` | `SCAN_MEMORY_FRAMES` | number of past scans kept |
+
+**How it works**
+
+Builds the snapshot. The gated scan's returns are converted to world points from the LiDAR's mounting
+position; returns near a track are the target's own and are dropped. Points are remembered over many
+frames (the layer uses 90 s), because inside the 1 m dead zone at the bow the LiDAR loses an obstacle it
+is about to hit. Remembered points near where a target has since moved are dropped, and the memory is
+thinned to a 0.25 m grid.
+
+**Used by** `safety_v2.SafetyFilterV2.__init__`, `colregs_vo.ColregsVOController.__init__`, `encounter_vo.EncounterVOController.__init__`, `los_dwa.LosDwaController.__init__`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/classical/common.py#L112"><code>static_dynamic_obstacles/src/classical/common.py</code></a>, lines 112–160 (49 lines)</summary>
 
 ```python
 class Perception:
@@ -167,9 +209,9 @@ class Perception:
         for t in env.tracks:
             fitted = getattr(t, "last_fit_heading_deg", None)
             vel = np.asarray(t.velocity, dtype=float)
-            hdg = (math.radians(fitted) if fitted is not None
-                   else math.atan2(vel[0], vel[1]) if np.hypot(*vel) > 0.05 else 0.0)
-            tracks.append(TrackView(int(t.id), np.asarray(t.position, dtype=float), vel, hdg,
+            track_heading = (math.radians(fitted) if fitted is not None
+                             else math.atan2(vel[0], vel[1]) if np.hypot(*vel) > 0.05 else 0.0)
+            tracks.append(TrackView(int(t.id), np.asarray(t.position, dtype=float), vel, track_heading,
                                     env.encounter_contexts.get(t.id)))
 
         ranges = np.asarray(getattr(env, "gated_ranges", env.lidar.ranges), dtype=float)
@@ -195,13 +237,24 @@ class Perception:
                         lateral, remaining, pts, tracks, poly, np.roll(poly, -1, axis=0))
 ```
 
-Builds the snapshot. The gated scan's returns are converted to world points from the LiDAR's mounting
-position; returns near a track are the target's own and are dropped. Points are remembered over many
-frames (the layer uses 90 s), because inside the 1 m dead zone at the bow the LiDAR loses an obstacle it
-is about to hit. Remembered points near where a target has since moved are dropped, and the memory is
-thinned to a 0.25 m grid.
+</details>
 
-<sub>`static_dynamic_obstacles/src/classical/common.py`, lines 260-284</sub>
+<a id="common.Actuators"></a>
+
+### `class Actuators`
+
+The controller's model of its own rudder: delay line, then servo.
+
+**How it works**
+
+The layer's model of its own rudder: each issued command enters a delay line (the identified dead time),
+then a rate-limited servo. A prediction therefore starts from the rudder angle and the in-flight commands
+the vessel will actually execute.
+
+**Used by** `safety_v2.SafetyFilterV2.__init__`, `colregs_vo.ColregsVOController.__init__`, `encounter_vo.EncounterVOController.__init__`, `los_dwa.LosDwaController.__init__`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/classical/common.py#L235"><code>static_dynamic_obstacles/src/classical/common.py</code></a>, lines 235–259 (25 lines)</summary>
 
 ```python
 class Actuators:
@@ -231,11 +284,43 @@ class Actuators:
                                                   IDENTIFIED, PRED_DT)[0])
 ```
 
-The layer's model of its own rudder: each issued command enters a delay line (the identified dead time),
-then a rate-limited servo. A prediction therefore starts from the rudder angle and the in-flight commands
-the vessel will actually execute.
+</details>
 
-<sub>`static_dynamic_obstacles/src/classical/common.py`, lines 333-354</sub>
+<a id="common.point_clearance"></a>
+
+### `point_clearance()`
+
+Distance from the inflated own-hull rectangle to the nearest scan point.
+
+```python
+point_clearance(positions, headings, points, reach=None) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `positions` | `np.ndarray` |  | predicted own positions, (K, n, 2) [m]: K times, n candidates |
+| `headings` | `np.ndarray` |  | predicted own headings, (K, n) [rad] |
+| `points` | `np.ndarray` |  | obstacle points of the scan, (P, 2) [m] |
+| `reach` | `float` | `None` | only points this far from the predicted positions are used [m]; None uses all |
+
+**Returns** `np.ndarray` – the clearance [m], (K, n)
+
+**How it works**
+
+The distance from the inflated own hull (a rectangle with half-sizes $L_h, W_h$) to the nearest point.
+With $(x_{lon}, y_{lat})$ the point in hull axes,
+
+$$d_{lon} = \lvert x_{lon}\rvert - L_h,\quad d_{lat} = \lvert y_{lat}\rvert - W_h,\quad
+d = \sqrt{\max(d_{lon},0)^2 + \max(d_{lat},0)^2} + \min(\max(d_{lon}, d_{lat}), 0),$$
+
+the signed distance to a rectangle: positive outside, negative inside.
+
+**Used by** `safety_recovery.evaluate`, `safety_risk_monitor._clearance_channels`, [`safety_v2.SafetyFilterV2._evaluate`](#safety_v2.SafetyFilterV2._evaluate), `safety_v20_contingency.ContingencyChecker._slack`, `safety_v21.evaluate_level` and 3 more
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/classical/common.py#L305"><code>static_dynamic_obstacles/src/classical/common.py</code></a>, lines 305–326 (22 lines)</summary>
 
 ```python
 def point_clearance(positions: np.ndarray, headings: np.ndarray, points: np.ndarray,
@@ -262,25 +347,43 @@ def point_clearance(positions: np.ndarray, headings: np.ndarray, points: np.ndar
     return np.min(outside + inside, axis=-1)
 ```
 
-The distance from the inflated own hull (a rectangle with half-sizes $L_h, W_h$) to the nearest point.
-With $(x_{lon}, y_{lat})$ the point in hull axes,
+</details>
 
-$$d_{lon} = \lvert x_{lon}\rvert - L_h,\quad d_{lat} = \lvert y_{lat}\rvert - W_h,\quad
-d = \sqrt{\max(d_{lon},0)^2 + \max(d_{lat},0)^2} + \min(\max(d_{lon}, d_{lat}), 0),$$
+<a id="common.boundary_clearance"></a>
 
-the signed distance to a rectangle: positive outside, negative inside.
+### `boundary_clearance()`
 
-<sub>`static_dynamic_obstacles/src/classical/common.py`, lines 357-374</sub>
+Distance from the hull to the map polygon, (K, n), per edge along its normal.
+
+```python
+boundary_clearance(positions, headings, a, b) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `positions` | `np.ndarray` | predicted own positions, (K, n, 2) [m]: K times, n candidates |
+| `headings` | `np.ndarray` | predicted own headings, (K, n) [rad] |
+| `a` | `np.ndarray` | start of every edge of the map polygon, (E, 2) [m] |
+| `b` | `np.ndarray` | end of every edge of the map polygon, (E, 2) [m] |
+
+**Returns** `np.ndarray` – the clearance [m], (K, n)
+
+**How it works**
+
+Per map edge: the hull centre's distance to the edge, less the hull's support along the edge normal
+(how far the rectangle reaches toward the edge at its heading).
+
+**Used by** `safety_recovery.evaluate`, `safety_risk_monitor._clearance_channels`, [`safety_v2.SafetyFilterV2._threat_in_reach`](#safety_v2.SafetyFilterV2._threat_in_reach), [`safety_v2.SafetyFilterV2._evaluate`](#safety_v2.SafetyFilterV2._evaluate), `safety_v20_contingency.ContingencyChecker._slack` and 5 more
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/classical/common.py#L329"><code>static_dynamic_obstacles/src/classical/common.py</code></a>, lines 329–341 (13 lines)</summary>
 
 ```python
 def boundary_clearance(positions: np.ndarray, headings: np.ndarray,
                        a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """Distance from the inflated hull to the map polygon, (K, n).
-
-    Per edge: the centre's distance to the segment less the hull's support
-    along the edge normal.  Exact for a rectangle against a long straight edge,
-    which is every edge of a basin and of an unbent channel.
-    """
+    """Distance from the hull to the map polygon, (K, n), per edge along its normal."""
     edge = b - a
     length2 = np.maximum(np.sum(edge * edge, axis=1), 1e-12)
     normal = np.stack([-edge[:, 1], edge[:, 0]], axis=1) / np.sqrt(length2)[:, None]
@@ -293,10 +396,37 @@ def boundary_clearance(positions: np.ndarray, headings: np.ndarray,
     return np.min(dist - support, axis=-1)
 ```
 
-Per map edge: the hull centre's distance to the edge, less the hull's support along the edge normal
-(how far the rectangle reaches toward the edge at its heading).
+</details>
 
-<sub>`static_dynamic_obstacles/src/classical/common.py`, lines 377-381</sub>
+<a id="common.target_gap"></a>
+
+### `target_gap()`
+
+SAT gap between the own hull and the track's hull at constant velocity, (K, n).
+
+```python
+target_gap(positions, headings, times, track) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `positions` | `np.ndarray` | predicted own positions, (K, n, 2) [m]: K times, n candidates |
+| `headings` | `np.ndarray` | predicted own headings, (K, n) [rad] |
+| `times` | `np.ndarray` | the K times [s] |
+| `track` | `TrackView` | the target's track (`TrackView`) |
+
+**Returns** `np.ndarray` – the gap [m], (K, n)
+
+**How it works**
+
+The separating-axis gap between the own hull and the target's hull, the target moving at constant
+velocity (`reference_controller.hull_separation`, described in `rl_policy_evaluation.md`, section 9).
+
+**Used by** `safety_recovery.evaluate`, `safety_risk_monitor._clearance_channels`, `safety_target_prediction.TargetPredictionEnvelope.clearance`, [`safety_v2.SafetyFilterV2._evaluate`](#safety_v2.SafetyFilterV2._evaluate), `safety_v20_contingency.ContingencyChecker._slack` and 2 more
+
+<sub>Source: [`static_dynamic_obstacles/src/classical/common.py`](../asv-lidar/static_dynamic_obstacles/src/classical/common.py#L344), lines 344–348</sub>
 
 ```python
 def target_gap(positions: np.ndarray, headings: np.ndarray, times: np.ndarray,
@@ -305,9 +435,6 @@ def target_gap(positions: np.ndarray, headings: np.ndarray, times: np.ndarray,
     future = track.position + times[:, None] * track.velocity             # (K, 2)
     return hull_separation(positions, headings, future[:, None, :], track.heading, margin=HULL_MARGIN)
 ```
-
-The separating-axis gap between the own hull and the target's hull, the target moving at constant
-velocity (`reference_controller.hull_separation`, described in `rl_policy_evaluation.md`, section 9).
 
 ---
 
@@ -318,7 +445,26 @@ version; its selection rule was replaced in V3 and V6.
 
 ### 4.1 Settings
 
-<sub>`static_dynamic_obstacles/src/safety_v2.py`, lines 49-89</sub>
+| Setting | Value | Meaning |
+| --- | --- | --- |
+| `COMMIT_S`, `HORIZON_S` | 1 s, 8 s | a candidate is held for 1 s, then a recovery manoeuvre runs to 8 s |
+| `ENGAGE_RANGE_M` | 7 m | the layer acts only with something this close; braking is allowed only with a target this close |
+| `GAP_STATIC_M`, `GAP_BOUNDARY_M`, `GAP_TARGET_M` | 0.05, 0.02, 0.10 m | clearance required beyond the inflated hull |
+| `TRIGGER_MARGIN_M` | 0.15 m | the policy's command passes only with this much clearance |
+| `ROOM_SLACK_M` | 0.20 m | an alternative may have this much less than the best one available |
+| `TERMINAL_M`, `TERMINAL_S` | 2 m, 3 s | a hull still moving at the horizon needs this run clear ahead |
+| `RUDDERS`, `THROTTLES` | 5 × 3 | the command grid (rudder −1 … 1; propulsion floor, cruise, ceiling) |
+| `RECOVERY`, `RECOVERY_TURN_S` | 6, 2 s | the recovery manoeuvres: hard turn either way at cruise, slow ahead, brake with three rudders; the rudder centred after 2 s |
+| `W_THROTTLE` | 2 | in the distance between commands, a throttle change costs twice a rudder change |
+| `EGO_SMOOTHING` | 0.3 | weight of a new ego measurement |
+| `BRAKE_EFFICIENCY`, `BRAKE_DELAY_S` | 0.25, 0.75 s | the pessimistic reverse-thrust model |
+
+**Reverse thrust is not identified**: no field log commands astern. The simulator assumes half the
+forward thrust law with no delay. The layer's own prediction assumes a quarter and nothing for the first
+0.75 s, so it chooses a brake only if the brake would still work were reverse thrust weaker and slower.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v2.py#L49"><code>static_dynamic_obstacles/src/safety_v2.py</code></a>, lines 49–89 (41 lines)</summary>
 
 ```python
 COMMIT_S = 1.0                       # the candidate is held this long ...
@@ -364,27 +510,35 @@ BRAKE_EFFICIENCY = 0.25
 BRAKE_DELAY_S = 0.75
 ```
 
-| Setting | Value | Meaning |
-| --- | --- | --- |
-| `COMMIT_S`, `HORIZON_S` | 1 s, 8 s | a candidate is held for 1 s, then a recovery manoeuvre runs to 8 s |
-| `ENGAGE_RANGE_M` | 7 m | the layer acts only with something this close; braking is allowed only with a target this close |
-| `GAP_STATIC_M`, `GAP_BOUNDARY_M`, `GAP_TARGET_M` | 0.05, 0.02, 0.10 m | clearance required beyond the inflated hull |
-| `TRIGGER_MARGIN_M` | 0.15 m | the policy's command passes only with this much clearance |
-| `ROOM_SLACK_M` | 0.20 m | an alternative may have this much less than the best one available |
-| `TERMINAL_M`, `TERMINAL_S` | 2 m, 3 s | a hull still moving at the horizon needs this run clear ahead |
-| `RUDDERS`, `THROTTLES` | 5 × 3 | the command grid (rudder −1 … 1; propulsion floor, cruise, ceiling) |
-| `RECOVERY`, `RECOVERY_TURN_S` | 6, 2 s | the recovery manoeuvres: hard turn either way at cruise, slow ahead, brake with three rudders; the rudder centred after 2 s |
-| `W_THROTTLE` | 2 | in the distance between commands, a throttle change costs twice a rudder change |
-| `EGO_SMOOTHING` | 0.3 | weight of a new ego measurement |
-| `BRAKE_EFFICIENCY`, `BRAKE_DELAY_S` | 0.25, 0.75 s | the pessimistic reverse-thrust model |
-
-**Reverse thrust is not identified**: no field log commands astern. The simulator assumes half the
-forward thrust law with no delay. The layer's own prediction assumes a quarter and nothing for the first
-0.75 s, so it chooses a brake only if the brake would still work were reverse thrust weaker and slower.
+</details>
 
 ### 4.2 Prediction
 
-<sub>`static_dynamic_obstacles/src/safety_v2.py`, lines 92-97</sub>
+<a id="safety_v2._rpm"></a>
+
+#### `_rpm()`
+
+Throttle to rpm-units; NaN (the brake marker) to full astern.
+
+```python
+_rpm(throttle) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `throttle` | throttle in [-1, 1], or NaN for the brake |
+
+**Returns** `np.ndarray`
+
+**How it works**
+
+Throttle to propeller command; the brake marker (NaN) is full astern.
+
+**Used by** `safety_feedback._feedback_bank`, `safety_prediction.rollout_seq`, [`rollout`](#safety_v2.rollout), [`safety_v20_contingency.rollout_states`](#safety_v20_contingency.rollout_states), `safety_v3.rollout_seq`
+
+<sub>Source: [`static_dynamic_obstacles/src/safety_v2.py`](../asv-lidar/static_dynamic_obstacles/src/safety_v2.py#L92), lines 92–97</sub>
 
 ```python
 def _rpm(throttle) -> np.ndarray:
@@ -395,9 +549,45 @@ def _rpm(throttle) -> np.ndarray:
     return np.where(np.isnan(t), ASTERN_RPM, fwd)
 ```
 
-Throttle to propeller command; the brake marker (NaN) is full astern.
+<a id="safety_v2.rollout"></a>
 
-<sub>`static_dynamic_obstacles/src/safety_v2.py`, lines 100-141</sub>
+#### `rollout()`
+
+`classical.common.rollout` with reverse braking: columns whose rpm is negative coast on the identified dynamics and lose surge to `ship.braking_thrust`.
+
+```python
+rollout(snap, act, controls_commit, controls_after, commit_s, horizon_s)
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `snap` |  | what the vessel sees now (`Snapshot`) |
+| `act` |  | the rudder's present state and its commands on the way (`Actuators`) |
+| `controls_commit` |  | (rudder, throttle) of every candidate during the first part, (n, 2) |
+| `controls_after` |  | (rudder, throttle) of the recovery that follows, (n, 2) |
+| `commit_s` | `float` | length of the first part [s] |
+| `horizon_s` | `float` | length of the prediction [s] |
+
+**Returns** the predicted trajectories (`Rollout`)
+
+**How it works**
+
+Rolls out every candidate column at once, at the prediction step of 0.125 s with the identified 3-DOF
+model (`dyn.rk4_step`), from the snapshot's state and the rudder model's state:
+
+1. the candidate command for the commit time, then the recovery for 2 s, then the recovery's propulsion
+   with the rudder centred (holding hard rudder to the horizon would turn the hull in a circle);
+2. each rudder command passes through the delay line;
+3. a braking column coasts on the dynamics with zero forward thrust and, after the brake delay, loses
+   surge at the braking deceleration $a_b = T_b / m_{11}$ ($T_b$ the reverse thrust, $m_{11}$ the surge
+   mass including added mass), never below zero.
+
+**Used by** [`SafetyFilterV2.filter`](#safety_v2.SafetyFilterV2.filter)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v2.py#L100"><code>static_dynamic_obstacles/src/safety_v2.py</code></a>, lines 100–141 (42 lines)</summary>
 
 ```python
 def rollout(snap, act, controls_commit, controls_after, commit_s: float, horizon_s: float):
@@ -444,19 +634,36 @@ def rollout(snap, act, controls_commit, controls_after, commit_s: float, horizon
     return cc.Rollout(pos, hdg, spd, cc.PRED_DT * np.arange(1, K + 1))
 ```
 
-Rolls out every candidate column at once, at the prediction step of 0.125 s with the identified 3-DOF
-model (`dyn.rk4_step`), from the snapshot's state and the rudder model's state:
-
-1. the candidate command for the commit time, then the recovery for 2 s, then the recovery's propulsion
-   with the rudder centred (holding hard rudder to the horizon would turn the hull in a circle);
-2. each rudder command passes through the delay line;
-3. a braking column coasts on the dynamics with zero forward thrust and, after the brake delay, loses
-   surge at the braking deceleration $a_b = T_b / m_{11}$ ($T_b$ the reverse thrust, $m_{11}$ the surge
-   mass including added mass), never below zero.
+</details>
 
 ### 4.3 Is anything within reach?
 
-<sub>`static_dynamic_obstacles/src/safety_v2.py`, lines 153-163</sub>
+<a id="safety_v2.SafetyFilterV2._threat_in_reach"></a>
+
+#### `SafetyFilterV2._threat_in_reach()`
+
+Is anything close enough for the check to be needed?
+
+```python
+SafetyFilterV2._threat_in_reach(snap) -> bool
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `snap` | what the vessel sees now (`Snapshot`) |
+
+**Returns** `bool`
+
+**How it works**
+
+The layer acts only with a target within 7 m, a static point within 7 m that is not more than 1 m behind,
+or the boundary within 1.5 m. Otherwise the policy has the helm.
+
+**Used by** [`SafetyFilterV2.filter`](#safety_v2.SafetyFilterV2.filter)
+
+<sub>Source: [`static_dynamic_obstacles/src/safety_v2.py`](../asv-lidar/static_dynamic_obstacles/src/safety_v2.py#L153), lines 153–163</sub>
 
 ```python
 def _threat_in_reach(self, snap) -> bool:
@@ -472,12 +679,42 @@ def _threat_in_reach(self, snap) -> bool:
                                       snap.edges_a, snap.edges_b)[0, 0] < 1.5)
 ```
 
-The layer acts only with a target within 7 m, a static point within 7 m that is not more than 1 m behind,
-or the boundary within 1.5 m. Otherwise the policy has the helm.
-
 ### 4.4 The check
 
-<sub>`static_dynamic_obstacles/src/safety_v2.py`, lines 165-194</sub>
+<a id="safety_v2.SafetyFilterV2._evaluate"></a>
+
+#### `SafetyFilterV2._evaluate()`
+
+(time of first violation or inf, minimum clearance) per rollout column.
+
+```python
+SafetyFilterV2._evaluate(snap, ro) -> Tuple[np.ndarray, np.ndarray]
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `snap` | what the vessel sees now (`Snapshot`) |
+| `ro` | the predicted trajectories (`Rollout`) |
+
+**Returns** `Tuple[np.ndarray, np.ndarray]`
+
+**How it works**
+
+For each predicted sample, the clearance is the smallest of: the point clearance less 0.05 m, the
+boundary clearance less 0.02 m, and each target gap less 0.10 m. A column **passes** when the clearance
+stays non-negative throughout; the result is the first violation time ($\infty$ when it passes) and the
+minimum clearance.
+
+**The terminal run-out.** A fixed horizon would reward slowing down: less distance run, so the obstacle
+falls past the end of the prediction. A hull still moving at the horizon must therefore have
+$\min(2\ \text{m},\ 3\ \text{s} \times \text{speed})$ clear ahead of it among the static points.
+
+**Used by** [`SafetyFilterV2.filter`](#safety_v2.SafetyFilterV2.filter)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v2.py#L165"><code>static_dynamic_obstacles/src/safety_v2.py</code></a>, lines 165–194 (30 lines)</summary>
 
 ```python
 def _evaluate(self, snap, ro) -> Tuple[np.ndarray, np.ndarray]:
@@ -512,18 +749,40 @@ def _evaluate(self, snap, ro) -> Tuple[np.ndarray, np.ndarray]:
     return first, clear
 ```
 
-For each predicted sample, the clearance is the smallest of: the point clearance less 0.05 m, the
-boundary clearance less 0.02 m, and each target gap less 0.10 m. A column **passes** when the clearance
-stays non-negative throughout; the result is the first violation time ($\infty$ when it passes) and the
-minimum clearance.
-
-**The terminal run-out.** A fixed horizon would reward slowing down: less distance run, so the obstacle
-falls past the end of the prediction. A hull still moving at the horizon must therefore have
-$\min(2\ \text{m},\ 3\ \text{s} \times \text{speed})$ clear ahead of it among the static points.
+</details>
 
 ### 4.5 V2's selection rule
 
-<sub>`static_dynamic_obstacles/src/safety_v2.py`, lines 196-293</sub>
+<a id="safety_v2.SafetyFilterV2.filter"></a>
+
+#### `SafetyFilterV2.filter()`
+
+Return (action to execute, whether the filter changed it); a chosen brake is requested from the environment's stop latch.
+
+```python
+SafetyFilterV2.filter(env, action) -> Tuple[np.ndarray, bool]
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `env` | the environment (`ASVLidarEnv`, or `LiveEnv` on the vessel) |
+| `action` | action in [-1, 1]: (rudder, throttle) |
+
+**Returns** `Tuple[np.ndarray, bool]`
+
+**How it works**
+
+Kept for reference; V6 (section 7) replaced it. The candidates are the policy's command, the grid and
+three brakes; each is paired with every recovery. Braking is allowed only with a target within 7 m: a
+target moves on, a wall stays, and a hull stopped beside a wall has no way out. The rule prefers, in
+order: the policy's command when a turning recovery keeps it clear with 0.15 m; the nearest roomy
+non-braking command; the brake. With nothing safe, an alternative is taken only if it delays the first
+contact by at least 1 s (the hold-back), else the policy's command stands.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v2.py#L196"><code>static_dynamic_obstacles/src/safety_v2.py</code></a>, lines 196–293 (98 lines)</summary>
 
 ```python
 def filter(self, env, action) -> Tuple[np.ndarray, bool]:
@@ -626,12 +885,7 @@ def filter(self, env, action) -> Tuple[np.ndarray, bool]:
     return out, bool(changed)
 ```
 
-Kept for reference; V6 (section 7) replaced it. The candidates are the policy's command, the grid and
-three brakes; each is paired with every recovery. Braking is allowed only with a target within 7 m: a
-target moves on, a wall stays, and a hull stopped beside a wall has no way out. The rule prefers, in
-order: the policy's command when a turning recovery keeps it clear with 0.15 m; the nearest roomy
-non-braking command; the brake. With nothing safe, an alternative is taken only if it delays the first
-contact by at least 1 s (the hold-back), else the policy's command stands.
+</details>
 
 ---
 
@@ -649,7 +903,9 @@ saw in training. V3 adds:
   with 0.30 m, the hull has steerage (0.30 m/s), its heading is within 30° of the path, and the recovery
   has lasted at least 2 s.
 
-<sub>`static_dynamic_obstacles/src/safety_v3.py`, lines 54-64</sub>
+The path-rejoin command: a line-of-sight course to the path at cruise, one more candidate.
+
+<sub>Source: [`static_dynamic_obstacles/src/safety_v3.py`](../asv-lidar/static_dynamic_obstacles/src/safety_v3.py#L54), lines 54–64</sub>
 
 ```python
 HANDBACK_MARGIN_M = 0.30             # the policy's action must pass with this much room ...
@@ -665,7 +921,27 @@ LAST_CERT_MAX_STEPS = 4              # a stored plan that no longer passes is fo
                                      # the first version followed expired plans for 13-140 steps
 ```
 
-<sub>`static_dynamic_obstacles/src/safety_v3.py`, lines 141-143</sub>
+<a id="safety_v3.SafetyFilterV3._rejoin"></a>
+
+### `SafetyFilterV3._rejoin()`
+
+The command that steers back to the path at cruise.
+
+```python
+SafetyFilterV3._rejoin(snap) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `snap` | what the vessel sees now (`Snapshot`) |
+
+**Returns** `np.ndarray`
+
+**Used by** [`safety_v21.SafetyFilterV21._fallback`](#safety_v21.SafetyFilterV21._fallback), `SafetyFilterV3.filter`, `safety_v4.SafetyFilterV4._filter`, `safety_v5.SafetyFilterV5._filter`, `safety_v6.SafetyFilterV6._filter`
+
+<sub>Source: [`static_dynamic_obstacles/src/safety_v3.py`](../asv-lidar/static_dynamic_obstacles/src/safety_v3.py#L141), lines 141–143</sub>
 
 ```python
 def _rejoin(self, snap) -> np.ndarray:
@@ -673,9 +949,32 @@ def _rejoin(self, snap) -> np.ndarray:
     return np.array([float(cc.course_rudder(err, snap.r)), REJOIN_THROTTLE])
 ```
 
-The path-rejoin command: a line-of-sight course to the path at cruise, one more candidate.
+**`_handback_state`, `plan_for` and `continuation`**
 
-<sub>`static_dynamic_obstacles/src/safety_v3.py`, lines 145-147</sub>
+A plan is a (decisions × 2) array of (rudder, throttle) per 0.5 s, NaN throttle for full astern. The
+continuation is the stored plan advanced by one decision.
+
+<a id="safety_v3.SafetyFilterV3._handback_state"></a>
+
+### `SafetyFilterV3._handback_state()`
+
+Is the vessel fast and straight enough to give the helm back to the policy?
+
+```python
+SafetyFilterV3._handback_state(snap) -> bool
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `snap` | what the vessel sees now (`Snapshot`) |
+
+**Returns** `bool`
+
+**Used by** `SafetyFilterV3.filter`, `safety_v4.SafetyFilterV4._filter`, `safety_v5.SafetyFilterV5._filter`, `safety_v6.SafetyFilterV6._filter`
+
+<sub>Source: [`static_dynamic_obstacles/src/safety_v3.py`](../asv-lidar/static_dynamic_obstacles/src/safety_v3.py#L145), lines 145–147</sub>
 
 ```python
 def _handback_state(self, snap) -> bool:
@@ -683,7 +982,28 @@ def _handback_state(self, snap) -> bool:
     return snap.u >= HANDBACK_SPEED and off <= HANDBACK_HEADING_DEG
 ```
 
-<sub>`static_dynamic_obstacles/src/safety_v3.py`, lines 74-82</sub>
+<a id="safety_v3.plan_for"></a>
+
+### `plan_for()`
+
+(D, 2) controls: the candidate for the commit, the escape for its turn, then the escape's propulsion with the rudder centred.
+
+```python
+plan_for(cand, rec) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `cand` | the candidate command (rudder, throttle) |
+| `rec` | the escape command (rudder, throttle) |
+
+**Returns** `np.ndarray`
+
+**Used by** `SafetyFilterV3.filter`, `safety_v4.plan_for`
+
+<sub>Source: [`static_dynamic_obstacles/src/safety_v3.py`](../asv-lidar/static_dynamic_obstacles/src/safety_v3.py#L74), lines 74–82</sub>
 
 ```python
 def plan_for(cand, rec) -> np.ndarray:
@@ -697,7 +1017,27 @@ def plan_for(cand, rec) -> np.ndarray:
     return seq
 ```
 
-<sub>`static_dynamic_obstacles/src/safety_v3.py`, lines 85-93</sub>
+<a id="safety_v3.continuation"></a>
+
+### `continuation()`
+
+The stored plan one step on (its certified steps only; empty when spent), padded to the horizon for checking with the rudder centred and coasting propulsion -- never a brake held past the plan.
+
+```python
+continuation(plan) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `plan` | `np.ndarray` | the plan of the last decision, one (rudder, throttle) per decision |
+
+**Returns** `np.ndarray`
+
+**Used by** `SafetyFilterV3.filter`, `safety_v4.SafetyFilterV4._filter`, `safety_v5.SafetyFilterV5._filter`, `safety_v6.SafetyFilterV6._filter`
+
+<sub>Source: [`static_dynamic_obstacles/src/safety_v3.py`](../asv-lidar/static_dynamic_obstacles/src/safety_v3.py#L85), lines 85–93</sub>
 
 ```python
 def continuation(plan: np.ndarray) -> np.ndarray:
@@ -711,14 +1051,20 @@ def continuation(plan: np.ndarray) -> np.ndarray:
     return np.vstack([rest, pad]) if len(rest) else pad
 ```
 
-A plan is a (decisions × 2) array of (rudder, throttle) per 0.5 s, NaN throttle for full astern. The
-continuation is the stored plan advanced by one decision.
-
 ---
 
 ## 6. The ego observer and the scan memory (`safety_v4.py`)
 
-<sub>`static_dynamic_obstacles/src/safety_v4.py`, lines 24-54</sub>
+- **Model ego observer** (`safety_observer.EgoObserver`): the previous ego estimate is advanced with the
+  identified model and the issued command, and a fresh measurement corrects it with the weight 0.3. A
+  plain moving average lags after a turn or a brake; the model prior does not.
+- **Free-space memory** (`safety_perception.SafetyPerception`): a remembered point is removed only when
+  the current scan returned from beyond it, within the tracker's pose tolerance and with no supporting
+  return nearby. Rays without a return, occlusions and the dead zone never clear memory.
+- `sequence_bank` builds every candidate × recovery plan in candidate-major order.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v4.py#L24"><code>static_dynamic_obstacles/src/safety_v4.py</code></a>, lines 24–54 (31 lines)</summary>
 
 ```python
 COUNTERSTEER_RECOVERY = False
@@ -754,15 +1100,33 @@ def sequence_bank(candidates, templates):
                        for recovery, countersteer in templates])
 ```
 
-- **Model ego observer** (`safety_observer.EgoObserver`): the previous ego estimate is advanced with the
-  identified model and the issued command, and a fresh measurement corrects it with the weight 0.3. A
-  plain moving average lags after a turn or a brake; the model prior does not.
-- **Free-space memory** (`safety_perception.SafetyPerception`): a remembered point is removed only when
-  the current scan returned from beyond it, within the tracker's pose tolerance and with no supporting
-  return nearby. Rays without a return, occlusions and the dead zone never clear memory.
-- `sequence_bank` builds every candidate × recovery plan in candidate-major order.
+</details>
 
-<sub>`static_dynamic_obstacles/src/safety_v4.py`, lines 82-90</sub>
+<a id="safety_v4.SafetyFilterV4.filter"></a>
+
+### `SafetyFilterV4.filter()`
+
+Check the policy's action and replace it if needed.
+
+```python
+SafetyFilterV4.filter(env, action) -> Tuple[np.ndarray, bool]
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `env` | the environment (`ASVLidarEnv`, or `LiveEnv` on the vessel) |
+| `action` | action in [-1, 1]: (rudder, throttle) |
+
+**Returns** `Tuple[np.ndarray, bool]` – the action to execute, and whether it was changed
+
+**How it works**
+
+The entry point of every later version. It saves the rudder model **before** this decision's command is
+issued, so the observer and the stop detector start from the history the vessel actually has.
+
+<sub>Source: [`static_dynamic_obstacles/src/safety_v4.py`](../asv-lidar/static_dynamic_obstacles/src/safety_v4.py#L82), lines 82–90</sub>
 
 ```python
 def filter(self, env, action) -> Tuple[np.ndarray, bool]:
@@ -776,10 +1140,31 @@ def filter(self, env, action) -> Tuple[np.ndarray, bool]:
     return out, changed
 ```
 
-The entry point of every later version. It saves the rudder model **before** this decision's command is
-issued, so the observer and the stop detector start from the history the vessel actually has.
+<a id="safety_v4.SafetyFilterV4.observe_issued_command"></a>
 
-<sub>`static_dynamic_obstacles/src/safety_v4.py`, lines 92-99</sub>
+### `SafetyFilterV4.observe_issued_command()`
+
+Advance the prior after the bridge resolves limiting and stop/astern.
+
+```python
+SafetyFilterV4.observe_issued_command(rudder, rpm)
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `rudder` | issued rudder in [-1, 1] |
+| `rpm` | issued propeller command [rpm-units], negative astern |
+
+**How it works**
+
+Called after the command is finally resolved (limits, the stop, astern): the observer's prior advances
+with the command actually issued, never with plant state.
+
+**Used by** [`env.ASVLidarEnv._set_commands`](rl_policy_env.md#env.ASVLidarEnv._set_commands), [`p3_bridge.SafetyLayer.issued`](field_trials_bridge.md#p3_bridge.SafetyLayer.issued)
+
+<sub>Source: [`static_dynamic_obstacles/src/safety_v4.py`](../asv-lidar/static_dynamic_obstacles/src/safety_v4.py#L92), lines 92–99</sub>
 
 ```python
 def observe_issued_command(self, rudder, rpm):
@@ -792,16 +1177,18 @@ def observe_issued_command(self, rudder, rpm):
         self.observer.predict(self._observer_snapshot, self._observer_actuators, rudder, rpm)
 ```
 
-Called after the command is finally resolved (limits, the stop, astern): the observer's prior advances
-with the command actually issued, never with plant state.
-
 ---
 
 ## 7. The decision rule E1 runs (`safety_v6.py`)
 
 V6's `_filter` is the decision core of V7 to V21; later versions add branches around it (section 8).
 
-<sub>`static_dynamic_obstacles/src/safety_v6.py`, lines 33-48</sub>
+Switches in effect: provisional tracks with motion evidence, the fitted track centre, the hull-return
+mask and the trajectory search are on; calibrated braking, fitted-hull perception and track history are
+off, so the braking model is V2's pessimistic one.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v6.py#L33"><code>static_dynamic_obstacles/src/safety_v6.py</code></a>, lines 33–48 (16 lines)</summary>
 
 ```python
 CALIBRATED_BRAKING = False
@@ -822,11 +1209,13 @@ BRAKE_DELAY_S = 0.0
 CALIBRATION_RPM = -24.0
 ```
 
-Switches in effect: provisional tracks with motion evidence, the fitted track centre, the hull-return
-mask and the trajectory search are on; calibrated braking, fitted-hull perception and track history are
-off, so the braking model is V2's pessimistic one.
+</details>
 
-<sub>`static_dynamic_obstacles/src/safety_v6.py`, lines 118-135</sub>
+The snapshot, the observer-corrected ego motion (a stale pose gives no fresh measurement), and the idle
+case: nothing within reach, so the recovery ends and the policy's command goes through unchanged.
+
+<details>
+<summary>Source: <code>SafetyFilterV6._filter</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v6.py#L118"><code>static_dynamic_obstacles/src/safety_v6.py</code></a>, lines 118–135 (18 lines)</summary>
 
 ```python
 def _filter(self, env, action) -> Tuple[np.ndarray, bool]:
@@ -849,10 +1238,15 @@ def _filter(self, env, action) -> Tuple[np.ndarray, bool]:
         return action.astype(np.float32), False
 ```
 
-The snapshot, the observer-corrected ego motion (a stale pose gives no fresh measurement), and the idle
-case: nothing within reach, so the recovery ends and the policy's command goes through unchanged.
+</details>
 
-<sub>`static_dynamic_obstacles/src/safety_v6.py`, lines 137-163</sub>
+**Candidates and rollout.** The candidates are the policy's command (row 0), the 15-command grid and the
+rejoin command, plus three brakes when a target is within 7 m. Each is paired with every recovery (the
+braking ones only with traffic). The stored plan's continuation is appended. All are rolled out and
+checked in one call.
+
+<details>
+<summary>Source: <code>SafetyFilterV6._filter</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v6.py#L137"><code>static_dynamic_obstacles/src/safety_v6.py</code></a>, lines 137–163 (27 lines)</summary>
 
 ```python
 traffic = any(np.hypot(*(t.position - snap.position)) < v2.ENGAGE_RANGE_M
@@ -884,12 +1278,13 @@ else:
     first, clear = self._evaluate(snap, rollout)
 ```
 
-**Candidates and rollout.** The candidates are the policy's command (row 0), the 15-command grid and the
-rejoin command, plus three brakes when a target is within 7 m. Each is paired with every recovery (the
-braking ones only with traffic). The stored plan's continuation is appended. All are rolled out and
-checked in one call.
+</details>
 
-<sub>`static_dynamic_obstacles/src/safety_v6.py`, lines 164-190</sub>
+Per candidate: whether some recovery passes (`safe`), the best clearance among passing recoveries
+(`margin`) and which recovery gives it.
+
+<details>
+<summary>Source: <code>SafetyFilterV6._filter</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v6.py#L164"><code>static_dynamic_obstacles/src/safety_v6.py</code></a>, lines 164–190 (27 lines)</summary>
 
 ```python
 cont_first, cont_clear = ((first[-1], clear[-1]) if continuation is not None
@@ -921,10 +1316,16 @@ diagnostics = {
 }
 ```
 
-Per candidate: whether some recovery passes (`safe`), the best clearance among passing recoveries
-(`margin`) and which recovery gives it.
+</details>
 
-<sub>`static_dynamic_obstacles/src/safety_v6.py`, lines 192-218</sub>
+**Trajectory search** (`safety_trajectory_search.py`, a cross-entropy search). When the policy's margin
+is below 0.15 m, the search first looks for a plan that keeps the policy's command and passes with the
+trigger margin ("searched policy"); failing that, and if no primitive has the margin, for any passing
+escape seeded from the best primitives ("searched escape"). The search only adds candidates; every
+returned plan passed the same check.
+
+<details>
+<summary>Source: <code>SafetyFilterV6._filter</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v6.py#L192"><code>static_dynamic_obstacles/src/safety_v6.py</code></a>, lines 192–218 (27 lines)</summary>
 
 ```python
 # CEM augments the finite primitive bank; it never relaxes a check.
@@ -956,13 +1357,15 @@ if TRAJECTORY_SEARCH and margin[0] < v2.TRIGGER_MARGIN_M:
             return self._accept_search(env, action, result, diagnostics)
 ```
 
-**Trajectory search** (`safety_trajectory_search.py`, a cross-entropy search). When the policy's margin
-is below 0.15 m, the search first looks for a plan that keeps the policy's command and passes with the
-trigger margin ("searched policy"); failing that, and if no primitive has the margin, for any passing
-escape seeded from the best primitives ("searched escape"). The search only adds candidates; every
-returned plan passed the same check.
+</details>
 
-<sub>`static_dynamic_obstacles/src/safety_v6.py`, lines 220-241</sub>
+**Passing the policy.** In recovery mode the helm returns when the handback conditions hold
+("handback"). Otherwise the policy's command passes when it is safe with 0.15 m ("nominal"). The
+distance used next is $\Delta = (\delta - \delta_{ref})^2 + 2\,(\tau - \tau_{ref})^2$ with a brake
+counted as throttle −1.5; the reference is the policy's command.
+
+<details>
+<summary>Source: <code>SafetyFilterV6._filter</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v6.py#L220"><code>static_dynamic_obstacles/src/safety_v6.py</code></a>, lines 220–241 (22 lines)</summary>
 
 ```python
 def checked_policy(why):
@@ -989,12 +1392,22 @@ def distance(indices):
             + v2.W_THROTTLE * (throttle - reference[1]) ** 2)
 ```
 
-**Passing the policy.** In recovery mode the helm returns when the handback conditions hold
-("handback"). Otherwise the policy's command passes when it is safe with 0.15 m ("nominal"). The
-distance used next is $\Delta = (\delta - \delta_{ref})^2 + 2\,(\tau - \tau_{ref})^2$ with a brake
-counted as throttle −1.5; the reference is the policy's command.
+</details>
 
-<sub>`static_dynamic_obstacles/src/safety_v6.py`, lines 243-292</sub>
+**The branches**, in order:
+
+| Branch | When | Action |
+| --- | --- | --- |
+| `turn` | some non-braking candidate passes | the nearest one with at least $\min(0.15,\ \text{best} - 0.20)$ m |
+| `continue` | the stored plan still passes with that floor and is nearer (a bonus of 0.25) | its next command |
+| `brake` | only braking candidates pass, with traffic | the nearest passing brake |
+| `last certificate` | nothing passes; a stored plan exists and has been followed unchecked for under 2 s | its next command (unchecked) |
+| `no escape` | nothing passes and no hold-back gain (V8 disables hold-back) | the policy's command (unchecked) |
+
+If the nearest passing candidate is the policy's own command in nominal mode, it passes as "nominal".
+
+<details>
+<summary>Source: <code>SafetyFilterV6._filter</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v6.py#L243"><code>static_dynamic_obstacles/src/safety_v6.py</code></a>, lines 243–292 (50 lines)</summary>
 
 ```python
 indices = np.arange(count)
@@ -1049,19 +1462,14 @@ else:
     chosen_clearance = float(clear[chosen].max())
 ```
 
-**The branches**, in order:
+</details>
 
-| Branch | When | Action |
-| --- | --- | --- |
-| `turn` | some non-braking candidate passes | the nearest one with at least $\min(0.15,\ \text{best} - 0.20)$ m |
-| `continue` | the stored plan still passes with that floor and is nearer (a bonus of 0.25) | its next command |
-| `brake` | only braking candidates pass, with traffic | the nearest passing brake |
-| `last certificate` | nothing passes; a stored plan exists and has been followed unchecked for under 2 s | its next command (unchecked) |
-| `no escape` | nothing passes and no hold-back gain (V8 disables hold-back) | the policy's command (unchecked) |
+**Committing.** The layer enters recovery mode with the chosen plan stored; a brake is requested from the
+environment (`env._v2_brake`) for this step only; the rudder model advances with the issued rudder; the
+decision and its diagnostics go to `self.last`.
 
-If the nearest passing candidate is the policy's own command in nominal mode, it passes as "nominal".
-
-<sub>`static_dynamic_obstacles/src/safety_v6.py`, lines 293-319</sub>
+<details>
+<summary>Source: <code>SafetyFilterV6._filter</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v6.py#L293"><code>static_dynamic_obstacles/src/safety_v6.py</code></a>, lines 293–319 (27 lines)</summary>
 
 ```python
 if why != "last certificate":
@@ -1093,9 +1501,7 @@ self.last = {
 return out, bool(changed)
 ```
 
-**Committing.** The layer enters recovery mode with the chosen plan stored; a brake is requested from the
-environment (`env._v2_brake`) for this step only; the rudder model advances with the issued rudder; the
-decision and its diagnostics go to `self.last`.
+</details>
 
 ---
 
@@ -1127,7 +1533,17 @@ classical Perception → SafetyPerception (free-space memory, V4) → provisiona
 None of them changes the shared tracker, the policy's observation or the encounter classification; they
 change only what the safety prediction sees.
 
-<sub>`static_dynamic_obstacles/src/safety_v8.py`, lines 33-37</sub>
+**`SafetyFilterV8` and `SafetyFilterV16`**
+
+V16 wraps the perception in the motion-axis adapter and records its statistics with each decision.
+
+<a id="safety_v8.SafetyFilterV8"></a>
+
+### `class SafetyFilterV8`
+
+V7 with the hold-back fallback disabled.
+
+<sub>Source: [`static_dynamic_obstacles/src/safety_v8.py`](../asv-lidar/static_dynamic_obstacles/src/safety_v8.py#L33), lines 33–37</sub>
 
 ```python
 class SafetyFilterV8(v7.SafetyFilterV7):
@@ -1137,7 +1553,25 @@ class SafetyFilterV8(v7.SafetyFilterV7):
         return math.inf
 ```
 
-<sub>`static_dynamic_obstacles/src/safety_v16.py`, lines 18-35</sub>
+<a id="safety_v16.SafetyFilterV16"></a>
+
+### `class SafetyFilterV16`
+
+The layer with obstacle points placed along the measured motion.
+
+```python
+class SafetyFilterV16(motion_axis_geometry=None, **v15_options)
+```
+
+**Parameters**
+
+| Name | Default | Meaning |
+| --- | --- | --- |
+| `motion_axis_geometry` | `None` | place the points along the measured motion; None takes the module's setting |
+| `**v15_options` |  | options of the earlier versions |
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v16.py#L18"><code>static_dynamic_obstacles/src/safety_v16.py</code></a>, lines 18–35 (18 lines)</summary>
 
 ```python
 class SafetyFilterV16(v15.SafetyFilterV15):
@@ -1160,7 +1594,7 @@ class SafetyFilterV16(v15.SafetyFilterV15):
         return result
 ```
 
-V16 wraps the perception in the motion-axis adapter and records its statistics with each decision.
+</details>
 
 ---
 
@@ -1171,14 +1605,16 @@ The detector acts only at a decision where V16 has **no checked plan** (`last ce
 
 ### 9.1 Settings
 
-<sub>`static_dynamic_obstacles/src/safety_estop.py`, lines 34-48</sub>
+The window is 1.5 s by default and 2.5 s for the boundary-and-targets trigger (E1). The true hull is
+used here (no inflation, no margins): "certain contact" means physical contact.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_estop.py#L28"><code>static_dynamic_obstacles/src/safety_estop.py</code></a>, lines 28–40 (13 lines)</summary>
 
 ```python
-# Decision (2026-10-10) from the development screen (planning/SAFETY_ESTOP_PROTOCOL.md
-# section 6): 1.5 s with the obstacle memory included, accepting false alarms.
+# Contact predicted within this time triggers the stop
 ESTOP_WINDOW_S = 1.5
-# Boundary-and-targets trigger (protocol section 8): the window selected by the
-# section 4 rule on the development screen without static points.
+# The trigger that looks at the boundary and the targets only
 BOUNDARY_TARGET_OPTIONS = {"estop_window_s": 2.5, "use_static_points": False}
 MAX_WINDOW_S = 6.0
 TRUE_HALF_L = 0.5 * ship.VESSEL_LENGTH
@@ -1191,12 +1627,38 @@ EXCLUDE_CURRENT_OVERLAPS = False
 USE_STATIC_POINTS = True
 ```
 
-The window is 1.5 s by default and 2.5 s for the boundary-and-targets trigger (E1). The true hull is
-used here (no inflation, no margins): "certain contact" means physical contact.
+</details>
 
 ### 9.2 What is rolled out
 
-<sub>`static_dynamic_obstacles/src/safety_v20_contingency.py`, lines 64-78</sub>
+**`tails` and `extended_tails`**
+
+The continuation tails after the first command: stop at once with three rudders; turn (four rudders, at
+cruise or ceiling, for 0.5 to 3 s) then stop; turn, continue at cruise for 0 to 6 s, then stop (with
+traffic, stopping where a target will pass is not safe, so continuing first lets it pass).
+
+<a id="safety_v20_contingency.tails"></a>
+
+#### `tails()`
+
+The 43 contingency tails, shape (43, decisions - 1, 2), from decision 1 on.
+
+```python
+tails(decisions=DECISIONS) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `decisions` | `int` | `DECISIONS` | length of the prediction in decisions of 0.5 s |
+
+**Returns** `np.ndarray`
+
+**Used by** [`extended_tails`](#safety_v20_contingency.extended_tails)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v20_contingency.py#L64"><code>static_dynamic_obstacles/src/safety_v20_contingency.py</code></a>, lines 64–78 (15 lines)</summary>
 
 ```python
 def tails(decisions: int = DECISIONS) -> np.ndarray:
@@ -1216,7 +1678,28 @@ def tails(decisions: int = DECISIONS) -> np.ndarray:
     return np.asarray(rows, dtype=float)
 ```
 
-<sub>`static_dynamic_obstacles/src/safety_v20_contingency.py`, lines 84-104</sub>
+</details>
+
+<a id="safety_v20_contingency.extended_tails"></a>
+
+#### `extended_tails()`
+
+Stop tails plus turn-then-cruise-then-stop tails, (71, decisions - 1, 2).
+
+```python
+extended_tails(decisions=DECISIONS) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `decisions` | `int` | `DECISIONS` | length of the prediction in decisions of 0.5 s |
+
+**Returns** `np.ndarray`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v20_contingency.py#L84"><code>static_dynamic_obstacles/src/safety_v20_contingency.py</code></a>, lines 84–104 (21 lines)</summary>
 
 ```python
 def extended_tails(decisions: int = DECISIONS) -> np.ndarray:
@@ -1242,11 +1725,34 @@ def extended_tails(decisions: int = DECISIONS) -> np.ndarray:
     return np.asarray(rows, dtype=float)
 ```
 
-The continuation tails after the first command: stop at once with three rudders; turn (four rudders, at
-cruise or ceiling, for 0.5 to 3 s) then stop; turn, continue at cruise for 0 to 6 s, then stop (with
-traffic, stopping where a target will pass is not safe, so continuing first lets it pass).
+</details>
 
-<sub>`static_dynamic_obstacles/src/safety_estop.py`, lines 51-59</sub>
+**`continuation_bank` and `sequences`**
+
+The bank, cut to the window: hold the first command throughout, the stop tails and the turn-cruise-stop
+tails. Every first command is combined with every tail.
+
+<a id="safety_estop.continuation_bank"></a>
+
+#### `continuation_bank()`
+
+(tails, decisions - 1, 2): stop, turn-then-stop and turn-cruise-stop tails, truncated.
+
+```python
+continuation_bank(decisions) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `decisions` | `int` | length of the prediction in decisions of 0.5 s |
+
+**Returns** `np.ndarray`
+
+**Used by** [`sequences`](#safety_estop.sequences)
+
+<sub>Source: [`static_dynamic_obstacles/src/safety_estop.py`](../asv-lidar/static_dynamic_obstacles/src/safety_estop.py#L43), lines 43–51</sub>
 
 ```python
 def continuation_bank(decisions: int) -> np.ndarray:
@@ -1260,7 +1766,28 @@ def continuation_bank(decisions: int) -> np.ndarray:
     return np.concatenate([hold, stop, cruise], axis=0)
 ```
 
-<sub>`static_dynamic_obstacles/src/safety_estop.py`, lines 62-72</sub>
+<a id="safety_estop.sequences"></a>
+
+#### `sequences()`
+
+Combine every first command with every way to go on.
+
+```python
+sequences(first_commands, decisions) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `first_commands` |  | commands to try in the first decision, each (rudder, throttle) |
+| `decisions` | `int` | length of the prediction in decisions of 0.5 s |
+
+**Returns** `np.ndarray` – the command sequences, (first commands x tails, decisions, 2)
+
+**Used by** [`escape_time`](#safety_estop.escape_time), [`safety_v21.collision_escape_time`](#safety_v21.collision_escape_time)
+
+<sub>Source: [`static_dynamic_obstacles/src/safety_estop.py`](../asv-lidar/static_dynamic_obstacles/src/safety_estop.py#L54), lines 54–64</sub>
 
 ```python
 def sequences(first_commands, decisions: int) -> np.ndarray:
@@ -1276,20 +1803,47 @@ def sequences(first_commands, decisions: int) -> np.ndarray:
     return seqs
 ```
 
-The bank, cut to the window: hold the first command throughout, the stop tails and the turn-cruise-stop
-tails. Every first command is combined with every tail.
+The two reverse-thrust models: **weak** (V2's: a quarter of the forward law after 0.75 s) and **strong**
+(the simulator's: half, without delay).
 
-<sub>`static_dynamic_obstacles/src/safety_v20_contingency.py`, lines 57-58</sub>
+<sub>Source: [`static_dynamic_obstacles/src/safety_v20_contingency.py`](../asv-lidar/static_dynamic_obstacles/src/safety_v20_contingency.py#L57), lines 57–58</sub>
 
 ```python
 WEAK = (v2.BRAKE_EFFICIENCY, v2.BRAKE_DELAY_S)          # 0.25, 0.75 s
 STRONG = (ship.REVERSE_THRUST_EFFICIENCY, 0.0)          # simulator assumption 0.5, no delay
 ```
 
-The two reverse-thrust models: **weak** (V2's: a quarter of the forward law after 0.75 s) and **strong**
-(the simulator's: half, without delay).
+<a id="safety_v20_contingency.rollout_states"></a>
 
-<sub>`static_dynamic_obstacles/src/safety_v20_contingency.py`, lines 138-182</sub>
+#### `rollout_states()`
+
+`safety_prediction.rollout_seq` returning the full state, with the current state as sample 0.
+
+```python
+rollout_states(snap, actuators, sequences, efficiency, delay_s) -> StateRollout
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `snap` | what the vessel sees now (`Snapshot`) |
+| `actuators` | the rudder's present state and its commands on the way (`Actuators`) |
+| `sequences` | commands to simulate, (n, decisions, 2); a throttle of NaN is full astern |
+| `efficiency` | share of the astern thrust that is effective |
+| `delay_s` | delay before the astern thrust acts [s] |
+
+**Returns** `StateRollout`
+
+**How it works**
+
+The same prediction as V2's rollout (identified model, rudder model, 0.125 s step, the braking law),
+returning the full state with the current state as sample 0.
+
+**Used by** [`safety_estop.escape_time`](#safety_estop.escape_time), `safety_v20.SafetyFilterV20._observed_free`, `ContingencyChecker.evaluate`, [`safety_v21.collision_escape_time`](#safety_v21.collision_escape_time)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v20_contingency.py#L138"><code>static_dynamic_obstacles/src/safety_v20_contingency.py</code></a>, lines 138–182 (45 lines)</summary>
 
 ```python
 def rollout_states(snap, actuators, sequences, efficiency, delay_s) -> StateRollout:
@@ -1339,12 +1893,39 @@ def rollout_states(snap, actuators, sequences, efficiency, delay_s) -> StateRoll
     return StateRollout(cc.PRED_DT * np.arange(samples), pos, hdg, uu, vv, rr, sv)
 ```
 
-The same prediction as V2's rollout (identified model, rudder model, 0.125 s step, the braking law),
-returning the full state with the current state as sample 0.
+</details>
 
 ### 9.3 Contact
 
-<sub>`static_dynamic_obstacles/src/safety_estop.py`, lines 75-92</sub>
+**`true_point_clearance`, `corners_outside`, `corners` and `inside_polygon`**
+
+Contact with a static point (signed rectangle distance below zero), with the boundary (a hull corner
+outside the map polygon), or with a target (separating-axis gap below zero at constant velocity).
+
+<a id="safety_estop.true_point_clearance"></a>
+
+#### `true_point_clearance()`
+
+Distance from the true (uninflated) hull rectangle to the nearest point, (K, n).
+
+```python
+true_point_clearance(positions, headings, points)
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `positions` | predicted own positions, (K, n, 2) [m]: K times, n candidates |
+| `headings` | predicted own headings, (K, n) [rad] |
+| `points` | obstacle points of the scan, (P, 2) [m] |
+
+**Returns** the distance [m], (K, n)
+
+**Used by** `current_overlap_free`, [`first_contact_times`](#safety_estop.first_contact_times)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_estop.py#L67"><code>static_dynamic_obstacles/src/safety_estop.py</code></a>, lines 67–84 (18 lines)</summary>
 
 ```python
 def true_point_clearance(positions, headings, points):
@@ -1367,7 +1948,31 @@ def true_point_clearance(positions, headings, points):
     return np.min(outside + inside, axis=-1)
 ```
 
-<sub>`static_dynamic_obstacles/src/safety_estop.py`, lines 95-98</sub>
+</details>
+
+<a id="safety_estop.corners_outside"></a>
+
+#### `corners_outside()`
+
+True where any true-hull corner lies outside the map polygon, (K, n).
+
+```python
+corners_outside(positions, headings, edges_a) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `positions` | predicted own positions, (K, n, 2) [m]: K times, n candidates |
+| `headings` | predicted own headings, (K, n) [rad] |
+| `edges_a` | start of every edge of the map polygon, (E, 2) [m] |
+
+**Returns** `np.ndarray`
+
+**Used by** [`first_contact_times`](#safety_estop.first_contact_times)
+
+<sub>Source: [`static_dynamic_obstacles/src/safety_estop.py`](../asv-lidar/static_dynamic_obstacles/src/safety_estop.py#L87), lines 87–90</sub>
 
 ```python
 def corners_outside(positions, headings, edges_a) -> np.ndarray:
@@ -1376,7 +1981,30 @@ def corners_outside(positions, headings, edges_a) -> np.ndarray:
     return ~sc.inside_polygon(pts, edges_a).all(axis=-1)
 ```
 
-<sub>`static_dynamic_obstacles/src/safety_v20_contingency.py`, lines 201-208</sub>
+<a id="safety_v20_contingency.corners"></a>
+
+#### `corners()`
+
+Inflated hull corners, (..., 4, 2).
+
+```python
+corners(positions, headings, half_l=cc.HALF_L, half_w=cc.HALF_W) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `positions` | `np.ndarray` |  | predicted own positions, (K, n, 2) [m]: K times, n candidates |
+| `headings` | `np.ndarray` |  | predicted own headings, (K, n) [rad] |
+| `half_l` | `float` | `cc.HALF_L` | half the hull length [m] |
+| `half_w` | `float` | `cc.HALF_W` | half the hull width [m] |
+
+**Returns** `np.ndarray`
+
+**Used by** [`safety_estop.corners_outside`](#safety_estop.corners_outside), `signed_corner_clearance`, `observed_free_fraction`, [`safety_v21.collision_contact_times`](#safety_v21.collision_contact_times)
+
+<sub>Source: [`static_dynamic_obstacles/src/safety_v20_contingency.py`](../asv-lidar/static_dynamic_obstacles/src/safety_v20_contingency.py#L201), lines 201–208</sub>
 
 ```python
 def corners(positions: np.ndarray, headings: np.ndarray, half_l: float = cc.HALF_L,
@@ -1389,7 +2017,28 @@ def corners(positions: np.ndarray, headings: np.ndarray, half_l: float = cc.HALF
             + signs[:, 1, None] * half_w * stbd[..., None, :])
 ```
 
-<sub>`static_dynamic_obstacles/src/safety_v20_contingency.py`, lines 211-215</sub>
+<a id="safety_v20_contingency.inside_polygon"></a>
+
+#### `inside_polygon()`
+
+Point-in-polygon for the map polygon whose vertices are `edges_a` in order.
+
+```python
+inside_polygon(points, edges_a) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `points` | `np.ndarray` | obstacle points of the scan, (P, 2) [m] |
+| `edges_a` | `np.ndarray` | start of every edge of the map polygon, (E, 2) [m] |
+
+**Returns** `np.ndarray`
+
+**Used by** [`safety_estop.corners_outside`](#safety_estop.corners_outside), `signed_corner_clearance`, [`safety_v21.collision_contact_times`](#safety_v21.collision_contact_times)
+
+<sub>Source: [`static_dynamic_obstacles/src/safety_v20_contingency.py`](../asv-lidar/static_dynamic_obstacles/src/safety_v20_contingency.py#L211), lines 211–215</sub>
 
 ```python
 def inside_polygon(points: np.ndarray, edges_a: np.ndarray) -> np.ndarray:
@@ -1399,10 +2048,37 @@ def inside_polygon(points: np.ndarray, edges_a: np.ndarray) -> np.ndarray:
     return path.contains_points(points.reshape(-1, 2)).reshape(shape)
 ```
 
-Contact with a static point (signed rectangle distance below zero), with the boundary (a hull corner
-outside the map polygon), or with a target (separating-axis gap below zero at constant velocity).
+<a id="safety_estop.first_contact_times"></a>
 
-<sub>`static_dynamic_obstacles/src/safety_estop.py`, lines 117-142</sub>
+#### `first_contact_times()`
+
+First sample time of predicted physical contact per column; inf if none.
+
+```python
+first_contact_times(
+    snap, ro, exclude_current_overlaps=EXCLUDE_CURRENT_OVERLAPS,
+    use_static_points=USE_STATIC_POINTS) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `snap` |  |  | what the vessel sees now (`Snapshot`) |
+| `ro` |  |  | the predicted trajectories (`Rollout`) |
+| `exclude_current_overlaps` | `bool` | `EXCLUDE_CURRENT_OVERLAPS` | ignore an obstacle that already overlaps the hull, as an error of the estimate |
+| `use_static_points` | `bool` | `USE_STATIC_POINTS` | count the scan points as obstacles |
+
+**Returns** `np.ndarray`
+
+**How it works**
+
+The first predicted contact time of each sequence, or $\infty$.
+
+**Used by** [`escape_time`](#safety_estop.escape_time)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_estop.py#L109"><code>static_dynamic_obstacles/src/safety_estop.py</code></a>, lines 109–134 (26 lines)</summary>
 
 ```python
 def first_contact_times(snap, ro, exclude_current_overlaps: bool = EXCLUDE_CURRENT_OVERLAPS,
@@ -1433,11 +2109,48 @@ def first_contact_times(snap, ro, exclude_current_overlaps: bool = EXCLUDE_CURRE
     return np.where(hit, ro.times[first], np.inf)
 ```
 
-The first predicted contact time of each sequence, or $\infty$.
+</details>
 
 ### 9.4 The escape time and the stop
 
-<sub>`static_dynamic_obstacles/src/safety_estop.py`, lines 145-171</sub>
+<a id="safety_estop.escape_time"></a>
+
+#### `escape_time()`
+
+T*: the longest predicted time before contact over all candidate sequences.
+
+```python
+escape_time(
+    snap, actuators, first_commands, window_s=MAX_WINDOW_S, exclude_current_overlaps=None,
+    use_static_points=None) -> tuple
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `snap` |  |  | what the vessel sees now (`Snapshot`) |
+| `actuators` |  |  | the rudder's present state and its commands on the way (`Actuators`) |
+| `first_commands` |  |  | commands to try in the first decision, each (rudder, throttle) |
+| `window_s` | `float` | `MAX_WINDOW_S` | length of the prediction [s] |
+| `exclude_current_overlaps` | `bool` | `None` | ignore an obstacle that already overlaps the hull, as an error of the estimate |
+| `use_static_points` | `bool` | `None` | count the scan points as obstacles |
+
+**Returns** `tuple` – the longest time before contact [s] (inf when contact is avoided), and details for the log
+
+**How it works**
+
+For each sequence the contact time is the **later** of the two reverse models' (a sequence without astern
+does not depend on the model). The **escape time** is the longest over all sequences:
+
+$$T^* = \max_{\text{sequences } s}\ \max_{m \in \{\text{weak},\text{strong}\}} t_{contact}(s, m).$$
+
+$T^* = \infty$ when some sequence avoids contact for the whole window.
+
+**Used by** `EmergencyStopMixin._filter`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_estop.py#L137"><code>static_dynamic_obstacles/src/safety_estop.py</code></a>, lines 137–163 (27 lines)</summary>
 
 ```python
 def escape_time(snap, actuators, first_commands, window_s: float = MAX_WINDOW_S,
@@ -1469,14 +2182,39 @@ def escape_time(snap, actuators, first_commands, window_s: float = MAX_WINDOW_S,
                             "best_sequence_index": i}
 ```
 
-For each sequence the contact time is the **later** of the two reverse models' (a sequence without astern
-does not depend on the model). The **escape time** is the longest over all sequences:
+</details>
 
-$$T^* = \max_{\text{sequences } s}\ \max_{m \in \{\text{weak},\text{strong}\}} t_{contact}(s, m).$$
+<a id="safety_estop.EmergencyStopMixin"></a>
 
-$T^* = \infty$ when some sequence avoids contact for the whole window.
+#### `class EmergencyStopMixin`
 
-<sub>`static_dynamic_obstacles/src/safety_estop.py`, lines 174-229</sub>
+Commit to a permanent centred full-astern stop when contact is predicted certain.
+
+```python
+class EmergencyStopMixin(estop_window_s=None, use_static_points=None, **options)
+```
+
+**Parameters**
+
+| Name | Default | Meaning |
+| --- | --- | --- |
+| `estop_window_s` | `None` | length of the contact prediction [s]; None takes `ESTOP_WINDOW_S` |
+| `use_static_points` | `None` | count the scan points as obstacles; None takes the module's setting |
+| `**options` |  | options of the filter below |
+
+**How it works**
+
+- Once committed, every later decision is the stop: rudder centred, throttle −1 with the brake flag,
+  plan cleared.
+- Otherwise the wrapped filter decides first. An idle decision or a checked branch passes through.
+- At an unchecked branch the first commands are the policy's, the one the filter issued, the 15-command
+  grid and the three brakes. When $T^* \le$ window, every way out is predicted to collide within the
+  window, and the stop is committed for the rest of the run.
+
+The bank and model are finite, so "certain" means certain within them, not a proof.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_estop.py#L166"><code>static_dynamic_obstacles/src/safety_estop.py</code></a>, lines 166–221 (56 lines)</summary>
 
 ```python
 class EmergencyStopMixin:
@@ -1537,14 +2275,7 @@ class EmergencyStopMixin:
         return out, changed
 ```
 
-- Once committed, every later decision is the stop: rudder centred, throttle −1 with the brake flag,
-  plan cleared.
-- Otherwise the wrapped filter decides first. An idle decision or a checked branch passes through.
-- At an unchecked branch the first commands are the policy's, the one the filter issued, the 15-command
-  grid and the three brakes. When $T^* \le$ window, every way out is predicted to collide within the
-  window, and the stop is committed for the rest of the run.
-
-The bank and model are finite, so "certain" means certain within them, not a proof.
+</details>
 
 ---
 
@@ -1552,7 +2283,10 @@ The bank and model are finite, so "certain" means certain within them, not a pro
 
 ### 10.1 The V21 options
 
-<sub>`static_dynamic_obstacles/src/safety_v21.py`, lines 57-65</sub>
+V21 adds a braking fallback, graded buffers and two perception corrections. **All four are off in E1**
+(`braking_fallback=False` is passed; the others default to off), which reproduces V16's decisions.
+
+<sub>Source: [`static_dynamic_obstacles/src/safety_v21.py`](../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L57), lines 57–65</sub>
 
 ```python
 BRAKING_FALLBACK = True
@@ -1566,7 +2300,33 @@ GRADED_LABEL = "graded buffers"
 GRADED_LEVELS = (("no run-out", 1.0, False), ("half gaps", 0.5, False), ("no gaps", 0.0, False))
 ```
 
-<sub>`static_dynamic_obstacles/src/safety_v21.py`, lines 69-86</sub>
+<a id="safety_v21.SafetyFilterV21.__init__"></a>
+
+#### `SafetyFilterV21.__init__()`
+
+Set the four additions of this version; E1 has all four off.
+
+```python
+SafetyFilterV21.__init__(
+    braking_fallback=None, graded_buffers=None, scored_boundary=None, track_trail=None,
+    fallback_branches=None, **v16_options)
+```
+
+**Parameters**
+
+| Name | Default | Meaning |
+| --- | --- | --- |
+| `braking_fallback` | `None` | at `no escape`, search again with braking allowed |
+| `graded_buffers` | `None` | at `no escape`, search again with smaller distances |
+| `scored_boundary` | `None` | use the boundary as the collision test sees it |
+| `track_trail` | `None` | drop scan points left behind by a moving target |
+| `fallback_branches` | `None` | results of the check that start the fallback |
+| `**v16_options` |  | options of the earlier versions |
+
+**Raises** `ValueError`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L69"><code>static_dynamic_obstacles/src/safety_v21.py</code></a>, lines 69–86 (18 lines)</summary>
 
 ```python
 def __init__(self, *, braking_fallback=None, graded_buffers=None, scored_boundary=None, track_trail=None,
@@ -1589,10 +2349,33 @@ def __init__(self, *, braking_fallback=None, graded_buffers=None, scored_boundar
     self.fallback_branches = branches
 ```
 
-V21 adds a braking fallback, graded buffers and two perception corrections. **All four are off in E1**
-(`braking_fallback=False` is passed; the others default to off), which reproduces V16's decisions.
+</details>
 
-<sub>`static_dynamic_obstacles/src/safety_v21.py`, lines 88-102</sub>
+<a id="safety_v21.SafetyFilterV21._filter"></a>
+
+#### `SafetyFilterV21._filter()`
+
+Check the action; try the fallback when no safe candidate was found.
+
+```python
+SafetyFilterV21._filter(env, action)
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `env` | the environment (`ASVLidarEnv`, or `LiveEnv` on the vessel) |
+| `action` | action in [-1, 1]: (rudder, throttle) |
+
+**Returns** the action to execute, and whether it was changed
+
+**How it works**
+
+With the fallback and graded buffers off, the fallback is never called, and the result is V16's.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L88"><code>static_dynamic_obstacles/src/safety_v21.py</code></a>, lines 88–102 (15 lines)</summary>
 
 ```python
 def _filter(self, env, action):
@@ -1612,9 +2395,37 @@ def _filter(self, env, action):
     return out, changed
 ```
 
-With the fallback and graded buffers off, the fallback is never called, and the result is V16's.
+</details>
 
-<sub>`static_dynamic_obstacles/src/safety_v21.py`, lines 104-165</sub>
+<a id="safety_v21.SafetyFilterV21._fallback"></a>
+
+#### `SafetyFilterV21._fallback()`
+
+Search again for a safe plan with braking or smaller distances.
+
+```python
+SafetyFilterV21._fallback(env, action, v16_why)
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `env` | the environment (`ASVLidarEnv`, or `LiveEnv` on the vessel) |
+| `action` | action in [-1, 1]: (rudder, throttle) |
+| `v16_why` | the result of the check that failed |
+
+**Returns** the action and whether it was changed, or None without a safe plan
+
+**How it works**
+
+For reference: at a `no escape` decision, the same candidate bank with braking included is checked from
+the snapshot V16 used, and a passing plan is committed with V6's selection rule.
+
+**Used by** [`SafetyFilterV21._filter`](#safety_v21.SafetyFilterV21._filter)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L104"><code>static_dynamic_obstacles/src/safety_v21.py</code></a>, lines 104–165 (62 lines)</summary>
 
 ```python
 def _fallback(self, env, action, v16_why):
@@ -1681,10 +2492,20 @@ def _fallback(self, env, action, v16_why):
     return out, bool(changed)
 ```
 
-For reference: at a `no escape` decision, the same candidate bank with braking included is checked from
-the snapshot V16 used, and a passing plan is committed with V6's selection rule.
+</details>
 
-<sub>`static_dynamic_obstacles/src/safety_v21.py`, lines 196-204</sub>
+**`_CheckedLabel` and `SafetyFilterV21E`**
+
+A fallback plan passed the checker, so the stop detector sees it as the checked `brake` branch; the
+original label is restored afterwards for the logs.
+
+<a id="safety_v21._CheckedLabel"></a>
+
+#### `class _CheckedLabel`
+
+Presents a V21 fallback plan to the stop detector as the checked `brake` branch.
+
+<sub>Source: [`static_dynamic_obstacles/src/safety_v21.py`](../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L196), lines 196–204</sub>
 
 ```python
 class _CheckedLabel(SafetyFilterV21):
@@ -1698,7 +2519,13 @@ class _CheckedLabel(SafetyFilterV21):
         return out, changed
 ```
 
-<sub>`static_dynamic_obstacles/src/safety_v21.py`, lines 207-216</sub>
+<a id="safety_v21.SafetyFilterV21E"></a>
+
+#### `class SafetyFilterV21E`
+
+V21 with the permanent emergency stop; a V21 fallback plan counts as checked (a plan that passes at any level also clears the detector's uninflated-hull contact test).
+
+<sub>Source: [`static_dynamic_obstacles/src/safety_v21.py`](../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L207), lines 207–216</sub>
 
 ```python
 class SafetyFilterV21E(estop.EmergencyStopMixin, _CheckedLabel):
@@ -1713,9 +2540,6 @@ class SafetyFilterV21E(estop.EmergencyStopMixin, _CheckedLabel):
         return out, changed
 ```
 
-A fallback plan passed the checker, so the stop detector sees it as the checked `brake` branch; the
-original label is restored afterwards for the logs.
-
 ### 10.2 The detector on the scored collision hull
 
 The protocol detector of section 9 counts contact with the uninflated hull. The environment scores a
@@ -1723,7 +2547,37 @@ collision when the hull **inflated by 0.15 m** (`HULL_MARGIN`) meets an obstacle
 target's hull. E1's detector uses the inflated hull, so its "certain contact" is the contact the episode
 would score.
 
-<sub>`static_dynamic_obstacles/src/safety_v21.py`, lines 231-247</sub>
+**`_rect_point_clearance`, `collision_contact_times` and `collision_escape_time`**
+
+As `first_contact_times` and `escape_time`, with the inflated half-sizes and the margin in the
+separating-axis gap.
+
+<a id="safety_v21._rect_point_clearance"></a>
+
+#### `_rect_point_clearance()`
+
+Distance from a rectangle of any size to the nearest scan point.
+
+```python
+_rect_point_clearance(positions, headings, points, half_l, half_w)
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `positions` | predicted own positions, (K, n, 2) [m]: K times, n candidates |
+| `headings` | predicted own headings, (K, n) [rad] |
+| `points` | obstacle points of the scan, (P, 2) [m] |
+| `half_l` | half the hull length [m] |
+| `half_w` | half the hull width [m] |
+
+**Returns** the distance [m], (K, n)
+
+**Used by** [`collision_contact_times`](#safety_v21.collision_contact_times)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L231"><code>static_dynamic_obstacles/src/safety_v21.py</code></a>, lines 231–247 (17 lines)</summary>
 
 ```python
 def _rect_point_clearance(positions, headings, points, half_l, half_w):
@@ -1745,7 +2599,32 @@ def _rect_point_clearance(positions, headings, points, half_l, half_w):
     return np.min(outside + inside, axis=-1)
 ```
 
-<sub>`static_dynamic_obstacles/src/safety_v21.py`, lines 250-266</sub>
+</details>
+
+<a id="safety_v21.collision_contact_times"></a>
+
+#### `collision_contact_times()`
+
+First predicted scored-collision time per column (inflated own hull); inf if none.
+
+```python
+collision_contact_times(snap, ro, use_static_points) -> np.ndarray
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `snap` |  | what the vessel sees now (`Snapshot`) |
+| `ro` |  | the predicted trajectories (`Rollout`) |
+| `use_static_points` | `bool` | count the scan points as obstacles |
+
+**Returns** `np.ndarray`
+
+**Used by** [`collision_escape_time`](#safety_v21.collision_escape_time)
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L250"><code>static_dynamic_obstacles/src/safety_v21.py</code></a>, lines 250–266 (17 lines)</summary>
 
 ```python
 def collision_contact_times(snap, ro, use_static_points: bool) -> np.ndarray:
@@ -1767,7 +2646,34 @@ def collision_contact_times(snap, ro, use_static_points: bool) -> np.ndarray:
     return np.where(hit, ro.times[np.argmax(contact, axis=0)], np.inf)
 ```
 
-<sub>`static_dynamic_obstacles/src/safety_v21.py`, lines 269-288</sub>
+</details>
+
+<a id="safety_v21.collision_escape_time"></a>
+
+#### `collision_escape_time()`
+
+safety_estop.escape_time with the scored collision geometry.
+
+```python
+collision_escape_time(snap, actuators, first_commands, window_s, use_static_points)
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `snap` | what the vessel sees now (`Snapshot`) |
+| `actuators` | the rudder's present state and its commands on the way (`Actuators`) |
+| `first_commands` | commands to try in the first decision, each (rudder, throttle) |
+| `window_s` | length of the prediction [s] |
+| `use_static_points` | count the scan points as obstacles |
+
+**Returns** the longest time before contact [s] (inf when contact is avoided), and details for the log
+
+**Used by** `SafetyFilterV21EC._filter`
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L269"><code>static_dynamic_obstacles/src/safety_v21.py</code></a>, lines 269–288 (20 lines)</summary>
 
 ```python
 def collision_escape_time(snap, actuators, first_commands, window_s, use_static_points):
@@ -1792,10 +2698,31 @@ def collision_escape_time(snap, actuators, first_commands, window_s, use_static_
                             "best_sequence_index": i, "geometry": "collision hull"}
 ```
 
-As `first_contact_times` and `escape_time`, with the inflated half-sizes and the margin in the
-separating-axis gap.
+</details>
 
-<sub>`static_dynamic_obstacles/src/safety_v21.py`, lines 291-336</sub>
+<a id="safety_v21.SafetyFilterV21EC"></a>
+
+#### `class SafetyFilterV21EC`
+
+V21E whose detector predicts the scored collision (E1).
+
+**How it works**
+
+**The E1 decision.**
+
+1. Count the decision; if the stop is committed, issue it.
+2. Run the V21 decision (V16's in E1), with the checked label.
+3. Idle or checked: issue it.
+4. No snapshot, or the command rate limiter on: issue it, noting that the detector was skipped.
+5. Otherwise compute $T^*$ over the policy's command, the issued command, the grid and the brakes, with
+   static points excluded (E1), and commit the stop when $T^* \le 2.5$ s.
+
+In shadow mode on the water the bridge clears the brake request and advances the rudder model with the
+policy's command, so the layer decides and is logged without acting; its plan memory and stop commitment
+remain its own.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L291"><code>static_dynamic_obstacles/src/safety_v21.py</code></a>, lines 291–336 (46 lines)</summary>
 
 ```python
 class SafetyFilterV21EC(SafetyFilterV21E):
@@ -1846,18 +2773,7 @@ class SafetyFilterV21EC(SafetyFilterV21E):
         return out, changed
 ```
 
-**The E1 decision.**
-
-1. Count the decision; if the stop is committed, issue it.
-2. Run the V21 decision (V16's in E1), with the checked label.
-3. Idle or checked: issue it.
-4. No snapshot, or the command rate limiter on: issue it, noting that the detector was skipped.
-5. Otherwise compute $T^*$ over the policy's command, the issued command, the grid and the brakes, with
-   static points excluded (E1), and commit the stop when $T^* \le 2.5$ s.
-
-In shadow mode on the water the bridge clears the brake request and advances the rudder model with the
-policy's command, so the layer decides and is logged without acting; its plan memory and stop commitment
-remain its own.
+</details>
 
 ---
 
@@ -1894,3 +2810,93 @@ remain its own.
 | **snapshot** | the layer's view of one decision, from onboard estimates only |
 | **trigger margin** | the clearance (0.15 m) the policy's command needs to pass untouched |
 | **unchecked branch** | `last certificate` or `no escape`: the issued command did not pass the check |
+
+---
+
+## Index
+
+Every class and function explained above, by file.
+
+**`static_dynamic_obstacles/src/classical/common.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`class Perception`](#common.Perception) | Builds one `Snapshot` per decision from onboard-available state only. |
+| [`class Actuators`](#common.Actuators) | The controller's model of its own rudder: delay line, then servo. |
+| [`point_clearance()`](#common.point_clearance) | Distance from the inflated own-hull rectangle to the nearest scan point. |
+| [`boundary_clearance()`](#common.boundary_clearance) | Distance from the hull to the map polygon, (K, n), per edge along its normal. |
+| [`target_gap()`](#common.target_gap) | SAT gap between the own hull and the track's hull at constant velocity, (K, n). |
+
+**`static_dynamic_obstacles/src/safety_v2.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`_rpm()`](#safety_v2._rpm) | Throttle to rpm-units; NaN (the brake marker) to full astern. |
+| [`rollout()`](#safety_v2.rollout) | `classical.common.rollout` with reverse braking: columns whose rpm is negative coast on the identified dynamics and lose surge to `ship.braking_thrust`. |
+| [`SafetyFilterV2._threat_in_reach()`](#safety_v2.SafetyFilterV2._threat_in_reach) | Is anything close enough for the check to be needed? |
+| [`SafetyFilterV2._evaluate()`](#safety_v2.SafetyFilterV2._evaluate) | (time of first violation or inf, minimum clearance) per rollout column. |
+| [`SafetyFilterV2.filter()`](#safety_v2.SafetyFilterV2.filter) | Return (action to execute, whether the filter changed it); a chosen brake is requested from the environment's stop latch. |
+
+**`static_dynamic_obstacles/src/safety_v3.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`SafetyFilterV3._rejoin()`](#safety_v3.SafetyFilterV3._rejoin) | The command that steers back to the path at cruise. |
+| [`SafetyFilterV3._handback_state()`](#safety_v3.SafetyFilterV3._handback_state) | Is the vessel fast and straight enough to give the helm back to the policy? |
+| [`plan_for()`](#safety_v3.plan_for) | (D, 2) controls: the candidate for the commit, the escape for its turn, then the escape's propulsion with the rudder centred. |
+| [`continuation()`](#safety_v3.continuation) | The stored plan one step on (its certified steps only; empty when spent), padded to the horizon for checking with the rudder centred and coasting propulsion -- never a brake held past the plan. |
+
+**`static_dynamic_obstacles/src/safety_v4.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`SafetyFilterV4.filter()`](#safety_v4.SafetyFilterV4.filter) | Check the policy's action and replace it if needed. |
+| [`SafetyFilterV4.observe_issued_command()`](#safety_v4.SafetyFilterV4.observe_issued_command) | Advance the prior after the bridge resolves limiting and stop/astern. |
+
+**`static_dynamic_obstacles/src/safety_v8.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`class SafetyFilterV8`](#safety_v8.SafetyFilterV8) | V7 with the hold-back fallback disabled. |
+
+**`static_dynamic_obstacles/src/safety_v16.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`class SafetyFilterV16`](#safety_v16.SafetyFilterV16) | The layer with obstacle points placed along the measured motion. |
+
+**`static_dynamic_obstacles/src/safety_v20_contingency.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`tails()`](#safety_v20_contingency.tails) | The 43 contingency tails, shape (43, decisions - 1, 2), from decision 1 on. |
+| [`extended_tails()`](#safety_v20_contingency.extended_tails) | Stop tails plus turn-then-cruise-then-stop tails, (71, decisions - 1, 2). |
+| [`rollout_states()`](#safety_v20_contingency.rollout_states) | `safety_prediction.rollout_seq` returning the full state, with the current state as sample 0. |
+| [`corners()`](#safety_v20_contingency.corners) | Inflated hull corners, (..., 4, 2). |
+| [`inside_polygon()`](#safety_v20_contingency.inside_polygon) | Point-in-polygon for the map polygon whose vertices are `edges_a` in order. |
+
+**`static_dynamic_obstacles/src/safety_estop.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`continuation_bank()`](#safety_estop.continuation_bank) | (tails, decisions - 1, 2): stop, turn-then-stop and turn-cruise-stop tails, truncated. |
+| [`sequences()`](#safety_estop.sequences) | Combine every first command with every way to go on. |
+| [`true_point_clearance()`](#safety_estop.true_point_clearance) | Distance from the true (uninflated) hull rectangle to the nearest point, (K, n). |
+| [`corners_outside()`](#safety_estop.corners_outside) | True where any true-hull corner lies outside the map polygon, (K, n). |
+| [`first_contact_times()`](#safety_estop.first_contact_times) | First sample time of predicted physical contact per column; inf if none. |
+| [`escape_time()`](#safety_estop.escape_time) | T*: the longest predicted time before contact over all candidate sequences. |
+| [`class EmergencyStopMixin`](#safety_estop.EmergencyStopMixin) | Commit to a permanent centred full-astern stop when contact is predicted certain. |
+
+**`static_dynamic_obstacles/src/safety_v21.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`SafetyFilterV21.__init__()`](#safety_v21.SafetyFilterV21.__init__) | Set the four additions of this version; E1 has all four off. |
+| [`SafetyFilterV21._filter()`](#safety_v21.SafetyFilterV21._filter) | Check the action; try the fallback when no safe candidate was found. |
+| [`SafetyFilterV21._fallback()`](#safety_v21.SafetyFilterV21._fallback) | Search again for a safe plan with braking or smaller distances. |
+| [`class _CheckedLabel`](#safety_v21._CheckedLabel) | Presents a V21 fallback plan to the stop detector as the checked `brake` branch. |
+| [`class SafetyFilterV21E`](#safety_v21.SafetyFilterV21E) | V21 with the permanent emergency stop; a V21 fallback plan counts as checked (a plan that passes at any level also clears the detector's uninflated-hull contact test). |
+| [`_rect_point_clearance()`](#safety_v21._rect_point_clearance) | Distance from a rectangle of any size to the nearest scan point. |
+| [`collision_contact_times()`](#safety_v21.collision_contact_times) | First predicted scored-collision time per column (inflated own hull); inf if none. |
+| [`collision_escape_time()`](#safety_v21.collision_escape_time) | safety_estop.escape_time with the scored collision geometry. |
+| [`class SafetyFilterV21EC`](#safety_v21.SafetyFilterV21EC) | V21E whose detector predicts the scored collision (E1). |

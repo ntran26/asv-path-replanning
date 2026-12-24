@@ -456,6 +456,13 @@ def test_logger() -> int:
         with open(meta["log"] + ".arrivals.csv", encoding="utf-8") as fh:
             if len(fh.read().splitlines()) != len(sent) + 1:
                 problems.append("arrivals.csv has the wrong number of rows")
+
+    # 4. A port held by another program: refused with a message, no log.
+    held = field_common.bind_udp("127.0.0.1", 0)
+    args.local_port, args.out = held.getsockname()[1], os.path.join(folder, "port_held.log")
+    if logger.record(args, out=Quiet()) is not None or os.path.exists(args.out):
+        problems.append("a port held by another program was not refused")
+    held.close()
     print("[TEST] files in %s" % folder)
     if problems:
         print("[TEST] FAILED:\n  " + "\n  ".join(problems))

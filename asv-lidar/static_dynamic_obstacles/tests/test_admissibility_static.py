@@ -1,4 +1,4 @@
-"""Fix 1 (2026-10-01): perceived static obstacles bound the room for a compliant turn."""
+"""Fix 1: perceived static obstacles bound the room for a compliant turn."""
 import numpy as np
 
 import path as pathmod

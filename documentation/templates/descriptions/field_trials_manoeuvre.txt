@@ -1,0 +1,172 @@
+ctx : clock and event log of the manoeuvre (`Context`)
+a, args : parsed command-line options
+track : heading and speed from the pose lines (`PoseTrack`)
+rudder : rudder command [%], simulator sign (positive to starboard)
+rpm : propeller command [rpm-units], negative astern
+reason : text for the log
+meta : contents of the run's `.meta.json` file
+run : one manoeuvre log (`Run`)
+runs : the manoeuvre logs (`Run`)
+theta : model parameters by name, one value per simulated vessel
+win : the 10 s windows of the logs (`Windows`)
+
+[PoseTrack]
+speed_window_s : time over which the speed is measured [s]
+pose_map : how a pose line is read: `july` or `nov2026`
+
+[Context]
+. What a manoeuvre may use: a clock, a wait and the event log.
+runner : the runner (`Runner`)
+
+[runup]
+. Run straight at the chosen speed before the measured part.
+-> a generator of commands
+
+[m_hold]
+. Hold one command.
+-> a generator of commands
+
+[m_coast]
+. Run up, then switch the propulsion off.
+-> a generator of commands
+
+[m_steps]
+. Step the rudder to one side, back, to the other side and back.
+-> a generator of commands
+
+[m_ramp]
+. Move the rudder slowly from one side to the other.
+-> a generator of commands
+
+[m_turn]
+. Turning circle: hold a fixed rudder.
+-> a generator of commands
+
+[m_zigzag]
+. Zig-zag test: reverse the rudder at a given heading change.
+-> a generator of commands
+
+[m_stop]
+. Stop with full astern propulsion.
+-> a generator of commands
+
+[m_sequence]
+. Play back a table of commands.
+-> a generator of commands
+
+[Runner.__init__]
+. Prepare the run; nothing is sent yet.
+out : stream for the messages
+
+[Runner.say]
+. Print a message, in the terminal and in the window.
+text : the message
+
+[Runner.view_status]
+. The text of the window's left panel.
+-> the lines
+
+[Runner.view_banner]
+. The banner of the window.
+-> the text and its colour, or None
+
+[Runner.event]
+. Record something that happened, with its time.
+kind : name of the event
+data : further values to record
+
+[Runner.message]
+. The `$CMD` text for a command.
+-> the text and the propulsion S2 in it [%]
+
+[Runner.send]
+. Send one command and log it.
+phase : part of the manoeuvre
+
+[Runner.inside_fence]
+-> True or False, or None
+
+[Runner.zero]
+. Centre the rudder and stop the propulsion.
+
+[Runner.receive]
+. Wait for one message from the vessel and log it.
+timeout : longest wait [s]
+-> whether a message arrived
+
+[Runner.render]
+. Redraw the window when a frame is due.
+
+[Runner.drain]
+until : time to stop on the computer's monotonic clock [s]
+
+[Runner.open_files]
+. Open the log files of the run.
+
+[Runner.close_files]
+. Close the log files and write the `.meta.json` file.
+
+[Runner.generator]
+. The generator of the chosen manoeuvre.
+-> the generator
+
+[Runner.finish]
+. End the run: close everything and print a summary.
+-> the completed `meta`
+
+[describe]
+. The manoeuvre in one line of text.
+-> the text
+
+[ToyVessel]
+silent_after_s : stop all telemetry after this time [s]; None never stops
+pose_silent_after_s : stop the pose lines after this time [s]; None never stops
+
+[common_args]
+p : the parser to extend
+suppress : leave out the defaults, for the sub-commands
+
+[build_parser]
+. The command-line options, one sub-command per manoeuvre.
+-> the parser
+
+[finalise]
+-> the same options, completed
+
+[main]
+. Send one manoeuvre and record it.
+-> the exit status, 0 for success
+
+[read_log]
+. Read one manoeuvre log.
+path : the log file; its `.meta.json` and `.arrivals.csv` are read too
+-> the log on an even time grid (`Run`)
+
+[simulate]
+state0 : state at the start, (6, N): u, v, r, psi, x, y
+rudder : rudder commands [%], (N, lead + steps)
+rpm : propeller commands [rpm-units], (N, lead + steps)
+lead : steps before the start, used only to set the rudder
+-> x [m], y [m] and psi [rad] after every step, (steps, 3, N)
+
+[measure]
+. The quantities a manoeuvre is made for, such as turn rate and stopping distance.
+-> the quantities by name
+
+[Windows]
+. The logs cut into windows of 10 s, with the measured state at the start of each.
+
+[descend]
+job : the windows, the starting point and the number of iterations
+-> the parameters, the cost, the weighted errors and their slopes
+
+[fit]
+. Fit the model to the logs and estimate the uncertainty.
+boot : number of resamples for the intervals; 0 gives none
+iterations : steps from each starting point
+-> parameters, 95 % intervals and errors by name
+
+[thresholds]
+rows : one entry per log, with its measured quantities
+result : the result of `fit()`, or None
+-> the list of rows

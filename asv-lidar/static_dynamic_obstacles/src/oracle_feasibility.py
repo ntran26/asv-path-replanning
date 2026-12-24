@@ -1,74 +1,34 @@
-"""Oracle feasibility of an episode: can a controller that knows the future solve it? (2026-10-03)
+"""Can an episode be solved by a controller that knows the future?
 
-Decision (2026-10-03): near-impossible episodes should not be in the test set or
-the development set, or only as a very small share, so they neither confuse the
-policy nor mislead readers of the statistics.  `feasibility_st` is not enough to
-find them: its own ship is a holonomic point (any direction, instantly), so it
-passes encounters that a vessel with a turning circle and slow acceleration can
-no longer escape.
+Used to keep nearly impossible episodes out of the test and validation sets.  `feasibility_st.py`
+treats the own ship as a point that can turn on the spot; here it is the real vessel model with the
+policy's own actions.
 
-**The oracle.**  From the episode's true initial state (same reset, same seed),
-it rolls out a fixed library of manoeuvres in a copy of the environment, with
-perfect foresight: the copy moves the target exactly as the episode will
-(constant velocity, speed profile, reaction to the own ship, corridor clamp),
-the own ship uses the true vessel model and the policy's own action space
-(rudder and throttle in [-1, 1]; no astern -- only the safety layer has that).
-Each manoeuvre is:
+From the true initial state, a fixed set of manoeuvres is run in a copy of the environment:
 
-    route follower at cruise until t0
-    ->  alteration: hold heading(t0) + dpsi at throttle tau      (dpsi != 0)
-        or speed change: route follower at throttle tau          (dpsi == 0)
-        for at least D s, and until every target has passed (TCPA <= 0 and
-        `CLEAR_RANGE_M` away) or is `FAR_RANGE_M` away (at most `MAX_HOLD_S`)
-    ->  route follower at cruise to the end
+    follow the route at cruise until t0
+    -> hold heading(t0) + dpsi at throttle tau (dpsi = 0: follow the route at throttle tau)
+       for at least D seconds and until every target has passed
+    -> follow the route at cruise to the end
 
-over t0 in `T0_S`, dpsi in `DPSI_DEG`, tau in `TAU`, D in `DURATION_S`.  The
-**route follower** pursues an A* route from the start to the goal that keeps
-`ROUTE_PANEL_M` off the panels and `ROUTE_WALL_M` off the walls (string-pulled,
-pure pursuit `LOOKAHEAD_M` ahead), so the static layout alone never defeats the
-oracle.  An episode is solved by a manoeuvre that reaches the goal without
-contact within the episode cap.  Physics, the rudder command limiter, the target
-model and the collision test are `env.step`'s own; perception, observation and
-reward are skipped (they do not change the motion).  No COLREGs condition: this
-measures whether the episode can be survived at all.
+over `T0_S`, `DPSI_DEG`, `TAU` and `DURATION_S`.  The route is an A* path clear of the panels.  An
+episode is solved if one manoeuvre reaches the goal without a collision.  No COLREGs are applied.
+The result is a lower bound, because a finite set can miss a solution.
 
-(v1 returned to the reference path on a timer and ignored the panels while
-following it; on the development side SAC solved 9 of the 12 episodes v1 called
-unsolvable -- turning back into the crossing target, and a panel on the path,
-were the misses.  v1's rows: `results/feasibility/oracle_dev_v1_weak.csv`.)
+Outputs:
 
-It is a **lower bound** on solvability: a finite library can miss a solution
-that needs, say, two successive alterations.  Hence the outputs are graded, not
-just a verdict:
-* `n_success` / `success_share` -- how much of the library works (solution-space size);
-* `best_clearance_m` -- the widest minimum clearance of any solving manoeuvre;
-* `latest_start_s` -- the latest t0 from which some manoeuvre still works: when
-  the outcome is decided;
-* success by family: port turns, starboard turns, speed only.
+    n_success, success_share   how many manoeuvres work
+    best_clearance_m           widest minimum clearance of a solution
+    latest_start_s             latest start from which one still works
+    solved_after_track         solved by manoeuvres that start once the target is tracked
+    decision_window_s          latest start minus tracking time
 
-**Physically solvable is not the same as solvable onboard.**  A controller
-cannot react before its perception tracks the target, and in the dense layouts
-a panel can hide the target until late.  `track_time` runs the route follower
-through the full `env.step` (LiDAR and tracker) to find when the target is
-first tracked, and the library is also started at that time.  An episode is
-then graded twice: `solved` (any start) and `solved_after_track` (only starts
-at or after tracking).  An episode solvable only by manoeuvres that begin
-before the target can be seen is near-impossible for any sensing controller;
-`decision_window_s` (latest feasible start minus tracking time, full library
-only) says how long an onboard controller has to decide.
-
-The vessel model's RK4 integration is most of the cost (about 5 ms a decision),
-so `assess` screens by default: it skips the library when the route follower
-alone finishes with `MARGIN_M` clearance, and stops once `STOP_AFTER` solutions
-keep that margin -- such an episode is clearly solvable and its counts are lower
-bounds (`complete` is False).  Hard episodes, the ones the verdict is about,
-always run the whole library; `full=True` runs it for every episode.
-Checked against `env.step`: the same commands give the same own-ship and target
-trajectories to 1e-7 m.
+By default `assess` stops as soon as an episode is clearly solvable (`complete` is False);
+`full=True` runs every manoeuvre.
 
     import oracle_feasibility as of
-    rep = of.assess(env, built, seed)              # env: an ASVLidarEnv; resets it
-    rep = of.assess(env, built, seed, full=True)   # whole library: latest_start_s exact
+    rep = of.assess(env, built, seed)              # resets the environment
+    rep = of.assess(env, built, seed, full=True)
 """
 from __future__ import annotations
 
@@ -84,6 +44,7 @@ import constants as cfg
 import feasibility as feas
 import ship as shipmod
 import targets as tgtmod
+from polygon_geometry import polygon_gap, wrap180
 
 T0_S = (0.0, 2.0, 4.0, 6.0, 8.0, 11.0, 14.0, 18.0)   # manoeuvre start times
 DPSI_DEG = (-70.0, -40.0, -20.0, 0.0, 20.0, 40.0, 70.0)  # course alteration; + is starboard; 0 = speed only
@@ -101,10 +62,6 @@ FAR_RANGE_M = 6.0                                     # ... or simply this far
 MAX_HOLD_S = 30.0                                     # the longest a manoeuvre is held
 
 
-def _wrap180(a: float) -> float:
-    return (float(a) + 180.0) % 360.0 - 180.0
-
-
 def follower(env, throttle: float = 0.0):
     """LOS reference-path follower (tools/tiers/common.follower_action), any throttle."""
     rudder = float(np.clip(env.lookahead_course_error / 25.0 + 0.4 * env.cross_track_error, -1.0, 1.0))
@@ -112,7 +69,7 @@ def follower(env, throttle: float = 0.0):
 
 
 def hold(env, heading_deg: float, throttle: float):
-    return float(np.clip(_wrap180(heading_deg - env.asv_h) / HEADING_GAIN_DEG, -1.0, 1.0)), float(throttle)
+    return float(np.clip(wrap180(heading_deg - env.asv_h) / HEADING_GAIN_DEG, -1.0, 1.0)), float(throttle)
 
 
 def _astar(free: np.ndarray, s, g) -> Optional[List]:
@@ -227,16 +184,15 @@ def targets_clear(env) -> bool:
 
 def clearance(env) -> float:
     """Smallest gap from the own hull to a target hull, a panel or the wall, m."""
-    from env import _polygon_gap
     hull = env.hull_polygon()
     best = float(env._border_clearance(hull))
     for t in env.targets:
         if math.hypot(t.x - env.asv_x, t.y - env.asv_y) < GAP_CHECK_M:
-            best = min(best, _polygon_gap(hull, t.hull())[0])
+            best = min(best, polygon_gap(hull, t.hull())[0])
     for obs in env.obstacles:
         c = np.mean(np.asarray(obs, dtype=float), axis=0)
         if math.hypot(c[0] - env.asv_x, c[1] - env.asv_y) < GAP_CHECK_M + 1.0:
-            best = min(best, _polygon_gap(hull, obs)[0])
+            best = min(best, polygon_gap(hull, obs)[0])
     return best
 
 
@@ -371,9 +327,9 @@ def assess(env, built, seed: int, *, full: bool = False, lib=None) -> Dict:
         # onboard controller can react.
         if math.isfinite(t_track) and _snap_time(t_track) not in {m[0] for m in lib}:
             lib = lib + [(_snap_time(t_track), d, tau, dur) for (t0, d, tau, dur) in lib if t0 == lib[0][0]]
-        t0s = sorted({m[0] for m in lib})
+        start_times = sorted({m[0] for m in lib})
         snaps, pre, k_done = {}, env, 0
-        for t0 in t0s:
+        for t0 in start_times:
             end = None
             while k_done < int(round(t0 / cfg.UPDATE_RATE)):
                 end = physics_step(pre, *route.action(pre, 0.0))
@@ -399,13 +355,13 @@ def assess(env, built, seed: int, *, full: bool = False, lib=None) -> Dict:
                 complete = False
                 break
     ok = [r for r in rows if r[4]]
-    okm = [r for r in ok if r[5] >= MARGIN_M]
+    with_margin = [r for r in ok if r[5] >= MARGIN_M]
     ok_t = [r for r in ok if r[0] >= t_track]
-    okm_t = [r for r in okm if r[0] >= t_track]
+    okm_t = [r for r in with_margin if r[0] >= t_track]
     # The route follower alone needs no reaction, so it counts after tracking too.
     solved_t = bool(ok_t) or nominal["outcome"] == "goal"
     margin_t = bool(okm_t) or nominal_ok
-    fam = lambda sel: int(sum(1 for r in ok if sel(r)))
+    family = lambda sel: int(sum(1 for r in ok if sel(r)))
     best = max(ok, key=lambda r: r[5]) if ok else None
     outcomes = {}
     for r in rows:
@@ -417,16 +373,16 @@ def assess(env, built, seed: int, *, full: bool = False, lib=None) -> Dict:
         "t_track_s": t_track, "track_range_m": track_range,
         "n_success_after_track": len(ok_t), "solved_after_track": solved_t, "margin_after_track": margin_t,
         "decision_window_s": (latest - t_track) if (ok and math.isfinite(t_track) and complete) else float("nan"),
-        "complete": complete, "n_rollouts": len(rows), "n_success": len(ok), "n_success_margin": len(okm),
+        "complete": complete, "n_rollouts": len(rows), "n_success": len(ok), "n_success_margin": len(with_margin),
         "success_share": len(ok) / max(len(rows), 1),
         "best_clearance_m": (best[5] if best else (nominal["clearance"] if nominal["outcome"] == "goal" else 0.0)),
         "best_plan": (f"t0={best[0]:g} dpsi={best[1]:+g} tau={best[2]:+g} D={best[3]:g}" if best
                       else ("route" if nominal["outcome"] == "goal" else "")),
         "latest_start_s": latest,
-        "latest_start_margin_s": max(r[0] for r in okm) if okm else float("nan"),
-        "n_success_port": fam(lambda r: r[1] < 0), "n_success_starboard": fam(lambda r: r[1] > 0),
-        "n_success_speed": fam(lambda r: r[1] == 0),
-        "n_success_t0_0": fam(lambda r: r[0] == 0.0),
+        "latest_start_margin_s": max(r[0] for r in with_margin) if with_margin else float("nan"),
+        "n_success_port": family(lambda r: r[1] < 0), "n_success_starboard": family(lambda r: r[1] > 0),
+        "n_success_speed": family(lambda r: r[1] == 0),
+        "n_success_t0_0": family(lambda r: r[0] == 0.0),
         "fail_target": outcomes.get("target", 0), "fail_obstacle": outcomes.get("obstacle", 0),
         "fail_boundary": outcomes.get("boundary", 0), "fail_timeout": outcomes.get("timeout", 0),
         "oracle_s": time.time() - t_wall,

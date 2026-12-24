@@ -1,0 +1,111 @@
+snap : what the vessel sees now (`Snapshot`)
+act, actuators : the rudder's present state and its commands on the way (`Actuators`)
+ro : the predicted trajectories (`Rollout`)
+positions : predicted own positions, (K, n, 2) [m]: K times, n candidates
+headings : predicted own headings, (K, n) [rad]
+times : the K times [s]
+points : obstacle points of the scan, (P, 2) [m]
+track : the target's track (`TrackView`)
+a, edges_a : start of every edge of the map polygon, (E, 2) [m]
+b : end of every edge of the map polygon, (E, 2) [m]
+half_l : half the hull length [m]
+half_w : half the hull width [m]
+first_commands : commands to try in the first decision, each (rudder, throttle)
+decisions : length of the prediction in decisions of 0.5 s
+window_s : length of the prediction [s]
+use_static_points : count the scan points as obstacles
+exclude_current_overlaps : ignore an obstacle that already overlaps the hull, as an error of the estimate
+sequences : commands to simulate, (n, decisions, 2); a throttle of NaN is full astern
+efficiency : share of the astern thrust that is effective
+delay_s : delay before the astern thrust acts [s]
+
+[Perception]
+memory_frames : number of past scans kept
+
+[point_clearance]
+reach : only points this far from the predicted positions are used [m]; None uses all
+-> the clearance [m], (K, n)
+
+[boundary_clearance]
+-> the clearance [m], (K, n)
+
+[target_gap]
+-> the gap [m], (K, n)
+
+[_rpm]
+throttle : throttle in [-1, 1], or NaN for the brake
+
+[rollout]
+controls_commit : (rudder, throttle) of every candidate during the first part, (n, 2)
+controls_after : (rudder, throttle) of the recovery that follows, (n, 2)
+commit_s : length of the first part [s]
+-> the predicted trajectories (`Rollout`)
+
+[SafetyFilterV2._threat_in_reach]
+. Is anything close enough for the check to be needed?
+
+[SafetyFilterV3._rejoin]
+. The command that steers back to the path at cruise.
+
+[SafetyFilterV3._handback_state]
+. Is the vessel fast and straight enough to give the helm back to the policy?
+
+[plan_for]
+cand : the candidate command (rudder, throttle)
+rec : the escape command (rudder, throttle)
+
+[continuation]
+plan : the plan of the last decision, one (rudder, throttle) per decision
+
+[SafetyFilterV4.filter]
+. Check the policy's action and replace it if needed.
+-> the action to execute, and whether it was changed
+
+[SafetyFilterV4.observe_issued_command]
+rudder : issued rudder in [-1, 1]
+rpm : issued propeller command [rpm-units], negative astern
+
+[SafetyFilterV16]
+. The layer with obstacle points placed along the measured motion.
+motion_axis_geometry : place the points along the measured motion; None takes the module's setting
+v15_options : options of the earlier versions
+
+[sequences]
+. Combine every first command with every way to go on.
+-> the command sequences, (first commands x tails, decisions, 2)
+
+[true_point_clearance]
+-> the distance [m], (K, n)
+
+[escape_time]
+-> the longest time before contact [s] (inf when contact is avoided), and details for the log
+
+[EmergencyStopMixin]
+estop_window_s : length of the contact prediction [s]; None takes `ESTOP_WINDOW_S`
+use_static_points : count the scan points as obstacles; None takes the module's setting
+options : options of the filter below
+
+[SafetyFilterV21.__init__]
+. Set the four additions of this version; E1 has all four off.
+braking_fallback : at `no escape`, search again with braking allowed
+graded_buffers : at `no escape`, search again with smaller distances
+scored_boundary : use the boundary as the collision test sees it
+track_trail : drop scan points left behind by a moving target
+fallback_branches : results of the check that start the fallback
+v16_options : options of the earlier versions
+
+[SafetyFilterV21._filter]
+. Check the action; try the fallback when no safe candidate was found.
+-> the action to execute, and whether it was changed
+
+[SafetyFilterV21._fallback]
+. Search again for a safe plan with braking or smaller distances.
+v16_why : the result of the check that failed
+-> the action and whether it was changed, or None without a safe plan
+
+[_rect_point_clearance]
+. Distance from a rectangle of any size to the nearest scan point.
+-> the distance [m], (K, n)
+
+[collision_escape_time]
+-> the longest time before contact [s] (inf when contact is avoided), and details for the log

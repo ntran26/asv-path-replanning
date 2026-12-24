@@ -1,62 +1,21 @@
-"""Static evaluation set (thesis plan section 5, item 1, "Run 1"; 2026-12-10).
-
-Evaluation only: no training, no change to the frozen formulation (baseline-v3,
-formulation digest 03a9c0c22f53ee0b).  The test set (v4) holds only 30 no-target
-episodes, all coupled with three panels, so it gives no clean static evidence by
-obstacle count; this set does.
-
-**The set.**  No target; 0, 1, 2 or 3 panels; in the basin and in channels.  Eight
-cells (stratum x panel count), `PER_CELL` episodes each.  Channels follow the Paper 3
-test set's rule (v1.1, 2026-12-10: channels below 5 m are not part of Paper 3): the
-nominal width is drawn per episode from `suite.width_strata()["channel"]` (7.5-10 m)
-with `test_set._frozen_episode`'s call, `default_rng(seed + 7).uniform(...)`, and
-passed to the stage-5 generator, which keeps its varying-width profile.  v1.0 drew
-the stage-5 width (3.5-10 m); its channel cells and results are in
-`results/static_eval/superseded_narrow_channels/`, not to be reported.  The basin
-cells are v1.0's, regenerated from the same seeds and checked identical.  Scenarios come from the
-frozen generator (`scenario.ScenarioGenerator(stage=5)`, class `no_target`, the
-geometry forced per stratum); the panel count is set on the scenario and the
-environment places the panels at reset from the episode seed, as in training.
-
-**Seeds.**  Blocks no training, validation or test draw uses: basin generator seeds
-`GEN_SEED_BASE + cell x 10,000 + k`, episode seeds `EPISODE_SEED_BASE + cell x
-10,000 + k`; channel (v1.1) generator seeds `CHANNEL_GEN_SEED_BASE + cell x 10,000 + k`,
-episode seeds `CHANNEL_EPISODE_SEED_BASE + cell x 10,000 + k` (k counts every draw of
-the cell, accepted or not; v1.0's channel seeds are not reused).  Blocks in use
-elsewhere: training 0-99,999 (generator) and 100,000 x (seed + 1) (environment
-resets, seeds 0-2); validation 200,000-209,999, 350,000+ and 360,000+; test
-300,000-349,999 (frozen_eval, Paper 2 set 310,000-339,999, v4 342,000+),
-400,000-409,999, 450,000+/650,000+ (v3), 470,000+, 496,000-499,999,
-600,000+/800,000+ (v4); studies 400,000-409,999 and 500,000-509,999; field
-suite 860,000+, 880,000+, 980,000+, 985,000+; evaluation episodes 700,000+ and
-900,000+.  Nothing uses 2,000,000 or above.
-
-**Acceptance**, in draw order, as the test set's regenerated episodes:
-1. the generator returns a scenario;
-2. all requested panels are placed at reset (none thinned for feasibility);
-3. the own hull starts `START_GAP_M` (0.30 m) clear of every panel (test set v2/v3 rule);
-4. the oracle (`src/oracle_feasibility.py`) solves it after tracking with
-   `MARGIN_M` clearance (`solved_after_track` and `margin_after_track`), the v4 rule.
-A rejected draw is replaced by the next draw of the cell; every rejection is
-recorded in `replacements.csv`.
-
-**Digest.**  sha256 over the sorted JSON of {test_id: [scenario digest, episode
-seed, realised panel polygons rounded to 1e-6 m]} (the test-set recipe plus the
-seed and panels, since the panels are placed at reset).
-
-**Runs** (safety layer off; the test set's evaluation pool, one torch thread per
-worker): the deployed policy (SAC seed 0, best validation checkpoint), LOS-PID + DWA
-and the encounter-specific VO, both at comparators-v2 (digest 617782d1483005d7).
+"""Evaluation set with static obstacles only: 0 to 3 panels, in the basin and in channels.
 
     python tools/tiers/static_eval.py --build
-    python tools/tiers/static_eval.py --model runs/sac_formulation_seed0_bl3/kept_best_3M/best_model.zip --tag sacs0_bl3
+    python tools/tiers/static_eval.py --model runs/sac_formulation_seed0_bl3/best_model.zip --tag sacs0_bl3
     python tools/tiers/static_eval.py --policy los_dwa --tag los_dwa_v2
     python tools/tiers/static_eval.py --report            # summary.md and the figure
 
-Outputs in `results/static_eval/`: `definition.csv`/`.json`, `replacements.csv`,
-`set.pkl`, per run `<tag>/episodes.csv`, `<tag>/trajectories_off.npz`,
-`<tag>/summary.txt`; then `summary.md`, `summary_table.csv`, `figure_data.csv`,
-`static_eval_by_panels.png`/`.pdf`.
+Eight cells (geometry x number of panels) of `PER_CELL` episodes, drawn from seeds that no other set
+uses; channels are as wide as in the test set.  A draw is accepted if
+
+1. all requested panels were placed;
+2. the own ship starts `START_GAP_M` clear of them;
+3. the oracle (`oracle_feasibility.py`) solves it with `MARGIN_M` clearance.
+
+Rejected draws are listed in `replacements.csv`.  The digest covers scenario, seed and panels.
+
+Output in `results/static_eval/`: `definition.csv` and `.json`, `replacements.csv`, `set.pkl`; for each
+run `<tag>/episodes.csv`, `<tag>/trajectories_off.npz` and `<tag>/summary.txt`; and the report files.
 """
 from __future__ import annotations
 
@@ -90,9 +49,10 @@ STRATA = ("basin", "channel")
 PANELS = (0, 1, 2, 3)
 GEN_SEED_BASE = 2_000_000
 EPISODE_SEED_BASE = 2_500_000
-CHANNEL_GEN_SEED_BASE = 3_000_000      # v1.1 channel cells (test-set width rule)
+CHANNEL_GEN_SEED_BASE = 3_000_000        # channel cells
 CHANNEL_EPISODE_SEED_BASE = 3_500_000
-V10_DEFINITION = OUT / "superseded_narrow_channels" / "definition_v1.0.csv"   # basin check
+# used to check the basin cells
+V10_DEFINITION = OUT / "superseded_narrow_channels" / "definition_v1.0.csv"
 CELL_BLOCK = 10_000
 START_GAP_M = 0.30
 DRAW_BATCH = 12                  # extra draws per round beyond the open slots
@@ -109,9 +69,7 @@ def cell_name(stratum, n):
     return f"{stratum}-{n}p"
 
 
-# ---------------------------------------------------------------------------
-# Build
-# ---------------------------------------------------------------------------
+# --- Build -----------------------------------------------------------------------------------
 def _env():
     from env import ASVLidarEnv
     return ASVLidarEnv(render_mode=None, emergency_stop=False)
@@ -182,8 +140,8 @@ def _oracle_job(args):
 
 
 def _manifest_digest(kept) -> str:
-    blob = {it["test_id"]: [it["built"].digest(), int(it["episode_seed"]), it["panel_polygons"]] for it in kept}
-    return hashlib.sha256(json.dumps(blob, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    serialised = {it["test_id"]: [it["built"].digest(), int(it["episode_seed"]), it["panel_polygons"]] for it in kept}
+    return hashlib.sha256(json.dumps(serialised, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
 def build(processes: int = 10, per_cell: int = PER_CELL):
@@ -203,14 +161,14 @@ def build(processes: int = 10, per_cell: int = PER_CELL):
     with ProcessPoolExecutor(max_workers=processes, initializer=_oracle_init) as pool:
         for c_index, (stratum, n) in enumerate(cells()):
             gen = scn.ScenarioGenerator(stage=5, seed_namespace="static_eval")
-            accepted, k, rnd = [], 0, 0
+            accepted, k, round_number = [], 0, 0
             while len(accepted) < per_cell:
-                rnd += 1
-                if rnd > MAX_ROUNDS:
+                round_number += 1
+                if round_number > MAX_ROUNDS:
                     raise SystemExit(f"{cell_name(stratum, n)}: {len(accepted)} of {per_cell} after {MAX_ROUNDS} rounds")
-                want = per_cell - len(accepted) + DRAW_BATCH
+                wanted = per_cell - len(accepted) + DRAW_BATCH
                 batch = []
-                while len(batch) < want:
+                while len(batch) < wanted:
                     item, rej = _draw(env, gen, c_index, stratum, n, k)
                     k += 1
                     if rej:
@@ -218,21 +176,21 @@ def build(processes: int = 10, per_cell: int = PER_CELL):
                     else:
                         batch.append(item)
                 jobs = [(i, it["built"], it["episode_seed"]) for i, it in enumerate(batch)]
-                for (i, rep) in pool.map(_oracle_job, jobs, chunksize=1):
+                for (i, oracle) in pool.map(_oracle_job, jobs, chunksize=1):
                     it = batch[i]
-                    it["oracle"] = {kk: rep[kk] for kk in ("nominal_outcome", "nominal_clearance_m", "solved_after_track",
-                                                           "margin_after_track", "n_success", "best_clearance_m",
-                                                           "best_plan", "oracle_s")}
-                    if bool(rep["solved_after_track"]) and bool(rep["margin_after_track"]):
+                    it["oracle"] = {kk: oracle[kk] for kk in ("nominal_outcome", "nominal_clearance_m", "solved_after_track",
+                                                              "margin_after_track", "n_success", "best_clearance_m",
+                                                              "best_plan", "oracle_s")}
+                    if bool(oracle["solved_after_track"]) and bool(oracle["margin_after_track"]):
                         accepted.append(it)
                     else:
-                        why = ("unsolvable" if not (rep["n_success"] > 0 or rep["nominal_outcome"] == "goal")
-                               else "tight (no solution keeps the margin)")
+                        reason = ("unsolvable" if not (oracle["n_success"] > 0 or oracle["nominal_outcome"] == "goal")
+                                  else "tight (no solution keeps the margin)")
                         rejected.append({**{kk: it[kk] for kk in ("cell", "stratum", "panels_requested", "k",
                                                                   "generator_seed", "episode_seed")},
-                                         "reason": f"oracle: {why}", "nominal_outcome": rep["nominal_outcome"],
-                                         "nominal_clearance_m": rep["nominal_clearance_m"],
-                                         "best_clearance_m": rep["best_clearance_m"]})
+                                         "reason": f"oracle: {reason}", "nominal_outcome": oracle["nominal_outcome"],
+                                         "nominal_clearance_m": oracle["nominal_clearance_m"],
+                                         "best_clearance_m": oracle["best_clearance_m"]})
                 accepted.sort(key=lambda it: it["k"])
             # Accept in draw order: the first `per_cell` passing draws.  Later passing
             # draws of the last batch are surplus, not rejections.
@@ -317,9 +275,7 @@ def write_definition(kept, report):
     (OUT / "definition.json").write_text(json.dumps(report, indent=1, default=str) + "\n", encoding="utf-8")
 
 
-# ---------------------------------------------------------------------------
-# Evaluate
-# ---------------------------------------------------------------------------
+# --- Evaluate --------------------------------------------------------------------------------
 def evaluate(kept, report, *, tag, processes, model=None, policy="model", stratum=None):
     """Run the set, or only one stratum (`stratum`), keeping the run's existing rows
     and trajectories of the other stratum (v1.1: basin rows are v1.0's)."""
@@ -344,7 +300,7 @@ def evaluate(kept, report, *, tag, processes, model=None, policy="model", stratu
                     overrides={"EMERGENCY_STOP_ENABLED": False, "SAFETY_VERSION": 1})
     trajs = {r["test_id"]: r.pop("_traj") for r in rows if "_traj" in r}
     np.savez_compressed(out / "trajectories_off.npz",
-                        **old_traj, **{f"{tid}|{k}": v for tid, tr in trajs.items() for k, v in tr.items()})
+                        **old_traj, **{f"{test_id}|{k}": v for test_id, traj in trajs.items() for k, v in traj.items()})
     d = pd.DataFrame(rows)
     d["safety"] = "off"
     d = pd.concat([old_rows, d], ignore_index=True) if len(old_rows) else d

@@ -4,7 +4,7 @@ Revision 2: **five** classes.  Port and starboard crossing collapse into one
 under Rule 9(b) -- the own ship gives way either way -- but the geometric side
 stays available for 02's passing-side reward term.
 
-Kickoff section 7: "one case per class including 'being overtaken'; verify hysteresis
+Covers: "one case per class including 'being overtaken'; verify hysteresis
 prevents chatter at sector boundaries".
 
 Frame convention: +y north, +x east, headings compass (0 = +y, clockwise).
@@ -251,7 +251,7 @@ def test_reset_clears_everything():
 # Single definition
 # ---------------------------------------------------------------------------
 def test_the_wrapper_delegates_to_the_pure_function():
-    """01 section 5.3: one module, two consumers.  The thresholds live in exactly one
+    """One module, two consumers.  The thresholds live in exactly one
     place, so the wrapper must not carry a second copy of the geometry."""
     import inspect
     source = inspect.getsource(enc.EncounterClassifier)

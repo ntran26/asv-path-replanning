@@ -5,8 +5,7 @@ but their logging schema turned out to be coupled to Paper 2's reward terms and
 to the three dropped observation fields, so each needed a stated change.  These
 tests are what stops that coupling reappearing silently.
 
-The tests of `rollout.py` and `train.py` moved with those modules to `archive/` (2026-11-20,
-`archive/tests/test_ported_harness_rollout_train.py`).
+The tests of `rollout.py` and `train.py` moved with those modules to `archive/`.
 """
 
 import numpy as np
@@ -53,7 +52,7 @@ def test_module_imports(module):
 
 
 def test_no_module_reaches_into_the_paper_2_tree():
-    """Kickoff section 1: a later edit in Paper 3 must not be able to change Paper 2."""
+    """A later edit in Paper 3 must not be able to change Paper 2."""
     import pathlib
     root = pathlib.Path(__file__).resolve().parent.parent / "src"
     for path in root.glob("*.py"):

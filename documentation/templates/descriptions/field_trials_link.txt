@@ -1,0 +1,219 @@
+t : time stamp [s since 1970]
+line : one line of text
+lidar_m : range of every beam [m]
+pose_map : how a pose line is read: `july` or `nov2026`
+path : the log file
+say : function that prints a message
+title : title of the window
+fence : the allowed area (xmin, xmax, ymin, ymax) [m], or None
+fence_margin_m : distance to the fence that already counts as outside [m]
+size : width and height of the window [pixels]
+banner : text and colour of the banner, or None
+addr : address (IP, port)
+deg : angle [deg]
+frame : one scan with its pose (`BluefinFrame`)
+decoder : the line decoder (`BluefinStreamDecoder`); None makes one
+hdg_ref_deg : heading of the vessel's `HDG` line [deg], or None
+
+[BluefinFrame]
+. One LiDAR scan with the vessel's latest pose, speed and readings.
+t_sec : time since the start of the run [s]
+ts_str : the original time stamp
+x_m, y_m : position [m]
+yaw_deg : heading [deg], 0 to 360
+vx_mps, vy_mps : velocity on the map [m/s]
+speed_mps : speed over ground [m/s]
+yaw_rate : yaw rate [deg/s]
+u_body_mps : surge speed [m/s]
+v_body_mps : sway speed [m/s], positive to port
+s1 : receiver channel S1, propulsion
+s2 : receiver channel S2, rudder
+seq : sequence number of the receiver line
+gyro_dps : angular rates [deg/s]
+accel_mps2 : accelerations [m/s²]
+quat_xyzw : orientation quaternion
+srvo : servo values
+imu_t_sec : time of the latest IMU line [s]
+imu_counter_ms : the IMU's own counter [ms]
+
+[_ts_to_seconds]
+ts_str : time stamp, `HH:MM:SS.ffffff`
+>>> _ts_to_seconds("01:00:02.500000")
+3602.5
+
+[_wrap_360]
+. Bring an angle to the range 0 to 360.
+>>> _wrap_360(-90.0)
+270.0
+
+[_wrap_180]
+. Bring an angle difference to the range -180 to 180.
+>>> _wrap_180(350.0)
+-10.0
+
+[_parse_int_list_csv]
+. The values of a LiDAR line as an array.
+text : numbers separated by commas
+
+[_rotate_lidar_by_degrees]
+. Shift a scan so that another beam comes first.
+degrees : shift [deg]; positive moves every beam to a higher index
+
+[_downsample_stride]
+. Take evenly spaced elements of an array.
+arr : the array
+out_n : number of elements to keep
+
+[BluefinStreamDecoder.__init__]
+. Set how the lines are read.
+lidar_out_beams : number of beams to give out
+lidar_angle_offset_deg : shift of the scan [deg]
+lidar_max_m : LiDAR range [m]
+lidar_unit_scale : metres per unit in the LiDAR line
+lidar_out_of_range : replace a zero (no return) by the LiDAR range
+velocity_window_s : time over which the pose is differenced [s]; 0 takes consecutive poses
+
+[BluefinStreamDecoder._real_time]
+ts_str : time stamp, `HH:MM:SS.ffffff`
+
+[frames_from_file]
+. Read a log and give its frames one after another.
+filepath : the log file
+-> a generator of `BluefinFrame`
+
+[frame_to_gym_obs]
+. The frame as the observation of Paper 2.
+origin_xyh : x [m], y [m] and heading [deg] taken as zero, or None
+
+[yaw_deg]
+. Heading angle of an orientation quaternion [deg].
+qx, qy, qz, qw : the quaternion
+>>> round(yaw_deg(0.0, 0.0, math.sin(math.pi / 4), math.cos(math.pi / 4)), 6)
+90.0
+
+[pose_line]
+x, y : position [m]
+yaw : heading [deg], counter-clockwise
+layout : `vessel` or `july`, the order and signs of the values
+decimals : number of decimals
+
+[lidar_values]
+>>> lidar_values(np.array([3.27, 0.8, np.inf])).tolist()
+[32, 0, 0]
+
+[lidar_line]
+. A LiDAR line in the vessel's format.
+
+[imu_lines]
+stamp_s : time stamp of the ROS message [s]
+gyro_rad_s : angular rates [rad/s]
+accel_m_s2 : accelerations [m/s²]
+quat_xyzw : orientation quaternion
+-> the three lines
+
+[RateGate]
+hz : messages per second to pass; 0 passes all
+
+[UdpLink.__init__]
+. Open the sockets and the log.
+listen_ip : address to listen on
+listen_port : port to listen on
+vessel : address of the vessel (IP, port), or None when no commands are passed on
+hey_hz : greetings per second sent to every connected program; 0 only answers theirs
+log_path : file that keeps every line, or None
+
+[UdpLink._send]
+. Send one line and count it.
+
+[UdpLink.emit]
+. Send one line to every connected program.
+kind : kind of line, for the counts
+
+[UdpLink.close]
+. Send zero commands if needed, then close the sockets and the log.
+
+[Formatter]
+. Turns ROS messages into the vessel's text lines.
+
+[header_line]
+mode : `live` or `bag`
+
+[run_bag]
+. Turn a recorded ROS bag into a text log.
+
+[main]
+. Record the vessel's telemetry, or check a saved log.
+-> the exit status, 0 for success
+
+[ros2_relay.py:main]
+. Relay the ROS 2 topics, or turn a recorded bag into a log.
+
+[vessel_seconds]
+-> the time [s], or None
+>>> vessel_seconds("[00:01:02.500000]1.0,2.0,3.0")
+62.5
+
+[classify]
+-> the kind of line, and `read` or `ignored`
+
+[free_name]
+path : the wanted file name
+-> a name that does not exist yet
+
+[check_file]
+. Count the kinds of lines in a saved log.
+-> the exit status, 0
+
+[build_parser]
+. The command-line options.
+-> the parser
+
+[TelemetryView.__init__]
+. Set up the window's content.
+pg : the `pygame` module
+screen : the window
+
+[TelemetryView.open]
+. Open the window.
+-> the view and None, or None and the reason it cannot be opened
+
+[TelemetryView.note]
+. Show a console message in the window.
+text : the message
+
+[TelemetryView.feed]
+. Take one telemetry line for the drawing.
+
+[TelemetryView.tick]
+status_lines : the text of the left panel, or a function that returns it
+force : draw even if no frame is due
+
+[TelemetryView._view]
+. Choose the area shown and the scale.
+rect : the part of the window for the map
+-> the function from metres to pixels, the scale [pixels/m] and the area shown
+
+[TelemetryView._draw]
+. Draw one frame.
+lines : the text of the left panel
+
+[TelemetryView.start_video]
+path : the video file (MP4)
+-> None, or the reason
+
+[TelemetryView.close]
+. Finish the video and close the window.
+
+[VideoRecorder]
+path : the video file (MP4)
+
+[SafeView]
+view : the window (`TelemetryView`)
+
+[open_view]
+video_path : the video file (MP4), or None
+video_fps : frames per second of the video
+-> the window, or None
+
+[load]
+-> the lines with their time stamps [s]

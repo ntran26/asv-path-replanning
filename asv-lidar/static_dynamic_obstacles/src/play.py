@@ -1,44 +1,28 @@
-"""Quick start: drive the environment by hand or with random actions.
+"""Drive the environment by hand, or with random actions.
 
-    python src/play.py                          # manual control, default width
+    python src/play.py                          # manual control
     python src/play.py --mode random            # random actions
     python src/play.py --mode random --no-render --episodes 20
     python src/play.py --corridor-width 3.5 --obstacles 2
     python src/play.py --target head_on --pose-noise 0.05
 
-Two modes:
+Keys in manual control:
 
-**manual** -- arrow keys. Left/right work the helm, up/down the throttle. The
-vessel starts at cruise, so it makes way immediately and steering starts from there.
-
-    LEFT / RIGHT   rudder to port / starboard   (held, like a real helm)
+    LEFT / RIGHT   rudder to port / starboard   (stays where it is set)
     UP / DOWN      throttle up / down
     SPACE          centre the rudder
     T              throttle back to cruise
+    E              emergency stop: full astern until stopped, then hold
     R              reset the episode
     P              pause
     ESC or Q       quit
 
-    1 - 7          show/hide a telemetry block
-    , / .          scrub back / forward through the last 200 steps
-    L              jump back to live
-    E              emergency stop: full astern until stopped, then hold
+    1 - 7          show/hide a block of the panel
+    , / .          step back / forward through the last 200 steps
+    L              back to live
 
-The telemetry panel on the left is described in
-`planning/archive/RENDER_PANEL_SPEC.md`.  It opens on blocks [4] COLREGS and
-[5] REWARD, which are the two the reward is being built against; the rest are
-one keypress away.  The scrub keys are `,` and `.` rather than the arrows the
-spec suggests, because the arrows are the helm here.
-
-The helm **holds** where it is set rather than springing back, because holding
-a steady rate of turn is the thing actually under test.
-
-**random** -- samples the action space, as an RL rollout would. Use it with
-`--no-render --episodes N` as a smoke test: it validates every observation
-against `observation_space` and reports anything non-finite.
-
-Both modes check the observation contract on every step, so a shape, dtype or
-range regression surfaces here rather than 200k steps into a training run.
+Every observation is checked against `observation_space`, so `--mode random --no-render --episodes N`
+also serves as a quick test.
 """
 
 from __future__ import annotations
@@ -54,8 +38,7 @@ import constants as cfg
 from env import ASVLidarEnv, TargetShip
 from observation import split_target  # noqa: F401  (handy at the REPL)
 
-# Helm rates, per decision step.  The bridge limiter ramps the command anyway
-# (50 %/s), so these only shape what the keys ask for.
+# How fast the keys move the helm, per decision
 RUDDER_RATE = 1.0 * cfg.UPDATE_RATE      # full deflection in ~1.0 s of held key
 THROTTLE_RATE = 0.5 * cfg.UPDATE_RATE    # full range in ~2.0 s
 
@@ -66,20 +49,9 @@ KEY_HINTS = [
 ]
 
 
-# ---------------------------------------------------------------------------
-# Scenario helpers
-# ---------------------------------------------------------------------------
+# --- Scenario helpers ------------------------------------------------------------------------
 def make_target(env: ASVLidarEnv, kind: str) -> List[TargetShip]:
-    """Stage one named encounter geometry, and return the target.
-
-    A convenience for eyeballing the classifier, not a scenario generator --
-    03 owns that, with spawn DCPA and TCPA as sampled axes (02a section 11.1).
-
-    **This may reposition the own ship**, which is why it takes the whole env.
-    `being_overtaken` needs clear water astern, and the default start sits 2 m
-    from the end of the basin -- so the target would have to spawn outside the
-    boundary, where the gate correctly discards it.
-    """
+    """Place a target for one encounter type; may move the own ship to make room for it."""
     if kind == "none":
         return []
 
@@ -117,13 +89,8 @@ def make_target(env: ASVLidarEnv, kind: str) -> List[TargetShip]:
         return [TargetShip(float(near[0]), float(near[1]), course, slower)]
 
     if kind == "being_overtaken":
-        # Faster vessel astern on the own course: it overtakes the own ship.
-        #
-        # Move the own ship up the path first.  The target has to sit inside the
-        # boundary polygon or the gate drops it, and it has to start far enough
-        # back that it closes gradually -- the own ship accelerates from rest,
-        # so a target already at speed eats a short gap before the tracker has
-        # anything to work with.
+        # A faster vessel astern on the same course overtakes the own ship, which is moved up the path
+        # first to leave water astern.
         _advance_own_ship(env, 0.5)
         course = _path_course(env)
         gap = 11.0
@@ -180,9 +147,7 @@ def reset_env(env: ASVLidarEnv, args, seed: Optional[int]):
     return obs, info
 
 
-# ---------------------------------------------------------------------------
-# Observation contract check
-# ---------------------------------------------------------------------------
+# --- Observation contract check --------------------------------------------------------------
 def check_observation(env: ASVLidarEnv, obs, step: int) -> List[str]:
     """Validate one observation against the frozen contract.
 
@@ -219,16 +184,9 @@ def episode_line(n: int, step: int, reward: float, info: dict, env: ASVLidarEnv)
             f"| {info['encounter_class']:15s} | {perception}")
 
 
-# ---------------------------------------------------------------------------
-# Manual control
-# ---------------------------------------------------------------------------
+# --- Manual control --------------------------------------------------------------------------
 class Helm:
-    """Held rudder and throttle, driven by the arrow keys.
-
-    Throttle starts at 0.0, which is cruise: `RPM = CRUISE_RPM + RPM_DELTA *
-    throttle`, so the vessel makes way from step one and steering is the only
-    input needed to get moving.
-    """
+    """Rudder and throttle, driven by the arrow keys.  Throttle 0 is cruise."""
 
     def __init__(self) -> None:
         self.rudder = 0.0
@@ -257,13 +215,7 @@ class Helm:
 
 
 def overlay_lines(env: ASVLidarEnv, helm: Optional[Helm], mode: str) -> List[str]:
-    """The panel footer.
-
-    Short, because the panel's [1] RUN block now carries the corridor width, the
-    target count and the step counter that this used to draw over the field.
-    What is left is the mode, the helm state and the key bindings -- the things
-    that are about the harness rather than about the episode.
-    """
+    """Footer of the panel: mode, helm and keys."""
     lines = [f"mode {mode}"]
     if helm is not None:
         rpm = cfg.CRUISE_RPM + cfg.RPM_DELTA * helm.throttle
@@ -273,9 +225,7 @@ def overlay_lines(env: ASVLidarEnv, helm: Optional[Helm], mode: str) -> List[str
     return lines
 
 
-# ---------------------------------------------------------------------------
-# Main loop
-# ---------------------------------------------------------------------------
+# --- Main loop -------------------------------------------------------------------------------
 def run(args) -> int:
     env = build_env(args)
     manual = args.mode == "manual" and not args.no_render

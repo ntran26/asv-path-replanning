@@ -1,33 +1,21 @@
-"""Environment set-ups by name: one format for the test set and the field test suite.
+"""Scenarios by name: one format for the test set and the field test cases.
 
-A set-up is everything `ASVLidarEnv.reset` needs to replay an episode, with its name:
+A set-up holds what `ASVLidarEnv.reset` needs to replay an episode:
 
     {"id": "medium_2", "built": <scenario.Scenario>, "seed": 886037, "class": "crossing",
      "about": "field suite, medium, L1, crossing, target to starboard (give way)",
      "set": "field", "plant": "identified"}
 
+    s = setups.load("easy_1")            # or setups.load("BAS-HO-CV-001")
+    every = setups.suite("field")        # or setups.suite("test")
     env = ASVLidarEnv(render_mode=None, emergency_stop=False, **setups.env_kwargs(s))
     obs, _ = env.reset(seed=s["seed"], options={"generated": s["built"]})
 
-`plant` is the vessel model the set is run on: "randomised" for test set v4 (each episode seed
-draws the plant from the training randomisation, as `tools/tiers/test_set.py` runs it) and
-"identified" for the field suite (the identified July plant, as it was verified;
-`tools/tiers/field_suite.py`).  `env_kwargs` gives the matching constructor arguments.
+`plant` is the vessel model: "randomised" for the test set, "identified" for the field cases.
 
-Names:
-
-    easy_1 ... easy_5, medium_1 ... medium_5, hard_1 ... hard_5
-        the field test suite (`field_test_cases.py`; the numbering is explained there)
-    BAS-HO-CV-001, CH-CR-RE-002, P2-L1-HO-FIX-03, FS-CRP-FIX-002, ...
-        test set v4 (`results/test_set/v4/definition.csv`); a "TS4:" prefix is accepted
-
-    import setups
-    s = setups.load("easy_1")            # or setups.load("BAS-HO-CV-001")
-    every = setups.suite("field")        # or setups.suite("test")
-
-The validation set is built with a run's formulation overlay and stays with `test_asv.py`.
-`test_asv.py` (simulation) and `field_deployment/udp_live_p3.py --scenario` (the water) both load
-through this module.
+Names: easy_1 to hard_5 (`field_test_cases.py`), and those of test set v4 such as BAS-HO-CV-001,
+P2-L1-HO-FIX-03 or FS-CRP-FIX-002 (`results/test_set/v4/definition.csv`; a "TS4:" prefix is
+accepted).  The validation set is handled in `test_asv.py`.
 """
 from __future__ import annotations
 

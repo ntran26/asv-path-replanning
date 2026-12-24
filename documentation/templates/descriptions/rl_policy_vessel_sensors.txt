@@ -1,0 +1,156 @@
+x, y : position of the vessel [m]
+params : identified parameters of the vessel by name; None takes the shipped set
+rpm : propulsion command [rpm units]; negative brakes
+u : surge speed [m/s]
+bearings : bearing of every beam from the bow [deg]; None takes the simulated sensor's
+lidar_range : LiDAR range [m]
+sector_ranges : ranges of the sectors, or of the beams in one sector [m]
+safe_width_m : narrowest opening that the vessel may pass [m]
+mode : how the vessel slows down: `latch` full astern, as in an emergency stop; `coast` the slowest the policy can command
+
+[forward_thrust]
+-> thrust [N]
+
+[braking_thrust]
+efficiency : reverse thrust as a share of the forward thrust
+-> thrust [N]
+
+[steady_speed]
+-> speed [m/s]
+>>> steady_speed(0.0)
+0.0
+
+[ShipModel.__init__]
+. Create a vessel at rest at the origin, heading +y.
+sub_dt : longest integration step [s]
+reverse_efficiency : reverse thrust as a share of the forward thrust
+
+[ShipModel.reset]
+. Put the vessel back at rest at the origin.
+
+[ShipModel.state_dict]
+. The present motion as a dictionary.
+-> speeds [m/s], yaw rate [rad/s] and [deg/s], heading and rudder angle [deg], position [m]
+
+[ShipModel._delayed_command]
+delta_cmd : commanded rudder angle [rad]
+-> the angle that reaches the rudder now [rad]
+
+[ShipModel.update]
+rud : rudder command [%], positive to starboard
+-> `(dx [m], dy [m], heading [deg], yaw rate [deg/s])`
+
+[braking_profile]
+u0 : surge speed at the start [m/s]
+-> `(time [s], distance [m])`
+
+[_cpa_from]
+. Closest distance of a point that moves at constant velocity.
+r0 : position now, relative to the own ship [m]
+v : relative velocity [m/s]
+-> distance [m]
+
+[dcpa_over_stop]
+rng : range to the target [m]
+alpha_deg : relative bearing of the target [deg]
+ct_deg : heading-crossing angle: target heading less own heading [deg]
+u_own : own surge speed now [m/s]
+-> distance [m]
+
+[Lidar.__init__]
+. Prepare the beam and sector bearings and an empty scan.
+aft_mask_half_deg : half-width of the masked arc astern [deg]; 0 masks nothing
+dropout_p : probability that a beam is lost
+
+[Lidar.reset]
+. Clear the scan.
+
+[Lidar._pool]
+. Pool the present ranges into sectors.
+
+[Lidar.repool]
+ranges : range of every beam after the boundary gate [m]
+
+[Lidar.scan]
+pos : position of the vessel (x, y) [m]
+-> range of every beam [m]
+
+[Lidar._degrade]
+-> range of every beam [m]
+
+[apply_min_range]
+min_range : closest distance that the sensor measures [m]
+-> ranges [m]
+>>> apply_min_range([0.4, 3.0], min_range=1.0, max_range=16.0)
+array([16.,  3.])
+
+[_polygon_edges]
+-> pairs of points (x, y) [m]
+
+[beam_bearings]
+n_beams : number of beams per revolution
+-> bearings [deg]
+>>> beam_bearings(4)
+array([   0.,   90., -180.,  -90.])
+
+[sector_assignment]
+-> sector number per beam
+
+[closeness_from_ranges]
+-> closeness from 0 to 1
+>>> [float(c) for c in closeness_from_ranges([0.0, 4.0, 16.0], lidar_range=16.0)]
+[1.0, 0.75, 0.0]
+
+[feasibility_pool]
+neighbour_angle_rad : angle between neighbouring beams [rad]
+-> distance [m]
+
+[pool_to_sectors]
+raw_ranges : range of every beam [m]
+beam_res_deg : angle between neighbouring beams [deg]
+-> `(sector ranges [m], sector closeness)`
+
+[PoseNoise]
+sigma_xy : standard deviation of the position error [m]
+sigma_heading_deg : standard deviation of the heading error [deg]
+walk : standard deviation of the drift added per step [m]; 0 turns it off
+
+[_segments]
+. Yield the edges of a polygon.
+closed : also join the last corner to the first
+-> pairs of points (x, y) [m]
+
+[raycast_polygon]
+origin : start of the ray (x, y) [m]
+bearing_deg : compass bearing of the ray [deg], clockwise from +y
+-> distance [m]
+>>> raycast_polygon((5, 5), 90.0, [(0, 0), (12, 0), (12, 20), (0, 20)], max_range=25.0)
+7.0
+
+[boundary_scan]
+bearings_deg : bearing of each ray from the bow [deg]
+pose_noise : localisation error to apply (`PoseNoise`), or None
+-> closeness of each ray, 0 to 1
+
+[boundary_ranges]
+bearings_deg : bearing of each ray from the bow [deg]
+-> range of each ray [m]
+
+[points_in_polygon]
+-> one truth value per point
+
+[gate_beams]
+x, y : position of the LiDAR [m]
+margin : distance beyond the boundary that is still accepted [m]
+-> ranges [m]; removed returns read as the LiDAR range
+
+[points_boundary_distance]
+-> distances [m]
+
+[boundary_distance]
+-> distance [m]
+
+[rectangle]
+width, height : sides of the rectangle [m]
+x0, y0 : its lower left corner [m]
+-> corners (x, y) [m]

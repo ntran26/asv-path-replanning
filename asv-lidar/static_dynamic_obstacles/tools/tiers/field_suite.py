@@ -1,25 +1,17 @@
-"""Build the field test suite (`src/field_test_cases.py`): 3 modes x the 5 COLREGs encounters.
-
-Cells: easy (open basin, straight leg, no panels), medium (layout L1), hard (layouts L2 and L3,
-the better of the two kept per encounter) x HO, CRS, CRP, OT, BO.  Each cell draws candidates
-with the scenario generator under the Paper 2 field rules (`paper2_set`: constant-velocity
-target, one heading, speed in `FIELD_TARGET_SPEED_RANGE`, stop short of the wall only after the
-encounter) and the test set's start check (own hull 0.30 m clear of every panel), from its own
-seed block.  A candidate is kept only if the deployed policy reaches the goal:
-
-1. **nominal**: on the identified plant (no randomisation), on `NOMINAL_SEEDS` sensor-noise
-   seeds, every one;
-2. **robust** (scored, not required): `ROBUST_RUNS` runs with the plant drawn from the training
-   randomisation, the start heading and lateral position perturbed by up to
-   `HEADING_JITTER_DEG` and `LATERAL_JITTER_M`, and the target launched up to `LAUNCH_JITTER_S`
-   early or late, the field's set-up errors.
-
-Per case the selection takes, among the kept candidates, the most robust, then one whose
-nominal run passes the Section 3.4.3 rule conditions (`colregs_compliance.episode`), then the
-smallest drawn DCPA (the encounter that most needs a manoeuvre).
+"""Selects the 15 field test cases (`src/field_test_cases.py`): 3 modes x 5 encounters.
 
     python tools/tiers/field_suite.py --search [--processes 8]    # results/field_suite/candidates.csv
-    python tools/tiers/field_suite.py --write                     # select; CASES of src/field_test_cases.py
+    python tools/tiers/field_suite.py --write                     # choose, and write CASES
+
+Candidates are drawn under the field limits of `paper2_set.py`, with the own ship starting clear of
+the panels.  The deployed policy then runs each of them
+
+1. nominal: on the identified vessel model with `NOMINAL_SEEDS` noise seeds; all must reach the goal;
+2. robust: `ROBUST_RUNS` times with a randomised vessel model and errors in the start pose and in the
+   launch time of the target; the number of goals is the score.
+
+Per case, the best robust score wins, then a run that meets the COLREGs conditions
+(`colregs_compliance.py`), then the smallest DCPA.
 """
 from __future__ import annotations
 
@@ -53,9 +45,7 @@ from env import ASVLidarEnv  # noqa: E402
 
 OUT = ROOT / "results" / "field_suite"
 MODEL = ROOT / "runs" / "sac_formulation_seed0_bl3" / "best_model.zip"
-# Seed blocks no other set uses (training 0-99,999; development 200 k; frozen 300,000-309,999;
-# Paper 2 310,000-339,999; test set v4 342 k, 450 k, 496-499.5 k, 600 k; validation 350 k and
-# 550 k; studies 400 k, 500 k; extension 520 k and 720 k; field twins 910 k).
+# Seed blocks that no other set uses
 SEED_BASE = 860_000
 SEEDS_PER_CELL = 1_000
 EPISODE_SEED_BASE = 880_000
@@ -65,7 +55,7 @@ HEADING_JITTER_DEG = 5.0
 LATERAL_JITTER_M = 0.20
 LAUNCH_JITTER_S = 1.0
 START_GAP_M = 0.30
-WANTED = 6              # kept candidates per cell before the search stops
+WANTED = 6                               # candidates to keep per cell
 MAX_TRIES = 300
 
 
@@ -76,7 +66,7 @@ def cells() -> List[Dict]:
 
 
 class PerturbedEnv(ASVLidarEnv):
-    """The start perturbed as the field's set-up would be (heading error, lateral offset)."""
+    """Starts with an error in heading and lateral position."""
     perturb: Dict = {}
 
     def _apply_initial_conditions(self, options: dict) -> None:
@@ -92,23 +82,24 @@ def start_clear(env, built, seed: int) -> bool:
 
 
 def nominal_check(env, built, seed: int) -> Dict:
-    """`paper2_set.nominal_check`, with no panel to clear in the open basin."""
+    """`paper2_set.nominal_check`, also for the open basin, where there is no panel to clear."""
     if (built.flags or {}).get("fixed_obstacles"):
         return p2.nominal_check(env, built, seed)
     from nominal import nominal_encounter
     env.reset(seed=seed, options={"generated": built})
-    nom = nominal_encounter(env)
-    trk = nom["target"]
-    if not len(trk):
+    nominal = nominal_encounter(env)
+    track = nominal["target"]
+    if not len(track):
         return {"clearance": np.inf, "turned": 0.0, "t_stop": None, "cpa_t": None}
-    moved = np.hypot(np.diff(trk[:, 0]), np.diff(trk[:, 1])) > 1e-9
-    t_stop = None if moved.all() else float(np.argmin(moved) * nom["dt"])
-    return {"clearance": np.inf, "turned": nom["turned_deg"], "t_stop": t_stop, "cpa_t": nom.get("cpa_t")}
+    moved = np.hypot(np.diff(track[:, 0]), np.diff(track[:, 1])) > 1e-9
+    t_stop = None if moved.all() else float(np.argmin(moved) * nominal["dt"])
+    return {"clearance": np.inf, "turned": nominal["turned_deg"], "t_stop": t_stop, "cpa_t": nominal.get("cpa_t")}
 
 
 def launched(built, dt: float):
-    """The target launched `dt` s early (dt > 0) or late: its start moved along its track, if
-    the hull then still starts inside the field stop box; otherwise unchanged."""
+    """The target launched `dt` seconds early (or late, if negative), as (scenario, dt).
+
+    Unchanged if it would then start outside the field limits."""
     b = copy.deepcopy(built)
     h, s = math.radians(float(b.target_heading)), float(b.target_speed) * dt
     x, y = float(b.target_spawn[0]) + s * math.sin(h), float(b.target_spawn[1]) + s * math.cos(h)
@@ -137,20 +128,21 @@ def _init() -> None:
 
 def rule_check(row: Dict, built) -> Dict:
     import colregs_compliance as cc
-    tr = row.get("_traj")
-    if tr is None or "tgt_x" not in tr:
+    traj = row.get("_traj")
+    if traj is None or "tgt_x" not in traj:
         return {}
     side = (built.flags or {}).get("side", "")
     out = cc.episode({"class": built.encounter_class, "crossing_side": side or "", "outcome": row["outcome"],
-                      "variant": "FIX", "test_id": built.case_id}, tr)
+                      "variant": "FIX", "test_id": built.case_id}, traj)
     return {k: out.get(k) for k in ("rule_compliant", "first_manoeuvre", "target_side_at_cpa", "crossed_ahead", "cpa_m")}
 
 
 def search_cell(cell: Dict) -> List[Dict]:
-    """Candidates of one cell.  `cell` may carry `start` (first try), `max_tries` and
-    `require_rule`: then a candidate whose first nominal run fails the rule conditions is
-    recorded and not run further, and only rule-consistent kept candidates count towards
-    `wanted` (the extension search, `--extend`)."""
+    """Candidates of one cell.
+
+    Optional keys of `cell`: `start` (first try), `max_tries`, `wanted`, and `require_rule`, which
+    keeps only candidates that meet the COLREGs conditions.
+    """
     model = _W["model"]
     lo, hi = ct.FIELD_TARGET_SPEED_RANGE
     rows, kept = [], 0
@@ -213,8 +205,7 @@ def search_cell(cell: Dict) -> List[Dict]:
 
 
 def extend(processes: int) -> None:
-    """Search further, in the same seed blocks, the cells whose kept candidates include none
-    that both meets the rule conditions and reaches the goal in at least 9 of the robust runs."""
+    """Search further in the cells without a case that meets the COLREGs conditions and is robust."""
     df = pd.read_csv(OUT / "candidates.csv")
     k = df[df.nominal_goals == NOMINAL_SEEDS]
     good = set(k[(k.rule_rule_compliant == 1.0) & (k.robust_goals >= ROBUST_RUNS - 1)].name)
@@ -222,19 +213,19 @@ def extend(processes: int) -> None:
     for c in cells():
         if c["name"] in good:
             continue
-        mine = df[(df.name == c["name"]) & (df.layout == c["layout"])]
-        start = int((mine.generator_seed - SEED_BASE - c["index"] * SEEDS_PER_CELL).max()) + 1 if len(mine) else MAX_TRIES
-        if start >= SEEDS_PER_CELL or (len(mine) == 0 and c["layout"] != "OPEN"):
-            continue                    # a cell that yielded no candidate at all is not extended
+        cell_rows = df[(df.name == c["name"]) & (df.layout == c["layout"])]
+        start = int((cell_rows.generator_seed - SEED_BASE - c["index"] * SEEDS_PER_CELL).max()) + 1 if len(cell_rows) else MAX_TRIES
+        if start >= SEEDS_PER_CELL or (len(cell_rows) == 0 and c["layout"] != "OPEN"):
+            continue                     # no candidate at all: not extended
         jobs.append({**c, "start": start, "max_tries": SEEDS_PER_CELL, "require_rule": True, "wanted": 2})
     print("extending:", [(j["name"], j["layout"], j["start"]) for j in jobs], flush=True)
     t0, rows = time.time(), []
     with Pool(min(processes, len(jobs)), initializer=_init) as pool:
-        for got in pool.imap_unordered(search_cell, jobs):
-            rows += got
-            ok = [r for r in got if r.get("nominal_goals") == NOMINAL_SEEDS]
-            c = got[0] if got else {}
-            print(f"{c.get('name', '?')} {c.get('layout', '?')}: {len(got)} more candidates, {len(ok)} kept "
+        for results in pool.imap_unordered(search_cell, jobs):
+            rows += results
+            ok = [r for r in results if r.get("nominal_goals") == NOMINAL_SEEDS]
+            c = results[0] if results else {}
+            print(f"{c.get('name', '?')} {c.get('layout', '?')}: {len(results)} more candidates, {len(ok)} kept "
                   f"(robust {[r.get('robust_goals') for r in ok]}) ({time.time() - t0:.0f} s)", flush=True)
     pd.DataFrame(rows).to_csv(OUT / "candidates_ext.csv", index=False)
 
@@ -244,11 +235,11 @@ def search(processes: int) -> None:
     t0 = time.time()
     rows: List[Dict] = []
     with Pool(processes, initializer=_init) as pool:
-        for got in pool.imap_unordered(search_cell, cells()):
-            rows += got
-            kept = [r for r in got if r.get("nominal_goals") == NOMINAL_SEEDS]
-            c = got[0] if got else {}
-            print(f"{c.get('name', '?')} {c.get('layout', '?')}: {len(got)} candidates, {len(kept)} kept, "
+        for results in pool.imap_unordered(search_cell, cells()):
+            rows += results
+            kept = [r for r in results if r.get("nominal_goals") == NOMINAL_SEEDS]
+            c = results[0] if results else {}
+            print(f"{c.get('name', '?')} {c.get('layout', '?')}: {len(results)} candidates, {len(kept)} kept, "
                   f"best robust {max((r['robust_goals'] for r in kept), default='-')} ({time.time() - t0:.0f} s)",
                   flush=True)
     pd.DataFrame(rows).sort_values(["mode", "code", "layout", "generator_seed"]).to_csv(OUT / "candidates.csv", index=False)

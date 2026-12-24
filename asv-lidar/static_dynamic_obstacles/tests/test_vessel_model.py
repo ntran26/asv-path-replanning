@@ -266,7 +266,7 @@ def test_the_supervisor_fires_only_when_8e_is_the_only_lawful_response():
 
 
 def test_the_supervisor_stops_only_when_stopping_clears():
-    """A18: a reciprocal head-on runs onto a stopped ship; a crossing target
+    """A reciprocal head-on runs onto a stopped ship; a crossing target
     passing ahead of it does not."""
     import math
     import pytest
@@ -309,13 +309,13 @@ def test_hull_randomisation_is_seeded_and_does_not_reshuffle_the_scenario():
 
 
 def test_a_supplied_channel_reports_its_own_width():
-    """F36: an explicit channel used to report the default basin width."""
+    """An explicit channel used to report the default basin width."""
     assert ASVLidarEnv(render_mode=None, channel=corr.rectangle(8.0)).corridor_width \
         == pytest.approx(8.0)
 
 
 def test_the_stern_spawns_clear_of_the_boundary_band():
-    """F35: every episode used to open with 16-19 steps of boundary penalty."""
+    """Every episode used to open with 16-19 steps of boundary penalty."""
     env = ASVLidarEnv(render_mode=None, no_target_prob=1.0)
     env.forced_num_obs = 0
     for seed in range(5):
@@ -377,7 +377,7 @@ def test_stale_frames_do_not_feed_the_tracker():
 
 
 def test_the_stop_test_reads_the_close_range_hull_fit_view():
-    """F66 (C15): inside STOP_TEST_FIT_RANGE_M the stop test uses the fitted
+    """Inside STOP_TEST_FIT_RANGE_M the stop test uses the fitted
     centre and axis; the track's own values otherwise."""
     import pytest
     # Centroid track: a reciprocal head-on dead ahead -- a stop cannot clear it.
@@ -390,7 +390,7 @@ def test_the_stop_test_reads_the_close_range_hull_fit_view():
 
 
 def test_tracks_carry_their_latest_hull_fit():
-    """F66: the tracker records a fit on every matched update, in either mode."""
+    """The tracker records a fit on every matched update, in either mode."""
     import tracking as trk
     import constants as cfg
     tracker = trk.Tracker(measurement="centroid")
@@ -408,7 +408,7 @@ def test_tracks_carry_their_latest_hull_fit():
 
 
 def test_the_braking_profile_stops_and_grows_with_speed():
-    """A23: the latch's full astern brings the nominal hull below the stop speed,
+    """The latch's full astern brings the nominal hull below the stop speed,
     and a faster vessel travels further doing it."""
     import constants as cfg
     import stopping
@@ -422,7 +422,7 @@ def test_the_braking_profile_stops_and_grows_with_speed():
 
 
 def test_the_stop_test_follows_the_braking_path():
-    """A23: a crossing target that clears a stationary own ship by more than the
+    """A crossing target that clears a stationary own ship by more than the
     hull clearance can still meet one that slides forward while stopping."""
     import math
     import pytest
@@ -441,7 +441,7 @@ def test_the_stop_test_follows_the_braking_path():
 
 
 def test_the_policy_slowdown_is_a_coast_not_the_latch():
-    """F68: R-2 and the Rule 8 credit ask whether the agent's own slowdown
+    """R-2 and the Rule 8 credit ask whether the agent's own slowdown
     clears -- a coast at the propulsion floor -- which carries the vessel much
     further than the supervisor's full astern."""
     import math
@@ -458,7 +458,7 @@ def test_the_policy_slowdown_is_a_coast_not_the_latch():
 
 
 def test_a_fraction_of_episodes_can_start_slow():
-    """F68: off by default; with a fraction set, some generated episodes start
+    """Off by default; with a fraction set, some generated episodes start
     at rest or below half cruise, on their own random stream."""
     import constants as cfg
     from env import ASVLidarEnv

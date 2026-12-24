@@ -1,4 +1,4 @@
-"""F93: the frozen baseline formulation (`configs/baseline_v1.json`)."""
+"""The frozen baseline formulation (`configs/baseline_v1.json`)."""
 import json
 import sys
 from pathlib import Path
@@ -21,8 +21,8 @@ def test_code_matches_the_frozen_baseline():
 
 def test_run_12_switches_are_off_in_the_baseline():
     switches = bc.load()["formulation"]["switches"]
-    assert switches["V_PORT_HEADING_NEEDS_ADMISSIBLE"] is False     # F91 off (F92)
-    assert switches["STAGE3_WEIGHTS"] is None                       # A31 off (F92)
+    assert switches["V_PORT_HEADING_NEEDS_ADMISSIBLE"] is False     # F91 off
+    assert switches["STAGE3_WEIGHTS"] is None                       # A31 off
     assert switches["V_PORT_LATCHED_RHO"] and switches["V_HOLD_GROWS"]
 
 
@@ -49,7 +49,7 @@ def test_runtime_staging_is_not_a_drift():
 
 
 def test_every_campaign_learner_has_its_settings():
-    """TD3 was dropped from the baseline (decision, 2026-09-24) but is still
+    """TD3 was dropped from the baseline but is still
     implemented, so the campaign set is a subset of what the trainer supports."""
     learners = bc.load()["learners"]
     assert set(learners) == set(bc.ALGOS) <= set(tf.ALGORITHMS)

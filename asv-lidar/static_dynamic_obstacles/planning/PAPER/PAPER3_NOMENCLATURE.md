@@ -1,6 +1,6 @@
 # Paper 3 nomenclature and abbreviations (source of the back-matter lists)
 
-*Compiled 2026-12-13 (shorter Nomenclature for the paper chosen by the user the same day; corrected 2026-12-15 after the check of block V, applied in the draft by block W; tau row 2026-12-16, block X) from the accepted text of block T with the changes of blocks U and V, at the user's request relayed by the thesis session (13 Dec 2026). Format of Paper 2 (Drones 2026, 10, 680, back matter) and of THESIS/NOMENCLATURE.md: abbreviations in two columns, alphabetical; symbols in three columns (symbol, meaning, where defined), in order of first use. Equation, table and algorithm numbers are those of the draft after block V (no equation is renumbered by U or V).*
+*Compiled 2026-12-13 (shorter Nomenclature for the paper chosen by the user the same day; corrected 2026-12-15 after the check of block V, applied in the draft by block W; tau row 2026-12-16, block X; reference-width symbols 2026-12-24, Z18) from the accepted text of block T with the changes of blocks U and V, at the user's request relayed by the thesis session (13 Dec 2026). Format of Paper 2 (Drones 2026, 10, 680, back matter) and of THESIS/NOMENCLATURE.md: abbreviations in two columns, alphabetical; symbols in three columns (symbol, meaning, where defined), in order of first use. Equation, table and algorithm numbers are those of the draft after block V (no equation is renumbered by U or V).*
 
 **How the lists are kept:**
 - Block V inserts both lists into the draft; this file is their source. A later block that adds, renames or removes a symbol or abbreviation updates this file and the draft together.
@@ -29,8 +29,11 @@
 | $T$ (episode length) | $T_{ep}$ | Eq. (1) and its where-clause (block W) | $T(n)$ is the propeller thrust |
 | $n$ (episodes per run, Table 9) | words | Table 9 and its note (block W) | $n$ is the propeller setting |
 | italic $o_t$, $a_t$, $a_\pi$, $a$, $a_{t-1}$ | bold $\mathbf{o}_t$, $\mathbf{a}_t$, $\mathbf{a}_\pi$, $\mathbf{a}$, $\mathbf{a}_{t-1}$ | Sections 2.1.1, 2.3.2, Algorithm 3 (block W) | vectors are bold, as $\mathbf{a}_1$, $\mathbf{a}_2$ and the thesis's $\mathbf{a}_{t-1}$; the executed command $\mathbf{a}$ is then distinct from the semi-axis $a$ |
+| $c$ (heading-crossing angle) | $C_T$ | Section 2.2.2, Table 2, Algorithm 1, Eq. (23) (Z27) | as in Waltz and Okhrin |
+| $\rho_{pk}$ | $\rho_{max}$ | Eqs. (15), (32a), Algorithm 1 (Z27) | usual subscript for a maximum |
+| $v_{r8}$ | $v_{act}$ | Eqs. (31), (36c) (Z27) | named by its meaning, like the other violation terms |
 
-Kept, as in the thesis (AW6): letters reused with a different subscript, accent or typeface ($r$ and $r_t$, $v$ and $v_{col}$, $\mathbf{C}$ and $\mathcal{C}$, $\mathbf{D}$ and $\mathcal{D}$, $T(n)$ and $T_{eng}$, $c$ and $\mathbf{c}$, $b$ and $\mathbf{b}$, $H$ and $\mathcal{H}$, $S$ and $\mathcal{S}$, $W$ and $W_{loc}$), the indices $i$, $k$ and $t$, and $e$ as the base of the exponential in Eq. (30c).
+Kept, as in the thesis (AW6): letters reused with a different subscript, accent or typeface ($r$ and $r_t$, $v$ and $v_{col}$, $\mathbf{C}$ and $\mathcal{C}$, $\mathbf{D}$ and $\mathcal{D}$, $T(n)$ and $T_{eng}$, $C_T$ and $\mathbf{C}$, $\mathcal{C}$, $b$ and $\mathbf{b}$, $H$ and $\mathcal{H}$, $S$ and $\mathcal{S}$, $W$ and $W_{loc}$), the indices $i$, $k$ and $t$, and $e$ as the base of the exponential in Eq. (30c).
 
 **For the thesis to follow (if its chapters use the same quantities):** the algorithm-local renames above ($n_{clr}$, $\xi$, $\mathcal{M}$, $\mathcal{F}$, $\mathcal{W}$, $a_2$, $\zeta$, $\mu$) and the observation flags $i_{pres}$, $i_{room}$; the thesis list has none of these quantities yet. Paper 3 takes from the thesis $L_{OA}$, $L_{pp}$, $\rho_w$, $\bar{d}_k$, $\dot{\delta}_{max}$, "soft actor-critic" with a hyphen, and RPM as the motor-controller setting.
 
@@ -51,7 +54,7 @@ The following symbols are used in more than one place in this manuscript and are
 | $\boldsymbol{\nu} = [u, v, r]^\top$ | Body-fixed velocity: surge, sway (positive to starboard), and yaw rate; r is distinct from the reward $r_t$ and its terms, v from the violation terms of Eqs. (31)–(36) | Eqs. (3)–(4) |
 | $n$ | Propeller setting in RPM, equal to the command $n_c$ | Eqs. (5a), (8) |
 | $L_{OA}$, $L_{pp}$, $B$ | Length overall; length between perpendiculars; breadth | Table 1 |
-| $\alpha$, $c$ | Relative bearing of the target, 0° ahead and 90° to starboard; heading-crossing angle, 180° for reciprocal courses | Section 2.2.2 |
+| $\alpha$, $C_T$ | Relative bearing of the target, 0° ahead and 90° to starboard; heading-crossing angle, 180° for reciprocal courses | Section 2.2.2 |
 | $(\cdot)_{OS}$, $(\cdot)_{TS}$ | Quantity of the own ship; of the target | Section 2.2.2 |
 | $\psi_p$ | Direction of the path tangent at the own ship | Section 2.2.2 |
 | $U_{OS}$, $U_{TS}$ | Speeds of the own ship and the target | Table 2 |
@@ -68,7 +71,7 @@ The following symbols are used in more than one place in this manuscript and are
 | $\psi_e$, $u_e$, $t_e$ | Heading, surge, and time held at engagement | Section 2.2.3 |
 | $\kappa_{rel}$, $N_{clr}$ | Clearing factor; steps to release | Section 2.2.3 |
 | $\Delta y_{req}$ | Lateral offset still required | Eq. (14) |
-| $\rho$, $\rho_{pk}$ | Proximity weight of the engaged encounter; its peak since engagement | Eq. (15) |
+| $\rho$, $\rho_{max}$ | Proximity weight of the engaged encounter; its peak since engagement | Eq. (15) |
 | $\tau$ | Time: a step since engagement in Eq. (15); time ahead along the braking maneuver in Eq. (18a) | Eqs. (15), (18) |
 | $R_{side}$, $c_{wall}$ | Room on one side of the own ship; wall clearance | Eq. (16) |
 | $s$, $s_0$ | Along-path position; its value at the own ship | Eq. (16) |
@@ -76,6 +79,7 @@ The following symbols are used in more than one place in this manuscript and are
 | $D_{stop}$ | Least distance between the target and the braking own ship | Eq. (18a) |
 | $S$, $S_{stop}$, $S_{coast}$ | Stopping test; with the full-astern stop; coasting at zero RPM | Eq. (18b) |
 | $d_{clr}$ | Clearance required by the stopping test | Eq. (18b) |
+| $d_{wall}$, $W$ | Least distance of a vessel's track from the wall, $B/2 + c_{wall}$; channel width below which a maneuver stops fitting | Section 2.2.4 |
 | $T_{ext}$ | In-extremis horizon | Section 2.2.4 |
 | $\hat{\mathbf{p}}_{OS}$, $\hat{\mathbf{v}}_{OS}$ | Estimated own-ship position and velocity | Algorithm 1 |
 | $\Delta\theta$, $R_{max}$ | Angular beam spacing; maximum range | Section 2.3.1, Eq. (20) |
@@ -89,7 +93,7 @@ The following symbols are used in more than one place in this manuscript and are
 | $\kappa_{ex}$ | Time-penalty switch: 0 under exception R-5, otherwise 1 | Eq. (25) |
 | $U_{eff}$ | Speed reference of the path-following term | Eq. (26c) |
 | $v_{col}$ | COLREGs violation, $r_{col} = -v_{col}$ | Eq. (31) |
-| $v_{port}$, $v_{bow}$, $v_{side}$, $v_{hold}$, $v_{r8}$ | Violation terms: wrong-way turn or heading, bow crossing, wrong side, hold course and speed, late or insufficient give-way action | Eqs. (31)–(36) |
+| $v_{port}$, $v_{bow}$, $v_{side}$, $v_{hold}$, $v_{act}$ | Violation terms: wrong-way turn or heading, bow crossing, wrong side, hold course and speed, late or insufficient give-way action | Eqs. (31)–(36) |
 | $r_p$ | Yaw rate needed to track the path | Eq. (32) |
 | $a_{req}$ | Action still required | Eq. (36a) |
 
@@ -165,7 +169,7 @@ The following symbols are used in this manuscript, in the order in which they ar
 | $L_{pp}$, $B$ | Length between perpendiculars; breadth | Table 1 |
 | $\delta_{max}$ | Rudder angle limit | Table 1 |
 | $T_0$ | Time to the closest point of approach drawn for an encounter | Section 2.1.4 |
-| $\alpha$, $c$ | Relative bearing of the target, 0° ahead and 90° to starboard; heading-crossing angle, 180° for reciprocal courses | Section 2.2.2 |
+| $\alpha$, $C_T$ | Relative bearing of the target, 0° ahead and 90° to starboard; heading-crossing angle, 180° for reciprocal courses | Section 2.2.2 |
 | $(\cdot)_{OS}$, $(\cdot)_{TS}$ | Quantity of the own ship; of the target | Section 2.2.2 |
 | $\psi_p$ | Direction of the path tangent at the own ship | Section 2.2.2 |
 | $U_{OS}$, $U_{TS}$ | Speeds of the own ship and the target | Table 2 |
@@ -184,7 +188,7 @@ The following symbols are used in this manuscript, in the order in which they ar
 | $\psi_e$, $u_e$, $t_e$ | Heading, surge, and time held at engagement | Section 2.2.3 |
 | $\kappa_{rel}$, $N_{clr}$ | Clearing factor; steps to release | Section 2.2.3 |
 | $\Delta y_{req}$ | Lateral offset still required | Eq. (14) |
-| $\rho$, $\rho_{pk}$ | Proximity weight of the engaged encounter; its peak since engagement | Eq. (15) |
+| $\rho$, $\rho_{max}$ | Proximity weight of the engaged encounter; its peak since engagement | Eq. (15) |
 | $\tau$ | Time: a step since engagement in Eq. (15); time ahead along the braking maneuver in Eq. (18a) | Eqs. (15), (18) |
 | $R_{side}$, $d_{side}(s)$, $c_{wall}$ | Room on one side; beam-on map distance to the boundary on that side; wall clearance | Eq. (16) |
 | $s$, $s_0$, $\mathcal{P}$ | Along-path position; its value at the own ship; passage over which the room is assessed | Eq. (16) |
@@ -192,7 +196,7 @@ The following symbols are used in this manuscript, in the order in which they ar
 | $D_{stop}$, $\mathbf{p}_b(\tau)$ | Least distance between the target and the braking own ship; position of the braking own ship | Eq. (18a) |
 | $S$, $S_{stop}$, $S_{coast}$ | Stopping test; with the full-astern stop; coasting at zero RPM | Eq. (18b) |
 | $d_{clr}$, $d_{safe}$ | Clearance required by the stopping test; safety margin | Eq. (18b) |
-| $W$ | Channel width, wall to wall | Section 2.2.4 |
+| $d_{wall}$, $W$ | Least distance of a vessel's track from the wall, $B/2 + c_{wall}$; channel width below which a maneuver stops fitting | Section 2.2.4 |
 | $T_{ext}$ | In-extremis horizon | Section 2.2.4 |
 | $\hat{\mathbf{p}}_{OS}$, $\hat{\mathbf{v}}_{OS}$ | Estimated own-ship position and velocity | Algorithm 1 |
 | $\mathcal{H}$ | Held encounter state of a track | Algorithm 1 |
@@ -231,7 +235,7 @@ The following symbols are used in this manuscript, in the order in which they ar
 | $\eta_t$, $\Delta a_\delta$, $\Delta a_n$ | Smoothness factor; changes of the executed rudder and propulsion commands | Eq. (29) |
 | $d_{bnd}$, $d_{obs}$ | Distance from the hull to the boundary; hull-to-hull clearance to the nearest static obstacle | Eqs. (30a), (30c) |
 | $v_{col}$ | COLREGs violation, $r_{col} = -v_{col}$ | Eq. (31) |
-| $v_{port}$, $v_{bow}$, $v_{side}$, $v_{hold}$, $v_{r8}$ | Violation terms: wrong-way turn or heading, bow crossing, wrong side, hold course and speed, late or insufficient give-way action | Eqs. (31)–(36) |
+| $v_{port}$, $v_{bow}$, $v_{side}$, $v_{hold}$, $v_{act}$ | Violation terms: wrong-way turn or heading, bow crossing, wrong side, hold course and speed, late or insufficient give-way action | Eqs. (31)–(36) |
 | $r_p$ | Yaw rate needed to track the path | Eq. (32) |
 | $m_r$, $m_\psi$ | Wrong-way yaw rate and heading change beyond their deadbands | Eq. (32b) |
 | $\beta_{CPA}$, $\omega_{bow}$ | Bearing of the own ship from the target at the projected closest point of approach; bow-cone weight | Eq. (33) |
@@ -246,4 +250,5 @@ The following symbols are used in this manuscript, in the order in which they ar
 | $T_1$, $T_h$ | Hold time of the first command; rollout horizon | Algorithm 3, Table 4 |
 | $c_{keep}$, $c_{tol}$ | Clearance at which the policy's command is kept; tolerance of the selection | Algorithm 3, Table 4 |
 | $\mathcal{A}'$, $\zeta$, $\mathcal{K}$ | First commands of the stop test; a continuation; continuations | Algorithm 3, Table 4 |
+| $\mathcal{G}$ | Candidate commands of LOS-DWA (it was $\mathcal{C}$, which is the encounter class) | additional material only |
 | $\mu$, $t_c$, $T_{stop}$ | Reverse-thrust model; time to contact; contact window of the stop | Algorithm 3, Table 4 |

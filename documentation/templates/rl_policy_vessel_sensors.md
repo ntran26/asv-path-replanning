@@ -15,6 +15,17 @@ Code reference for the simulated vessel and its sensors:
 Constants are explained in `rl_policy_constants.md`; the identification of the vessel model, its
 validation and the related scripts in `vessel_model.md`.
 
+**At a glance**
+
+| Item | Description |
+| --- | --- |
+| **Purpose** | Move the simulated vessel, and produce what its LiDAR and map would give. |
+| **Input** | rudder [%] and propeller command [rpm-units]; the obstacles of the scene |
+| **Output** | the vessel's state; 720 ranges [m], 27 sector closeness values and 7 boundary rays |
+| **Used by** | the environment, the safety layer and the field bridge |
+| **Read first** | [rl_policy_constants.md](rl_policy_constants.md) |
+| **Read next** | [rl_policy_world.md](rl_policy_world.md) |
+
 ## Contents
 
 1. Frames and sign conventions
@@ -101,7 +112,7 @@ Every forward-thrust trajectory is bit-identical to the identified model, which 
 
 ### 4.2 Imports and constants
 
-@code static_dynamic_obstacles/src/ship.py:55-106
+@code static_dynamic_obstacles/src/ship.py | _BLUEFIN_DIR | sample_params
 
 - The `bluefin/` folder is **appended** to the import path, so the project's own modules and the
   standard library keep precedence. The check after the import refuses any other module named
@@ -182,7 +193,7 @@ then while it lies stopped.
 
 ### 5.2 Code
 
-@code static_dynamic_obstacles/src/stopping.py:35-56
+@code static_dynamic_obstacles/src/stopping.py | _MODES = | return np
 
 `_profile(u0, mode)` simulates a stop on the nominal hull, from surge u0 in cm/s, in 0.05 s steps:
 

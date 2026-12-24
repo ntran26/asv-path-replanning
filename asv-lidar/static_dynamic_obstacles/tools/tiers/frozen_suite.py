@@ -1,35 +1,14 @@
-"""The frozen suite on one policy — the evaluation the paper reports (04a section 9).
-
-Unlike Tier 0-3, which replay the *development* namespace and exist to debug the
-formulation, this runs the **frozen namespace**: cases no model has been
-selected on.
-
-* **Tier B is the default frozen suite** (decision, 2026-09-23). Suite 3.4: the
-  headline is 8 cells x 100 = 800 constant-velocity episodes drawn like the
-  development set (only positions differ) -- tables R1-R2 -- and the
-  **robustness set** reruns the same scenarios and seeds with reactive targets
-  (700) and, in head-ons, non-compliant ones (200) -- table R3. Both run by
-  default (`--tiers b,r`); every evaluation runs these unless asked otherwise.
-* **Tier A is the extended set** — the named cases (38 defined, 35 realised; the
-  three that cannot be built are reported, not hidden), table R8. It runs
-  **only when explicitly requested**, with `--tiers a` or `--tiers a,b`.
-
-Both safety layer modes: compliance is reported with it **off**, and with it
-**on** the intervention rate is its own column (claim C-7).
-
-Every Tier B row carries its test ID (`suite.test_id`, e.g. `CH-CR-RE-07`); one
-test replays alone, with a trajectory figure, through `tools/tiers/run_test.py`.
+"""Evaluates a trained policy on the frozen test set (`suite.py`).
 
     python tools/tiers/frozen_suite.py --model runs/ppo_formulation_seed0_bl2/best_model.zip \
-        --tag ppos0_bl2 --supervisor both
+        --tag ppos0_bl2 --safety both
 
-Writes `results/frozen_suite/<tag>/`: `episodes.csv`, `summary.txt`, and
-`manifest.json` — the suite manifest digest the run was scored against, so a
-table can be traced to the exact cases that produced it.
+`--tiers` selects the parts: b = 800 constant-velocity episodes, r = the same scenarios with reactive
+or non-compliant targets (both by default), a = the named cases.  One test can be replayed with a
+figure by `run_test.py`.
 
-**Around the Clock (R8's second half) is not here**: its 24 constellations are
-defined in `suite.around_the_clock()` but no scenario builder realises them yet
-(C3-C6). It has to be added before R8 is complete.
+Output in `results/frozen_suite/<tag>/`: `episodes.csv`, `summary.txt` and `manifest.json`, the
+digests of the scenarios used.
 """
 import argparse
 import json
@@ -44,41 +23,23 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools" / "tiers"))
 
 import suite  # noqa: E402
-from common import run_pool  # noqa: E402
+from common import outcome_table, run_pool  # noqa: E402
 
-# `common.RESULTS` is `results/tiers`, which is where the *tier* replays belong;
-# the frozen suite is the paper's evaluation, so it sits at `results/frozen_suite`
-# -- the path the campaign script and TRAINING_GUIDE.md name.
 OUT = ROOT / "results" / "frozen_suite"
 TIER_A_SEED = 300_000
 TIER_B_SEED = 400_000
 
 
-def _md(frame: pd.DataFrame) -> str:
-    return frame.to_string()
-
-
-def _summarise(d: pd.DataFrame, group) -> pd.DataFrame:
-    g = d.groupby(group)
-    out = pd.DataFrame({
-        "n": g.size(),
-        "success": g.apply(lambda x: (x.outcome == "goal").mean(), include_groups=False),
-        "coll_target": g.collided_target.mean(),
-        "coll_other": g.apply(lambda x: (x.collided & ~x.collided_target).mean(), include_groups=False),
-        "rms_cte": g.rms_cte.mean(),
-        "min_range": g.min_target_range.median(),
-        "colregs": g.colregs_integral.mean(),
-        "estops": g.estops.mean(),
-    })
-    return out.round(3)
+def table(episodes, group) -> str:
+    return outcome_table(episodes, group, ("rms_cte", "min_range", "colregs", "estops")).to_string()
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", type=Path, required=True)
     ap.add_argument("--tag", required=True)
-    ap.add_argument("--safety-version", type=int, choices=(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19), default=1,
-                    help="safety layer used when it is on: 1 = stop latch, 2/3 = predictive filter, 4 = selected observer/memory filter, 5-7 = development filters, 8 = v7 without hold-back, 9 = experimental current-plan checks")
+    ap.add_argument("--safety-version", type=int, choices=range(1, 20), metavar="N", default=1,
+                    help="safety layer used when it is on: 1 the emergency stop alone, 2 to 19 the filters `src/safety_v<N>.py`")
     ap.add_argument("--safety", "--supervisor", dest="supervisor", choices=("off", "on", "both"), default="both")
     ap.add_argument("--tiers", default="b,r",
                     help="b the headline, r the robustness set (default b,r); a the extended "
@@ -107,9 +68,6 @@ def main() -> int:
         tier_b, shortfall_b = suite.build_tier_b()
     if "b" in tiers:
         scenarios += tier_b
-        # The stratum belongs to the cell, not to the built scenario:
-        # `getattr(b, "stratum", "")` was blank on every row, which left the
-        # headline unable to split by geometry at all.
         cells = suite.tier_b_cells()
         by_cell = [cells[int(b.case_id.split("-")[1])] for b in tier_b]
         jobs += [(b, TIER_B_SEED + i, "model", None,
@@ -118,8 +76,7 @@ def main() -> int:
                    "stratum": cell["stratum"], "behaviour": cell["behaviour"]})
                  for i, (b, cell) in enumerate(zip(tier_b, by_cell))]
     if "r" in tiers:
-        # The robustness set: each variant on its headline twin's episode seed,
-        # so only the target's behaviour differs.
+        # Each variant runs on the seed of its original, so only the target's behaviour differs.
         cells = suite.tier_b_cells()
         variants = suite.robustness_variants(tier_b)
         scenarios += [v for v, _, _ in variants]
@@ -154,27 +111,26 @@ def main() -> int:
         text += [f"== Tier A: {len(tier_a)} of {len(suite.tier_a())} named cases realised"
                  + (f"; not realisable: {', '.join(missing)}" if missing else ""), ""]
         a = d[d.set == "tier_a"]
-        text += ["-- by safety layer", _md(_summarise(a, "supervisor")), "",
+        text += ["-- by safety layer", table(a, "supervisor"), "",
                  "-- by class (safety layer off)",
-                 _md(_summarise(a[a.supervisor == "off"], "class")), "",
+                 table(a[a.supervisor == "off"], "class"), "",
                  "-- per case (safety layer off)",
-                 _md(a[a.supervisor == "off"].set_index("case_id")
-                     [["class", "width", "outcome", "min_target_range", "rms_cte"]].round(2)), ""]
+                 a[a.supervisor == "off"].set_index("case_id")
+                     [["class", "width", "outcome", "min_target_range", "rms_cte"]].round(2).to_string(), ""]
     if "b" in tiers:
         b = d[d.set == "tier_b"]
         if shortfall_b:
             text += [f"== Tier B: {len(shortfall_b)} cell(s) short of their episode count", ""]
         text += ["== Tier B (headline, R1)",
-                 "-- by safety layer", _md(_summarise(b, "supervisor")), "",
+                 "-- by safety layer", table(b, "supervisor"), "",
                  "-- by class (safety layer off)",
-                 _md(_summarise(b[b.supervisor == "off"], "class")), "",
+                 table(b[b.supervisor == "off"], "class"), "",
                  "-- by stratum (safety layer off)",
-                 _md(_summarise(b[b.supervisor == "off"], "stratum")), "",
+                 table(b[b.supervisor == "off"], "stratum"), "",
                  "-- by target behaviour (safety layer off)",
-                 _md(_summarise(b[b.supervisor == "off"], "behaviour")), "",
+                 table(b[b.supervisor == "off"], "behaviour"), "",
                  "-- crossings by side (safety layer off), the A32 split",
-                 _md(_summarise(b[(b.supervisor == "off") & (b["class"] == "crossing")],
-                                "crossing_side")), ""]
+                 table(b[(b.supervisor == "off") & (b["class"] == "crossing")], "crossing_side"), ""]
     if "r" in tiers:
         r = d[d.set == "tier_b_robust"]
         base = d[d.set == "tier_b"][["supervisor", "test_id", "outcome"]].rename(
@@ -183,18 +139,18 @@ def main() -> int:
         off = paired[paired.supervisor == "off"]
         text += ["== Robustness set (R3): the headline's scenarios with reactive (re) and, in head-ons,",
                  "   non-compliant (nc) targets, on the same seeds",
-                 "-- by behaviour (safety layer off)", _md(_summarise(r[r.supervisor == "off"], "behaviour")), "",
+                 "-- by behaviour (safety layer off)", table(r[r.supervisor == "off"], "behaviour"), "",
                  "-- by class and behaviour (safety layer off)",
-                 _md(_summarise(r[r.supervisor == "off"], ["class", "behaviour"])), ""]
+                 table(r[r.supervisor == "off"], ["class", "behaviour"]), ""]
         if len(off) and off.twin_outcome.notna().any():
             pair = off.assign(cv_goal=off.twin_outcome == "goal", goal=off.outcome == "goal")
             g = pair.groupby(["class", "behaviour"])
             text += ["-- paired with the constant-velocity twin (safety layer off)",
-                     _md(pd.DataFrame({"n": g.size(), "success_cv_twin": g.cv_goal.mean(),
+                     pd.DataFrame({"n": g.size(), "success_cv_twin": g.cv_goal.mean(),
                                        "success": g.goal.mean(),
                                        "lost": g.apply(lambda x: (x.cv_goal & ~x.goal).mean(), include_groups=False),
                                        "gained": g.apply(lambda x: (~x.cv_goal & x.goal).mean(), include_groups=False)}
-                                      ).round(3)), ""]
+                                      ).round(3).to_string(), ""]
     body = "\n".join(str(t) for t in text) + "\n"
     (out / "summary.txt").write_text(body, encoding="utf-8")
     print(body)

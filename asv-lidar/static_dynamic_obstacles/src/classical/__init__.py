@@ -1,1 +1,1 @@
-"""Classical comparators (B8): LOS-PID + DWA and encounter-specific VO."""
+"""Classical controllers: LOS-PID with DWA, COLREGs-VO and encounter-specific VO."""

@@ -16,6 +16,17 @@ Code reference for the chain that turns a LiDAR scan and an estimated pose into 
 All under `asv-lidar/static_dynamic_obstacles/`. The sensors are described in
 `rl_policy_vessel_sensors.md`, and the environment that calls this chain in `rl_policy_env.md`.
 
+**At a glance**
+
+| Item | Description |
+| --- | --- |
+| **Purpose** | Turn sensor data into the 70 numbers the policy reads. |
+| **Input** | 720 LiDAR ranges [m], the estimated pose, the measured motion and the map |
+| **Output** | the observation, in six branches; the tracks and the encounter contexts |
+| **Used by** | the environment, the reward, the safety layer and the field bridge |
+| **Read first** | [rl_policy_vessel_sensors.md](rl_policy_vessel_sensors.md) |
+| **Read next** | [rl_policy_reward.md](rl_policy_reward.md) |
+
 ## Contents
 
 1. The perception pipeline
@@ -87,7 +98,7 @@ positive with COLREGs consequences, and can trigger an emergency stop.
 
 ### 2.2 Clustering
 
-@code static_dynamic_obstacles/src/tracking.py:73-79
+@code static_dynamic_obstacles/src/tracking.py | _next_track_id | _MAX_LATERAL_BEAMS
 
 Process-wide counters give tracks and scans unique identifiers. `_MAX_LATERAL_BEAMS` caps a check
 in section 2.4.
@@ -194,7 +205,7 @@ and a velocity variance of 0.5 (m/s)². Also held:
 - the hull-fit offset;
 - the motion classifier's state: the recent points history and the evidence and quiet runs.
 
-@code static_dynamic_obstacles/src/tracking.py:476-496
+@code static_dynamic_obstacles/src/tracking.py | def position | return self.hits >=
 
 Position, velocity (with any injected noise), speed, the course of the velocity (atan2(vx, vy),
 compass), and `confirmed`: at least 2 hits.
@@ -286,7 +297,7 @@ learned offset to the fitted centre, blended 50/50 with each new fit.
 
 The result is stable and easy to inspect, and at one target it agrees with the optimal assignment.
 
-@code static_dynamic_obstacles/src/tracking.py:805-824
+@code static_dynamic_obstacles/src/tracking.py | def confirmed_tracks | return detection
 
 Confirmed, dynamic (the target branch) and static (left to the sector branch) tracks.
 
@@ -367,7 +378,7 @@ The thresholds follow Waltz & Okhrin (2023), with three changes:
 - the head-on band is widened to ±10°;
 - the "being overtaken" class is added.
 
-@code static_dynamic_obstacles/src/encounter.py:53-83
+@code static_dynamic_obstacles/src/encounter.py | # Public | return a
 
 - The class names, in the frozen one-hot order.
 - The crossing side labels, which the reward needs but the observation does not.
@@ -421,7 +432,7 @@ other than none.
 
 ## 5. The COLREGs package (`colregs/`)
 
-@code static_dynamic_obstacles/src/colregs/__init__.py:22-43
+@code static_dynamic_obstacles/src/colregs/__init__.py | from encounter
 
 The package re-exports the classifier from `encounter.py` (one definition of the bands) and the
 context classes.
@@ -482,7 +493,7 @@ already clear of the required separation needs no alteration at all.
 
 ### 5.2 The encounter context (`colregs/context.py`)
 
-@code static_dynamic_obstacles/src/colregs/context.py:44-78
+@code static_dynamic_obstacles/src/colregs/context.py | # Engagement | return int
 
 - The three engagement states: idle, engaged, clearing.
 - The give-way classes.
@@ -608,7 +619,7 @@ into a crossing and flip the turn sense. While latched, the context reports the 
 
 The order of every element is frozen. Every checkpoint depends on it.
 
-@code static_dynamic_obstacles/src/observation.py:54-86
+@code static_dynamic_obstacles/src/observation.py | # Per-slot | NORMALISED_CONTEXT_INDICES
 
 The target slot's 16 features and the 12 context features, by name:
 
@@ -645,7 +656,7 @@ relative speed, so an empty slot of zeros would read as a target on top of the v
 
 @code static_dynamic_obstacles/src/observation.py::branch_feature_names
 
-@code static_dynamic_obstacles/src/observation.py:128-147
+@code static_dynamic_obstacles/src/observation.py | TARGET_DIM | })
 
 `observation_space` declares each branch's shape and limits for Gymnasium: [0, 1] for the lidar and
 boundary branches, [−1, 1] for the others. The total is 70 at one slot.
@@ -680,7 +691,7 @@ The builder **owns** the context manager, and the reward reads the contexts back
 observation cannot be built without the contexts, so the reward always sees exactly the ones the
 observation used.
 
-@code static_dynamic_obstacles/src/observation.py:304-333
+@code static_dynamic_obstacles/src/observation.py | def encounters( | return {track_id: ctx.crossing_side
 
 @code static_dynamic_obstacles/src/observation.py::ObservationBuilder.build
 

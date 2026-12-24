@@ -1,16 +1,10 @@
-"""summary.md, summary_table.csv, figure_data.csv and the figure for the static
-evaluation set (`tools/tiers/static_eval.py`; thesis plan section 5, item 1).
-
-Conventions follow the Paper 3 results tables (`tools/diagnostics/artifact_results.py`):
-interquartile means (`metrics.iqm`, the mean of the middle 50 %) of the continuous
-metrics; RMS cross-track error, mean speed and minimum boundary clearance over all
-episodes; completion time over successful episodes; minimum obstacle clearance over
-episodes with panels; rudder saturation (share of steps at the rudder limit) as a
-mean, as the paper tables report it.  Success intervals are Wilson 95 %; the
-figure's RMS cross-track-error intervals are bootstrap 95 % intervals of the IQM
-(2,000 resamples, seed 0).
+"""Report on the static evaluation set: summary.md, summary_table.csv, figure_data.csv, figure.
 
     python tools/tiers/static_eval.py --report
+
+Continuous metrics are interquartile means: completion time over successful episodes, obstacle
+clearance over episodes with panels, the others over all episodes.  Rudder saturation is a mean.
+Success has Wilson 95 % intervals, the cross-track error in the figure bootstrap 95 % intervals.
 """
 from __future__ import annotations
 
@@ -199,17 +193,17 @@ def path_offset(frames) -> pd.DataFrame:
         z = np.load(OUT / tag / "trajectories_off.npz")
         d = frames[tag]
         for s in STRATA:
-            med, mabs = [], []
+            medians, mean_abs = [], []
             for t in d[(d.panels == 0) & (d.stratum == s)].test_id:
                 x, y, p = z[f"{t}|own_x"], z[f"{t}|own_y"], z[f"{t}|path"].astype(float)
                 u = (p[-1] - p[0]) / np.linalg.norm(p[-1] - p[0])
                 port = np.array([-u[1], u[0]])
                 e = (np.c_[x, y] - p[0]) @ port
-                med.append(float(np.median(e)))
-            med = np.asarray(med)
-            rows.append({"run": tag, "controller": label, "stratum": s, "n": len(med),
-                         "median_offset_m_iqm": iqm(med), "abs_median_offset_m_iqm": iqm(np.abs(med)),
-                         "share_port": float((med > 0).mean()), "n_port": int((med > 0).sum())})
+                medians.append(float(np.median(e)))
+            medians = np.asarray(medians)
+            rows.append({"run": tag, "controller": label, "stratum": s, "n": len(medians),
+                         "median_offset_m_iqm": iqm(medians), "abs_median_offset_m_iqm": iqm(np.abs(medians)),
+                         "share_port": float((medians > 0).mean()), "n_port": int((medians > 0).sum())})
     return pd.DataFrame(rows)
 
 
@@ -221,14 +215,14 @@ def main() -> int:
     if "sacs0_bl3" not in frames or "los_dwa_v2" not in frames:
         raise SystemExit("the policy and LOS-DWA runs are needed")
     meta = json.loads((OUT / "definition.json").read_text())
-    defn = pd.read_csv(OUT / "definition.csv")
-    rep = pd.read_csv(OUT / "replacements.csv") if (OUT / "replacements.csv").stat().st_size > 2 else pd.DataFrame()
+    definition = pd.read_csv(OUT / "definition.csv")
+    replacements = pd.read_csv(OUT / "replacements.csv") if (OUT / "replacements.csv").stat().st_size > 2 else pd.DataFrame()
     t = table(frames)
     t.to_csv(OUT / "summary_table.csv", index=False)
     fd = figure(frames)
     fd.to_csv(OUT / "figure_data.csv", index=False)
 
-    ch = defn[defn.stratum == "channel"]
+    ch = definition[definition.stratum == "channel"]
     lines = [
         "# Static evaluation by panel count (thesis plan section 5, item 1)", "",
         f"Built {meta['built']} by `tools/tiers/static_eval.py`; tables by `tools/tiers/static_eval_report.py`. "
@@ -237,7 +231,7 @@ def main() -> int:
         f"* {meta['episodes']} episodes: basin and channel x 0-3 panels, {meta['per_cell']} per cell; manifest digest "
         f"`{meta['manifest_digest']}` (first 16: `{meta['manifest_digest'][:16]}`; recipe: {meta['manifest_digest_recipe']}).",
         f"* Generator: {meta['generator']}. Basin legs as the stage-5 generator draws them "
-        f"({int((defn[defn.stratum == 'basin'].slant_deg.abs() > 2).sum())} of {int((defn.stratum == 'basin').sum())} "
+        f"({int((definition[definition.stratum == 'basin'].slant_deg.abs() > 2).sum())} of {int((definition.stratum == 'basin').sum())} "
         "slanted more than 2 degrees). Channels by the Paper 3 test set's rule: " + meta["channel_width_rule"] + "; "
         f"realised nominal widths {ch.width_m.min():.2f}-{ch.width_m.max():.2f} m (median {ch.width_m.median():.2f}; "
         f"test set v4 channels {TEST_CHANNEL_WIDTHS[0]:.2f}-{TEST_CHANNEL_WIDTHS[1]:.2f} m); no bends "

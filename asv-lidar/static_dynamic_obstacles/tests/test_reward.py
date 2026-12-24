@@ -70,7 +70,7 @@ def state_for(**kwargs) -> T.RewardState:
 # 1. Every term inside its declared range
 # ---------------------------------------------------------------------------
 def test_1_every_term_stays_in_range_across_random_states():
-    """02a section 10.4 test 1.  The declared range is what makes the weight the
+    """The declared range is what makes the weight the
     maximum per-step contribution, and therefore what makes the section 7 hierarchy a
     property of the coefficient table rather than something to discover."""
     rng = np.random.default_rng(0)
@@ -123,7 +123,7 @@ def test_1_every_term_stays_in_range_across_random_states():
 
         for name, fn in T.COLREGS_TERMS.items():
             value = fn(state, ctx, CFG)
-            # A29 (F85): v_hold's speed part may rise to V_HOLD_CAP; the group
+            # `v_hold`'s speed part may rise to V_HOLD_CAP; the group
             # still clips at 1 (test_a29_fleeing_an_overtaker_keeps_costing_more).
             top = cfg.V_HOLD_CAP if (name == "hold" and cfg.V_HOLD_GROWS) else 1.0
             assert 0.0 <= value <= top + 1e-9, f"v_{name} = {value} at draw {i}"
@@ -133,7 +133,7 @@ def test_1_every_term_stays_in_range_across_random_states():
 # 2. Coefficient ordering
 # ---------------------------------------------------------------------------
 def test_2_coefficient_ordering_holds_and_is_enforced():
-    """02a section 7 and section 9.  The hierarchy is a property of the table, and the config
+    """The hierarchy is a property of the table, and the config
     refuses to be built if it is not."""
     assert (CFG.w_bnd > CFG.w_dom > CFG.w_obs > CFG.w_col
             > CFG.w_pf > CFG.w_prog > CFG.w_smooth > CFG.w_exist)
@@ -142,7 +142,7 @@ def test_2_coefficient_ordering_holds_and_is_enforced():
 
 
 def test_2b_a_collision_outranks_a_whole_non_compliant_encounter():
-    """02 section 5 / `R-7`: a COLREGs-compliant collision must be worse than a
+    """A COLREGs-compliant collision must be worse than a
     maximally non-compliant episode that avoids one.  At -200 the margin was 32
     points, which is why the payoff moved to -300."""
     assert abs(CFG.r_collision) > CFG.w_col * CFG.max_encounter_steps
@@ -226,7 +226,7 @@ def test_3b_progress_is_invariant_to_the_speed_profile():
 
 
 def test_3c_n_ref_is_derived_from_the_measured_cruise_speed():
-    """F22.  A literal `N_ref = 250` would bind the clip at 0.80 m/s -- 02a's
+    """A literal `N_ref = 250` would bind the clip at 0.80 m/s -- 02a's
     *assumed* cruise, not the 1.14 m/s T1 measured -- so every step at cruise
     would clip and slowing down would start to *increase* the integral.  That is
     `R-9` running backwards, and it is the creep exploit arriving through the
@@ -281,7 +281,7 @@ def test_4c_rule_8e_discharges_the_obligation_when_the_turn_does_not_fit():
 # 5-6. The `02 section 4.2` trap, both directions
 # ---------------------------------------------------------------------------
 def test_5_a_port_turn_is_a_violation_head_on_and_compliant_overtaking():
-    """02a section 10.4 test 5.  **Overtaking requires a port turn.**
+    """**Overtaking requires a port turn.**
 
     The same expression penalises opposite turns in the two classes, because
     `compliant_turn_sense` carries the sign.  There is no global "port turns are
@@ -299,7 +299,7 @@ def test_5_a_port_turn_is_a_violation_head_on_and_compliant_overtaking():
 
 
 def test_5b_a_crossing_from_port_requires_a_port_turn():
-    """A17.  Giving way to a target crossing from port means passing astern of
+    """Giving way to a target crossing from port means passing astern of
     it, which is a port turn; from starboard it stays a starboard turn.  The
     latch must take the side at engagement."""
     from colregs.context import ContextManager, compliant_turn_sense
@@ -325,7 +325,7 @@ def test_5b_a_crossing_from_port_requires_a_port_turn():
 
 
 def test_5c_the_class_is_judged_against_the_path_not_the_momentary_heading():
-    """A19.  A starboard alteration of 25 deg for a head-on must not re-label it
+    """A starboard alteration of 25 deg for a head-on must not re-label it
     a crossing from port, which A17 would then pay to turn back toward."""
     width = 10.0
     inset = 0.5 * (cfg.MAP_WIDTH - width)
@@ -352,7 +352,7 @@ def test_5c_the_class_is_judged_against_the_path_not_the_momentary_heading():
 
 
 def test_5d_a_slowdown_that_cannot_clear_is_not_the_paid_8e_answer():
-    """A18.  With the alteration inadmissible, R-2 pays the slowdown only where
+    """With the alteration inadmissible, R-2 pays the slowdown only where
     stopping would clear; against a reciprocal head-on the turn is credited."""
     head_on = ctx_for(enc.HEAD_ON, a_stbd=False, rng=4.0, alpha=0.0, ct=180.0,
                       speed_ts=cfg.U_REF)
@@ -366,7 +366,7 @@ def test_5d_a_slowdown_that_cannot_clear_is_not_the_paid_8e_answer():
 
 
 def test_r2_reads_the_configured_slowing_test(monkeypatch):
-    """F70.  R-2 reads the policy's coast (F68) or the braking-path stop (A23),
+    """R-2 reads the policy's coast or the braking-path stop,
     per `R2_SLOWDOWN_TEST`; the two disagree for most crossings at cruise."""
     from types import SimpleNamespace
     ctx = SimpleNamespace(engaged=True, cls=enc.CROSSING, a_port=True, gives_way=True,
@@ -378,7 +378,7 @@ def test_r2_reads_the_configured_slowing_test(monkeypatch):
 
 
 def test_5e_an_engaged_encounter_keeps_its_class_and_sense():
-    """A20.  COLREGs decides the situation when risk first develops.  A class
+    """COLREGs decides the situation when risk first develops.  A class
     the perceived geometry drifts into at close range -- here a crossing from
     port -- must not re-decide it, or flip the turn sense."""
     manager = ContextManager()
@@ -399,7 +399,7 @@ def test_5e_an_engaged_encounter_keeps_its_class_and_sense():
 
 
 def test_6_v_side_inverts_between_head_on_and_overtaking():
-    """02a section 10.4 test 6.  Both directions in one test so they cannot drift apart.
+    """Both directions in one test so they cannot drift apart.
 
     Head-on: port-to-port puts the target on the own ship's PORT at the CPA, so
     `y_rel_CPA > 0` is the violation.  Overtaking: passing to port *of the
@@ -425,7 +425,7 @@ def test_6b_v_side_is_not_applied_to_crossing():
 
 
 def test_6c_overtaking_side_is_not_charged_when_the_port_pass_does_not_fit():
-    """`R-5`: the correct behaviour is to hold astern, and penalising the side
+    """The correct behaviour is to hold astern, and penalising the side
     of a pass that is not being attempted would charge the agent for complying."""
     ctx = ctx_for(enc.OVERTAKING, y_rel_cpa=-0.8 * D_REQ, a_port=False, r_port=-0.3)
     assert T.v_side(state_for(), ctx, CFG) == 0.0
@@ -474,7 +474,7 @@ def test_8_a_compliant_port_bend_costs_nothing_in_the_term():
 
 
 def test_every_generated_reference_path_is_straight():
-    """F59 (decision, 2026-09-16): bends are dropped and the reference path is
+    """Bends are dropped and the reference path is
     straight, so `r_path` is zero everywhere in the distribution.
 
     Replaces the T5 check that some episode bends the path.  Width still varies
@@ -513,7 +513,7 @@ def _head_on_admissibility(width: float) -> dict:
 
 
 def test_9_starboard_alteration_fits_at_10_m_and_not_at_3_5_m():
-    """02a section 10.4 test 9.  The per-step geometric predicate, which is what makes
+    """The per-step geometric predicate, which is what makes
     Study 1 a measurement: the width thresholds fall out of the sweep as results
     rather than going in as a lookup table."""
     wide = _head_on_admissibility(10.0)
@@ -586,7 +586,7 @@ def test_11_d_safe_is_below_c_wall_minus_half_breadth():
     reward would punish the behaviour the paper exists to elicit.
 
     02a section 5.2's own `d_safe = 0.50 m` breaches it (the ceiling is 0.40 m), which
-    is why `constants.D_SAFE` is 0.35 and carries a `TODO(decision)`.
+    is why `constants.D_SAFE` is 0.35 and carries a `TODO`.
     """
     assert CFG.d_safe < CFG.c_wall - 0.5 * cfg.BREADTH
     with pytest.raises(ValueError, match="d_safe"):
@@ -606,7 +606,7 @@ def test_11b_the_domain_floor_is_asserted_at_construction():
 # Group aggregation, and the two speed carve-outs
 # ---------------------------------------------------------------------------
 def test_the_colregs_group_is_clipped_before_the_group_weight():
-    """02a section 6.7.  No combination of violations may exceed `w_COL` in one step,
+    """No combination of violations may exceed `w_COL` in one step,
     or the group could silently outrank the safety terms -- which is exactly how
     Paper 2's path term came to outrank its avoidance term."""
     ctx = ctx_for(enc.CROSSING, y_rel_cpa=-3.0, beta_cpa=0.0, dcpa=0.0,
@@ -627,7 +627,7 @@ def test_a_single_severe_violation_does_not_saturate_the_group():
 
 
 def test_r2_drops_the_speed_reference_when_the_alteration_does_not_fit():
-    """`R-2`.  Without it the path term charges full penalty for the compliant
+    """Without it the path term charges full penalty for the compliant
     8(e) action, and slackening speed is structurally unlearnable."""
     boxed_in = ctx_for(enc.HEAD_ON, a_stbd=False, r_stbd=-0.4)
     speed = T.effective_speed_reference(state_for(), {1: boxed_in}, CFG)
@@ -639,7 +639,7 @@ def test_r2_drops_the_speed_reference_when_the_alteration_does_not_fit():
 
 
 def test_r5_makes_holding_astern_affordable_in_a_narrow_overtaking():
-    """`R-5`.  Without it the narrow overtaking case is not a test of COLREGs
+    """Without it the narrow overtaking case is not a test of COLREGs
     reasoning but a test of whether the agent tolerates an unwinnable reward --
     and it would resolve it by overtaking anyway."""
     ctx = ctx_for(enc.OVERTAKING, a_port=False, r_port=-0.3, speed_ts=0.4 * cfg.U_REF)
@@ -666,7 +666,7 @@ def test_the_existence_cost_is_suspended_only_by_r5():
 # The dense terms individually
 # ---------------------------------------------------------------------------
 def test_r_pf_is_width_normalised_so_study_1_is_not_confounded():
-    """02a section 5.1.  The same *relative* offset must cost the same in a 10 m
+    """The same *relative* offset must cost the same in a 10 m
     channel and a 4 m one, or the path-following gradient changes with corridor
     width and Study 1 measures the reward instead of the geometry."""
     wide = T.r_pf(state_for(e_y=2.5, w_local=10.0), {}, CFG)
@@ -682,7 +682,7 @@ def test_r_pf_penalises_a_stopped_vessel_sitting_on_the_line():
 
 
 def test_r_pf_charges_speeding_above_the_tolerance():
-    """F50.  Free inside the tolerance, full penalty at the 1.9x cruise the
+    """Free inside the tolerance, full penalty at the 1.9x cruise the
     first formulation run settled on, monotone in between."""
     at = lambda k: T.r_pf(state_for(u=k * cfg.U_REF, e_y=0.0), {}, CFG)
     assert at(1.0 + cfg.PF_OVERSPEED_TOL) == pytest.approx(0.0, abs=1e-9)
@@ -698,7 +698,7 @@ def test_the_overspeed_gate_ignores_the_lowered_reference():
 
 
 def test_r_obs_is_exactly_zero_beyond_the_cut_off():
-    """02a section 5.4.  The shift is the point: the unshifted form reads -0.08 at 2 m
+    """The shift is the point: the unshifted form reads -0.08 at 2 m
     and integrates to about -53 over an episode -- larger than the path term,
     constant, and carrying no gradient."""
     assert T.r_obs(state_for(d_clear=cfg.D_CUT), {}, CFG) == 0.0
@@ -717,7 +717,7 @@ def test_r_bnd_reaches_full_penalty_outside_the_channel():
 
 
 def test_r_bnd_is_zero_in_open_water():
-    """`R-10`.  Three terms are undefined without a boundary polygon, and the
+    """Three terms are undefined without a boundary polygon, and the
     04 section 4.1 benchmark runs an open-water variant."""
     assert T.r_bnd(state_for(d_bnd=0.0, open_water=True), {}, CFG) == 0.0
 
@@ -753,7 +753,7 @@ def test_r_dom_is_evaluated_on_ground_truth_at_the_right_bearing():
 
 
 def test_r_dom_charges_for_a_target_the_tracker_never_saw():
-    """F29 / `R-1`: physical consequence is evaluated on ground truth.
+    """Physical consequence is evaluated on ground truth.
 
     `r_dom` used to iterate the tracked contexts, so a target inside the domain
     but inside the 1 m sensor dead zone -- or simply not yet published by the
@@ -770,7 +770,7 @@ def test_r_dom_charges_for_a_target_the_tracker_never_saw():
 
 
 def test_r_smooth_saturates_at_the_actuator_rate_limit():
-    """02a section 5.6.  `kappa_delta` is derived from the actuator, so the term
+    """`kappa_delta` is derived from the actuator, so the term
     saturates at exactly the physical limit and self-calibrates when 05 delivers
     the actuator model."""
     assert T.r_smooth(state_for(d_rudder=0.0), {}, CFG) == 0.0
@@ -794,7 +794,7 @@ def test_r_smooth_is_cheap_in_the_free_window_after_engagement():
 # The state machine
 # ---------------------------------------------------------------------------
 def test_engagement_fires_before_the_obligation_does():
-    """02a section 6.1.  In Revision 1 `kappa_eng` evaluated to exactly the compliant
+    """In Revision 1 `kappa_eng` evaluated to exactly the compliant
     separation, putting the threshold on a knife-edge at the geometry the agent
     is supposed to achieve.  Watch first, then act."""
     assert CFG.kappa_eng * D_REQ > D_REQ
@@ -809,7 +809,7 @@ def test_engagement_fires_before_the_obligation_does():
 
 
 def test_rho_is_a_third_at_a_compliant_pass_and_every_severity_is_zero_there():
-    """02a section 6.1's own worked number.  The gate being non-zero at a compliant
+    """The gate being non-zero at a compliant
     pass is fine precisely because nothing it multiplies is non-zero there."""
     manager = ContextManager()
     ctx = ctx_for(enc.HEAD_ON, dcpa=D_REQ)
@@ -826,7 +826,7 @@ def test_a_cleared_encounter_returns_to_idle():
                           v_os=(0.0, cfg.U_REF), heading_os_deg=0.0,
                           u_os=cfg.U_REF)[1].state == "engaged"
 
-    # A25: now astern and opening outside the required separation.  Opening
+    # Now astern and opening outside the required separation.  Opening
     # while still inside the domain keeps the original obligation.
     passed = FakeTrack(5.0, 4.0 - D_REQ - 1.0, 180.0, cfg.U_REF)
     state = manager.update(tracks=[passed], p_os=(5.0, 4.0), v_os=(0.0, cfg.U_REF),
@@ -885,10 +885,10 @@ def test_the_pre_committed_episode_orderings_hold():
 
     These are the reward's actual contract, and they are the reason
     `R_collision` moved to -300: **a COLREGs-compliant collision must be worse
-    than a maximally non-compliant episode that avoids one** (02 section 5).  At -200
+    than a maximally non-compliant episode that avoids one**.  At -200
     the margin was 32 points.
 
-    The `prog` row is +52.6 rather than the tabulated +75 (F22).  It is the only
+    The `prog` row is +52.6 rather than the tabulated +75.  It is the only
     row F22 moves, and the orderings survive it with 44 points to spare.  These
     remain *predictions*: T6 replaces them with the measured Table R7, and a
     mismatch there is diagnostic rather than a reason to edit this test.
@@ -948,7 +948,7 @@ def test_a_cornered_agent_prefers_timeout_to_collision():
     assert sac > cfg.R_COLLISION, (
         f"loitering is worth {sac:.0f} against a collision at {cfg.R_COLLISION:.0f}")
     assert sac == pytest.approx(-65.0, abs=2.0)
-    # The horizon moved from 700 to 900 steps (04a section 4.1) and the SAC figure did
+    # The horizon moved from 700 to 900 steps and the SAC figure did
     # not: at gamma = 0.99 the sum has already converged well inside 700 steps,
     # so a longer horizon costs nothing there.  It is the low-discount case that
     # keeps growing, which is the point of the PPO check below.
@@ -985,9 +985,9 @@ def test_the_step_limit_leaves_room_for_a_detour():
 
 
 def test_a27_a_held_wrong_way_heading_costs_more_than_doing_nothing():
-    """A27 option 1 (F81).  The yaw-rate form charged only the seconds of
+    """The yaw-rate form charged only the seconds of
     turning, so a starboard heading held in a port crossing cost exactly what no
-    action cost (F78).  The heading form charges it for as long as it is held."""
+    action cost.  The heading form charges it for as long as it is held."""
     ctx = ctx_for(enc.CROSSING, rng=6.0, alpha=-45.0, ct=90.0, speed_ts=cfg.U_REF,
                   dcpa=0.3, a_req=1.0, dy_req=1.0, psi_engage=0.0, u_engage=cfg.U_REF,
                   tcpa=4.0, compliant_turn_sense=-1)
@@ -1004,7 +1004,7 @@ def test_a27_a_held_wrong_way_heading_costs_more_than_doing_nothing():
 
 
 def test_a29_fleeing_an_overtaker_keeps_costing_more(monkeypatch):
-    """A29 (F85).  The speed part saturated at DU_HOLD, so fleeing at 0.13 m/s
+    """The speed part saturated at DU_HOLD, so fleeing at 0.13 m/s
     over the engagement speed cost exactly what 0.40 did.  With the switch on it
     keeps rising to V_HOLD_CAP; below DU_HOLD nothing changes."""
     ctx = ctx_for(enc.BEING_OVERTAKEN, u_engage=cfg.U_REF, r_path=0.0, in_extremis=False)
@@ -1023,7 +1023,7 @@ def test_a29_fleeing_an_overtaker_keeps_costing_more(monkeypatch):
 
 
 def test_f91_no_held_heading_charge_where_the_compliant_turn_has_no_room(monkeypatch):
-    """F91.  With no starboard room in a head-on, 02 section 4.4's answer is to slacken
+    """With no starboard room in a head-on, 02 section 4.4's answer is to slacken
     speed and the only lateral room is to port; charging the held heading there
     pushed the policy into the squeeze.  The yaw-rate form still charges a
     wrong-way *turn*."""
@@ -1042,7 +1042,7 @@ def test_f91_no_held_heading_charge_where_the_compliant_turn_has_no_room(monkeyp
 
 
 def test_f88_a_swerve_cannot_discount_its_own_penalty(monkeypatch):
-    """F88.  `rho` falls as DCPA opens, and the wrong-way swerve opens it; with
+    """`rho` falls as DCPA opens, and the wrong-way swerve opens it; with
     the latched weight the penalty keeps the risk the encounter reached."""
     ctx = ctx_for(enc.CROSSING, rng=6.0, alpha=45.0, ct=270.0, speed_ts=cfg.U_REF,
                   psi_engage=0.0, compliant_turn_sense=+1, rho=0.30, rho_latched=0.80)

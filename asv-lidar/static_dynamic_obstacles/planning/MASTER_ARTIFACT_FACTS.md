@@ -550,7 +550,7 @@ for the episodes that are not three-obstacle layouts).
 
 1. Draw the class (training shares: head-on 0.20, crossing 0.22, overtaking
    0.16, being overtaken 0.14, null 0.11, no target 0.17; stage limits apply).
-2. Draw the heading-crossing angle c from the class band (head-on 170–190°;
+2. Draw the heading-crossing angle C_T from the class band (head-on 170–190°;
    crossing 67.5–175° or 185–292.5°, 60 % from port in training; overtaking,
    being overtaken and null −10–10°, near-parallel traffic, although the
    classifier accepts up to ±67.5° and ±20° — a crossing drawn in the 5° gaps
@@ -646,12 +646,15 @@ then continues in stage 7 to 3.0 M.
 - **Width thresholds** (the strata edges, derived rather than chosen): with the
   own ship at the Rule 9(a) station a quarter of the width from the starboard
   wall, a give-way alteration needs one abeam domain semi-axis of starboard
-  room, so W_crossing ≥ 4 (a_abeam + w_wall) = 4 (1.25 + 0.65) = 7.60 m;
-  head-on needs two vessels abreast, W_head-on ≥ 2 a_abeam + 2 w_wall = 3.80 m;
-  overtaking adds a pose-drift margin over the time the vessels stay abreast,
-  W_overtaking ≈ 3.80 + 2 ρ_pose t_exp = 3.80 + 2 × 0.0101 m/s × 22.8 s = 4.26 m,
-  with t_exp = (a_ahead + a_astern + L_pp)/(U_OS − U_TS) at a speed ratio of 0.5
-  (w_wall = 0.65 m wall clearance).
+  room, so W_crossing ≥ 4 (a_abeam + d_wall) = 4 (1.25 + 0.90) = 8.60 m;
+  head-on needs two vessels abreast, W_head-on ≥ 2 a_abeam + 2 d_wall = 4.30 m, or
+  2 (2 a_abeam + d_wall) = 6.80 m with the target on the centreline;
+  the crossing width holds when the projected pass already gives half the required distance
+  (DCPA ≥ a_abeam); a course that leads to contact needs more, 4 (d_req + d_wall) = 13.6 m;
+  overtaking needs slightly more than the head-on width, to allow for drift while the vessels
+  are abreast, and no value is given (the drift was never measured; decided 2026-12-24)
+  (the wall clearance is an assumed value, 0.65 m from the hull side, so d_wall = 0.65 + B/2 = 0.90 m from the track;
+  decided 2026-12-24, replacing 7.60, 3.80, 6.30 and 4.26 m measured from the track).
 
 **6.4 Data sets** — disjoint random-seed ranges ("namespaces") so training,
 selection and testing never share an episode (the coupled validation episodes

@@ -17,6 +17,9 @@
   done. Next is the pool session of `field_deployment/DYNAMIC/POOL_SESSION_S1.md`, then the rest of
   the calibration and the trials (`FIELD_SESSIONS_PLAN.md`). The bridge was reviewed and corrected on
   2026-12-23 (`field_deployment/DYNAMIC/FIELD_CODE_REVIEW_2026-12-23.md`).
+- **Code:** `src/`, `tools/tiers/` and `tests/` were made shorter and easier to read on 2026-12-24
+  with unchanged results; `CODE_GUIDE.md` is the map and has the naming rules. The names in
+  `constants.py`, the configuration files and the saved files stay as recorded for baseline-v3.
 
 ## 1. The paper in brief
 
@@ -345,9 +348,10 @@ These are facts that earlier drafts or planning files had wrong; the current fil
 - **Metrics not computed by any evaluation:** the maximum cross-track error and the perception
   metrics (acquisition range, classification latency, velocity error, occlusion duration).
 - **Test-set channels:** recorded nominal widths 6.9–10.6 m (median 8.7 m), narrowing to about
-  5.6–6.2 m at the CPA in the narrowest cases. They lie entirely above the head-on (3.80 m) and
-  overtaking (4.26 m) widths and mostly above the 6.30 m centerline head-on width. The crossings
-  span the 7.60 m crossing width.
+  5.6–6.2 m at the CPA in the narrowest cases. Every section lies above the head-on (4.30 m)
+  reference width, and every nominal width above the 6.80 m centerline
+  head-on width. Of the 100 decoupled channel crossings, 51 have a nominal width below the 8.60 m
+  crossing width. The widths are measured from the hull side (decided 2026-12-24).
 - **The validation set** has no digest of its own; it is regenerated from its seed blocks by the
   frozen generator (formulation digest 03a9c0c22f53ee0b).
 - **References still to confirm:** Fossen (2021), publisher location; Fossen, Breivik and Skjetne
@@ -390,7 +394,9 @@ These are facts that earlier drafts or planning files had wrong; the current fil
     smoothness > existence; no term exceeds its weight.
   - 4.5 (runtime safety layer): written (block F, 2026-10-26; Table 13, Algorithm A3).
   - Section 5 waits for the field-trial design.
-- **Explainer artifact** (version checked 2026-12-10: 1796822666-193c; blocks A–I applied):
+- **Explainer artifact** (version checked 2026-12-24: 1798039689-a356; blocks A–I applied, then a
+  direct edit on 2026-12-24: reference widths from the hull side, the four pooling changes from
+  Paper 2, and the 10.5 count of 110 of 240 below 8.60 m):
   - **Built:** Sections 0–12. Section 11 (field trials and the link) built by block H from the
     facts of 2026-12-01; no field result, no simulated case outcome.
   - **Section 10:** complete, 10.1–10.14, on the results data of 2026-10-26: all twelve runs, the
@@ -416,7 +422,17 @@ These are facts that earlier drafts or planning files had wrong; the current fil
   - **No prior-paper SAC:** removed from every table and plan; its formulation and problem differ
     too far from this paper's (25 uniform sectors with no target, boundary or context branch;
     another simulator).
-- **Open decisions:** the wall-margin convention (2.2.4), the data repository, the field-trial
+- **Decided 2026-12-24:** Paper 3 is submitted after the field trials; the journal is chosen later with
+  the supervisors; generator, test sets and policies go to a new repository only if the publisher
+  asks, and the paper does not announce it. The policies are
+  not retrained after calibration.
+- **State on 2026-12-24:** the Word master is at AW23 (figures 3.2, 3.3, 4.2-4.5, 5.2-5.4 and 5.6 in place, Word
+  captions and lists, references closed except those listed in `THESIS/corrections/WORD_MASTER_LOG.md`, AW21).
+  Paper 3 is at Z25. S-44 is cited in Edition 6.2.0. The two writing rules (values as symbols, publication
+  not documentation) are in `THESIS/FORMAT_AND_STYLE.md` section 5. The six open schematics are described in
+  `THESIS/briefs/SCHEMATIC_COMPONENTS.md`. The reference widths of the artifact files are corrected, and 110 of
+  the 240 decoupled channel episodes lie below the crossing width of 8.60 m.
+- **Open decisions:** the field-trial
   design, and whether to name the reference layouts.
 
 ## 8. Upkeep

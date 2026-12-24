@@ -1,0 +1,264 @@
+run : one logged run (`FieldRun`)
+runs : the runs in the format of the identified model (`Run`)
+inp : one run with its run-sheet row and measured tracks (`TrialInputs`)
+inputs : the runs of a session (`TrialInputs`)
+session : folder of the session
+path : the file
+params : model parameters by name; None takes the identified ones
+models : model parameters by model name
+randomised : draw a random vessel for each seed
+results_csv : results of the simulated test set (`episodes.csv`)
+variants : test-set variants to compare with: `FIX` constant, `VAR` varying target speed
+rows : one dictionary per run
+t : time from the first decision [s]
+x, y : position [m]
+heading_deg : heading [deg], clockwise from +y; None takes the course
+speed : speed [m/s]; None computes it from the track
+sheet : the run's row in the run sheet
+sheet_row : the run's row in the run sheet
+header : first line of the run's log
+seeds : seeds of the simulated runs
+batch : the runs on a common time grid (`Batch`)
+reset_every : return to the measured state after this time [s]; None never returns (free run)
+boundary : corners of the map boundary, (B, 2) [m]
+encounter_class : encounter type of the run
+
+[load_module]
+name : the name to import it under
+path : the Python file
+-> the module
+
+[wrap180]
+. Bring an angle difference to the range -180 to 180.
+a : angle [deg]
+-> the angle [deg]
+>>> float(wrap180(350.0))
+-10.0
+
+[FieldRun]
+. Everything the bridge logged in one run, as arrays with one entry per decision.
+run_id : name of the run
+folder : folder of the logs
+start : start of the path (x, y) [m]
+goal : end of the path (x, y) [m]
+s2 : issued propulsion command S2 [%]
+operator_stop : state of the operator's stop at every decision
+tracks : the tracker's tracks at every decision
+contexts : the encounter contexts at every decision
+
+[load_run]
+. Read the logs of one run.
+folder : folder of the logs
+
+[load_run_sheet]
+. Read the run sheet, one dictionary per run.
+path : the run sheet (`.csv`)
+
+[make_track]
+. A track from samples in any order.
+
+[load_track]
+. Read a measured track (ground truth).
+path : the track file (`.csv`) with a `t_run` or `t_unix` column
+
+[ground_speed]
+half_span_s : time on each side of a sample [s]
+
+[own_track]
+gt : the measured own track, or None
+
+[uniform_grid]
+end : last time [s]; None takes the end of the run
+
+[nearest_decision]
+times : the times [s]
+
+[TrialInputs]
+. Everything known about one run.
+target : the target's measured track (`Track`), or None
+own_gt : the own ship's measured track (`Track`), or None
+
+[load_session]
+session_dir : folder with the run sheet, the logs and the measured tracks
+require_truth : stop when a run with a target has no target track
+
+[own_hull]
+-> the four corners (x, y) [m]
+
+[project]
+path : the points of the path, (M, 2) [m]
+-> the distance along the path at every position [m], and the length of the path [m]
+
+[path_course]
+path : the points of the path, (M, 2) [m]
+x, y : the position [m]
+
+[reached_goal]
+path : the points of the path, (M, 2) [m]
+goal : end of the path (x, y) [m]
+x, y : the positions [m]
+
+[scored_window]
+goal_flags : at every decision, whether the goal is reached
+
+[run_metrics]
+. The measures of one run, as for a simulated episode.
+
+[log_check]
+outcome : outcome in the run sheet
+stop_kind : how the bridge ended the run
+goal_geometric : the logged pose passed the goal test
+no_send : no command reached the vessel
+contacts : what the hull touched: `panel`, `boundary` or `target`
+
+[target_metrics]
+. Closest distance to the target, contact with it, and how much of the run its track covers.
+ox, oy, oh : own position [m] and heading [deg] at the decisions
+states : the decisions to score
+
+[encounter_behaviour]
+. How the vessel behaved towards the target, by the rules of the simulator's checks.
+
+[c16_verdict]
+behaviour_rows : results of `encounter_behaviour()`
+
+[perception]
+. How well the target was detected and tracked.
+
+[scripted_target]
+. Make a simulated target that repeats a measured track.
+track : the measured track (`Track`)
+
+[TwinEnv]
+kwargs : further options of the environment
+
+[bridge_scenario]
+. The scenario the bridge used, from its log.
+-> the scenario
+
+[twin_spec]
+. What is needed to simulate a run again.
+
+[load_params]
+. Read model parameters from a file.
+path : the file (`.json`), or None
+
+[run_twins]
+. Simulate every run again, with every model and seed.
+specs : results of `twin_spec()`
+
+[save]
+. Write the results, one folder per run.
+out_dir : folder of the results
+
+[compare]
+field : the measures of the field run
+twins : the measures of its simulated runs
+
+[bluefin_run]
+. One run in the format of the identified model.
+session : name of the session
+
+[horizon_table]
+. Prediction error of every model against the length of the prediction.
+
+[per_run_table]
+horizon : prediction window [s]; None is a free run
+
+[c18_open_loop_verdict]
+. C-18: is the calibrated model better than the training model at every window?
+table : result of `horizon_table()`
+
+[load_models]
+. The training model and, if given, the calibrated one.
+calibrated : parameter file of the calibrated model, or None
+
+[quantities]
+theta : parameter vectors, one per row
+
+[training_draws]
+. Random vessels, drawn as in training.
+n : number of vessels
+
+[read_params]
+path : the file (`.json`)
+
+[coverage]
+. Compare the identified vessel with the vessels seen in training.
+identified : parameters of the identified vessel
+intervals : further parameter sets that show its uncertainty, or None
+draws : number of training vessels
+envelope : share of the training vessels the range must hold [%]
+
+[c19_verdict]
+. C-19: is every quantity inside the range seen in training?
+rows : result of `coverage()`
+
+[c20]
+. C-20: how often the safety layer would have changed a command.
+
+[f1]
+. Table F1: field and simulated results per scenario.
+
+[markdown]
+. A table as Markdown text.
+df : the table
+title : its heading
+
+[default_cases]
+. The test episodes used when none are named.
+
+[sheet_fields]
+. The run-sheet entries of a test episode.
+test_id : ID in test set v4
+
+[simulate]
+policy : the deployed policy
+
+[bridge_logs]
+. The logs the bridge would write for a simulated episode.
+policy : the deployed policy
+sim : result of `simulate()`
+run_id : name of the run
+test_id : ID in test set v4
+provenance : versions and file hashes for the header
+-> the header, the decisions and the shadow layer's records
+
+[write_jsonl]
+. Write one JSON object per line.
+items : the objects
+
+[write_track]
+. Write a track as a `.csv` file.
+states : the simulated states, one per decision
+key : whose track: `own` or `target`
+
+[check_rules]
+. The rule checks must give the same result on the logs as in the simulator.
+-> one entry per check
+
+[check_twins]
+. A run simulated again must repeat itself.
+-> one entry per check
+
+[check_open_loop]
+. The logged commands must reproduce the track with the right vessel.
+-> one entry per check
+
+[twin.py:main]
+. Simulate every run of a session again, and write the comparison.
+
+[open_loop.py:main]
+. Play the logged commands through the vessel models, and write the prediction errors.
+
+[coverage.py:main]
+. Check whether the identified vessel lies inside the range of vessels seen in training.
+
+[make_tables.py:main]
+. Write the tables F1 to F5 and the verdicts of the field claims.
+
+[synthetic.py:main]
+. Write a made-up session from simulated episodes, to test the analysis on.
+
+[selftest.py:main]
+. Test the whole analysis on a made-up session.
