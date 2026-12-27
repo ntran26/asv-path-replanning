@@ -1,0 +1,41 @@
+{
+ "run_id": "july-2026-07-02-1",
+ "geometry": "test_run case 1",
+ "safety": "shadow",
+ "pose_source": null,
+ "pose_map": "july",
+ "anchor_rotation_deg": 2.9731948986035377,
+ "pose_jumps": 2,
+ "pose_jump_max_m": 4.741,
+ "start_press": null,
+ "paused": false,
+ "pauses": [],
+ "goal_stop_at_decision": null,
+ "auto_stop": null,
+ "lines": 182,
+ "backlog_frames": 0,
+ "backlog_max": 0,
+ "decisions": 90,
+ "frames_skipped": 0,
+ "errors": 0,
+ "line_kinds": {
+  "lidar": 91,
+  "pose": 91
+ },
+ "lines_not_decoded": 0,
+ "decode_errors": 0,
+ "pose_sync": {
+  "released": 90,
+  "stale": 0,
+  "superseded": 0
+ },
+ "shadow": {
+  "decisions": 90,
+  "changes": 74,
+  "first_change": 14,
+  "committed": 26,
+  "obs_mismatches": 0
+ },
+ "active_layer": null,
+ "operator_stops": []
+}

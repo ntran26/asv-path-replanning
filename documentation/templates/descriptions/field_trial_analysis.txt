@@ -105,11 +105,13 @@ goal_flags : at every decision, whether the goal is reached
 . The measures of one run, as for a simulated episode.
 
 [log_check]
+paused : the operator paused the run with SPACE
 outcome : outcome in the run sheet
 stop_kind : how the bridge ended the run
 goal_geometric : the logged pose passed the goal test
 no_send : no command reached the vessel
 contacts : what the hull touched: `panel`, `boundary` or `target`
+layer_stop : the safety layer, in control, stopped the vessel for good
 
 [target_metrics]
 . Closest distance to the target, contact with it, and how much of the run its track covers.
@@ -244,6 +246,13 @@ key : whose track: `own` or `target`
 [check_open_loop]
 . The logged commands must reproduce the track with the right vessel.
 -> one entry per check
+
+[check_layer]
+. A layer stop counts only while the run goes on.
+-> one entry per check
+
+[check_twins_by_session]
+. The twins of a run are looked up in its own session folder.
 
 [twin.py:main]
 . Simulate every run of a session again, and write the comparison.

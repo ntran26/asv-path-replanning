@@ -1,7 +1,7 @@
 """Loaders for the trial analysis: bridge run logs, the run sheet and the ground-truth tracks.
 
 Design: `static_dynamic_obstacles/planning/FIELD_TRIALS_PLAN.md` sections 5-7 and
-`PAPER3_CLAIMS_AND_TABLES.md` (claims C-15 to C-20, tables F1-F5).  The analysis reads files
+`PAPER3_CLAIMS_AND_TABLES.md` (claims C-15 to C-20, tables F1-F6).  The analysis reads files
 only; it opens no socket.
 
 Session folder
@@ -16,8 +16,10 @@ Run sheet columns (one row per run, invalid runs kept and flagged, FIELD_TRIALS_
 section 8): run_id, session, scenario_id, family (A, B, C), encounter (none, head_on,
 crossing_starboard, crossing_port, overtaking, being_overtaken), layout (L1, L2, L3, open),
 repeat, valid (1 or 0), outcome (goal, contact_panel, contact_boundary, contact_target,
-operator_stop, timeout), notes.  The outcome is the operator's record; the geometric checks of
-`trial_metrics.py` are reported beside it, not in its place.
+operator_stop, auto_stop, layer_stop, timeout), notes.  auto_stop: the bridge stopped the run by itself,
+other than at the goal.  layer_stop: the safety layer, in control, stopped the vessel for good.  The
+outcome is the operator's record; the geometric checks of `trial_metrics.py` are reported beside it,
+not in its place.
 
 Ground-truth track columns: one time column, `t_run` (s from the run's first decision) or
 `t_unix` (UTC seconds, matched through the log's clock), then `x`, `y` (m, the registered map
@@ -64,7 +66,8 @@ DT = float(cfg.UPDATE_RATE)
 FAMILIES = ("A", "B", "C")
 ENCOUNTERS = ("none", "head_on", "crossing_starboard", "crossing_port", "overtaking", "being_overtaken")
 CORE_ENCOUNTERS = ("head_on", "crossing_starboard", "crossing_port", "overtaking")   # C-16
-OUTCOMES = ("goal", "contact_panel", "contact_boundary", "contact_target", "operator_stop", "timeout")
+OUTCOMES = ("goal", "contact_panel", "contact_boundary", "contact_target", "operator_stop", "auto_stop",
+            "layer_stop", "timeout")
 LAYOUTS = ("L1", "L2", "L3", "open")
 # encounter -> (simulator class, crossing side), as `tools/diagnostics/colregs_compliance.py` reads them
 ENCOUNTER_CLASS = {"none": ("no_target", ""), "head_on": ("head_on", ""),
@@ -75,7 +78,8 @@ CELL_CODE = {"head_on": "HO", "crossing_starboard": "CRS", "crossing_port": "CRP
              "overtaking": "OT", "being_overtaken": "BO", "none": "NT"}
 # the operator's outcome -> the simulator's outcome string
 SIM_OUTCOME = {"goal": "goal", "contact_panel": "collision:obstacle", "contact_boundary": "collision:boundary",
-               "contact_target": "collision:target", "operator_stop": "operator_stop", "timeout": "timeout"}
+               "contact_target": "collision:target", "operator_stop": "operator_stop",
+               "auto_stop": "auto_stop", "layer_stop": "layer_stop", "timeout": "timeout"}
 
 
 def load_module(name: str, path: Path):
@@ -122,18 +126,21 @@ class FieldRun:
     vessel_rudder: np.ndarray   # issued rudder, the vessel's convention (`$CMD` field)
     rpm: np.ndarray             # issued propulsion, rpm-units
     s2: np.ndarray
-    source: List[str]           # "policy", "layer" (active mode), the operator's stop, or "auto stop: <kind>"
+    source: List[str]           # "policy", "layer" or "layer brake" (layer in control), the operator's stop, or "auto stop: <kind>"
     operator_stop: List[str]
     sent: np.ndarray            # bool: the command left the bridge (False in --no-send runs and on a send error)
     tx_vessel_rudder: np.ndarray  # the command the vessel last received, `$CMD` fields: rudder (vessel convention)
     tx_rpm: np.ndarray            # and propulsion in rpm-units (S2 / 100 x 24); NaN before the first one
     auto_stop: Optional[Dict]     # the bridge's automatic stop: kind, reason, after_decision (None: no stop)
-    auto_stop_k: Optional[int]    # index of the first decision whose zero command replaced the policy's
+    auto_stop_k: Optional[int]    # index of the first decision after which the policy's command no longer went out
+    pauses: int                   # presses of the pause key (SPACE); such a run is not the policy's own
+    start_press_s: float          # s from the first decision to the SPACE that started the policy (negative); NaN: no key
     tracks: List[List[Dict]]
     contexts: List[Dict[str, Dict]]
     shadow: List[Optional[Dict]]  # the layer's record per decision, None where absent
     observation: List[Dict]       # the 70-value observation by branch
-    command_latency: np.ndarray   # s from the LiDAR line to the sent command (NaN if not logged)
+    command_latency: np.ndarray   # s from the LiDAR line to the sent command (NaN if not logged): from its arrival
+                                  # at the relay, else from its reading by the bridge
 
     @property
     def n(self) -> int:
@@ -149,16 +156,35 @@ class FieldRun:
         return bool((self.header.get("args") or {}).get("no_send")) or not bool(np.any(self.sent))
 
     @property
+    def pose_source(self) -> str:
+        return str((self.header.get("args") or {}).get("pose_source") or "")
+
+    def bridge_stop_k(self) -> int:
+        """The first decision under a pause, an operator stop or the bridge's automatic stop (n: none)."""
+        by_hand = next((k for k, src in enumerate(self.source) if src in ("operator", "paused")), self.n)
+        return by_hand if self.auto_stop_k is None else min(by_hand, self.auto_stop_k)
+
+    def layer_stop_k(self) -> Optional[int]:
+        """The decision at which the safety layer stopped the vessel for good, or in shadow would have,
+        while the run was still going on; later ones (coasting after the goal) do not count."""
+        end = self.bridge_stop_k()
+        return next((k for k, r in enumerate(self.shadow[:end + 1]) if r and r.get("committed") is not None), None)
+
+    @property
     def stop_kind(self) -> str:
-        """How the bridge ended the policy's control: an automatic stop's kind ("goal", "path end",
-        "pose lost", "telemetry lost"), "operator", or "" (the log ends under the policy)."""
-        if any(src == "operator" for src in self.source[:self.policy_span() + 1]):
-            return "operator"
+        """How the policy's control ended: "layer" (a safety layer in control), "operator", "paused", an automatic
+        stop's kind ("goal", "path end", "pose lost", "telemetry lost"), or "" (the log ends under the policy)."""
+        if self.safety_mode == "active" and self.layer_stop_k() is not None:
+            return "layer"
+        k = self.bridge_stop_k()
+        if k < self.n and self.source[k] in ("operator", "paused"):
+            return self.source[k]
         return str(self.auto_stop["kind"]) if self.auto_stop else ""
 
     def policy_span(self) -> int:
-        """Decisions before the first command not from the policy (an operator stop, or the
-        bridge's automatic stop, which sends zeros in place of the policy's command)."""
+        """Decisions before the first command not from the policy (an operator stop, the stop of a
+        safety layer in control, or the bridge's automatic stop, which sends zeros in place of the
+        policy's command)."""
         for k, src in enumerate(self.source):
             if src not in ("policy", "layer"):
                 return k
@@ -226,9 +252,12 @@ def load_run(folder: Path) -> FieldRun:
 
     def source_of(r):
         src = str(r["command"].get("source", "policy"))
-        if r.get("auto_stop") and src in ("policy", "layer") and message_of(r) != r["command"].get("message"):
+        if r.get("auto_stop") and src != "operator" and message_of(r) != r["command"].get("message"):
             return f"auto stop: {r['auto_stop']}"
         return src
+
+    def latency_of(seconds):
+        return float(seconds.get("stamp_to_sent", seconds.get("lidar_line_to_sent", np.nan)) or np.nan)
 
     sent = np.array([bool(r.get("sent", True)) for r in dec])
     tx_rudder, tx_rpm = np.full(len(dec), np.nan), np.full(len(dec), np.nan)
@@ -238,7 +267,10 @@ def load_run(folder: Path) -> FieldRun:
             held = parse_cmd(message_of(r))
         tx_rudder[k], tx_rpm[k] = held
     sources = [source_of(r) for r in dec]
-    auto_k = next((k for k, s in enumerate(sources) if s.startswith("auto stop")), None)
+    # A safety layer in control may still brake after the goal stop, so not from the message alone.
+    auto_k = next((k for k, r in enumerate(dec) if r.get("auto_stop") and sources[k] != "operator"), None)
+    pauses = sum(r.get("type") == "pause" for r in rows)
+    press, first = header.get("start_press"), (dec[0].get("clock") or {}).get("t_wall_released")
 
     return FieldRun(
         run_id=str(header.get("run_id", folder.name)), folder=folder, header=header,
@@ -255,13 +287,13 @@ def load_run(folder: Path) -> FieldRun:
         s2=np.array([r["command"]["s2"] for r in dec], dtype=float),
         source=sources,
         operator_stop=[str((r.get("operator_stop") or {}).get("state", "")) for r in dec],
-        sent=sent, tx_vessel_rudder=tx_rudder, tx_rpm=tx_rpm, auto_stop=auto_stop, auto_stop_k=auto_k,
+        sent=sent, tx_vessel_rudder=tx_rudder, tx_rpm=tx_rpm, auto_stop=auto_stop, auto_stop_k=auto_k, pauses=pauses,
+        start_press_s=float(press["t_perf"]) - float(first) if press and first is not None else np.nan,
         tracks=[list((r.get("perception") or {}).get("tracks") or []) for r in dec],
         contexts=[dict((r.get("perception") or {}).get("contexts") or {}) for r in dec],
         shadow=[r.get("safety") if r.get("safety") is not None else shadow_by_k.get(int(r["k"])) for r in dec],
         observation=[r.get("observation") or {} for r in dec],
-        command_latency=np.array([float((r.get("seconds") or {}).get("lidar_line_to_sent", np.nan) or np.nan)
-                                  for r in dec]),
+        command_latency=np.array([latency_of(r.get("seconds") or {}) for r in dec]),
     )
 
 
@@ -415,6 +447,7 @@ def load_session(session_dir: Path, *, require_truth: bool = False) -> List[Tria
         if not (folder / "decisions.jsonl").exists():
             raise FileNotFoundError(f"run {row['run_id']}: no decisions.jsonl under {folder}")
         run = load_run(folder)
+        row["valid"] = row["valid"] and not run.pauses      # a paused run is kept, but is not the policy's own
         gt_dir = session_dir / "ground_truth"
         target = own = None
         if (gt_dir / f"{row['run_id']}_target.csv").exists():

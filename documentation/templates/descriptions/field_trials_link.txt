@@ -121,6 +121,7 @@ listen_port : port to listen on
 vessel : address of the vessel (IP, port), or None when no commands are passed on
 hey_hz : greetings per second sent to every connected program; 0 only answers theirs
 log_path : file that keeps every line, or None
+header : the relay's description, sent in answer to a handshake
 
 [UdpLink._send]
 . Send one line and count it.

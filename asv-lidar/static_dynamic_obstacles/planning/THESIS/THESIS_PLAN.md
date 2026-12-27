@@ -23,7 +23,7 @@ the sources for each chapter are in `CHAPTER_SOURCES.md`; format and style rules
    - the runtime safety layer;
    - the deployment bridge;
    - the field programme;
-   - the development record, including negative results.
+   - the development record, including negative results (dropped 2026-12-27; Section 5.10 is removed).
 
 ## 2. Governing question, research questions, contributions
 
@@ -66,6 +66,11 @@ follows each leg.
 Two chapters were merged on 2026-12-11 (user decisions), so the thesis has seven chapters:
 - the deployment bridge is Section 6.1 of the field chapter;
 - the runtime safety layer is Section 5.9 of Chapter 5.
+
+**State (2026-12-27).** Every section that does not wait for the water is in the Word master, Chapters 1
+to 7 and Appendices A to I (AW35). The calibration sessions are part of Section 3.4 since AW35, so Sections
+6.3–6.7 became 6.2–6.6. The calibration part of Section 3.4, Appendix A.8, Sections 6.4–6.6 and the trial parts
+of Chapter 7 are markers; the abstract is still to be written.
 
 The renumbering of the drafts is listed in `corrections/Renumbering_2026-12-11.md`.
 
@@ -173,7 +178,7 @@ unchanged components are cited to Paper 2.
       test set.
     The parameters, the two reverse-thrust models and the stopping profiles go to Appendix F.
     Run time and shadow mode on the vessel are in Section 6.1.
-11. The development record: test set v1 to v4, baseline-v4.3 not adopted, COLREGs-VO replaced,
+11. (Dropped 2026-12-27.) The development record: test set v1 to v4, baseline-v4.3 not adopted, COLREGs-VO replaced,
     the RecurrentPPO seed 1 collapse.
 
 **Chapter 6, Field validation and simulation-to-field transfer.** The deployment bridge is its
@@ -233,8 +238,7 @@ first section (merged 2026-12-11).
 | F | Classical comparators; safety-layer parameters, the two reverse-thrust models and the stopping profiles |
 | G | Full results tables with intervals |
 | H | Field trial run sheet, log index and data management |
-| I | Risk assessment and safety procedures |
-| J | Data and code availability |
+| I | Data and code availability |
 
 ## 4. What the thesis does not claim
 
@@ -265,7 +269,7 @@ first section (merged 2026-12-11).
 |---|---|---|
 | Now to mid-Dec 2026 | 2; 4 (Run 1 done 2026-12-10); Section 6.1 (the bridge), since the bench work is done; the frame section of 1 | Nothing |
 | Dec 2026 to Jan 2027 | 5, with the safety layer as Section 5.9, 3 as the calibration sessions report | Paper 3's final text; session S1 |
-| Jan to Feb 2027 | 6 (Sections 6.2 onward) | Sessions T1 and T2 |
+| Jan to Feb 2027 | 6 (Sections 6.4 to 6.6) | Sessions T1 and T2 |
 | Feb to mid-Mar 2027 | 7, 1 in full, abstract and front matter. Intention to Submit by 19 Mar 2027, with an abstract of at most 2,000 characters and a 40-word summary | Everything above |
 | Mar 2027 | Full draft to supervisors | |
 | Mar to May 2027 | Revision, formatting, submission on 14 May 2027 | |

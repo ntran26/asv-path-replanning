@@ -6,6 +6,10 @@ must stay in the text gets its reason. The pass covered Sections 2, 3 and 5.1 of
 `Paper3_condensed_Z_tracked.docx` (log Z18-Z23). Results, quantities quoted from cited work, the
 rules' own angles, Table 2 and Section 4 were left alone. No reason was invented.
 
+**Decided on 27 December 2026 (log Z29).** Section 1: nothing is restored. Section 2: the values stay; the sectors and
+the speed loss are called chosen, the three seeds refer to the previous study, and the selection score is explained.
+Section 3: only constants with an existing symbol changed: Eqs. (2), (11), (18b), (20), (23), (24).
+
 ## 1. Values cut (any can be restored)
 
 - 2.1.1: "at 2 Hz" and 0.5 s (now Δt); the limits that define the goal region (0.5 m; 1.25 m along the path; cross-track error and overshoot 1.60 m); 0.99⁵ per physics step.

@@ -129,7 +129,7 @@ def run(job):
     if condition.endswith("_filt"):
         cl.geometry = lambda n: plain_geometry(n) + FILTER
     try:
-        row = cl.run((name, offset, 0.0, repeat, "bridge"))
+        row = cl.run((name, offset, 0.0, repeat, "bridge", "received", 0.0))
     finally:
         cl.Vessel, cl.geometry, live.setup = plain_vessel, plain_geometry, plain_setup
     n = max(1, seen["decisions"])

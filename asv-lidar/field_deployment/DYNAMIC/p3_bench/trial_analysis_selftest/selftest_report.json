@@ -192,7 +192,7 @@
     {
       "run_id": "syn-BAS-BO-CV-001",
       "horizon": "3 s",
-      "episode_heading_rms_deg": 0.728,
+      "episode_heading_rms_deg": 0.727,
       "episode_position_rms_m": 0.016,
       "identified_heading_rms_deg": 0.615,
       "identified_position_rms_m": 0.018,
@@ -200,6 +200,16 @@
       "other_position_rms_m": 0.015
     }
   ],
+  "layer": {
+    "shadow: after the goal not counted": true,
+    "shadow: before the goal counted": true,
+    "active: after the goal not counted": true,
+    "active: before the goal counted": true,
+    "active: a layer stop before the operator's is named and flagged": true,
+    "a paused run is named and flagged": true,
+    "C-20 on shadow runs only": true
+  },
+  "twins_found_by_session": true,
   "twins": [
     {
       "run_id": "syn-P2-L1-HO-FIX-03",
@@ -382,6 +392,8 @@
   ],
   "summary": {
     "rule_checks_agree": "11 / 11",
+    "layer_checks": "7 / 7",
+    "twins_found_by_session": true,
     "twin_outcomes_equal": "12 / 12",
     "twin_max_track_deviation_m": 0.183782
   }

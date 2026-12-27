@@ -32,6 +32,7 @@ tab closed there kills the program before it can send its zero commands.
 | `p3_shadow_replay.py` | the bridge with the safety layer on the July logs | bench, after code changes |
 | `p3_timing.py` | the bridge's run time per decision | bench, on a new computer |
 | `p3_closed_loop.py` | the bridge steering the simulated vessel, on the pool leg and the 15 field cases (`--cases`, `--repeats`, `--heading-error`); `--live` runs the whole program over UDP in real time, `--link-down 15 18` cuts the link | bench, after code changes |
+| `position_check.py` | after path runs: each topic's position against the pool walls, and its largest jump: `python position_check.py p3_runs/S1-PF-odom-r1` |
 | `p3_disturbance_study.py` | the same rehearsal with pose jumps, a lasting pose shift or false moving tracks (about 10 minutes for the full study) | bench, pose-source and tracking studies |
 | `calibration_report.py` | manoeuvre logs to measured behaviour, a fitted vessel model and the thresholds (`calibration_report.py $S/*.log --out $S/calibration`; `--no-fit` for the measures alone; tests in `calibration_tests.py`) | after a calibration session |
 | `trial_analysis/*.py` | trial logs to the Paper 3 tables and claim verdicts | after the trials |
@@ -94,16 +95,16 @@ python ros2_relay.py --pose-source odom --pose-decimals 3 --listen-port 5052 --l
 
 | Option | Meaning |
 | --- | --- |
-| `--pose-source map` / `odom` | `/map_odom` (SLAM map of the pool; jumps) or `/odometry/filtered` (smooth; drifts; zero at the odometry's last reset) |
+| `--pose-source map` / `odom` | `/map_odom` (SLAM map of the pool; jumps) or `/odometry/filtered` (smooth; zero at the odometry's last reset). The other pose goes along as a second line (`ODOM,` or `MAP,`) |
 | `--pose-topic` | any other `nav_msgs/Odometry` topic (overrides `--pose-source`) |
 | `--pose-decimals 3` | finer positions than the vessel's 0.1 m (recommended for the bridge) |
 | `--listen-port` | where tools send `START` (5051 by default; 5000 and 5050 refused) |
-| `--vessel IP:PORT` | where `$CMD` goes |
+| `--vessel IP:PORT` | where `$CMD` goes (192.168.8.198:5050; `""`, and by default a `--listen-port` of 15000 and up: nowhere) |
 | `--lidar-hz` | LiDAR lines per second (2; 0 for every scan, 10 Hz) |
 | `--imu-hz` | IMU samples per second (10; 0 for all, -1 for none) |
 | `--log FILE` | every line also written here (appended), after a `#RELAY,{...}` line naming the source |
 
-Prints its pose source, then every 10 s the rates (`pose 50/s, LiDAR 2.0/s, IMU 30.0/s`), the
+Prints its pose source, then every 10 s the rates (`pose 50/s, second pose 50/s, LiDAR 2.0/s, IMU 30.0/s`), the
 number of listening tools and the commands forwarded. With no pose it names `ROS_DOMAIN_ID` to
 check. Ctrl+C stops it.
 
@@ -212,41 +213,46 @@ python udp_manoeuvre.py --server-ip 192.168.8.198 --no-render --out pool/zero.lo
 
 Runs the deployed policy (SAC seed 0) on the vessel: per LiDAR line (2 Hz) it builds the
 simulator's observation, the policy acts, and `$CMD` goes out; the safety layer runs in shadow
-(logs, never acts). The window shows the map, path, tracks and command. Esc or Ctrl+C ends a run
+(logs, never acts) unless `--safety active` puts it in control. The window shows the map, path, tracks and command.
+The bridge first sends zeros and shows its checks; **SPACE** starts the policy once the panel reads `READY`. Esc or Ctrl+C ends a run
 with the zero command three times.
 
 A path-following run:
 
 ```bash
-python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5003 --start 5,2 --goal 5,22 --anchor-heading --stop-at-goal --rudder-sign -1 --run-id S1-PF-odom-r1
+python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --start 5,2 --goal 5,22 --stop-at-goal --rudder-sign -1 --run-id S1-PF-odom-r1
 ```
 
 A trial case:
 
 ```bash
-python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5003 --scenario easy_1 --anchor-heading --stop-at-goal --rudder-sign -1 --out-dir trials_2027-01-15/runs --run-id T1-easy_1-r1
+python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --scenario easy_1 --stop-at-goal --rudder-sign -1 --out-dir trials_2027-01-15/runs --run-id T1-easy_1-r1
 ```
 
 | Option | Meaning |
 | --- | --- |
 | geometry, one of | `--scenario easy_1` (a field case by name), `--layout L1`, `--start x,y --goal x,y`, `--case <test set ID>`, `--test-case N` (July) |
-| `--anchor-heading` | the first heading becomes the path's (vessel placed at the start pointing along the path) |
+| `--pose-source map` / `odom` | where x and y come from: the relay to read, in place of `--server-ip` and `--server-port`; a relay with another topic is refused. The heading comes from the odometry in both |
+| `--heading received` (default) | the pose topic's heading as it is: the odometry reset, bow up the pool, sets the path's direction. The panel checks it against the pool walls and warns above 3 deg. The vessel may start up to 10 deg off the path |
+| `--heading walls` | fallback: the heading measured on the pool walls. The pose topic's zero has to point up the pool within 35 deg |
+| `--map-rotation 40` | with it, otherwise: how the pose frame is turned against the pool, roughly (deg, clockwise, pose to pool) |
 | `--stop-at-goal` | zero commands once the goal is reached, or once the vessel is past the end of the path |
-| `--origin map --map-rotation --map-offset` | a registered frame instead of anchoring at the start |
+| `--origin map --map-rotation --map-offset` | a registered frame instead of anchoring at the start (map pose source and `--heading received` only; not used in the plan) |
 | `--no-send` (alias `--shadow`) | decide and log, send nothing |
-| `--safety shadow` / `off` / `active` | the safety layer (shadow on the water) |
+| `--safety shadow` / `off` / `active` | the safety layer: records only, left out, or in control (only once a crash stop has worked on the water, and on a layout whose target-free runs show no stop by the layer) |
 | `--rudder-sign -1` | as confirmed |
 | `--pose-map` | `nov2026` (default; the relay's and the vessel's) or `july` (July and February logs) |
 | `--run-id`, `--out-dir` | the run folder (`p3_runs/<run-id>/` by default; a run ID is never reused) |
 | `--no-record-video` | no `display.mp4` |
-| `--headless`, `--max-frames`, `--idle-exit-s` | bench only |
+| `--start-now`, `--headless`, `--max-frames`, `--idle-exit-s` | bench only: start at the first scan without SPACE; no window (needs `--start-now`); end after so many decisions, or so many seconds without a line |
 
-Keys in the window: Esc ends the run; E requests the operator stop (full astern; **not used until
-astern through `$CMD` is confirmed**); R releases it.
+Keys in the window: SPACE starts, pauses (zero commands; the vessel coasts, it is not a brake) and
+continues, but a paused run does not count: Esc, back to the mark, a new run with a new run id; Esc ends the run; E requests the operator stop (full astern; **not used until a
+crash stop has worked on the water**, and then only behind the radio control); R releases it.
 
 Writes `<out-dir>/<run-id>/`: `decisions.jsonl` (every decision: sensor input, observation,
 action, command sent), `shadow.jsonl`, `telemetry.log` (every line received), `summary.json`
-(counts, goal stop, anchor rotation, operator stops) and `display.mp4`.
+(counts, the start and the pauses, goal stop, anchor rotation, operator stops) and `display.mp4`.
 
 ## 2. Viewing and replaying logs
 
@@ -285,7 +291,7 @@ python fake_vessel_replay.py --log p3_runs/lab-C6/telemetry.log --port 15050
 ```
 
 ```bash
-python udp_live_p3.py --server-ip 127.0.0.1 --server-port 15050 --local-port 15000 --layout L1 --no-send --run-id replay-test
+python udp_live_p3.py --server-ip 127.0.0.1 --server-port 15050 --local-port 15000 --layout L1 --heading received --no-send --start-now --run-id replay-test
 ```
 
 Options: `--speed` (replay speed), `--loop`, `--ignore-rc`. It reads no command. It ends at the
@@ -367,5 +373,5 @@ A session folder for the analysis: `<session>/runs/<run_id>/` (the bridge's `--o
 | `NO TELEMETRY` banner | stream stopped for 1.5 s | the relay tab; abort the run |
 | The rudder turns the wrong way | rudder sign | `--rudder-sign -1`; the `turn` check |
 | The vessel keeps the last command after a crash | a killed program sends no zero | the zero command of 1.3 |
-| Bridge: the vessel starts turning hard at once | the frame's heading differs from the path's | `--anchor-heading`, vessel placed along the path |
+| Bridge: the vessel starts turning hard at once | the frame's heading differs from the path's | the odometry reset with the bow up the pool; the wall check on the panel |
 | `lr_schedule` / `Axes3D` warnings | Python 3.10 model on 3.12; two Matplotlib copies | harmless |

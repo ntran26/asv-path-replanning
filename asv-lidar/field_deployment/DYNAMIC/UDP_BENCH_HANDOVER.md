@@ -39,14 +39,13 @@ this note.
 | 1. Environment parity (no network) | `python p3_parity_replay.py --tag <laptop>` | `summary.json` passed: 32 of 32 runs (16 episodes, shadow and active), every decision equal to the simulator's (1,497 on the university laptop) | the clone and packages reproduce the simulator |
 | 2. Ports | Windows: `Get-NetUDPEndpoint -LocalPort 5000,5001,5050` in PowerShell (or `netstat -ano -p udp`); macOS or Linux: `lsof -nP -iUDP` | nothing holds 5000 (bridge) or 5050 (the vessel's port, for the fake vessel); a holder is recorded with its process | P-11 |
 | 3. Firewall | first listening run of Python | Windows Defender Firewall asks once; Python allowed on private networks only; the vessel's network marked private | P-11 |
-| 4. UDP over loopback, live ports | `python p3_shadow_replay.py --tag udp_<laptop> --port 5050 --local-port 5000` (part A, all 19 July logs in process, then part B over UDP on logs 2026-07-03 1-3) | `PASSED`; for each part-B log `same_as_A=True` and `offline=True`; `timing.csv` LiDAR line to sent p99 below 0.5 s | P-9 part B, P-10 |
+| 4. UDP over loopback, bench ports | `python p3_shadow_replay.py --tag udp_<laptop> --port 15050 --local-port 15000` (part A, all 19 July logs in process, then part B over UDP on logs 2026-07-03 1-3) | `PASSED`; for each part-B log `same_as_A=True` and `offline=True`; `timing.csv` LiDAR line to sent p99 below 0.5 s | P-9 part B, P-10 |
 | 5. Run time on encounter-rich streams | `python p3_timing.py --tag <laptop>` (test set v4, 2 episodes per cell) | command path p99 below 0.5 s (required); E1 in the loop p99 reported against 0.5 s | P-10, T-14 |
-| 6. UDP across two devices | on a network other than the university's (the vessel's router or a phone hotspot): a second computer runs `python fake_vessel_replay.py --log 2026-07-03/1.log --port 5050`; the laptop runs `python udp_live_p3.py --server-ip <that computer's IP> --test-case 1 --run-id lan-<laptop> --no-send --headless` | frames received and decided for the whole log; `decisions.jsonl` complete | P-11 |
-| 7. Vessel link, at the basin | vessel on its stand or moored, telemetry and LiDAR running: `python udp_live_p3.py --server-ip 10.201.205.110 --layout L1 --run-id link-<date> --no-send` | START reaches the vessel; frames and pose lines arrive and pair at 2 Hz; no `$CMD` sent | P-11 (the full test of the link is the dress rehearsal, S2-C) |
+| 6. UDP across two devices | on a network other than the university's (the vessel's router or a phone hotspot): a second computer runs `python fake_vessel_replay.py --log 2026-07-03/1.log --port 15050`; the laptop runs `python udp_live_p3.py --server-ip <that computer's IP> --server-port 15050 --local-port 15000 --pose-map july --test-case 1 --heading received --run-id lan-<laptop> --no-send --headless --start-now` | frames received and decided for the whole log; `decisions.jsonl` complete | P-11 |
+| 7. Vessel link, at the basin | vessel on its stand or moored, telemetry and LiDAR running: `python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --layout L1 --run-id link-<date> --no-send`, with the relays up (`POOL_SESSION_S1.md`) | START reaches the vessel; frames and pose lines arrive and pair at 2 Hz; no `$CMD` sent | P-11 (the full test of the link is the dress rehearsal, S2-C) |
 
-If step 4 fails only because a port is held, it is rerun on the free pair of step 2 (as the
-university laptop ran it, 15050 and 15000), and the live session uses that pair through
-`--local-port` and the vessel's configured port.
+If step 4 fails only because a port is held, it is rerun on another free pair of 15000-15099. The
+live ports are never used on the bench.
 
 University-laptop reference figures (Intel Family 6 Model 154, 12 logical CPUs; 2026-11-05):
 command path p99 37.9 ms on test-set streams; LiDAR line to sent p99 86 ms on the July logs over
@@ -111,8 +110,8 @@ path, and the `.venv` was removed; shadow parity on the base install (`parity/pe
 - Step 7: scheduled for the start of the next basin booking, before any session. The July
   set-up is kept: this laptop runs the bridge on 5000, the laptop that controls the vessel
   listens on 5050 at `--server-ip` (10.201.205.110 in July), and the command line keeps the July
-  bridge's option names (`--shadow` is accepted for `--no-send`):
-  `python udp_live_p3.py --server-ip 10.201.205.110 --layout L1 --run-id link-<date> --no-send`.
+  bridge's option names (`--shadow` is accepted for
+  `--no-send`). The command as used since December 2026 is in step 7.
   On the day, other applications are closed. First check on the day: frames arrive within
   seconds of START. Unlike the July Ubuntu machine, this laptop's host firewall is on (no rule
   for Python, Wi-Fi profile Public) and passes inbound UDP only as replies to START, so the
@@ -144,5 +143,6 @@ path, and the `.venv` was removed; shadow parity on the base install (`parity/pe
   filter-repo, force-push) are left to the repository owner.
 - Repository documents use an impersonal voice, British spelling in planning files, the terms
   "coupled" and "decoupled", "validation set", "COLREGs-aware" (never "compliant").
-- The safety layer runs in shadow mode on the water; active mode (`--safety active`) is not for
-  the water before the ESC reversal test (P-8) and T-14 for E1 are met.
+- The safety layer is chosen per run (`--safety shadow|active|off`, since 2026-12-27). Runs that
+  evaluate the policy use shadow mode. Active mode waits for a crash stop shown on the water
+  (S1-C2), and its late decisions (T-14 not met for E1) are reported with the runs.

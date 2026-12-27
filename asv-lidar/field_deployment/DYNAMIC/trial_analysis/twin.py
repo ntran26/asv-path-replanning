@@ -240,11 +240,12 @@ def main() -> int:
     ap.add_argument("--seeds", type=int, default=DEFAULT_SEEDS)
     ap.add_argument("--calibrated", help="parameter JSON of the session-1 fit (keys of ship.IDENTIFIED)")
     ap.add_argument("--processes", type=int, default=max(1, min(6, (os.cpu_count() or 2) - 2)))
-    ap.add_argument("--runs", help="comma-separated run ids (default: every valid run)")
+    ap.add_argument("--runs", help="comma-separated run ids (default: every valid run not under a safety layer in control)")
     ap.add_argument("--model", default=pb.DEFAULT_MODEL)
     ap.add_argument("--out", type=Path)
     args = ap.parse_args()
-    inputs = [i for i in tio.load_session(args.session_dir) if i.sheet["valid"]]
+    # A run with the safety layer in control is in no table with twins (make_tables.py, F6).
+    inputs = [i for i in tio.load_session(args.session_dir) if i.sheet["valid"] and i.run.safety_mode != "active"]
     if args.runs:
         wanted = set(args.runs.split(","))
         inputs = [i for i in inputs if i.run.run_id in wanted]

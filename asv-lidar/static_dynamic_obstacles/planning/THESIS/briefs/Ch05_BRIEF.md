@@ -4,6 +4,9 @@
 **Budget:** 12,000 words (10,000 before the merge of 2026-12-11). **Draft file:**
 `D\Ch05_colregs-encounters_vK.md`.
 
+**Change of 2026-12-27.** The development record (Section 5.10) is removed from the thesis: no test-set versions, no
+count of replaced episodes, no targeted variant, no collapsed seed. Every line on it below is void.
+
 **Change of 2026-12-11 (user decision).** The runtime safety layer, briefed as Chapter 6
 (`Ch06_BRIEF.md`), is now Section 5.9 of this chapter, after the failure analysis. The
 development record becomes Section 5.10. Chapter 5 now answers RQ3 and carries C4 as well. The

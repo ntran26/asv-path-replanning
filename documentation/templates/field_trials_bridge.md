@@ -22,7 +22,7 @@ layer in `safety_layer.md`.
 | **Purpose** | Run the trained policy on the vessel. |
 | **Input** | the telemetry lines, and a scenario: map, path and panels |
 | **Output** | `$CMD` messages to the vessel; `decisions.jsonl`, `shadow.jsonl`, `telemetry.log` and `summary.json` |
-| **Run** | `python udp_live_p3.py --server-ip <vessel> --layout L1 --run-id <name>`; add `--no-send` to send nothing |
+| **Run** | `python udp_live_p3.py --pose-source <map or odom> --layout L1 --run-id <name>`; add `--no-send` to send nothing |
 | **Read first** | [field_trials_link.md](field_trials_link.md) and [rl_policy_env.md](rl_policy_env.md) |
 | **Read next** | [field_bench_tools.md](field_bench_tools.md) |
 
@@ -52,7 +52,9 @@ layer in `safety_layer.md`.
    - 7.5 One frame, from line to logged decision: `FrameHandler`
    - 7.6 Video and the operator panel
    - 7.7 Automatic stops and the watchdog
-   - 7.8 Options, set-up and the main loop
+   - 7.8 Start, pause and continue: `StartKey`
+   - 7.9 The heading from the pool walls: `pool_walls.py`
+   - 7.10 Options, set-up and the main loop
 8. Output files
 9. Glossary
 
@@ -71,9 +73,15 @@ observation is therefore computed by the identical code that built the training 
 The bench tools check this decision by decision (`field_bench_tools.md`).
 
 ```bash
-python udp_live_p3.py --server-ip 10.201.205.110 --layout L1 --run-id T1-A-L1-r1
-python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5052 --layout L1 --run-id lab-B4 --no-send
+python udp_live_p3.py --pose-source odom --layout L1 --run-id T1-A-L1-r1
+python udp_live_p3.py --pose-source odom --layout L1 --run-id lab-B4 --no-send
 ```
+
+`--pose-source` picks the relay the bridge listens to: `map` (port 5051) or `odom` (port 5052) on this
+computer. With both relays running, the next run changes source by changing this one word; the window's
+title and `summary.json` (`pose_source`) say which was used. The source gives x and y; the heading comes from the
+odometry in both. For another computer or port, give
+`--server-ip` and `--server-port` instead.
 
 ## 2. How one decision is made
 
@@ -88,7 +96,7 @@ python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5052 --layout L1 --run
                           EgoWindow.apply (u, v, r over 0.5 s)
                                           ▼
  FrameHandler._handle:  decimate to one per 0.4 s
-                        PoseTransform (first pose anchored at the path start)
+                        PoseTransform (the pose at the start key anchored at the path start)
                         frame_to_sensor ─▶ SensorFrame (simulator frame and units)
                         operator stop latch ─▶ override S2 or None
                         Bridge.decide:
@@ -96,6 +104,7 @@ python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5052 --layout L1 --run
                             Policy.act ─────────────▶ action (a0 rudder, a1 throttle) in [-1, 1]
                             [SafetyLayer, active mode only]
                             resolve_command ────────▶ Command
+                            FrameHandler._issue: zeros in a pause, or when the layer's braking has ended
                         automatic stop? ─▶ "$CMD,0.00,0.00", otherwise "$CMD,<rudder>,<S2>" sent
                         shadow layer (worker process) ◀── the same inputs, after the command has gone
                         decisions.jsonl, shadow.jsonl, telemetry.log
@@ -472,8 +481,11 @@ believing it stopped, as it would on the water.
 2. **Policy.** The action is computed from the observation.
 3. **Active layer** (only if given): the layer may change the action or brake.
 4. **Command**, resolved as in section 4.7, with the operator's override if the latch holds.
-5. In active mode the layer is told about the issued command.
-6. The executed action is kept for the next observation. The time of each part is recorded.
+5. **The live program's last word** (`adjust`, only if given): the command may be replaced, by the pause
+   or by the limit on the layer's braking (section 7.5). The simulator has no such step, so the parity
+   checks run without it.
+6. In active mode the layer is told about the issued command.
+7. The executed action is kept for the next observation. The time of each part is recorded.
 
 Shadow mode does **not** go through here. The shadow layer reads the same inputs after the command
 has gone, so its run time (up to about 1 s on hard decisions) never delays a command.
@@ -651,6 +663,22 @@ Used around the zero commands of an exit.
 The socket owns its port. A second program on the same port gets an error at its start, instead of
 silently receiving nothing.
 
+@code field_deployment/DYNAMIC/field_common.py::Server.__init__
+
+The tool's side of the link. Both relays run for a whole session, and a relay goes on streaming for some
+seconds to a tool that has left it.
+
+@code field_deployment/DYNAMIC/field_common.py::Server.accepts
+
+Only the server's own datagrams are read. On this computer the port has to match, because the relays
+differ in nothing else. The vessel is recognised by its address alone: the port it answers from has not
+been measured.
+
+@code field_deployment/DYNAMIC/field_common.py::Server.greet
+
+`START` is repeated until the first answer. A relay is then told `HERE` every `START_EVERY_S`; the
+vessel's own program gets nothing more.
+
 ---
 
 ## 6. The operator stop latch: `emergency_stop.py`
@@ -793,7 +821,7 @@ Exactly one geometry source:
   goal distance and path errors are not kept up; the test projects the pose onto the path
   without changing anything. `--stop-at-goal` uses it.
 - `path_heading` is the path's direction at the own ship's start, in the bridge's convention
-  (degrees clockwise from +y), for `--anchor-heading`.
+  (degrees clockwise from +y), for the check of the start heading.
 - `path_start` is where the environment starts the own ship on the path, which is where the first
   pose is anchored.
 - `make_latch` builds the operator's stop latch from the options. An auto-release of 0 means
@@ -855,18 +883,33 @@ offset from the pose heading drifts within a run.
 
 ### 7.5 One frame, from line to logged decision: `FrameHandler`
 
+@code field_deployment/DYNAMIC/udp_live_p3.py::MapPosition
+
+Used with `--pose-source map` and `--origin start` only. The relay sends both poses; the join is made here, because
+only the bridge knows the moment of SPACE. Working in steps, not in positions, keeps the noise of the two headings
+before the start from showing as a false speed.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::MapPosition.line
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::MapPosition.fix
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::MapPosition.unsteady
+
+The map is compared with the odometry, not with itself, so a vessel that drifts while it waits counts as steady.
+`STEADY_S` is longer than the 8 s SLAM needed after a reset; `STEADY_DEG` and `STEADY_M` are assumed values.
+
 @code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler.__init__
 
 Shared by the live loop and the bench replay. It holds the bridge, the transform (`None` until the
-first pose under `--origin start`), the path heading for `--anchor-heading`, the state of the automatic
-stops, the latch, the shadow sink, the ego window, the counters and
+first pose under `--origin start`, or the start key), the wall headings (`walls`, section 7.9), the state of the automatic
+stops, the pause, the latch, the shadow sink, the ego window, the counters and
 the two log files. Its first line in `telemetry.log` is the run's configuration (`#P3CONFIG`).
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler.note_line
 
 Every received line is written to `telemetry.log` **first**, as received. A line that must not be
 decoded is kept with its reason and announced once per reason; the function returns why. Every
-other line goes to the ego window and is counted by kind. Unrecognised lines (IMU, anything new)
+other line is counted by kind. Unrecognised lines (IMU, anything new)
 are kept for the decision record.
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler.take
@@ -888,10 +931,8 @@ Any error while handling a frame is logged, and **zero propulsion is sent**
 
 1. **Decimation.** A frame less than 0.4 s after the last decision is skipped (counted). A faster
    telemetry stream is thus reduced to the decision rate.
-2. **Anchor.** On the first frame, the transform is built that puts this pose at the path start.
-   With `--anchor-heading`, its rotation also turns the first heading into the path's heading
-   (the difference wrapped to ±180°), printed and kept in the summary as `anchor_rotation_deg`;
-   otherwise the rotation is `--map-rotation` (0 by default) and the heading passes unchanged.
+2. **Anchor.** Without a start key, the first frame anchors the transform (`anchor`, below); with one,
+   that was done at the press.
 3. **Sensor frame** in the simulator's conventions, with the staleness flag and the missed
    intervals.
 4. **Operator latch.** It is run with the time step since the last decision and the measured surge.
@@ -900,19 +941,20 @@ Any error while handling a frame is logged, and **zero propulsion is sent**
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler._handle | decision | t_shadow
 
-5. **Decision.** `Bridge.decide`.
+5. **Decision.** `Bridge.decide`, with `_issue` (below) as its last step.
 6. **Automatic stops** (section 7.7). With `--stop-at-goal`, the goal test and the end-of-path test
    run on this frame's pose. A number of decisions in a row without a fresh pose
    (`--max-stale-frames`) also stops the run.
 7. **Command.** While the run is stopped, `$CMD,0.00,0.00` replaces the policy's command, which is
    still logged. The operator's latch comes before an automatic stop, because its astern command
-   would be lost otherwise. The message is sent at once and the send time taken.
+   would be lost otherwise, and so does the braking of a safety layer in control (`_layer_may_brake`). The message is sent at once and the send time taken.
 8. On the first decision, the run header is written.
 9. The decision is handed to the shadow sink, after the command has gone.
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler._handle | record = | return decision
 
-10. **The decision record**, on the frame's clock:
+10. **A stop by a safety layer in control** is announced once, with a bell. From then on the panel shows it.
+11. **The decision record**, on the frame's clock:
    - the bridge's record plus the perception (tracks, contexts) and the active layer's decision;
    - the raw telemetry values, including the decoder's sway with its port-positive sign;
    - how fresh the pose was, how long the frame waited, and the span of the ego estimate;
@@ -920,10 +962,44 @@ Any error while handling a frame is logged, and **zero propulsion is sent**
    - the latch state, whether the command was sent, the message actually sent (`sent_message`), the
      kind of automatic stop (`auto_stop`, and `goal_stop` for the goal), and the timings.
      `lidar_line_to_sent` is the time from the LiDAR line's arrival to the command, including the wait for the pose.
-11. A one-line `#P3` summary goes into `telemetry.log` (decision index, stamp, actions, command,
+     `stamp_to_sent` starts at the scan's arrival at the relay instead, so that it includes the time a
+     frame waited behind a slow decision; it is logged only when the relay stamps with this computer's
+     clock.
+12. A one-line `#P3` summary goes into `telemetry.log` (decision index, stamp, actions, command,
     source, latch state; the message actually sent, with the kind of an automatic stop as its source), so
     the raw log alone shows what was sent.
-12. The estimated position is added to the window's track.
+13. The estimated position is added to the window's track.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler.anchor
+
+Builds the transform that puts this pose at the path start. The path is never turned to the vessel. With
+`--heading walls`, the rotation is the
+one measured on the pool walls (section 7.9), so the vessel starts at its true heading; without a wall in the
+scans it raises an error and nothing is anchored. With `--heading received` (the default) the rotation is
+`--map-rotation`, 0 by default, and the heading passes unchanged. The rotation is printed and kept in the
+summary as `anchor_rotation_deg`.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler._issue
+
+Called by `Bridge.decide` between the resolved command and everything that is told about it, so the
+layer and the next observation see what really went out:
+
+- the window's keys are read once more, so a key pressed during a slow decision acts on this command;
+- the operator's stop passes unchanged;
+- the braking of a safety layer in control ends in zero commands, once the measured surge is at the
+  latch's stop speed or after the latch's longest braking time (8 s). It stays ended until the layer
+  stops asking for it;
+- in a pause, and once Esc was pressed, zeros go.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler._layer_may_brake
+
+After the goal or the end of the path the layer may still brake, on a pose that is still measured.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler.note_event
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::zero_command
+
+The zero command with its executed action, (0, −1): what the next observation carries.
 
 ### 7.6 Video and the operator panel
 
@@ -944,7 +1020,7 @@ is open (`display.mp4` in the run folder); `--no-record-video` turns it off.
 
 The operator's window (1280 × 720):
 
-- keys: Esc quits, E requests the stop, R releases it;
+- keys: SPACE starts, pauses and continues (section 7.8), Esc quits, E requests the stop, R releases it;
 - left side: the status lines;
 - right side, the map, with the scenario's fixed size scaled to fit:
   - the boundary, the panels, the reference path and the track;
@@ -978,7 +1054,7 @@ Two faults and two ends of a run make the bridge send `$CMD,0.00,0.00` for the r
 | goal | the goal reached | `--stop-at-goal` |
 | path end | the vessel past the end of the path without reaching the goal | `--stop-at-goal` |
 
-None commands astern. The vessel coasts, and the radio-control override stops it.
+None commands astern. After the goal and the end of the path a safety layer in control may still brake. The vessel coasts, and the radio-control override stops it.
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler.stop
 
@@ -989,7 +1065,12 @@ Only the first stop counts. It is printed with a bell, written to `decisions.jso
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::panel_banner
 
-The banner of an automatic stop comes first, because the operator then has to act on the vessel.
+The banner of an automatic stop comes first, because the operator then has to act on the vessel; then the
+operator's own stop, then a stop by the safety layer, then the pause.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::seconds_since
+
+The stamp carries no date, so the difference is taken to the nearest half day.
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::Watchdog
 
@@ -1004,25 +1085,95 @@ watchdog is called once per pass of the main loop instead:
 - Lost telemetry also overrides the operator's latch, which needs the measured surge to end its
   braking. When telemetry returns, the run stays stopped but the E key works again (`decided`).
 
-### 7.8 Options, set-up and the main loop
+### 7.8 Start, pause and continue: `StartKey`
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::StartKey
+
+One key, SPACE, with three meanings:
+
+| State | SPACE |
+| --- | --- |
+| waiting | starts the policy when every check passes, otherwise refused with the missing check named |
+| running | pauses: a zero command at once, decisions go on with the zero command as the executed one |
+| paused | continues, if the link, the LiDAR and the pose are fresh |
+
+It is ignored after an automatic stop or a stop by the layer, and while the operator's stop holds.
+
+- `look` sees every released frame. It keeps the last 3 s for the checks, and says whether the bridge
+  decides on the frame: not while waiting, and after the start only on scans newer than the pose the
+  frame was anchored at.
+- `streams` and `mark` are the checks. With the frame anchored at the start, the placement on the mark
+  is judged by eye, helped by the distances to the walls. The heading, measured on the walls
+  or as received, has to lie within 10° of the path (`HEADING_DEG`). It is read before the first SPACE only; no heading stops a run. `points` says the angle in words.
+- `preview` places the last scan as a start would, so that the panel shows the vessel and the pool before the start.
+- `tick` sends the zero commands while waiting.
+- `press` drops a press less than 0.5 s after the last one. A held key keeps renewing that time, so it
+  counts once.
+- `start` anchors the frame at the latest pose, logs the press and arms the watchdog.
+- `lines` and `banner` are its part of the panel.
+
+A pause is not a brake: the vessel coasts, and a safety layer in control cannot brake meanwhile.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::warm_up
+
+The first decision loads the map and the policy's kernels, which takes longer than the later ones. It
+is made on a second bridge, so the run's own bridge begins fresh. Its environment stays, as the map that the
+panel draws before the start (`map_env`).
+
+### 7.9 The heading from the pool walls: `pool_walls.py`
+
+The vessel drifts between being let go and the start, so its heading in the pool is measured from the LiDAR
+scan. With `--heading received`, the default, this is a check: `walls_say` gives the difference in words, a warning above
+`WALLS_DEG` (3°), and it never refuses the start. With `--heading walls`, the fallback, the frame is turned by it.
+
+@code field_deployment/DYNAMIC/pool_walls.py::wrap
+
+@code field_deployment/DYNAMIC/pool_walls.py::renamed
+
+@code field_deployment/DYNAMIC/pool_walls.py::scan_walls
+
+1. **Coarse.** The points are turned by angles 0.5° apart. At the walls' own angle they pile up in few
+   cells of 0.1 m across the walls; the angle with the highest pile is kept.
+2. **Fine.** For each of the four sides, a line is fitted to the points of the fullest cell. It counts as a wall
+   from 5 m of length, which a panel or a hull does not reach.
+3. The heading is the mean of the walls' angles, weighted by points and length squared.
+
+@code field_deployment/DYNAMIC/pool_walls.py::WallHeading
+
+@code field_deployment/DYNAMIC/pool_walls.py::WallHeading.add
+
+@code field_deployment/DYNAMIC/pool_walls.py::WallHeading.scatter
+
+- `rotation` is the wall heading minus the received heading of the same scan. It does not depend on how
+  the vessel turns meanwhile, so a drifting vessel gives a steady value.
+- The walls give the heading up to a multiple of 90°. Of the four rotations that fit, the one nearest
+  to `--map-rotation` (0 by default) is taken. The vessel may point any way; the pose frame has to be known
+  within 45°.
+- `difference` is the check of the received heading. It is known up to 90°, so a frame a quarter turn off reads as
+  agreement.
+- With `--heading walls`, `problem` refuses the start with fewer than 4 scans with walls in the last 3 s, no wall in the last scan, a rotation
+  more than 35° from the expected one (at 45° two walls fit equally well), or one that scatters by more than 2°. A frame
+  turned by more than 55° looks like one turned the other way and is not noticed: the operator sees it on the panel.
+- An angle between the LiDAR's zero and the bow would go straight into the heading.
+
+### 7.10 Options, set-up and the main loop
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::build_parser
 
 The network options keep the July bridge's names and defaults. Abbreviations are off, so a July
-option that this bridge lacks fails instead of silently matching another. Two options for the
-first runs in which the policy drives (2026-12-04, `field_deployment/DYNAMIC/POOL_SESSION_S1.md`):
-`--anchor-heading` (the first heading becomes the path's, so a pose source whose frame is turned
-against the basin still starts the policy along the path) and `--stop-at-goal` (zero commands
-once the goal is reached; without astern the vessel then coasts). The stop limits of section 7.7 and
-`--ego-jump-m` were added on 2026-12-23.
+option that this bridge lacks fails instead of silently matching another. `--heading received`
+(the default) takes the pose topic's heading as it is, so the odometry reset sets the path's direction;
+`--heading walls` (2026-12-27) measures it on the pool walls (section 7.9). `--stop-at-goal` sends zero commands once the goal is reached; without
+astern the vessel then coasts. The stop limits of section 7.7 and
+`--ego-jump-m` were added on 2026-12-23. `--start-now` (bench only) starts the policy at the first LiDAR
+scan without the start key.
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::setup
 
 Everything except the socket and the window, shared with the bench replay:
 
 1. The rudder sign is applied, and the stopping table installed (or a warning printed).
-2. The run folder is created. `exist_ok=False` refuses to reuse a run ID, so no run overwrites
-   another.
+2. The run folder is created. A run ID used before is refused, so no run overwrites another.
 3. The scenario, the policy (with its checks) and the bridge are built, with an active layer only
    for `--safety active`.
 4. The shadow sink is chosen. A caller can give its own (`make_shadow`), as the bench replay does.
@@ -1038,9 +1189,12 @@ Closes the shadow sink (waiting for its backlog) and writes `summary.json`:
 - the counts of lines, decisions, skips, errors and lines not decoded;
 - the pose sync's released, stale and superseded counts;
 - the shadow and active layer totals;
+- the press of the start key (`start_press`) and the pauses (`paused`, `pauses`);
 - every operator stop;
 - the position jumps (`pose_jumps`, `pose_jump_max_m`);
 - the automatic stop (`auto_stop`: kind, reason and decision);
+- the pose source, the relay's description (`relay`) and the datagrams of other senders
+  (`datagrams_ignored`);
 - `anchor_rotation_deg` and `goal_stop_at_decision` (`None` when unused).
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::send_zero_on_exit
@@ -1052,14 +1206,19 @@ records as `exit_zero_sent`. Without it the vessel would be left on the last com
 issued. A process killed outright (`kill -9`, power loss) sends nothing, so the radio-control
 override and the operator remain the stop of last resort.
 
+@code field_deployment/DYNAMIC/udp_live_p3.py::note_relay
+
+Called when the relay's `#RELAY` line arrives. A relay with another pose source than `--pose-source` ends
+the run before a frame is decided.
+
 @code field_deployment/DYNAMIC/udp_live_p3.py::main | def main | print(f"[UDP
 
 1. Option checks: the panel video is on whenever the window is open (`--no-record-video` turns
-   it off); `--record-video` with `--headless` is an error, and so is `--anchor-heading` with
-   `--origin map`.
+   it off); `--record-video` with `--headless` is an error, and so are `--headless` without `--start-now`, `--heading walls` with
+   `--origin map`, `--pose-source` together with `--server-ip` or `--server-port`, and
+   `--pose-source odom` with `--origin map`.
 2. The port is tried before the set-up, which takes several seconds, so a port held by another
-   program is known at once. Then the set-up, the socket, and `START` sent once (the July
-   handshake).
+   program is known at once. Then the set-up, the warm-up, the socket, and the first `START`.
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::main | def send | last_line
 
@@ -1068,24 +1227,26 @@ override and the operator remain the stop of last resort.
 4. The decoder (the layout of `--pose-map`, 720 beams) and the pose sync are created, then the
    window and its recorder (on by default). If the video cannot be opened, the run goes on without it.
 
-@code field_deployment/DYNAMIC/udp_live_p3.py::main | running = | handler.shadow
+@code field_deployment/DYNAMIC/udp_live_p3.py::main | last_line: | handler.shadow
 
-5. **The loop.**
-   1. Window events: quit, stop request, release.
-   2. **Drain the socket:** every datagram waiting is read (the first wait is 20 ms, then none) and
-      passed through `take`. Frames released by the pose sync are collected.
-   3. **Act on every released frame, in order.** After the first decision (which loads the map) a
+5. **The loop.** `keys` reads the window's keys. It is called once per pass, and again by the frame handler
+   before a command goes out.
+   1. The keys, then the zero commands while waiting for the start.
+   2. `START` is repeated until something arrives, with a hint at what may be missing.
+   3. **Drain the socket:** every datagram waiting is read (the first wait is 20 ms, then none). Those of
+      another sender are dropped, the others passed through `take`. Frames released by the pose sync are collected.
+   4. **Act on every released frame, in order**, once the policy has started. After the first decision (which loads the map) a
       backlog can build up. It is caught up, never dropped, because the tracker and the
       observation assume one scan per decision interval. The backlog size is counted.
-   4. The watchdog is checked, then the shadow summaries are collected.
+   5. The watchdog is checked, then the shadow summaries are collected.
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::main | banner =
 
-   5. The window is redrawn, with the banner of section 7.7.
-   6. Bench limits (`--max-frames`, `--idle-exit-s`) can end the loop.
+   6. The window is redrawn, with the checks before the start and the banner of section 7.7 or 7.8.
+   7. Bench limits (`--max-frames`, `--idle-exit-s`) can end the loop.
 6. **Ending** (Ctrl+C, Esc, a closed terminal, a limit or an error): the zero command goes out three times (not in
    no-send mode), then the socket is closed, the video finished, the summary written and the
-   window closed.
+   window closed. The folder of a run that never started is renamed, so its identifier stays free.
 
 ---
 
@@ -1095,9 +1256,9 @@ All under `p3_runs/<run-id>/`:
 
 | File | Content |
 | --- | --- |
-| `decisions.jsonl` | a header line (model, safety configuration, constants, geometry, code hashes), then one line per decision: sensor input, observation, action, command, perception, timings, latch state |
+| `decisions.jsonl` | a header line (model, safety configuration, constants, geometry, code hashes), then one line per decision: sensor input, observation, action, command, perception, timings, latch state; a line of type `stop`, `pause` or `continue` where one happened |
 | `shadow.jsonl` | a header, then one line per shadow decision of the safety layer |
-| `telemetry.log` | `#P3CONFIG`, then every received line as received, with a `#P3` summary line after each decision |
+| `telemetry.log` | `#P3CONFIG`, then every received line as received, with a `#P3` summary line after each decision, and `#P3START`, `#P3PAUSE` and `#P3CONTINUE` lines |
 | `summary.json` | totals for the run |
 | `display.mp4` | the operator panel as shown, whenever the window is open (`--no-record-video` turns it off) |
 

@@ -1,13 +1,16 @@
 """
 Live UDP bridge for Paper 3: the deployed SAC policy (baseline-v3) on the Bluefin vessel, with
-the E1 safety layer in shadow (FIELD_TRIALS_PLAN.md sections 3 and 5, decision D-4).
+the E1 safety layer in shadow, in control or off, run by run (FIELD_TRIALS_PLAN.md sections 3 and 5).
 
 Shadow session against the fake vessel (bench):
-  python fake_vessel_replay.py --log 2026-07-03/1.log
-  python udp_live_p3.py --test-case 1 --run-id bench-0703-1 --no-send
+  python fake_vessel_replay.py --log 2026-07-03/1.log --port 15050
+  python udp_live_p3.py --server-port 15050 --local-port 15000 --test-case 1 --run-id bench-0703-1 --no-send
 
-Live (calibration session 2, field trials):
-  python udp_live_p3.py --server-ip 10.201.205.110 --layout L1 --run-id T1-A-L1-r1
+Live (calibration session 2, field trials), on the relay of either pose source:
+  python udp_live_p3.py --pose-source odom --local-port 5003 --layout L1 --stop-at-goal --run-id T2-L1-r1
+
+The run listens to its own relay (or the vessel) only, whatever else still streams to its port; the
+relay names its pose topic, and a run whose --pose-source does not match it is refused.
 
 Geometry (one of): --case <test set v4 ID> (a simulated twin's map and path), --layout L1|L2|L3
 (Paper 2's basin layouts), --start x,y --goal x,y (a basin leg), --test-case N (the July
@@ -17,6 +20,12 @@ Pose layout (--pose-map): a pose line [ts]A,B,C is read as x = -B, y = A, headin
 vessel's output since November 2026 and the relay's default (`nov2026`, the default here), or as
 x = B, y = -A, heading = -C for the July and February 2026 logs (`july`).  The LiDAR order is the
 same in both.
+
+The start (2026-12-27).  The program connects and warms up, sends zero commands only, and shows its
+checks on the panel.  SPACE then starts the policy: the frame is anchored at that moment's pose, and
+the first decision is the next LiDAR frame.  SPACE again pauses (zero commands; not a brake, the
+vessel coasts) and once more continues; a paused run does not count for the policy's results.  A
+bench run without a window or a key: --start-now.
 
 Per LiDAR frame (2 Hz):
 - the frame is paired with its own pose line (`p3_link.PoseSync`) and mapped into the
@@ -33,9 +42,9 @@ Per LiDAR frame (2 Hz):
   shown (--no-record-video turns it off; frames are encoded in a writer thread, never on the
   command path).
 
-Operator stop (the only physical stop in shadow mode): E latches full astern (S2 = -100) until
-the measured surge reads stopped, then zero propulsion; R hands control back after the minimum
-hold.  The latch is `static_dynamic_obstacles/src/emergency_stop.py`, through the July bridge's
+Stops on the water: the radio-control override first, in every session.  The E key is a back-up, used
+only once a crash stop has worked: it latches full astern (S2 = -100) until the measured surge reads
+stopped, then zero propulsion; R hands control back after the minimum hold.  The latch is `static_dynamic_obstacles/src/emergency_stop.py`, through the July bridge's
 `apply_emergency_stop`.  The key acts only while this program runs and has its window.
 
 Automatic stops.  Each sends `$CMD,0.00,0.00` for the rest of the run, with a banner on the panel
@@ -51,8 +60,13 @@ three times as it stops, however it stops (Ctrl+C, Escape, --max-frames, --idle-
 error), so the vessel is not left on the last command.  The count is in summary.json
 (`exit_zero_sent`).  A process killed outright (kill -9, power loss) sends nothing.
 
---safety active puts E1 in the command path (its brake is full astern).  Not for the water
-before the ESC reverses (FIELD_CALIBRATION_PLAN.md P-8) and the layer's run time meets T-14.
+--safety chooses, run by run, what the safety layer does: shadow (default) only records what it
+would do; active lets it change or stop the policy's commands (its stop is full astern, for good);
+off leaves it out.  An active decision can take longer than the 0.5 s interval (about 4 % of them
+on the Ubuntu laptop, at most 1.2 s): that command goes out late, and the keys and the window wait
+for it.  A SPACE or Esc pressed meanwhile is read before the command goes, and zeros go instead.
+The layer may brake after the goal stop, but not with the pose or the telemetry lost.  Its braking
+ends in zero commands once the vessel has stopped, or after --estop-max-brake-s (8 s).
 """
 
 from __future__ import annotations
@@ -61,15 +75,20 @@ import p3_bridge as pb  # first: puts the simulator's modules ahead of this dire
 
 import argparse
 import collections
+import contextlib
 import dataclasses
+import datetime
+import io
 import json
 import math
 import multiprocessing as mp
 import os
 import queue
 import re
+import shutil
 import socket
 import sys
+import textwrap
 import time
 from typing import Callable, Deque, Dict, List, Optional, Tuple
 
@@ -78,9 +97,10 @@ import numpy as np
 import constants as cfg
 import emergency_stop as estop_mod
 import log_parser
+import pool_walls
 import scenario as scn
 import tracking
-from field_common import bind_udp, stop_on_signals, uninterrupted
+from field_common import RELAY_PORTS, SECOND_POSE_LINE, Server, bind_udp, stop_on_signals, uninterrupted
 from log_parser import BluefinStreamDecoder
 from p3_link import POSE_MATCH_S, POSE_WAIT_S, PoseSync, apply_emergency_stop
 
@@ -90,7 +110,8 @@ from p3_link import POSE_MATCH_S, POSE_WAIT_S, PoseSync, apply_emergency_stop
 JULY_DIR = os.path.normpath(os.path.join(pb.HERE, "..", "STATIC"))
 
 LINE_KINDS = (("rc", BluefinStreamDecoder._re_rc), ("hdg", BluefinStreamDecoder._re_hdg),
-              ("pose", BluefinStreamDecoder._re_pose), ("lidar", BluefinStreamDecoder._re_lidar))
+              ("pose", BluefinStreamDecoder._re_pose), ("lidar", BluefinStreamDecoder._re_lidar),
+              ("second pose", SECOND_POSE_LINE))
 RECOGNISED = tuple(rx for _, rx in LINE_KINDS)
 LIDAR_RAW_BEAMS = 720       # values in a vessel LiDAR line (0.5 deg over 360 deg), as the decoder assumes
 OTHER_LINES_MAX = 2000      # unrecognised lines kept per decision record (all are in telemetry.log)
@@ -398,6 +419,80 @@ class EgoWindow:
                                    v_body_mps=v, yaw_rate=r)
 
 
+class MapPosition:
+    """--pose-source map: x and y from /map_odom, the heading from /odometry/filtered (2026-12-27).
+
+    The two frames are turned against each other, so each step of the map position is turned by the
+    odometry's heading minus the map's; otherwise the vessel would seem to move sideways.  That angle
+    follows the two headings until the start, and `fix` keeps it from then on: a map jump moves x and y
+    only.  A map pose without an odometry pose stamped within `MATCH_S` is not used, so the pose goes stale.
+
+    A reset of the odometry also sends /map_odom to zero, and SLAM puts it back within 8 s (lab session of
+    2026-12-03).  A start in that time would keep a wrong angle, so the two topics have to agree for
+    `STEADY_S` before it: long enough that a map at rest on zero cannot pass.
+    """
+
+    MATCH_S = 0.05
+    STEADY_S = 10.0
+    STEADY_DEG, STEADY_M = 2.0, 0.3     # most the headings and the positions may move against each other meanwhile
+
+    def __init__(self) -> None:
+        self.odom: Optional[Tuple[float, ...]] = None       # (time, A, B, C) of the last odometry pose
+        self.seen: Deque = collections.deque()              # before the start: (time, turn, map minus odometry position)
+        self.last: Optional[Tuple[float, float]] = None     # the last map position used
+        self.x = self.y = 0.0                               # the same, its steps turned
+        self.turn_deg = 0.0                                 # counter-clockwise, as in the pose lines
+        self.fixed = False
+        self.problem = "no pose from /map_odom yet"
+
+    def fix(self) -> None:
+        self.fixed = True
+
+    def line(self, line: str) -> str:
+        """The line for the decoder: a pose line rewritten, or empty where it cannot be used."""
+        m = SECOND_POSE_LINE.match(line.strip())
+        if m:
+            if m.group("name") == "ODOM":
+                self.odom = (log_parser._ts_to_seconds(m.group("ts")), *(float(v) for v in m.group("a", "b", "c")))
+            return ""
+        m = BluefinStreamDecoder._re_pose.match(line.strip())
+        if m is None:
+            return line
+        t = log_parser._ts_to_seconds(m.group("ts"))
+        lag = None if self.odom is None else abs(t - self.odom[0])
+        if lag is None or lag > self.MATCH_S:
+            self.problem = ("/map_odom without a heading from /odometry/filtered" if lag is None else
+                            f"the heading from /odometry/filtered is {lag:.2f} s away from the /map_odom pose (limit {self.MATCH_S:g} s)")
+            return ""
+        self.problem = ""
+        a, b, c = (float(m.group(q)) for q in ("y", "x", "yaw"))
+        if not self.fixed:
+            self.turn_deg = pool_walls.wrap(self.odom[3] - c)
+        da, db = (0.0, 0.0) if self.last is None else (a - self.last[0], b - self.last[1])
+        cos, sin = math.cos(math.radians(self.turn_deg)), math.sin(math.radians(self.turn_deg))
+        self.x, self.y, self.last = self.x + cos * da - sin * db, self.y + sin * da + cos * db, (a, b)
+        if not self.fixed and (not self.seen or not 0.0 <= t - self.seen[-1][0] < 0.1):
+            self.seen.append((t, self.turn_deg, self.x - self.odom[1], self.y - self.odom[2]))
+            while not 0.0 <= t - self.seen[0][0] <= self.STEADY_S + 0.5:
+                self.seen.popleft()
+        return f"[{m.group('ts')}]{self.x:+.6f},{self.y:+.6f},{self.odom[3]:+.6f}"
+
+    def unsteady(self) -> str:
+        """Why the angle between the topics cannot be taken yet, in words; empty when it can, and after the start."""
+        if self.fixed:
+            return ""
+        watched = self.seen[-1][0] - self.seen[0][0] if self.seen else 0.0
+        turns = [pool_walls.wrap(s[1] - self.seen[-1][1]) for s in self.seen] or [0.0]
+        turn = max(turns) - min(turns)
+        moved = max((math.hypot(s[2] - self.seen[-1][2], s[3] - self.seen[-1][3]) for s in self.seen), default=0.0)
+        if turn > self.STEADY_DEG or moved > self.STEADY_M:
+            return (f"/map_odom has not settled: against the odometry it moved {moved:.1f} m and turned {turn:.0f} deg in the last "
+                    f"{self.STEADY_S:g} s (limits {self.STEADY_M:g} m, {self.STEADY_DEG:g} deg); after an odometry reset wait about 10 s")
+        if watched < self.STEADY_S - 0.5:
+            return f"/map_odom and the odometry watched for {watched:.0f} of {self.STEADY_S:g} s, to see that they are steady"
+        return ""
+
+
 class FrameHandler:
     """Per-frame processing shared by the live loop and the bench replay (`p3_shadow_replay.py`)."""
 
@@ -406,17 +501,28 @@ class FrameHandler:
                  latch: estop_mod.EmergencyStop, safety_mode: str, compact: bool, config: Dict,
                  shadow=None, pose_point: str = "origin", min_interval_s: float = 0.4,
                  ego_window_s: float = cfg.UPDATE_RATE, ego_jump_m: float = 0.0, lidar_raw_beams: int = LIDAR_RAW_BEAMS,
-                 pose_map: str = "nov2026", start_heading: Optional[float] = None,
+                 pose_map: str = "nov2026", walls: Optional[pool_walls.WallHeading] = None,
+                 heading: str = "received", map_position: Optional[MapPosition] = None,
                  stop_at_goal: bool = False, max_stale_frames: int = 0) -> None:
         self.bridge, self.policy, self.run_id = bridge, policy, run_id
         self.start_xy, self.transform, self.map_rotation = start_xy, transform, map_rotation
-        self.start_heading = start_heading          # --anchor-heading: the path's heading at its start
+        self.walls, self.heading = walls, heading   # the pool walls in the scans: a check of the received heading, or its source
+        self.map_position = map_position            # --pose-source map: joins the two pose topics
         self.anchor_rotation: Optional[float] = None
         self.stop_at_goal = stop_at_goal            # --stop-at-goal: zero commands once the goal is reached
         self.goal_k: Optional[int] = None
         self.max_stale_frames = int(max_stale_frames)   # 0: off
         self.stale_run = 0                          # decisions in a row without a fresh pose
         self.stopped: Optional[Dict] = None         # the first automatic stop: zero commands from then on
+        self.layer_stopped = False                  # a safety layer in control has stopped the vessel for good
+        self.stamps_are_local = False               # the frames carry this computer's own clock (a relay's arrival time)
+        self.poll_keys: Optional[Callable[[], None]] = None     # the window's keys, read again before a command goes
+        self.map_env = None                         # the map alone, for the panel before the start
+        self.start_press: Optional[Dict] = None     # when and where SPACE started the policy
+        self.paused = self.ending = False           # SPACE: zero commands until the next one; Esc: until the end
+        self.pauses: List[Dict] = []
+        self.brake_since: Optional[float] = None    # the layer's braking: when it began,
+        self.brake_over = False                     # and that it has reached its end
         self.lost = False                           # stopped by the watchdog: overrides the operator's latch
         self.last_message: Optional[str] = None
         self.lidar_index0_deg = lidar_index0_deg
@@ -454,6 +560,54 @@ class FrameHandler:
               "the vessel coasts, stop it by radio control ***")
         self.decisions.write(json.dumps({"type": "stop", "run_id": self.run_id, **self.stopped}) + "\n")
 
+    def anchor(self, x: float, y: float, yaw_deg: float) -> None:
+        """--origin start: this telemetry pose becomes the path's start.  The path is never turned to the vessel:
+        the heading is the received one, or the one measured on the pool walls (--heading)."""
+        rotation = self.map_rotation
+        if self.heading == "walls":
+            rotation = self.walls.rotation()
+            if rotation is None:
+                raise ValueError("--heading walls: no pool wall in the scan")
+        off = pool_walls.wrap(yaw_deg + rotation - path_heading(self.bridge.built))
+        print(f"[P3] heading {'from the pool walls' if self.heading == 'walls' else 'as received'}: {off:+.1f} deg off the path, {points(off)}; "
+              f"received {yaw_deg:.1f} deg, rotation {rotation:+.1f} deg"
+              + (f"; {walls_say(self.walls)}" if self.walls else ""))
+        if self.map_position is not None:
+            self.map_position.fix()
+            print(f"[P3] x and y from /map_odom, turned by {-self.map_position.turn_deg:+.1f} deg to the odometry's heading, fixed for the run")
+        self.anchor_rotation = rotation
+        self.transform = pb.PoseTransform.anchored((x, y), self.start_xy, rotation)
+
+    def note_event(self, kind: str, **details) -> None:
+        """A key press that changed the run: in `decisions.jsonl` and in `telemetry.log`."""
+        k = None if self.last is None else self.last.k
+        text = json.dumps(pb.jsonable({"type": kind, "run_id": self.run_id, "after_decision": k, **details}))
+        self.decisions.write(text + "\n")
+        self.raw.write(f"#P3{kind.upper()},{text}\n")
+
+    def _issue(self, command: pb.Command) -> pb.Command:
+        """The command that goes out: the pause and the end of the layer's braking replace it by zeros."""
+        if self.poll_keys is not None:
+            self.poll_keys()
+        if command.source == "operator":
+            return command
+        if command.source != "layer brake" or self.paused:      # a pause does not use up its time
+            self.brake_since, self.brake_over = None, False
+        elif not self.brake_over:
+            self.brake_since = self.t_prev if self.brake_since is None else self.brake_since
+            surge, braked = self.bridge.env._observed_surge, self.t_prev - self.brake_since
+            if surge <= self.latch.stop_speed or braked >= self.latch.max_brake_s:
+                self.brake_over = True
+                print(f"[P3] the layer's braking ends after {braked:.1f} s at {surge:+.2f} m/s: zero commands")
+        if self.paused or self.ending:
+            return zero_command("paused" if self.paused else "ending")
+        return zero_command("layer brake over") if self.brake_over else command
+
+    def _layer_may_brake(self, command: pb.Command) -> bool:
+        """After the goal or the path's end, but never on a pose that is no longer measured."""
+        pose_lost = self.max_stale_frames and self.stale_run >= self.max_stale_frames
+        return command.source == "layer brake" and self.stopped["kind"] in ("goal", "path end") and not pose_lost
+
     def _keep_other(self, item: Dict) -> None:
         if len(self.other_lines) < OTHER_LINES_MAX:
             self.other_lines.append(item)
@@ -476,7 +630,6 @@ class FrameHandler:
             self._keep_other({"t_wall": now, "line": stripped, "not_decoded": why})
             self._notice(why, stripped)
             return why
-        self.ego.feed(line)
         kind = next((k for k, rx in LINE_KINDS if rx.match(stripped)), "other") if stripped else "empty"
         self.line_kinds[kind] += 1
         if kind == "other":
@@ -492,6 +645,9 @@ class FrameHandler:
         """
         if self.note_line(line, now) is not None:
             line = ""
+        elif self.map_position is not None:
+            line = self.map_position.line(line)
+        self.ego.feed(line)
         try:
             frame = pose_sync.push(line, now)
             # Here, not in `handle`: newer pose lines may be read before the frame is handled.
@@ -520,14 +676,10 @@ class FrameHandler:
         if self.t_prev is not None and frame.t_sec - self.t_prev < self.min_interval_s:
             self.skipped += 1
             return None
-        if self.transform is None:
-            rotation = self.map_rotation
-            if self.start_heading is not None:      # the first heading becomes the path's heading
-                rotation = (self.start_heading - frame.yaw_deg + 180.0) % 360.0 - 180.0
-                self.anchor_rotation = rotation
-                print(f"[P3] heading anchored: received {frame.yaw_deg:.1f} deg -> path {self.start_heading:.1f} deg "
-                      f"(rotation {rotation:+.1f} deg)")
-            self.transform = pb.PoseTransform.anchored((frame.x_m, frame.y_m), self.start_xy, rotation)
+        if self.transform is None:                  # no start key: the first pose received
+            if self.walls is not None:
+                self.walls.add(t_release, frame.lidar_m, frame.yaw_deg)
+            self.anchor(frame.x_m, frame.y_m, frame.yaw_deg)
         sensor = pb.frame_to_sensor(frame, self.transform, lidar_index0_deg=self.lidar_index0_deg,
                                     pose_stale=not fresh, missed_cycles=pb.missed_cycles(frame.t_sec, self.t_prev),
                                     pose_point=self.pose_point)
@@ -543,7 +695,7 @@ class FrameHandler:
             print(f"[E-STOP] {before} -> {state} at t={frame.t_sec:.2f}s")
         override = s2_latch if self.latch.active else None
 
-        decision = self.bridge.decide(sensor, override_s2=override)
+        decision = self.bridge.decide(sensor, override_s2=override, adjust=self._issue)
         c = decision.command
         self.stale_run = 0 if fresh else self.stale_run + 1
         if self.stop_at_goal and self.stopped is None:
@@ -553,12 +705,21 @@ class FrameHandler:
             elif past_path_end(self.bridge.env):
                 self.stop("path end", "past the end of the path, goal missed")
         if self.max_stale_frames and self.stale_run >= self.max_stale_frames:
-            self.stop("pose lost", f"no fresh pose for {self.stale_run} decisions")
-        # The operator's latch comes before an automatic stop (its astern would be lost otherwise).
-        message = EXIT_ZERO if self.stopped is not None and (self.lost or not self.latch.active) else c.message()
+            self.stop("pose lost", f"no fresh pose for {self.stale_run} decisions"
+                      + (f" ({self.map_position.problem})" if self.map_position is not None and self.map_position.problem else ""))
+        # The operator's latch comes before an automatic stop (its astern would be lost otherwise),
+        # and so does the braking of a safety layer in control.
+        message = c.message()
+        if self.stopped is not None and (self.lost or not (self.latch.active or self._layer_may_brake(c))):
+            message = EXIT_ZERO
         self.last_message = message
         sent = send(message)
         t_sent = time.perf_counter()
+        since_stamp = seconds_since(frame.ts_str) if self.stamps_are_local else None
+        if decision.safety is not None and decision.safety.committed is not None and not self.layer_stopped:
+            self.layer_stopped = True
+            print(f"\a[P3] *** SAFETY LAYER STOP at decision {decision.k}: the layer holds the vessel for the rest of "
+                  "the run; take over by radio control, then Esc ***")
         if not self.header_written:
             header = pb.run_header(run_id=self.run_id, policy=self.policy, env=self.bridge.env,
                                    safety=self.safety_mode, extra=self.config)
@@ -586,10 +747,13 @@ class FrameHandler:
         record["sent_message"] = message
         record["goal_stop"] = self.goal_k is not None
         record["auto_stop"] = None if self.stopped is None else self.stopped["kind"]
+        record["paused"] = self.paused
         record["clock"] = {"t_wall_released": t_release, "t_wall_sent": t_sent}
         record["seconds"].update(release_to_sent=t_sent - t_release,
                                  lidar_line_to_sent=(t_sent - t_release) + float(pose_wait_s),
                                  shadow_handoff=t_shadow - t_sent)
+        if since_stamp is not None:                 # from the scan's arrival at the relay, waiting time included
+            record["seconds"]["stamp_to_sent"] = since_stamp
         self.decisions.write(json.dumps(pb.jsonable(record), allow_nan=False) + "\n")
         self.raw.write(f"#P3,k={decision.k},ts={frame.ts_str},a0={decision.action[0]:+.6f},"
                        f"a1={decision.action[1]:+.6f},cmd='{message}',sent={int(bool(sent))},"
@@ -695,10 +859,12 @@ class Display:
             if event.type == self.pg.QUIT:
                 out.append("quit")
             elif event.type == self.pg.KEYDOWN:
-                out.append({self.pg.K_ESCAPE: "quit", self.pg.K_e: "stop", self.pg.K_r: "release"}.get(event.key, ""))
+                out.append({self.pg.K_ESCAPE: "quit", self.pg.K_e: "stop", self.pg.K_r: "release",
+                            self.pg.K_SPACE: "space"}.get(event.key, ""))
         return out
 
-    def draw(self, lines: List[str], env, trail, banner) -> None:
+    def draw(self, lines: List[str], env, trail, banner, waiting: bool = False, preview=None) -> None:
+        """`waiting`: before the start `env` is the map only, and `preview` the vessel and its scan, if known."""
         pg, screen = self.pg, self.screen
         screen.fill((20, 20, 25))
         y = 10
@@ -707,17 +873,19 @@ class Display:
                 screen.blit(self.big.render(text, True, banner[1]), (10, y))
                 y += 46
             pg.draw.rect(screen, banner[1], screen.get_rect(), 8)
-        for s in lines:
+        for s in (part for line in lines for part in textwrap.wrap(line, 88, subsequent_indent="       ", drop_whitespace=False)):
             screen.blit(self.font.render(s, True, (235, 235, 245)), (10, y))
             y += 21
-        if not pg.key.get_focused():                # Esc, E and R reach the window in front only
-            screen.blit(self.font.render("KEYS OFF: click this window for Esc, E and R", True, (255, 200, 60)), (10, y))
+        if not pg.key.get_focused():                # the keys reach the window in front only
+            screen.blit(self.font.render("KEYS OFF: click this window for SPACE, Esc, E and R", True, (255, 200, 60)), (10, y))
         if env is not None:
             rect = pg.Rect(840, 0, 440, 720)
             scale = min(rect.width / (cfg.MAP_WIDTH + 1.0), rect.height / (cfg.MAP_HEIGHT + 1.0))
 
+            left = rect.x + 0.5 * (rect.width - cfg.MAP_WIDTH * scale)      # room for the pool's walls, outside the map
+
             def w2s(p):
-                return (int(rect.x + (float(p[0]) + 0.5) * scale), int(rect.bottom - (float(p[1]) + 0.5) * scale))
+                return (int(left + float(p[0]) * scale), int(rect.bottom - (float(p[1]) + 0.5) * scale))
 
             pg.draw.polygon(screen, (160, 80, 80), [w2s(p) for p in env.boundary_polygon], 2)
             for poly in env.obstacles:
@@ -725,8 +893,10 @@ class Display:
             pg.draw.lines(screen, (80, 220, 120), False, [w2s(p) for p in env.path.points], 2)
             if len(trail) > 1:
                 pg.draw.lines(screen, (90, 160, 255), False, [w2s(p) for p in trail], 2)
-            x, y_, h = env.estimated_pose()
-            ranges = np.asarray(env.raw_ranges)
+            pose, ranges = (env.estimated_pose(), env.raw_ranges) if not waiting else (preview.pose, preview.ranges) if preview else (None, ())
+        if env is not None and pose is not None:
+            x, y_, h = pose
+            ranges = np.asarray(ranges)
             mask = ranges < cfg.LIDAR_RANGE - 1e-5
             sx, sy = tracking.sensor_origin(x, y_, h)
             ang = np.radians(np.asarray(env.lidar.bearings)[mask] + h)
@@ -734,7 +904,7 @@ class Display:
                 q = w2s((px, py))
                 if rect.collidepoint(q):
                     screen.set_at(q, (230, 230, 120))
-            for t in env.tracker.tracks:
+            for t in [] if waiting else env.tracker.tracks:
                 colour = (255, 120, 40) if t.is_dynamic else (120, 120, 120)
                 pg.draw.circle(screen, colour, w2s(t.position), 6, 2)
                 pg.draw.line(screen, colour, w2s(t.position), w2s(t.position + 2.0 * t.velocity), 2)
@@ -758,8 +928,7 @@ def status_lines(handler: FrameHandler, *, run_id, geometry, safety, send, stats
              f"not_decoded={handler.not_decoded + handler.decode_errors}"]
     if d is None:
         k = handler.line_kinds
-        return lines + ["waiting for the first LiDAR frame ...",
-                        f"lines so far: pose {k['pose']}, LiDAR {k['lidar']}, other {k['other']}, "
+        return lines + [f"lines so far: pose {k['pose']}, LiDAR {k['lidar']}, other {k['other']}, "
                         f"not decoded {handler.not_decoded + handler.decode_errors}"]
     env, c, s = handler.bridge.env, d.command, d.sensor
     x, y, h = env.estimated_pose()
@@ -789,7 +958,49 @@ def status_lines(handler: FrameHandler, *, run_id, geometry, safety, send, stats
 STOP_BANNERS = {"goal": ("GOAL REACHED\nSTOP THE VESSEL", (80, 230, 120)),
                 "path end": ("PAST THE PATH END\nSTOP THE VESSEL", (255, 80, 80)),
                 "pose lost": ("POSE LOST\nTAKE OVER BY RADIO", (255, 80, 80)),
-                "telemetry lost": ("TELEMETRY LOST\nTAKE OVER BY RADIO", (255, 80, 80))}
+                "telemetry lost": ("TELEMETRY LOST\nTAKE OVER BY RADIO", (255, 80, 80)),
+                "layer": ("SAFETY LAYER STOP\nTAKE OVER BY RADIO, THEN ESC", (255, 80, 80))}
+
+
+def seconds_since(stamp: str) -> float:
+    """Seconds from a line's time stamp (HH:MM:SS.ffffff, this computer's clock) to now."""
+    now = datetime.datetime.now()
+    h, m, s = stamp.strip("[]").split(":")
+    then = 3600 * int(h) + 60 * int(m) + float(s)
+    return (3600 * now.hour + 60 * now.minute + now.second + 1e-6 * now.microsecond - then + 43200.0) % 86400.0 - 43200.0
+
+
+def points(off_deg: float) -> str:
+    """The vessel's angle against the path, in words for the operator."""
+    if abs(off_deg) < 1.0:
+        return "vessel points ALONG the path"
+    side = "the OPPOSITE way to" if abs(off_deg) > 179.0 else f"{abs(off_deg):.0f} deg to {'STARBOARD' if off_deg > 0 else 'PORT'} of"
+    return f"vessel points {side} the path"
+
+
+WALLS_DEG = 3.0                     # a larger difference between the walls and the received heading is a warning
+
+
+def distances(walls: pool_walls.WallHeading) -> str:
+    return ", ".join(f"{name} {d:.1f} m" for name, d in walls.scans[-1][3].items())
+
+
+def walls_say(walls: pool_walls.WallHeading) -> str:
+    """The pool walls as a check of the received heading, in words for the operator."""
+    off = walls.difference()
+    if off is None:
+        return f"walls not read: {walls.problem(choose=False)}"
+    if abs(off) <= WALLS_DEG:
+        return f"walls agree within {abs(off):.1f} deg; LiDAR to walls: {distances(walls)}"
+    return (f"WARNING: walls and received heading differ by {abs(off):.0f} deg, the path would lie slanted by that angle: "
+            "reset the odometry with the bow up the pool")
+
+
+def zero_command(source: str) -> pb.Command:
+    """Rudder centred, propulsion off, as a command the next observation carries."""
+    # The rudder's sign keeps "-0.00" out of the message.
+    return dataclasses.replace(pb.resolve_command(np.zeros(2), override_s2=0.0), rudder_pct=0.0 * pb.RUDDER_SIGN,
+                               source=source)
 
 
 def panel_banner(handler: FrameHandler, quiet_s: Optional[float]):
@@ -798,6 +1009,10 @@ def panel_banner(handler: FrameHandler, quiet_s: Optional[float]):
         return STOP_BANNERS[handler.stopped["kind"]]
     if handler.latch.active:
         return "OPERATOR STOP ENGAGED", (255, 80, 80)
+    if handler.layer_stopped:
+        return STOP_BANNERS["layer"]
+    if handler.paused:
+        return "PAUSED, VESSEL COASTS\nNOT A BRAKE. SPACE CONTINUES", (255, 200, 60)
     if quiet_s is not None and quiet_s > 1.5:
         return "NO TELEMETRY FOR > 1.5 s", (255, 200, 60)
     return None
@@ -839,6 +1054,207 @@ class Watchdog:
             self.t_sent = now
 
 
+class StartKey:
+    """SPACE in the window: start, pause, continue (FR-14, B-7; 2026-12-27).
+
+    Until the start the bridge decides nothing and sends zero commands.  The first SPACE is taken
+    only when the checks pass.  It anchors the frame at the pose of that moment, and the bridge, its
+    tracker and its observation begin with the next LiDAR frame, as an episode does in simulation.
+    A pause sends zeros at once; decisions go on and are logged, with the zero command as the
+    executed one.  `waiting=False` (--start-now) starts with the first LiDAR frame.
+    """
+
+    GAP_S = 0.5                     # between two presses; a held key keeps renewing it and counts once
+    ZERO_EVERY_S = 0.5
+    LOOK_S = 3.0                    # the checks look at this much telemetry
+    MARK_M = 0.2                    # placement at the start (FR-17)
+    HEADING_DEG = 10.0              # how far off the path the policy may start, read before the first SPACE only
+
+    def __init__(self, handler: FrameHandler, link: Server, pose_sync, watchdog: Watchdog, send, *,
+                 pose_source: Optional[str] = None, sending: bool = True, waiting: bool = True) -> None:
+        self.handler, self.link, self.pose_sync, self.watchdog, self.send = handler, link, pose_sync, watchdog, send
+        self.pose_source, self.sending, self.waiting = pose_source, sending, waiting
+        self.seen: Deque = collections.deque()      # (arrival, fresh pose, frame) of the last LOOK_S
+        self.t_key = self.t_zero = self.t_from = None
+        self.ready, self.note = False, ""
+
+    def look(self, frame, fresh: bool, now: float) -> bool:
+        """Every released frame, for the checks.  True if the bridge decides on it."""
+        self.seen.append((now, bool(fresh), frame))
+        while now - self.seen[0][0] > self.LOOK_S:
+            self.seen.popleft()
+        if self.waiting and self.handler.walls is not None:
+            self.handler.walls.add(now, frame.lidar_m, frame.yaw_deg)
+        return not self.waiting and (self.t_from is None or frame.t_sec > self.t_from)
+
+    def streams(self, now: float) -> List[Tuple[Optional[bool], str]]:
+        """What a start and a continue both need.  True: passed, False: not yet, None: for information."""
+        relay, seen = self.link.relay, [s for s in self.seen if now - s[0] <= self.LOOK_S]
+        if relay:
+            link = (True, f"link: relay on {self.link.address[1]}, pose topic {relay.get('pose_topic')}, commands to "
+                          f"{relay.get('vessel') or 'NOBODY'}")
+        else:
+            link = (self.link.heard and not self.pose_source, f"link: {self.link.address[0]}:{self.link.address[1]} "
+                    + ("heard" if self.link.heard else "not heard") + (", no relay" if self.pose_source else ""))
+        steady = len(seen) >= 5 and now - seen[-1][0] < 1.0
+        rate = (len(seen) - 1) / (seen[-1][0] - seen[0][0]) if len(seen) > 1 and seen[-1][0] > seen[0][0] else 0.0
+        beams = int(np.count_nonzero(np.asarray(seen[-1][2].lidar_m) < cfg.LIDAR_RANGE - 1e-5)) if seen else 0
+        fresh = sum(s[1] for s in seen)
+        joined = self.handler.map_position
+        problem = (joined.problem or joined.unsteady()) if joined is not None else ""
+        return [link, (steady and beams > 0, f"LiDAR: {rate:.1f} scans/s, {beams} beams with a return"),
+                (False, f"pose: {problem}") if problem else
+                (steady and seen[-1][1] and seen[-2][1], f"pose: fresh on {fresh} of the last {len(seen)} scans")]
+
+    def limit(self, off_deg: float) -> str:
+        return (f" (start limit {self.HEADING_DEG:g} deg)" if abs(off_deg) <= self.HEADING_DEG else
+                f": turn the vessel to within {self.HEADING_DEG:g} deg to start")
+
+    def mark(self) -> Tuple[bool, str]:
+        """The vessel against its start mark, as far as telemetry can tell."""
+        if not self.seen:
+            return False, "start mark: no pose yet"
+        h, frame = self.handler, self.seen[-1][2]
+        path = path_heading(h.bridge.built)
+        if h.heading == "walls":
+            problem = h.walls.problem()
+            if problem:
+                return False, problem
+            off = h.walls.scans[-1][2]
+            return abs(off) <= self.HEADING_DEG, (
+                f"{points(off)}, by the walls{self.limit(off)}; LiDAR to walls: {distances(h.walls)}"
+                + (". Not so on the water? Then the pose frame is turned: --map-rotation" if abs(off) > 45.0 else ""))
+        if h.transform is None:
+            off, text = 0.0, f"by eye: {self.MARK_M:g} m"
+            heading = frame.yaw_deg + h.map_rotation
+        else:
+            x, y, heading = h.transform.apply(frame.x_m, frame.y_m, frame.yaw_deg)
+            off = math.hypot(x - h.start_xy[0], y - h.start_xy[1])
+            text = f"{off:.2f} m off (limit {self.MARK_M:g})"
+        turn = (heading - path + 180.0) % 360.0 - 180.0
+        return off <= self.MARK_M and abs(turn) <= self.HEADING_DEG, (
+            f"start mark: {text}, {points(turn)}, as received{self.limit(turn)}")
+
+    def preview(self):
+        """The last scan where the start would put it, for the panel; None without a scan, or a wall in it."""
+        h = self.handler
+        if not self.waiting or not self.seen:
+            return None
+        frame, transform = self.seen[-1][2], h.transform
+        if transform is None:
+            rotation = h.walls.scans[-1][1] if h.heading == "walls" else h.map_rotation
+            if rotation is None:
+                return None
+            transform = pb.PoseTransform.anchored((frame.x_m, frame.y_m), h.start_xy, rotation)
+        return pb.frame_to_sensor(frame, transform, lidar_index0_deg=h.lidar_index0_deg, pose_point=h.pose_point)
+
+    def checks(self, now: float) -> List[Tuple[Optional[bool], str]]:
+        h = self.handler
+        walls = [(None, walls_say(h.walls))] if h.heading != "walls" and h.walls is not None and h.walls.scans else []
+        return self.streams(now) + [self.mark(), *walls, (None, f"safety layer: {self.handler.safety_mode}; commands: "
+                                                  + ("sent" if self.sending else "NOT SENT (--no-send)"))]
+
+    def say(self, text: str) -> None:
+        self.note = text
+        print(f"[P3] {text}")
+
+    def tick(self, now: float) -> None:
+        """Once per loop pass: the zero commands before the start, and the word when it is ready."""
+        if not self.waiting:
+            return
+        if self.t_zero is None or now - self.t_zero >= self.ZERO_EVERY_S:
+            self.t_zero = now
+            self.send(EXIT_ZERO)
+        ready = all(ok is None or ok for ok, _ in self.checks(now))
+        if ready != self.ready:
+            self.ready = ready
+            self.say("READY: SPACE starts the policy" if ready else "not ready any more")
+
+    def press(self, now: float) -> None:
+        last, self.t_key = self.t_key, now
+        if last is not None and now - last < self.GAP_S:
+            return
+        h = self.handler
+        if self.waiting:
+            missing = [text for ok, text in self.checks(now) if ok is not None and not ok]
+            if missing:
+                self.say("SPACE refused, not ready: " + "; ".join(missing))
+            else:
+                self.start(now)
+            return
+        held = (f"the run has stopped ({h.stopped['kind']})" if h.stopped is not None else
+                "the operator's stop is engaged" if h.latch.active else
+                "the safety layer has stopped the vessel" if h.layer_stopped else "")
+        if held:
+            self.say(f"SPACE ignored: {held}")
+        elif not h.paused:
+            h.paused = True
+            h.last_message = EXIT_ZERO
+            self.send(EXIT_ZERO)                    # now, not at the next frame
+            h.bridge.executed = zero_command("paused").executed.copy()
+            h.pauses.append({"t_unix": time.time(), "t_perf": now, "seconds": None})
+            h.note_event("pause", t_unix=h.pauses[-1]["t_unix"], t_perf=now)
+            self.say("PAUSED: zero commands. Not a brake: the vessel coasts")
+        else:
+            missing = [text for ok, text in self.streams(now) if ok is not None and not ok]
+            if missing:
+                self.say("still paused, SPACE refused: " + "; ".join(missing))
+                return
+            h.paused = False
+            h.pauses[-1]["seconds"] = now - h.pauses[-1]["t_perf"]
+            h.note_event("continue", t_unix=time.time(), t_perf=now)
+            self.say("CONTINUED: the policy commands again from the next LiDAR frame")
+
+    def start(self, now: float) -> None:
+        h, decoder = self.handler, self.pose_sync.decoder
+        x, y, yaw = decoder._last_pose
+        self.waiting, self.t_from = False, decoder._last_pose_t
+        if h.transform is None:
+            h.anchor(x, y, yaw)
+        h.start_press = {"t_unix": time.time(), "t_perf": now, "t_frame": self.t_from, "telemetry_pose": [x, y, yaw]}
+        if h.map_position is not None:
+            h.start_press["map_turn_deg"] = -h.map_position.turn_deg
+        if h.walls is not None:
+            _, _, off, walls = h.walls.scans[-1]
+            h.start_press["walls"] = {"heading_off_path_deg": off, "rotation_deg": h.walls.rotation(), "scatter_deg": h.walls.scatter(),
+                                      "difference_deg": h.walls.difference(), "lidar_to_walls_m": walls}
+        h.config["start_press"] = h.start_press
+        h.raw.write("#P3START," + json.dumps(pb.jsonable(h.start_press)) + "\n")
+        # The run's own counts begin here; everything received before is in telemetry.log.
+        h.other_lines, h.other_dropped, h.ego.jumps, h.ego.jump_max_m = [], 0, 0, 0.0
+        self.pose_sync.released = self.pose_sync.stale = self.pose_sync.superseded = 0
+        self.watchdog.decided(now)
+        self.say("STARTED: the policy decides from the next LiDAR frame")
+
+    def lines(self, now: float) -> List[str]:
+        out = []
+        if self.waiting:
+            out = [{True: "[ok] ", False: "[  ] ", None: "     "}[ok] + text for ok, text in self.checks(now)]
+        return out + ([self.note] if self.note else [])
+
+    def banner(self):
+        if not self.waiting:
+            return None
+        off = self.handler.walls.difference() if self.handler.walls is not None else None
+        if self.ready and self.handler.heading != "walls" and off is not None and abs(off) > WALLS_DEG:
+            return f"READY, BUT PATH SLANTED {abs(off):.0f} deg\nRESET ODOMETRY, BOW UP POOL", (255, 200, 60)
+        if self.ready:
+            return "READY, ZERO COMMANDS\nPRESS SPACE TO START", (80, 230, 120)
+        return "NOT READY, ZERO COMMANDS", (255, 200, 60)
+
+
+def warm_up(handler: FrameHandler) -> None:
+    """Three decisions of a bridge of its own on an empty scan, so that the first real one is not slow.
+    Its environment then holds the map that the panel draws before the start."""
+    layer = pb.SafetyLayer("active") if handler.bridge.layer is not None else None
+    spare = pb.Bridge(handler.bridge.built, handler.policy, seed=handler.bridge.seed, layer=layer)
+    pose = (*handler.start_xy, path_heading(handler.bridge.built))
+    for k in range(3):
+        spare.decide(pb.SensorFrame(t=k * cfg.UPDATE_RATE, ranges=np.full(cfg.LIDAR_BEAMS, float(cfg.LIDAR_RANGE)), pose=pose,
+                                    ego=(0.0, 0.0, 0.0), pose_stale=False, missed_cycles=0))
+    handler.map_env = spare.env
+
+
 def build_parser() -> argparse.ArgumentParser:
     # Network options, their defaults and the shared flags keep the July bridge's (../STATIC/udp_live_rl.py)
     # names.  No abbreviations: a July option this bridge lacks must fail, not match a longer one.
@@ -846,8 +1262,12 @@ def build_parser() -> argparse.ArgumentParser:
                                  allow_abbrev=False)
     ap.add_argument("--bind-ip", default="0.0.0.0")
     ap.add_argument("--local-port", type=int, default=5000)
-    ap.add_argument("--server-ip", default="127.0.0.1")
-    ap.add_argument("--server-port", type=int, default=5050)
+    ap.add_argument("--server-ip", default=None, help="the vessel, or a relay (default 127.0.0.1)")
+    ap.add_argument("--server-port", type=int, default=None, help="default 5050")
+    ap.add_argument("--pose-source", choices=tuple(RELAY_PORTS), default=None,
+                    help="read the relay of this pose source on this computer (map: port 5051, odom: 5052), in "
+                         "place of --server-ip and --server-port; both relays run, so the next run can use the other. "
+                         "It is the source of x and y; the heading comes from the odometry in both")
     ap.add_argument("--run-id", default=None, help="run identifier from the run sheet (default: time stamp)")
     ap.add_argument("--out-dir", default=os.path.join(pb.HERE, "p3_runs"))
     g = ap.add_argument_group("geometry")
@@ -861,15 +1281,19 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--goal", default=None, help="x,y in the map frame")
     g.add_argument("--origin", choices=("start", "map"), default="start",
                    help="start: the first pose is placed at the path start (the July rule); "
-                        "map: telemetry is in the map frame up to --map-rotation and --map-offset")
-    g.add_argument("--map-rotation", type=float, default=0.0, help="deg, clockwise, telemetry -> map")
+                        "map (map pose source only): telemetry is in the map frame up to --map-rotation and --map-offset")
+    g.add_argument("--map-rotation", type=float, default=0.0, help="deg, clockwise, telemetry -> map; with --heading walls the rough value, to tell the walls apart")
     g.add_argument("--stop-at-goal", action="store_true",
                    help="once the simulator's goal test passes (within 0.5 m of the goal, or at its end of the path), "
                         "or the vessel passes the end of the path without it, send $CMD,0.00,0.00 for every "
                         "later decision (rudder centred, propulsion off)")
-    g.add_argument("--anchor-heading", action="store_true",
-                   help="with --origin start: rotate the frame so that the first heading received is the path's "
-                        "heading (the vessel placed at the start, pointing along the path); replaces --map-rotation")
+    g.add_argument("--heading", choices=("received", "walls"), default="received",
+                   help="the vessel's heading in the pool, with --origin start. received: the pose topic's, as it is (plus "
+                        "--map-rotation): its zero sets the path's direction, so the odometry is reset with the bow up the "
+                        "pool; the pool walls in the scans check it. walls: measured against the pool walls in "
+                        "the last scans before the start, the frame turned by its difference from the received heading; the "
+                        "path is straight up the pool whichever way the vessel points, if the pose's zero points up the pool "
+                        "within 35 deg, or --map-rotation says how it is turned (the fallback)")
     g.add_argument("--map-offset", default="0,0", help="dx,dy, m, applied after the rotation (--origin map)")
     ap.add_argument("--lidar-raw-beams", type=int, default=LIDAR_RAW_BEAMS,
                     help="values in a vessel LiDAR line; a bracketed line of another length or with values "
@@ -911,7 +1335,9 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--estop-min-hold-s", type=float, default=2.0)
     ap.add_argument("--estop-max-brake-s", type=float, default=8.0)
     ap.add_argument("--estop-auto-release-s", type=float, default=0.0)
-    ap.add_argument("--headless", action="store_true", help="no window (bench only: no E key)")
+    ap.add_argument("--headless", action="store_true", help="no window and no keys (bench only; needs --start-now)")
+    ap.add_argument("--start-now", action="store_true",
+                    help="bench only: the policy starts at the first LiDAR frame, without the checks and SPACE")
     ap.add_argument("--record-video", dest="record_video", action="store_true", default=None,
                     help="record the operator panel to MP4 (the default whenever the window is open; "
                          "the July bridge's option name)")
@@ -935,7 +1361,9 @@ def setup(args, *, make_shadow=None):
               "costs ~0.5 s once.  Build it: python p3_bridge.py --build-stopping-table")
     run_id = args.run_id or time.strftime("p3-%Y%m%d-%H%M%S")
     run_dir = os.path.join(args.out_dir, run_id)
-    os.makedirs(run_dir, exist_ok=False)
+    if os.path.exists(run_dir):
+        raise SystemExit(f"[P3] run {run_id} exists already ({run_dir}): give another --run-id")
+    os.makedirs(run_dir)
     built, seed, geometry = scenario_from_args(args)
     policy = pb.Policy(args.model_path)
     bridge = pb.Bridge(built, policy, seed=seed,
@@ -964,7 +1392,9 @@ def setup(args, *, make_shadow=None):
                            pose_point=args.pose_point, min_interval_s=args.min_decision_interval,
                            ego_window_s=args.ego_window_s, ego_jump_m=args.ego_jump_m, lidar_raw_beams=args.lidar_raw_beams,
                            pose_map=args.pose_map,
-                           start_heading=path_heading(built) if args.anchor_heading else None,
+                           walls=pool_walls.WallHeading(path_heading(built), args.lidar_index0_deg, args.map_rotation),
+                           heading=args.heading,
+                           map_position=MapPosition() if args.pose_source == "map" and args.origin == "start" else None,
                            stop_at_goal=args.stop_at_goal, max_stale_frames=args.max_stale_frames)
     return handler, run_dir, geometry
 
@@ -973,8 +1403,9 @@ def finish(handler: FrameHandler, run_dir: str, *, args, geometry: str, stats: D
     shadow = handler.shadow.close() if handler.shadow is not None else None
     layer = handler.bridge.layer
     summary = {"run_id": handler.run_id, "geometry": geometry, "safety": args.safety,
-               "pose_map": args.pose_map, "anchor_rotation_deg": handler.anchor_rotation,
+               "pose_source": args.pose_source, "pose_map": args.pose_map, "anchor_rotation_deg": handler.anchor_rotation,
                "pose_jumps": handler.ego.jumps, "pose_jump_max_m": round(handler.ego.jump_max_m, 3),
+               "start_press": handler.start_press, "paused": bool(handler.pauses), "pauses": handler.pauses,
                "goal_stop_at_decision": handler.goal_k, "auto_stop": handler.stopped, **stats,
                "decisions": handler.frames, "frames_skipped": handler.skipped, "errors": handler.errors,
                "line_kinds": dict(handler.line_kinds), "lines_not_decoded": handler.not_decoded,
@@ -1015,14 +1446,34 @@ def send_zero_on_exit(sock, server, *, enabled: bool) -> int:
     return sent
 
 
+def note_relay(relay: Dict, handler: FrameHandler, pose_source: Optional[str]) -> None:
+    """The relay's own description: logged with the run, and checked against --pose-source."""
+    if pose_source and relay.get("pose_source") != pose_source:
+        raise SystemExit(f"[UDP] the relay on this port sends {relay.get('pose_topic')}, not the {pose_source} pose "
+                         "source: run ended; start that relay with the right --pose-source")
+    handler.config["relay"] = relay
+    handler.stamps_are_local = relay.get("stamp") == "receive"
+    print(f"[UDP] relay: pose topic {relay.get('pose_topic')}, commands to {relay.get('vessel') or 'nobody (dropped)'}")
+
+
 def main() -> int:
     stop_on_signals()
     ap = build_parser()
     args = ap.parse_args()
+    if args.pose_source:
+        if args.server_ip is not None or args.server_port is not None:
+            ap.error("give --pose-source, or --server-ip and --server-port, not both")
+        args.server_port = RELAY_PORTS[args.pose_source]
+    args.server_ip = args.server_ip or "127.0.0.1"
+    args.server_port = 5050 if args.server_port is None else args.server_port
     if args.record_video and args.headless:
         ap.error("--record-video records the window, which --headless turns off")
-    if args.anchor_heading and args.origin == "map":
-        ap.error("--anchor-heading anchors at the path start: it needs --origin start")
+    if args.headless and not args.start_now:
+        ap.error("--headless has no window, so no SPACE to start with: add --start-now (bench only)")
+    if args.heading == "walls" and args.origin == "map":
+        ap.error("--origin map takes the frame's rotation from --map-rotation: it needs --heading received")
+    if args.origin == "map" and args.pose_source == "odom":
+        ap.error("--origin map needs the map pose source: the odometry's zero is wherever it was last reset")
     if args.record_video is None:                # the default: record whenever there is a window
         args.record_video = not args.headless
     if args.record_video and args.video_fps <= 0:
@@ -1036,10 +1487,15 @@ def main() -> int:
     print(f"[P3] run {handler.run_id}: {geometry}, safety={args.safety}, send={'no' if args.no_send else 'yes'}")
     if args.safety == "active":
         print("[P3] WARNING: E1 is in the command path; its stop commands full astern.")
+    if args.start_now and not args.no_send:
+        print("[P3] WARNING: --start-now: the policy drives from the first LiDAR frame. Bench only.")
+    with contextlib.redirect_stdout(io.StringIO()):
+        warm_up(handler)
 
     sock = bind_udp(args.bind_ip, args.local_port)
     server = (args.server_ip, args.server_port)
-    sock.sendto(b"START\n", server)
+    link = Server(sock, *server)
+    link.greet(time.perf_counter())
     print(f"[UDP] START sent to {server[0]}:{server[1]}; listening on {args.bind_ip}:{args.local_port}")
 
     def send(message: str) -> bool:
@@ -1057,9 +1513,12 @@ def main() -> int:
 
     decoder = BluefinStreamDecoder(lidar_out_beams=cfg.LIDAR_BEAMS, pose_map=args.pose_map)
     pose_sync = PoseSync(decoder, enabled=not args.no_pose_sync, wait_s=args.pose_wait_s)
-    display = None if args.headless else Display(f"Paper 3 bridge [{handler.run_id}] safety={args.safety}")
+    display = None if args.headless else Display(f"Paper 3 bridge [{handler.run_id}] safety={args.safety}"
+                                                 + (f" pose={args.pose_source}" if args.pose_source else ""))
     stats = {"lines": 0, "backlog_frames": 0, "backlog_max": 0, "send_errors": 0}
     watchdog = Watchdog(handler, args.watchdog_s)
+    key = StartKey(handler, link, pose_sync, watchdog, send, pose_source=args.pose_source, sending=not args.no_send,
+                   waiting=not args.start_now)
     if display is not None and args.record_video:
         out_video = args.out_video or os.path.join(run_dir, "display.mp4")
         try:
@@ -1069,30 +1528,50 @@ def main() -> int:
             stats["video"] = {"error": f"{type(exc).__name__}: {exc}"}
             print(f"[VIDEO] not recording: {type(exc).__name__}: {exc}")
     last_line: Optional[float] = None
-    running = True
+
+    def keys() -> None:
+        for ev in display.events():
+            if ev == "quit":
+                handler.ending = True
+            elif ev == "space":
+                key.press(time.perf_counter())
+            elif ev in ("stop", "release") and key.waiting:
+                key.say("E and R act once the policy has started; the commands are zero")
+            elif ev == "stop":
+                handler.request = "manual (E key)"
+                print("[E-STOP] requested: full astern at the next frame")
+            elif ev == "release":
+                handler.release = True
+
+    if display is not None:
+        handler.poll_keys = keys
     try:
-        while running:
+        while not handler.ending:
             if display is not None:
-                for ev in display.events():
-                    if ev == "quit":
-                        running = False
-                    elif ev == "stop":
-                        handler.request = "manual (E key)"
-                        print("[E-STOP] requested: full astern at the next frame")
-                    elif ev == "release":
-                        handler.release = True
+                keys()
+            key.tick(time.perf_counter())
             # Drain every waiting datagram, then act on every frame released, in order: a
             # backlog (the first decision loads the map) is caught up, never dropped, because
             # the tracker and the observation assume each decision interval's scan.
             released_frames = []
+            if link.greet(time.perf_counter()) and not link.heard:
+                print(f"[UDP] nothing from {server[0]}:{server[1]} yet, START sent again ({link.hellos}): is "
+                      + (f"the relay with --pose-source {args.pose_source} running?" if args.pose_source
+                         else "the vessel's program running, and the address right?"))
             sock.settimeout(0.02)
             while True:
                 try:
-                    msg, _ = sock.recvfrom(65535)
+                    msg, sender = sock.recvfrom(65535)
                 except (socket.timeout, BlockingIOError):
                     break
                 except ConnectionResetError:          # Windows: an earlier datagram found no listener
                     continue
+                sock.settimeout(0.0)                  # also after an ignored one: the watchdog must get its turn
+                known = link.relay
+                if not link.accepts(msg, sender):
+                    continue
+                if link.relay is not known:
+                    note_relay(link.relay, handler, args.pose_source)
                 now = time.perf_counter()
                 line = msg.decode("utf-8", errors="replace").rstrip("\r\n")
                 stats["lines"] += 1
@@ -1101,11 +1580,14 @@ def main() -> int:
                 if released is not None:
                     released_frames.append((released, now, pose_sync.last_fresh, pose_sync.last_pose_age_s,
                                             pose_sync.last_wait_s))
-                sock.settimeout(0.0)
             if len(released_frames) > 1:
                 stats["backlog_frames"] += len(released_frames) - 1
                 stats["backlog_max"] = max(stats["backlog_max"], len(released_frames))
             for frame, t_release, fresh, age, wait in released_frames:
+                if handler.ending:
+                    break
+                if not key.look(frame, fresh, t_release):
+                    continue
                 if handler.handle(frame, fresh=fresh, pose_age_s=age, pose_wait_s=wait, t_release=t_release,
                                   send=send) is not None:
                     watchdog.decided(time.perf_counter())
@@ -1113,14 +1595,16 @@ def main() -> int:
             if handler.shadow is not None:
                 handler.shadow.poll()
             if display is not None:
-                banner = panel_banner(handler, None if last_line is None else time.perf_counter() - last_line)
+                now = time.perf_counter()
+                banner = key.banner() or panel_banner(handler, None if last_line is None else now - last_line)
                 display.draw(status_lines(handler, run_id=handler.run_id, geometry=geometry, safety=args.safety,
-                                          send=not args.no_send, stats=stats, pose_sync=pose_sync),
-                             handler.bridge.env if handler.frames else None, handler.trail, banner)
+                                          send=not args.no_send, stats=stats, pose_sync=pose_sync) + key.lines(now),
+                             handler.map_env if key.waiting else handler.bridge.env if handler.frames else None,
+                             handler.trail, banner, key.waiting, key.preview())
             if args.max_frames and handler.frames >= args.max_frames:
-                running = False
+                handler.ending = True
             if args.idle_exit_s and last_line is not None and time.perf_counter() - last_line > args.idle_exit_s:
-                running = False
+                handler.ending = True
     except KeyboardInterrupt:
         pass
     finally:
@@ -1128,6 +1612,8 @@ def main() -> int:
         # holds a command until the next one arrives (as far as known before the lab test C3).
         stats["exit_zero_sent"] = send_zero_on_exit(sock, server, enabled=not args.no_send)
         sock.close()
+        stats["datagrams_ignored"] = link.ignored
+        stats["relay"] = link.relay
         if display is not None and display.recorder is not None:
             stats["video"] = display.recorder.close()
             display.recorder = None
@@ -1137,6 +1623,11 @@ def main() -> int:
         summary = finish(handler, run_dir, args=args, geometry=geometry, stats=stats, pose_sync=pose_sync)
         if display is not None:
             display.close()
+        if key.waiting:                             # ended before SPACE: the run identifier stays free
+            try:
+                run_dir = shutil.move(run_dir, f"{run_dir}-not-started-{time.strftime('%H%M%S')}")
+            except OSError as exc:
+                print(f"[P3] the folder of this run could not be renamed ({exc}): give the next one another --run-id")
         print(f"[P3] {summary['decisions']} decisions logged to {run_dir}; shadow: {summary['shadow']}")
     return 0
 

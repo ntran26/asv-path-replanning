@@ -274,3 +274,13 @@ The declined ground-truth findings (X2, C1-5, C3-1, C4-1, C5-2) stay declined.
 | ID | Where | Finding | Question |
 |---|---|---|---|
 | C5-4 | Section 5.7.3 (and Section 3.11) | Section 5.7.3 calls course and speed held "within 0.15 m and 0.15 m/s until the target is within 2.5 m" a condition of Section 3.11, but Section 3.11 gives no number. The check that gives the verdicts for the field suite (`tools/diagnostics/colregs_compliance.py`) allows 1.0 m lateral and 0.15 m/s, until within 2.5 m or the CPA. On the suite's nominal runs, easy_5 departs 0.152 m (0.061 m/s), medium_5 0.058 m (0.014 m/s) and hard_5 0.736 m (0.373 m/s): 11 of 15 meet the conditions at 1.0 m, 10 of 15 at 0.15 m (easy_5 would just miss); hard_5 misses on speed alone either way. The Sections 6.3-6.4 draft states the 1.0 m limit in Section 6.4.1. Master not edited | Give both limits and say which result uses which (recommended), or use one limit everywhere (which one)? |
+
+## Update (27 Dec 2026)
+
+C1-2, C1-3, C1-4, C2-1 and C6-1 are applied as recommended (AW28 in `WORD_MASTER_LOG.md`; for C6-1 the lines are
+removed). C5-4 is closed by AW35: one limit everywhere, 1.0 m and 0.15 m/s (user, 27 Dec 2026), stated in
+Section 3.11.
+
+**C3-3 closed (27 Dec 2026).** Section 1.4 is in the master (AW33). C3 is the evaluation design (Chapters 3 and 5) and C5
+the simulation-to-field pipeline with the identified model and its domain randomisation (Chapters 3 and 6), as the
+introductions of Chapters 3 and 5 say. No edit was needed.

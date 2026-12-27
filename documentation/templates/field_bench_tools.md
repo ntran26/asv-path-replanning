@@ -12,6 +12,7 @@ vessel. All are in `asv-lidar/field_deployment/DYNAMIC/` and write their results
 | `ros2_relay_check.py` | Does the ROS 2 relay reproduce the vessel's own log? |
 | `ego_estimate_check.py` | How good are the possible estimates of surge, sway and yaw rate? |
 | `p3_closed_loop.py` | Does the bridge steer a vessel that answers its commands to the goal? |
+| `position_check.py` | How far off are the two pose topics at the end of a run? |
 | `p3_disturbance_study.py` | How do pose jumps and false moving objects change those runs? |
 | `p3_stop_tests.py`, `field_script_tests.py`, `calibration_tests.py` | Do the automatic stops, the link programs and the calibration report work? |
 
@@ -38,8 +39,9 @@ The bridge itself is described in `field_trials_bridge.md`, and the relay in
 5. `ego_estimate_check.py`: own-motion estimates
 6. `p3_closed_loop.py`: the bridge steering a simulated vessel
 7. `p3_disturbance_study.py`: the same runs, disturbed
-8. The test scripts
-9. Reading the results
+8. `position_check.py`: the two pose topics against the walls
+9. The test scripts
+10. Reading the results
 
 ---
 
@@ -248,7 +250,8 @@ A bench rehearsal of the shadow session on real field data, the July 2026 logs:
   - the timings of the real path, including the UDP link and the pose wait.
 
 The July runs had no target vessel, so any dynamic track is a *phantom* (a static object briefly
-taken as moving). These are counted.
+taken as moving). These are counted. `--heading walls` runs both parts with the heading measured on the
+pool walls.
 
 ```bash
 python p3_shadow_replay.py
@@ -584,7 +587,7 @@ python p3_closed_loop.py --cases easy_1 --live             # the whole program o
 - Both ships start from rest. `own_release` and `target_release` hold one of them back, by the offsets
   that restore the planned encounter from a standing start.
 - `obey` reads a `$CMD` message and undoes the vessel's rudder sign.
-- `lines` writes the pose as odometry from the start mark (x ahead, y left) at 10 Hz, and a scan at 2 Hz.
+- `lines` writes the pose from the start mark (x along the pool, y left; turned by `--frame-turn`) at 10 Hz, and a scan at 2 Hz.
 - `step` moves both ships by 0.1 s and returns what the own ship's hull touches. Collisions therefore
   use the true positions.
 
@@ -593,7 +596,8 @@ python p3_closed_loop.py --cases easy_1 --live             # the whole program o
 One case in simulated time: decisions take effect at once and no socket is opened.
 
 1. The live program's options and `setup` build the bridge, as on the water, with
-   `--anchor-heading --stop-at-goal`.
+   `--stop-at-goal` and `--heading received`, for the simulated vessel's ideal pose, or `--heading walls` when asked;
+   `--frame-turn` turns the pose frame against the pool.
 2. `sensor_frame` wraps the bridge's `frame_to_sensor`. It adds the pose noise of training (0.03 m, 0.2°)
    and, with `--ego`, replaces the own-motion input to compare estimates.
 3. The run ends at the bridge's own stop, a contact or 150 s. After a stop the vessel coasts on, and what
@@ -638,7 +642,21 @@ the case and the repeat only, so every condition meets the same draws.
 
 ---
 
-## 8. The test scripts
+## 8. `position_check.py`: the two pose topics against the walls
+
+@code field_deployment/DYNAMIC/position_check.py | POOL_M | SPAN_S
+
+@code field_deployment/DYNAMIC/position_check.py::read
+
+@code field_deployment/DYNAMIC/position_check.py::by_walls
+
+@code field_deployment/DYNAMIC/position_check.py::check
+
+The run is placed as the bridge does it: both topics start at the path's start, and the map's frame is turned by the
+difference of the headings at SPACE. The error is the median over the last 3 s of the log, scan by scan, so slow
+motion at the end does not enter.
+
+## 9. The test scripts
 
 Tests are kept apart from the programs that run on the water. All use free loopback ports, never the
 field ports.
@@ -669,7 +687,7 @@ a network drop, an end by signal, and a port already in use.
 
 ---
 
-## 9. Reading the results
+## 10. Reading the results
 
 | Folder | Written by | Key files |
 | --- | --- | --- |

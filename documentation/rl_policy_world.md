@@ -2565,7 +2565,7 @@ ObstacleSampler.normal(num_obs) -> List[Box]
 
 **Returns** `List[Box]`
 
-**Used by** `boundary_raycast.PoseNoise.perturb`, [`corridor.sample`](#corridor.sample), [`env.ASVLidarEnv._sample_ego`](rl_policy_env.md#env.ASVLidarEnv._sample_ego), [`ObstacleSampler.sample`](#obstacles.ObstacleSampler.sample), [`ObstacleSampler.gate`](#obstacles.ObstacleSampler.gate) and 11 more
+**Used by** `boundary_raycast.PoseNoise.perturb`, [`corridor.sample`](#corridor.sample), [`env.ASVLidarEnv._sample_ego`](rl_policy_env.md#env.ASVLidarEnv._sample_ego), [`ObstacleSampler.sample`](#obstacles.ObstacleSampler.sample), [`ObstacleSampler.gate`](#obstacles.ObstacleSampler.gate) and 12 more
 
 <details>
 <summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/obstacles.py#L168"><code>static_dynamic_obstacles/src/obstacles.py</code></a>, lines 168–181 (14 lines)</summary>

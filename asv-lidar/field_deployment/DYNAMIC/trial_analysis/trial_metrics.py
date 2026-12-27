@@ -159,12 +159,15 @@ def run_metrics(inp: TrialInputs) -> Dict:
         "run_id": run.run_id, "scenario_id": sheet.get("scenario_id", ""), "family": sheet["family"],
         "encounter": sheet["encounter"], "layout": sheet["layout"], "repeat": sheet.get("repeat", ""),
         "valid": bool(sheet["valid"]), "outcome": sheet["outcome"], "decisions": run.n,
-        "policy_decisions": span, "operator_stop": run.stop_kind == "operator",
+        "pauses": run.pauses, "start_press_s": run.start_press_s, "policy_decisions": span, "operator_stop": run.stop_kind == "operator",
         "bridge_stop": run.stop_kind,
+        "safety": run.safety_mode, "pose_source": run.pose_source,
         "auto_stop_reason": str((run.auto_stop or {}).get("reason") or ""),
         "auto_stop_decision": run.auto_stop_k if run.auto_stop_k is not None else -1,
         "commands_sent": int(np.sum(run.sent)), "no_send": run.no_send,
         "scored_states": len(states),
+        "command_p99_s": (float(np.nanpercentile(run.command_latency, 99))
+                          if np.any(np.isfinite(run.command_latency)) else float("nan")),
         "duration_s": float(times[-1]),
         "goal_geometric": k_goal is not None,
         "completion_time_s": float(times[k_goal]) if k_goal is not None else float("nan"),
@@ -186,7 +189,9 @@ def run_metrics(inp: TrialInputs) -> Dict:
     row["contact_boundary_geometric"] = row["min_boundary_clearance"] <= 0.0
     row.update(target_metrics(inp, ox, oy, oh, states))
     contacts = [kind for kind in ("panel", "boundary", "target") if row[f"contact_{kind}_geometric"]]
-    row["log_check"] = log_check(sheet["outcome"], run.stop_kind, k_goal is not None, run.no_send, contacts)
+    layer_stop = run.stop_kind == "layer"
+    row["log_check"] = log_check(sheet["outcome"], run.stop_kind, k_goal is not None, run.no_send, contacts,
+                                 layer_stop, paused=bool(run.pauses))
     row.update(shadow_metrics(inp))
     return row
 
@@ -195,11 +200,14 @@ BRIDGE_FAULT_STOPS = ("pose lost", "telemetry lost", "path end")
 
 
 def log_check(outcome: str, stop_kind: str, goal_geometric: bool, no_send: bool,
-              contacts: List[str] = ()) -> str:
+              contacts: List[str] = (), layer_stop: bool = False, paused: bool = False) -> str:
     """Where the run sheet's outcome and the bridge log disagree ("" when they do not).  The
     sheet's outcome stays the reported one; this flags the run for the operator's notes.
-    `contacts`: the geometric contacts of the scored states ("panel", "boundary", "target")."""
+    `contacts`: the geometric contacts of the scored states ("panel", "boundary", "target");
+    `layer_stop`: the safety layer, in control, committed to a stop; `paused`: the operator paused the run."""
     notes = []
+    if paused:
+        notes.append("paused by the operator: kept, counted as not valid")
     if no_send:
         notes.append("no command reached the vessel (--no-send)")
     if stop_kind == "goal" and outcome != "goal":
@@ -208,7 +216,15 @@ def log_check(outcome: str, stop_kind: str, goal_geometric: bool, no_send: bool,
         notes.append(f"the sheet says goal, the bridge stopped on '{stop_kind}'")
     if outcome == "goal" and not goal_geometric:
         notes.append("the sheet says goal, the logged pose never passes the goal test")
-    if outcome in ("timeout", "operator_stop") and goal_geometric:
+    if outcome == "auto_stop" and stop_kind not in BRIDGE_FAULT_STOPS:
+        notes.append("the sheet says auto_stop, the log has no automatic stop other than at the goal")
+    if layer_stop and outcome != "layer_stop":
+        notes.append(f"the safety layer stopped the vessel, the sheet says {outcome}")
+    if outcome == "layer_stop" and not layer_stop:
+        notes.append("the sheet says layer_stop, the log has no stop by a safety layer in control")
+    if outcome == "timeout" and stop_kind in BRIDGE_FAULT_STOPS:
+        notes.append(f"the bridge stopped on '{stop_kind}', the sheet says timeout")
+    if outcome in ("timeout", "operator_stop", "auto_stop", "layer_stop") and goal_geometric:
         notes.append(f"the logged pose passes the goal test, the sheet says {outcome}")
     for kind in contacts:
         if outcome != f"contact_{kind}":
@@ -235,11 +251,13 @@ def target_metrics(inp: TrialInputs, ox, oy, oh, states) -> Dict:
 
 
 def shadow_metrics(inp: TrialInputs) -> Dict:
-    """The shadow layer's would-be interventions (C-20), reported apart from the policy."""
+    """The layer's interventions, would-be ones in shadow (C-20), reported apart from the policy.
+    Up to the operator's or the bridge's stop: what the layer makes of the vessel's coast after the
+    goal, or of its handling by radio control, says nothing about the policy."""
     run = inp.run
-    recs = [(k, r) for k, r in enumerate(run.shadow) if r]
+    recs = [(k, r) for k, r in enumerate(run.shadow[:run.bridge_stop_k() + 1]) if r]
     whys = Counter(str(r.get("why", "")) for _, r in recs if r.get("changed"))
-    committed = next((k for k, r in recs if r.get("committed") is not None), None)
+    committed = run.layer_stop_k()
     changed = sum(bool(r.get("changed")) for _, r in recs)
     return {"shadow_decisions": len(recs), "shadow_would_change": changed,
             "shadow_would_change_rate": changed / len(recs) if recs else float("nan"),
@@ -366,7 +384,8 @@ def perception(inp: TrialInputs) -> Dict:
     nan = float("nan")
     delay = (float(run.t[assoc_k[0]] - run.t[k_enter]) if (k_enter is not None and assoc_k) else nan)
     return {"run_id": run.run_id, "family": sheet["family"], "encounter": sheet["encounter"],
-            "layout": sheet["layout"], "valid": bool(sheet["valid"]),
+            "layout": sheet["layout"], "valid": bool(sheet["valid"]), "safety": run.safety_mode,
+            "pose_source": run.pose_source,
             "target_entered_scan_s": float(run.t[k_enter]) if k_enter is not None else nan,
             "track_confirmation_delay_s": delay,
             "target_tracked_share": (len(assoc_k) / int(in_scan.sum())) if in_scan.any() else nan,

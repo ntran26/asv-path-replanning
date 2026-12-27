@@ -229,8 +229,7 @@ reversed again; and so on. The rudder in percent is δ / 40° × 100 (section 9.
    `--stop-speed` (0.08 m/s), or after `--max-astern-s` (8 s) at most.
 4. Propulsion off, and logging at rest for `--after-s`.
 
-Astern needs `--allow-astern`, which is given only after the speed controller's reverse test (P-8)
-has passed on the bench.
+Astern needs `--allow-astern`, a guard against sending it by mistake.
 
 ### 6.7 `sequence`
 
@@ -311,6 +310,8 @@ datagram cannot leave the vessel running. Ctrl+C and a closed terminal are ignor
 @code field_deployment/DYNAMIC/udp_manoeuvre.py::Runner.receive
 
 Waits up to `timeout` for one datagram (redrawing the window first, at most at its frame rate).
+
+Each call also greets the server when due. A datagram of another sender is dropped.
 
 1. The datagram goes to the log unchanged, and its arrival to the arrivals file.
 2. Each line is then fed to the pose track and the window. Only stamped lines count as telemetry

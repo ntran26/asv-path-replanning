@@ -75,7 +75,10 @@ the code that produces, records, decodes and displays it.
 
 The handshake is the same everywhere: a tool sends the text `START` to the vessel's port, and the
 vessel (or the relay, or the stand-in vessel) replies with `hey` and starts sending lines to the
-address the `START` came from.
+address the `START` came from. A relay adds its description (the `#RELAY` line), and the tool then says
+`HERE` every 2 s, so that the relay can forget a tool that has ended or moved to the other relay. A tool
+reads the datagrams of its own server only (`field_common.Server`, `field_trials_bridge.md`,
+section 5.3).
 
 ## 3. Conventions
 
@@ -126,7 +129,8 @@ the July layout rotates everything by 180°: the vessel appears to move stern fi
 | --- | --- | --- |
 | 5050 | the vessel (or `fake_vessel_replay.py`) | receives `START` and `$CMD` |
 | 5000 | the shore tool (logger, manoeuvre sender or bridge) | receives the stream; one tool at a time |
-| 5051 | `ros2_relay.py` | receives `START` from several tools at once |
+| 5051, 5052 | `ros2_relay.py` with the map and the odometry pose | each receives `START` from several tools at once |
+| 5001 to 5003 | the shore tools on the relays | one tool per port; the same port serves either relay |
 | 15000, 15050, 15051 | bench tests | kept apart from the live ports |
 
 ---
@@ -426,6 +430,7 @@ vessel's own text format. Several tools can listen at once.
 | ROS topic | Message type | Line written | Rate |
 | --- | --- | --- | --- |
 | `/map_odom` (`--pose-source map`, default) or `/odometry/filtered` (`--pose-source odom`) | `nav_msgs/Odometry` | pose | every message (86 Hz on 2026-11-26, 50 Hz on 2026-12-03) |
+| the other of the two | `nav_msgs/Odometry` | second pose: `ODOM,` or `MAP,` before the values | every message |
 | `/scan` | `sensor_msgs/LaserScan` | LiDAR | `--lidar-hz` (default 2; 0: every scan, 10 Hz) |
 | `/imu/data_raw` | `sensor_msgs/Imu` | GYRO, ACCEL, QUAT | `--imu-hz` (default 10; 0: every message; −1: none) |
 
@@ -438,10 +443,10 @@ Its tests are in a script of their own (section 6.9).
 
 **Pose source.** `--pose-source map` takes `/map_odom`: base_link in the SLAM map of the pool, tied
 to its walls, with SLAM's corrections (jumps of up to 2.5 m on 2026-11-26). `--pose-source odom`
-takes `/odometry/filtered`: base_link in the odom frame of the vessel's EKF, smooth but drifting
-from the map, with its zero (heading included) wherever the odometry was last reset. The vessel
-publishes no `/odom` topic. `--pose-topic` takes any other `nav_msgs/Odometry` topic. The two are
-compared at the pool (`POOL_SESSION_S1.md`).
+takes `/odometry/filtered`: base_link in the odom frame of the vessel's EKF, smooth, with its zero (heading included) wherever the odometry was last reset. The vessel
+publishes no `/odom` topic. `--pose-topic` takes any other `nav_msgs/Odometry` topic. Each relay also
+sends the other source's pose, so every log holds both, and the bridge's `--pose-source map` takes its heading
+from it. The two positions are compared at the pool (`POOL_SESSION_S1.md`).
 
 It needs ROS 2 Jazzy loaded (`source /opt/ros/jazzy/setup.bash`) and Python 3.12 (`python`). The relay is
 checked against the vessel's own log of 2026-11-26: every pose line and 99.9 % of the LiDAR lines
@@ -456,11 +461,14 @@ are reproduced character for character.
 - The ROS modules (`rclpy`, message types, `rosbag2_py`) are imported **inside** the functions
   that need them, so `--help` and the tests work without ROS.
 - `SESSION` names the current session's folder.
-- `LISTEN_PORT = 5051` keeps the relay off the tools' 5000 and the vessel's 5050.
+- `RELAY_PORTS` (`field_common.py`) gives each pose source its own port, 5051 for the map and 5052 for
+  the odometry, so that both relays run together. Both keep off the tools' 5000 and the vessel's 5050.
 - `POSE_SOURCES` maps `--pose-source` to its topic: `map` to `/map_odom`, `odom` to
   `/odometry/filtered`.
 - `LIDAR_MIN_M = 1.0`: the vessel writes 0 for returns of 1.0 m or less, and the relay copies that
   rule.
+- `VESSEL` is where commands go unless `--vessel` says otherwise. From `BENCH_PORT` up, a relay forwards
+  none by default, so that a bench test cannot reach the vessel.
 - `IMU_COUNTER_MOD` keeps the millisecond counter at nine digits, as the vessel prints it.
 
 ### 6.3 Line formatting functions
@@ -545,9 +553,10 @@ message. The times are the messages' own stamps, so the gate behaves the same li
 - One UDP socket is bound to the listening address and set non-blocking, so `poll` can check for
   datagrams without waiting. `getsockname()[1]` reads back the port actually bound, which matters
   when 0 (any free port) is given in the tests.
-- A second socket is created only with `--vessel`, for forwarding commands. `last_cmd` keeps the last
+- A second socket is created only when there is a vessel address, for forwarding commands. `last_cmd` keeps the last
   command passed on.
-- `clients` lists the addresses that sent a handshake.
+- `clients` holds the address of each tool that sent a handshake, with the time it was last heard.
+- `header` is the `#RELAY` line that answers a handshake.
 - `log` is an optional text file, line-buffered (`buffering=1`) so each line reaches the disk at
   once.
 - `counts` holds the totals shown in the reports.
@@ -558,13 +567,16 @@ Called every 10 ms by a ROS timer:
 
 1. Reads every waiting datagram. `BlockingIOError` means none is left. `ConnectionResetError`
    (Windows, after a send to a closed port) is skipped.
-2. A datagram starting with `$` is a command. With `--vessel` it is forwarded unchanged to the
+2. A datagram starting with `$` is a command, and also a sign of life. With a vessel address it is forwarded unchanged to the
    vessel's command port; otherwise it is counted and dropped, and the first drop is reported. If the
    network to the vessel is down, the failed send is counted and the relay goes on: `poll` runs in a
    ROS timer, where an error would end the program.
-3. Any other datagram is treated as a handshake. A new sender address is added to `clients`, and
-   every sender gets an immediate `hey`.
-4. Every `1/hey_hz` seconds each client gets another `hey`, as the vessel sends them.
+3. Any other datagram is a handshake or a sign of life. A new sender is added to `clients` and gets
+   `hey` and the `#RELAY` line at once, and so does a known sender that starts again. `HERE` from a known
+   sender only renews its time.
+4. A client silent for `CLIENT_SILENT_S` is forgotten. The relay of one pose source thus stops streaming
+   to a port soon after the tool there has moved to the other.
+5. Every `1/hey_hz` seconds each client gets another `hey`, as the vessel sends them.
 
 @code field_deployment/DYNAMIC/ros2_relay.py::UdpLink._send
 
@@ -604,7 +616,7 @@ Each method returns a list of `(kind, line)` pairs, so the caller treats every t
 
 @code field_deployment/DYNAMIC/ros2_relay.py::header_line
 
-The first line of `--log`: `#RELAY,` and a JSON object with the pose source and topic, the
+The first line of `--log`, and the answer to a handshake: `#RELAY,` and a JSON object with the pose source and topic, the
 decimals, the layout, the scan and IMU topics and rates, the stamp, and the listening address,
 command target and `ROS_DOMAIN_ID` (live) or the bag (bag mode). A relay log therefore says which
 source it carries. The line starts with `#`, so every tool that reads logs skips it as a comment.
@@ -613,7 +625,7 @@ source it carries. The line starts with `#`, so every tool that reads logs skips
 
 1. The ROS modules are imported here. Without ROS loaded, the program stops with the command that
    loads it.
-2. The UDP link is created and the header line written to the log; then the formatter, and ROS
+2. The UDP link is created with the header line, which is also written to the log; then the formatter, and ROS
    is initialised with one node named `asv_shore_relay`.
 3. **Quality of service (QoS).** By default the relay uses ROS's sensor-data profile (best effort,
    recent messages only), which accepts both best-effort and reliable publishers. `--reliable`
@@ -680,16 +692,24 @@ Finally, the UDP link, on loopback ports chosen by the system:
 4. The network to the vessel drops and returns: one error is counted, and the next command arrives.
 5. The relay ends while a tool commands propulsion: the vessel must receive three zero commands, also
    when further signals arrive during them (`second_signal`).
+6. Without `--vessel`, commands go to the vessel from a live port and nowhere from a bench port.
 
 Problems are collected in a list, and the result is reported as PASSED or FAILED with the
 reasons.
+
+@code field_deployment/DYNAMIC/field_script_tests.py::test_switch
+
+Two relays stream at the same time, with different positions. The logger runs four times in turn on the
+two, always from one local port. Each log must hold the lines of its own relay only, and after the last
+run that relay must still know the tool while the other has forgotten it.
 
 ### 6.10 Command line
 
 @code field_deployment/DYNAMIC/ros2_relay.py::main
 
 `allow_abbrev=False` refuses shortened option names, so a typo cannot select a different option.
-`--pose-topic`, when given, overrides `--pose-source`. The relay refuses ports 5000 and 5050, which belong to a field tool and to the vessel. It then
+`--pose-topic`, when given, overrides `--pose-source`. Without `--vessel`, commands go to `VESSEL`, or
+nowhere on a bench port. The relay refuses ports 5000 and 5050, which belong to a field tool and to the vessel. It then
 runs bag mode or live mode.
 
 ---
@@ -793,7 +813,7 @@ Set-up, in order:
 4. The meta file is written at once, with `finished_utc` empty, so even a crash leaves a record of
    the options.
 
-@code field_deployment/DYNAMIC/udp_raw_logger.py::record | say("[RAW] recording | t_hello = time
+@code field_deployment/DYNAMIC/udp_raw_logger.py::record | say("[RAW] recording | return lines
 
 5. The window is opened inside `try`. Any failure (no pygame, no screen) prints one line, and the
    recording goes on without it. Unless `--no-record-video` is given, the window is also recorded
@@ -803,17 +823,16 @@ Set-up, in order:
    loop keeps running (status, deadline) when nothing arrives.
 7. `view_status` builds the window's status panel: elapsed time, datagram count and rate, time
    since the last datagram, whether `hey` was seen, and the seven most frequent kinds.
-8. `hello` sends the handshake and counts it.
 
-@code field_deployment/DYNAMIC/udp_raw_logger.py::record | hello() | say(kinds
+@code field_deployment/DYNAMIC/udp_raw_logger.py::record | while True: | say(kinds
 
 The main loop:
 
 1. It stops on the stop event (tests), the deadline (`--duration-s`) or Ctrl+C.
-2. Until the first datagram arrives, the handshake is sent again every `--hello-every-s`
-   seconds. After that it is never repeated: if the source restarts (for example a relay), the
-   logger has to be restarted too.
-3. `recvfrom` returns one datagram. Time-outs and network errors leave `data` as `None`, and the
+2. `link.greet` sends the handshake, again every `--hello-every-s` seconds until the first datagram
+   arrives, and after that a sign of life to a relay. A relay that restarts therefore finds the logger
+   again; the vessel's own program does not, and the logger has to be restarted with it.
+3. `recvfrom` returns one datagram; one from another sender is dropped (`link.accepts`). Time-outs and network errors leave `data` as `None`, and the
    loop goes on.
 4. **On disk first:** the datagram is written unchanged, with a newline added if it lacks one,
    and its arrival is logged.

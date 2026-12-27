@@ -149,8 +149,8 @@ collisions left true. p: exact McNemar test against the undisturbed runs.
 
 - **B3 decided: `--ego-jump-m` stays off.** It changes nothing measurable in either case (1 run lost
   and none gained with the jumps; 7 lost and 10 gained with the shift).
-- **A lasting position error is the larger risk.** The odometry's median drift after a minute of
-  driving on 2026-11-26 was of this size (0.9 m). Half of the 36 failures touch the navigable
+- **A lasting position error is the larger risk.** The median difference between `/odometry/filtered` and
+  `/map_odom` after a minute of driving on 2026-11-26 was of this size (0.9 m); which of the two was off is not known. Half of the 36 failures touch the navigable
   boundary (18, against none undisturbed); `medium_1` fails in all 10 runs.
 - **False tracks matter at the July rate** (42 % of decisions). Target contacts rise from 1 to 17 of
   150, 9 of them in `hard_2`. The check T-15 is therefore a real condition for the trials.

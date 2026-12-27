@@ -132,8 +132,7 @@ overtaking is −1 (pass to port) in every case, wide water included (`_TURN_SEN
   and the formulation simplifies by placing the burden on the own vessel.
 - "Narrow" for this vessel: the model's steady-turn radius is 3.05 L (5.3 m), a steady turning
   diameter of about 10.5 m (2 × 3.05 × 1.725 m = 10.52 m). This is a prior of the model, not a
-  measurement; the February 2026 radio-control turns (radius 2.4-3.9 m) suggest the real vessel
-  turns more tightly, so the measured circle may change it. Test-set channels: 6.85-10.58 m.
+  measurement; the calibration sessions (thesis Section 3.4) measure the circle and may change it. Test-set channels: 6.85-10.58 m.
 - Sources read 2026-12-10 and entered in `REFERENCES.md` section 3: IMO MSC.1/Circ.1638,
   Schmidt (2020), Specht and Śliwińska (2024), IHO S-44 Ed. 6.0.0 (superseded by 6.2.0; edition
   to confirm), Burmeister and Constapel (2021, finding only: its R9/R10 labels are reversed, so
@@ -264,19 +263,24 @@ section 7 is out of date for the bridge.
   telemetry rate (since 2026-11-20).
 - **Safety layer:** shadow mode by default, in a separate worker off the command path. Active
   mode is optional. The operator stop is always armed.
-- **Link:** UDP between the shore laptop and the vessel-control computer, with the July 2026
-  ports and command line kept.
+- **Link:** UDP between the shore laptop and the vessel-control computer, with the
+  ports and command line of the previous study kept.
 
 **Verification on the bench.**
 
 | Check | Result |
 |---|---|
 | Parity on 16 test-set episodes, in shadow and active modes | 32 of 32 runs, 1,497 decisions, with observation, action, command and every safety-layer decision exactly equal to the simulator's. Recorded safety-layer traces 16 of 16. Repeated on a second computer with the same result |
-| July 2026 logs | 19 logs, 1,085 decisions, replayed in process. Three logs over loopback UDP, equal to the in-process run |
-| February 2026 logs | Four logs, 418, 162, 156 and 443 decisions |
+| Field-trial logs of the previous study | 19 logs, 1,085 decisions, replayed in process. Three logs over loopback UDP, equal to the in-process run |
 | Command path, LiDAR line to command | p99 about 0.09 s, against a 0.5 s limit (T-14 met) |
 | Safety layer in the loop | p99 0.89 s on test-set streams, so active mode does not run at 2 Hz on the bench computers. Shadow mode is unaffected |
-| Telemetry rate | July logs 2 Hz and February logs 10 Hz, set by the vessel's onboard program, not by the receiver |
+| Telemetry rate | 2 Hz in the logs of the previous study, set by the vessel's onboard program, not by the receiver |
+
+**Rules for the texts (2026-12-27):** only the field-trial logs of the previous study (Paper 2) are
+used; no dates and no other earlier runs are named. The calibration sessions are described in thesis
+Section 3.4. Stand-on limits for the test set and the field suite: 1.0 m sideways and 0.15 m/s
+(thesis Section 3.11); of 132 successful being-overtaken episodes, course is held in 89, speed in 16
+and both in 14.
 
 **Open before the trials:**
 - phantom moving tracks from basin-wall returns (T-15), resolved by map registration (P-7);

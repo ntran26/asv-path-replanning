@@ -53,7 +53,7 @@ import sys
 import time
 from datetime import datetime, timezone
 
-from field_common import bind_udp, stop_on_signals
+from field_common import Server, bind_udp, stop_on_signals
 
 HELLO = "START"
 LIDAR_RAW_BEAMS = 720
@@ -231,7 +231,7 @@ def record(args, *, on_bound=None, stop_event=None, out=sys.stdout):
     local_port = sock.getsockname()[1]
     if on_bound is not None:
         on_bound(local_port)
-    server = (args.server_ip, args.server_port)
+    link = Server(sock, args.server_ip, args.server_port, args.hello, args.hello_every_s, say)
 
     out_path = free_name(args.out)
     folder = os.path.dirname(os.path.abspath(out_path))
@@ -253,7 +253,7 @@ def record(args, *, on_bound=None, stop_event=None, out=sys.stdout):
     write_meta()
     say("[RAW] recording to %s" % os.path.abspath(out_path))
     say("[RAW] listening on %s:%d; handshake '%s' to %s:%d; no command is ever sent; Ctrl+C stops"
-        % (args.bind_ip, local_port, args.hello, server[0], server[1]))
+        % (args.bind_ip, local_port, args.hello, args.server_ip, args.server_port))
     if getattr(args, "render", False):
         try:
             import telemetry_view
@@ -272,12 +272,10 @@ def record(args, *, on_bound=None, stop_event=None, out=sys.stdout):
     summary_errors = 0
     n = 0
     n_bytes = 0
-    hellos = 0
     hey_seen = False
     t_start = time.monotonic()
     t_first = None
     t_last = None
-    t_hello = None
     t_status = t_start
     t_table = t_start
     deadline = t_start + args.duration_s if args.duration_s > 0 else None
@@ -288,7 +286,7 @@ def record(args, *, on_bound=None, stop_event=None, out=sys.stdout):
         now_ = time.monotonic()
         lines = [os.path.basename(out_path), "elapsed %.0f s" % (now_ - t_start)]
         if t_first is None:
-            lines.append(("waiting for the vessel (START sent %d x)" % hellos, (255, 200, 60)))
+            lines.append(("waiting for the vessel (START sent %d x)" % link.hellos, (255, 200, 60)))
         else:
             span = (t_last - t_first) if t_last is not None else 0.0
             lines.append("datagrams %d  (%.1f/s)  %.0f kB" % (n, (n - 1) / span if n > 1 and span > 0 else 0.0,
@@ -304,16 +302,6 @@ def record(args, *, on_bound=None, stop_event=None, out=sys.stdout):
         lines.append(("Ctrl+C in the terminal stops", (150, 156, 170)))
         return lines
 
-    def hello():
-        nonlocal hellos, t_hello
-        try:
-            sock.sendto((args.hello + "\n").encode(), server)
-            hellos += 1
-        except OSError as exc:
-            say("[RAW] handshake not sent (%s): check --server-ip and the network" % exc)
-        t_hello = time.monotonic()
-
-    hello()
     try:
         while True:
             now = time.monotonic()
@@ -323,11 +311,12 @@ def record(args, *, on_bound=None, stop_event=None, out=sys.stdout):
             if deadline is not None and now >= deadline:
                 stopped_by = "--duration-s"
                 break
-            if t_first is None and args.hello_every_s > 0 and now - t_hello >= args.hello_every_s:
-                hello()
-                say("[RAW] nothing received yet; handshake sent again (%d so far)" % hellos)
+            if link.greet(now) and t_first is None and link.hellos > 1:
+                say("[RAW] nothing received yet; handshake sent again (%d so far)" % link.hellos)
             try:
-                data, _addr = sock.recvfrom(65535)
+                data, sender = sock.recvfrom(65535)
+                if not link.accepts(data, sender):
+                    data = None
             except socket.timeout:
                 data = None
             except ConnectionResetError:        # Windows: an earlier datagram found no listener
@@ -397,7 +386,7 @@ def record(args, *, on_bound=None, stop_event=None, out=sys.stdout):
         log.close()
         arrivals.close()
         meta.update(finished_utc=utc_now(), stopped_by=stopped_by, datagrams=n, bytes=n_bytes,
-                    handshakes_sent=hellos, vessel_answered_hey=hey_seen,
+                    handshakes_sent=link.hellos, datagrams_ignored=link.ignored, relay=link.relay, vessel_answered_hey=hey_seen,
                     seconds_to_first_datagram=None if t_first is None else t_first - t_start,
                     seconds_recorded=time.monotonic() - t_start, summary_errors=summary_errors,
                     line_kinds=kinds.as_dict() if kinds is not None else None)

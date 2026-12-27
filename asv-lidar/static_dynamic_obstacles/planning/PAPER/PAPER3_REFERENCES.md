@@ -1,10 +1,11 @@
 # Paper 3 references: purpose, full text and checks
 
-**Source of truth.** The accepted view of `Paper3_condensed_X_tracked.docx` (block X, 16 December
-2026; folder `PhD/3 Second Journal Paper - Dynamic Obstacle/Revision/`): 82 references, numbered
-in order of first citation (MDPI style), the same list and order as block S. Text extracted
-16 December 2026 with insertions accepted and deletions dropped. Numbers below are the paper's
-numbers.
+**Source of truth.** The accepted view of `Paper3_condensed_Z_tracked.docx` (block Z up to Z32,
+27 December 2026; folder `PhD/3 Second Journal Paper - Dynamic Obstacle/Revision/`): 82
+references, numbered in order of first citation (MDPI style), the same list and order as blocks S
+and X; only entry [14] changed (Edition 6.2.0, 2024). Text extracted 27 December 2026 with
+insertions accepted and deletions dropped. Numbers below are the paper's numbers. The review of
+draft Z32 is `PAPER3_REFERENCES_REVIEW_Z32.md`.
 
 **Fields.** Each entry gives the title, authors, venue and year, a link, the purpose (the point the
 paper takes from the source, from the sentences that cite it, with section numbers), whether the
@@ -49,18 +50,21 @@ items are marked; nothing is downloaded without approval.
    A free government publication of the full International Rules would also serve; the US Inland
    Rules (33 CFR 83) do not.
 2. **[13] Tran et al. 2026, Drones 10, 680 (Paper 2).** https://doi.org/10.3390/drones10090680.
-   Cited 19 times. Needed for the vessel mass and added masses (Table 1), the 10 × 25 m basin
-   (2.1.3), the inflated hull (2.3.1), the cross-track sign convention (2.3.2), SAC 92.4 % against
-   PPO 90.5 % on 500 episodes (3.1), the basin layouts L1–L3 (3.4.1), the 19 field logs (5.1) and
-   the sim-to-field comparison method (5.2). The published text is the source for Paper 2 figures.
+   Needed for the vessel mass and added masses (Table 1), the 10 × 25 m basin (2.1.3), the
+   effective horizon (2.1.1), the pooling and its safe width (2.3.1), the cross-track sign
+   convention (2.3.2), SAC 92.4 % against PPO 90.5 % on 500 episodes and the three seeds (3.1), the
+   basin layouts L1–L3 (3.4.1), the 19 field logs (5.1) and the sim-to-field comparison method
+   (5.2). The published text is the source for Paper 2 figures. Not in the Reference folder, but
+   held as `PhD/2 First Journal Paper - Static Obstacle/drones-10-00680-v2.pdf`; the sentences
+   changed since block W were checked against it on 2026-12-27 (review of draft Z32).
 3. **[65] Tran et al. 2026, ICMCR 2026 (Paper 1).** https://doi.org/10.1109/ICMCR69541.2026.11533898.
    Needed for SAC 90.0–95.5 % against PPO 49.4–67.4 % on 1,000 randomized static-obstacle
    episodes across five reward weightings, with raw LiDAR beams and rudder-only control (3.1), and
    for SAC succeeding more often than PPO (4.1).
-4. **[14] IHO S-44, Edition 6.2.0 (October 2024, current per the block S status list).** Link:
-   https://iho.int/en/standards-and-specifications. Needed for the marker [CHECK — S-44 edition].
-   Edition 6.0.0 (held) has a fourth and most demanding order, the Exclusive Order (see the
-   findings below); the order wording of Section 1.1 needs checking in 6.2.0 as well.
+4. **[14] IHO S-44, Edition 6.2.0 (October 2024; adopted by IHO Circular Letter 21/2025).** Link:
+   https://iho.int/en/standards-and-specifications. Cited in this edition since Z25, which records
+   that Sections 1.5 and 1.6 of 6.2.0 were read in full; the PDF is not in the Reference folder.
+   Edition 6.0.0 (held) supports the sentence of Section 1.1 (findings, item 2).
 5. **[9] Sánchez-González et al. 2026, Reliab. Eng. Syst. Saf. 267, 111840.** https://doi.org/10.1016/j.ress.2025.111840.
    Needed for the figures in Section 1.2.1: 855 publications reviewed, 464 attempted to implement
    the rules, none achieved full compliance with the key operational rules, 29 recurring errors.
@@ -80,7 +84,8 @@ items are marked; nothing is downloaded without approval.
    characterization of the reviewed set on this paper.
 10. **[60] Slawik et al. 2024, IFAC-PapersOnLine 58, 21–26.** https://doi.org/10.1016/j.ifacol.2024.10.027.
     Needed for "domain randomization improved a path-following policy on a small vessel in a basin"
-    (1.2.3), which also supports the randomization design (2.1.2).
+    (1.2.3), which also supports the randomization design (2.1.2). Not in the Reference folder, but
+    held in the repository's `References/` folder; checked on 2026-12-27 (entry 60).
 11. **[23] Huang et al. 2019, Ocean Eng. 173, 142–156.** https://doi.org/10.1016/j.oceaneng.2018.12.053.
     Cited in Section 1.2.1 both for relaxing the constant-velocity assumption and for guarantees
     that rest on constant target velocity and two-ship encounters; the full text decides which holds.
@@ -95,7 +100,9 @@ items are marked; nothing is downloaded without approval.
 15. **[70] Bar-Shalom et al. 2001** — constant-velocity model with piecewise-constant white
     acceleration (2.3.1).
 16. **[79] Fossen 2021** and **[80] Fossen, Breivik and Skjetne 2003** — LOS guidance with a
-    look-ahead distance (3.3); the Word comment on the publisher location of [79] is still open.
+    fixed look-ahead distance (3.3); the Word comment on the publisher location of [79] is still
+    open. Breivik and Fossen (2004), held in the repository's `References/` folder and not cited in
+    Paper 3, names the look-ahead distance of LOS guidance along straight lines and cites [80].
 17. **[81] Fiorini and Shiller 1998** — velocity-obstacle definition used by the VO comparator (3.3).
 18. **[71] de Boer et al. 2005** — cross-entropy search in the safety layer (2.3.4).
 19. **[24] Fox et al. 1997** — DWA "scores the commands reachable within short-term acceleration
@@ -144,6 +151,7 @@ on the Crossref record or the venue is open (arXiv, PMLR, JMLR); elsewhere acces
     (HTTP 403, 2026-12-16); to be downloaded by hand.
 40. **[20] Qiao et al. 2023, IEEE Trans. Intell. Transp. Syst. 24, 3678–3701.**
     https://doi.org/10.1109/TITS.2023.3235911. Survey coverage of learning-based navigation (1.2.1).
+    A copy is held in the repository's `References/` folder (not yet checked).
 41. **[35] Woo, Yu and Kim 2019, Ocean Eng. 183, 155–166.** https://doi.org/10.1016/j.oceaneng.2019.04.099.
     DRL applied to ASV path following (1.2.2).
 42. **[36] Zhao et al. 2021, IEEE Trans. Intell. Transp. Syst. 22, 6208–6220.**
@@ -154,7 +162,8 @@ on the Crossref record or the venue is open (arXiv, PMLR, JMLR); elsewhere acces
     Multiship avoidance with DRL (1.2.2).
 45. **[42] Chun et al. 2024, Int. J. Nav. Archit. Ocean Eng. 16, 100579** (open access, CC BY-NC-ND).
     https://doi.org/10.1016/j.ijnaoe.2023.100579. Joint path and speed control (1.2.2). ScienceDirect refused the automated download
-    (HTTP 403, 2026-12-16); to be downloaded by hand.
+    (HTTP 403, 2026-12-16). A copy is held in the repository's `References/` folder (not yet
+    checked).
 46. **[43] Heiberg et al. 2022, Neural Netw. 152, 17–33** (open access, CC BY).
     https://doi.org/10.1016/j.neunet.2022.04.008. A risk-based COLREGs reward (1.2.2). ScienceDirect refused the automated download
     (HTTP 403, 2026-12-16); to be downloaded by hand.
@@ -164,12 +173,13 @@ on the Crossref record or the venue is open (arXiv, PMLR, JMLR); elsewhere acces
     DRL combined with velocity obstacles (1.2.2).
 49. **[49] Teitgen et al. 2023, Ocean Eng. 281, 114807.** https://doi.org/10.1016/j.oceaneng.2023.114807.
     Collision-grid representations for dense traffic (1.2.2). The Crossref record carries an
-    Elsevier open-access user license; free access not confirmed.
+    Elsevier open-access user license; free access not confirmed. A copy is held in the
+    repository's `References/` folder (not yet checked).
 50. **[66] Tobin et al. 2017, Proc. IEEE/RSJ IROS, 23–30.** https://doi.org/10.1109/IROS.2017.8202133;
-    preprint open access at https://doi.org/10.48550/arXiv.1703.06907. Domain randomization of the
-    dynamics in every training episode (2.1.2). The arXiv preprint is held
-    (`[66] (preprint) Domain randomization for transferring deep neural networks from simulation to the
-    real world.pdf`); the IROS version is not. See findings, item 10.
+    preprint open access at https://doi.org/10.48550/arXiv.1703.06907. Domain randomization as a
+    method (2.1.2). The arXiv preprint is held (`[66] (preprint) Domain randomization for
+    transferring deep neural networks from simulation to the real world.pdf`) and supports the
+    citation since Z3; the IROS version is not held. See findings, item 10.
 51. **[67] Hart, Nilsson and Raphael 1968, IEEE Trans. Syst. Sci. Cybern. 4, 100–107.**
     https://doi.org/10.1109/TSSC.1968.300136. A* search for the static route of every layout (2.1.4).
 52. **[69] Kalman 1960, J. Basic Eng. 82, 35–45.** https://doi.org/10.1115/1.3662552. Kalman filter
@@ -248,7 +258,9 @@ together with these cover all 82 references.
     Abbeel, P. Sim-to-real transfer of robotic control with dynamics randomization. In Proceedings
     of the IEEE International Conference on Robotics and Automation (ICRA), 2018; pp. 3803–3810,
     https://doi.org/10.1109/ICRA.2018.8460528 (Crossref record checked; full text not held). [60]
-    already supports the transfer benefit for a model-scale vessel.
+    already supports the transfer benefit for a model-scale vessel. **Resolved in block Z (Z3):**
+    the sentence now reads "a use of domain randomization [66] that has improved the transfer …
+    [60]", so [66] is cited for the method, which the preprint supports.
 
 ---
 
@@ -268,9 +280,9 @@ together with these cover all 82 references.
 - **Authors:** Thyri, E.H.; Breivik, M.
 - **Venue and year:** Model. Identif. Control 43, 55–77; 2022
 - **Link:** https://doi.org/10.4173/mic.2022.2.2
-- **Purpose:** Section 1.1: restricted-water planning treats maneuvering space as part of the problem (with [3]–[5]). Section 1.2.1: MPC example, restricted-water planning with target-ship domains. Section 2.2.2: the compressed ship domain follows confined-water practice (beside a [CITE] marker for a ship-domain review).
+- **Purpose:** Section 1.1: restricted-water planning treats maneuvering space as part of the problem (with [3]–[5]). Section 1.2.1: MPC example, restricted-water planning with target-ship domains. Section 2.2.2: other methods likewise set the distance to the target by the room available (with [34]; since Z25, which dropped the ship-domain review).
 - **Full text held:** yes (`[2] Collision avoidance for ASVs through trajectory planning - MPC with COLREGs-compliant nonlinear constraints.pdf`; downloaded from the journal site 2026-12-11)
-- **Claim checked against the full text:** yes. NMPC trajectory planning for restricted waters with target-ship domains assigned per encounter (abstract, its Section 3.2); the minimum distance to the target scales with an estimate of the available free space, so the domain contracts where room is limited (its Eqs. for l and r_free), and in its narrow-area simulation the own ship splits the available space between the target and land. This supports the compressed domain in confined water as cited in Section 2.2.2; the [CITE] marker for a ship-domain review is separate.
+- **Claim checked against the full text:** yes. NMPC trajectory planning for restricted waters with target-ship domains assigned per encounter (abstract, its Section 3.2); the minimum distance to the target scales with an estimate of the available free space, so the domain contracts where room is limited (its Eqs. for l and r_free), and in its narrow-area simulation the own ship splits the available space between the target and land. This supports the Section 2.2.2 sentence of draft Z32: the domain size l grows with r_free, the available space between the target and static obstacles on the passing side, and saturates in unrestricted waters (its Eq. 8 and the text after it).
 
 ### 3. Paulig and Okhrin 2024
 - **Title:** Robust path following on rivers using bootstrapped reinforcement learning
@@ -367,14 +379,14 @@ together with these cover all 82 references.
 - **Authors:** Tran, N.H.; Nguyen, H.D.; King, P.; Tran, M.
 - **Venue and year:** Drones 10, 680; 2026
 - **Link:** https://doi.org/10.3390/drones10090680
-- **Purpose:** Section 1.1: the basin of the previous static-obstacle study; this paper is the next step (restricted water without traffic there, with traffic here). Section 1.2.3: LiDAR-based static-obstacle avoidance tested in a basin. Section 1.3: SAC as the learner of the earlier studies (with [65]). Section 2.1.2: the Bluefin ASV; mass 64.55 kg and the added masses (Table 1). Section 2.1.3: the 10 × 25 m basin. Section 2.3.1: feasibility pooling as stated there. Section 2.3.2: the cross-track sign convention, reversed here. Section 3.1: SAC 92.4 % against PPO 90.5 % on 500 episodes, three seeds. Section 3.4.1: layouts L1–L3 are that study's basin layouts. Section 4.1: SAC succeeded more often than PPO (with [65]). Section 5.1: the vessel, its 2D LiDAR and the basin; the 19 field logs replayed in shadow mode. Section 5.2: simulation and field compared in that study's manner.
-- **Full text held:** no (not in the Reference folder)
-- **Claim checked against the full text:** no
+- **Purpose:** Section 1.1: the basin of the previous static-obstacle study; this paper is the next step (restricted water without traffic there, with traffic here). Section 1.2.3: LiDAR-based static-obstacle avoidance tested in a basin. Section 1.3: SAC as the learner of the earlier studies (with [65]). Section 2.1.2: the Bluefin ASV; mass 64.55 kg and the added masses (Table 1). Section 2.1.1: the same effective horizon, about 10 s. Section 2.1.3: the 10 × 25 m basin. Section 2.3.1: feasibility pooling as stated there; that study's safe width was the breadth alone. Section 2.3.2: the cross-track sign convention, reversed here. Section 3.1: SAC 92.4 % against PPO 90.5 % on 500 episodes; three seeds per learner, as in that study. Section 3.4.1: layouts L1–L3 are that study's basin layouts. Section 4.1: SAC succeeded more often than PPO (with [65]). Section 5.1: the vessel, its 2D LiDAR and the basin; the 19 field logs replayed in shadow mode. Section 5.2: simulation and field compared in that study's manner.
+- **Full text held:** not in the Reference folder; the published PDF is `PhD/2 First Journal Paper - Static Obstacle/drones-10-00680-v2.pdf`
+- **Claim checked against the full text:** partly (2026-12-27, the sentences changed since block W, and the L1–L3 layouts). Effective horizon: γ = 0.99 at the 10 Hz control period (its Table 2 and Section 3.1), 1/(1 − γ) = 100 steps = 10 s, against 0.951 at 0.5 s here, about 10.2 s. Three seeds for SAC and for PPO (its Section 3.3, Tables 4 and 5). Safe width: "Safety-adjusted vessel width" 0.50 (its Table 2) equals the breadth, 0.50 m (its Table 6). Layouts: three fixed three-obstacle layouts in the field trials (its Figure 7). The other uses were not checked in this pass.
 
-### 14. IHO S-44 Ed. 6.0.0 (2020)
-- **Title:** IHO Standards for Hydrographic Surveys, S-44, Edition 6.0.0
+### 14. IHO S-44 Ed. 6.2.0 (2024)
+- **Title:** IHO Standards for Hydrographic Surveys, S-44, Edition 6.2.0
 - **Authors:** International Hydrographic Organization
-- **Venue and year:** IHO, Monaco; 2020
+- **Venue and year:** IHO, Monaco; 2024 (dated October 2024; adoption announced in IHO Circular Letter 21/2025)
 - **Link:** none found (no DOI); IHO standards page https://iho.int/en/standards-and-specifications
 - **Purpose:** Section 1.1: harbors, berthing areas, and critical areas of fairways and shipping channels are among the areas surveyed to the standard's two most demanding orders, the Exclusive Order and the Special Order.
 - **Full text held:** yes, Edition 6.0.0 (`[14] IHO Standards for Hydrographic Surveys, S-44, Edition 6.0.0.pdf`); Edition 6.2.0 not held
@@ -556,9 +568,9 @@ together with these cover all 82 references.
 - **Authors:** Thyri, E.H.; Breivik, M.
 - **Venue and year:** IFAC-PapersOnLine 55, 37–43; 2022
 - **Link:** https://doi.org/10.1016/j.ifacol.2022.10.406
-- **Purpose:** Section 1.2.1: encounter-specific VO method designed for confined waters, one of the two classical references. Section 1.3: the VO comparator. Section 3.3: the comparator is this study's interpretation of the method, not its implementation.
+- **Purpose:** Section 1.2.1: encounter-specific VO method designed for confined waters, one of the two classical references. Section 1.3: the VO comparator. Section 2.2.2: other methods likewise set the distance to the target by the room available (with [2]). Section 3.3: the comparator is this study's interpretation of the method, not its implementation.
 - **Full text held:** yes (`[34] Partly COLREGs-compliant collision avoidance for ASVs using encounter-specific velocity obstacles.pdf`)
-- **Claim checked against the full text:** yes. A VO for reactive collision-free maneuvering in restricted areas with unstructured traffic, enforcing part of the COLREGs (the source's "partly COLREGs-compliant"), built on an extended domain around the dynamic obstacle.
+- **Claim checked against the full text:** yes. A VO for reactive collision-free maneuvering in restricted areas with unstructured traffic, enforcing part of the COLREGs (the source's "partly COLREGs-compliant"), built on an extended domain around the dynamic obstacle. Section 2.2.2 (draft Z32): its domain radius r_B is a function of the free distance r_free, the space available to maneuver on the passing side, because an acceptable DCPA depends on that space.
 
 ### 35. Woo, Yu and Kim 2019
 - **Title:** Deep reinforcement learning-based controller for path following of an unmanned surface vehicle
@@ -791,8 +803,8 @@ together with these cover all 82 references.
 - **Venue and year:** IFAC-PapersOnLine 58, 21–26; 2024
 - **Link:** https://doi.org/10.1016/j.ifacol.2024.10.027
 - **Purpose:** Section 1.2.3: domain randomization improved a path-following policy on a small vessel in a basin; one of the learner comparisons. Section 2.1.2: randomization has improved transfer of learned path following to a model-scale vessel, which supports randomizing the dynamics every episode.
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** not in the Reference folder; a copy is in the repository's `References/` folder (`Deep Reinforcement Learning for Path-Following Control of an Autonomous Surface Vehicle using Domain Randomization.pdf`)
+- **Claim checked against the full text:** yes, with one wording point (2026-12-27). The vessel is the "small-scale ASV" Niriis (1.35 m, 10.5 kg) in a 23 m × 19 m test basin, which matches Section 1.2.3; Section 2.1.2 calls it "model-scale", which the source does not. Domain randomization (Gaussian noise of 5 % and 10 % on the model parameters) reduced the real-hardware tracking error substantially for DDPG and PPO and only slightly for SAC (its Section 5.2 and Conclusion).
 
 ### 61. Wang et al. 2025 (JMSE)
 - **Title:** Autonomous navigation control and collision avoidance decision-making of an under-actuated ASV based on deep reinforcement learning
@@ -844,9 +856,9 @@ together with these cover all 82 references.
 - **Authors:** Tobin, J.; Fong, R.; Ray, A.; Schneider, J.; Zaremba, W.; Abbeel, P.
 - **Venue and year:** Proc. IEEE/RSJ IROS, 23–30; 2017
 - **Link:** https://doi.org/10.1109/IROS.2017.8202133 (found)
-- **Purpose:** Section 2.1.2: the dynamics are randomized in every training episode (domain randomization).
+- **Purpose:** Section 2.1.2: domain randomization as a method, of which the per-episode randomization of the dynamics is a use (since Z3).
 - **Full text held:** preprint only (`[66] (preprint) Domain randomization for transferring deep neural networks from simulation to the real world.pdf`; arXiv:1703.06907v1, downloaded 2026-12-16); the IROS version not held
-- **Claim checked against the full text:** partly, against the preprint: the source of domain randomization, but it randomizes rendered images, not dynamics (findings, item 10).
+- **Claim checked against the full text:** yes, against the preprint, for the Z3 wording: it introduces domain randomization as randomizing the simulator to expose the model to a wide range of environments at training time, and notes it could apply to any component of the reality gap. Its own experiments randomize rendered images, not dynamics (findings, item 10).
 
 ### 67. Hart, Nilsson and Raphael 1968
 - **Title:** A formal basis for the heuristic determination of minimum cost paths
@@ -961,7 +973,7 @@ together with these cover all 82 references.
 - **Authors:** Fossen, T.I.
 - **Venue and year:** Wiley, Chichester; 2021
 - **Link:** https://doi.org/10.1002/9781119575016 (found)
-- **Purpose:** Section 3.3: both classical comparators follow the path by LOS guidance with a 2.5 m look-ahead (with [80]).
+- **Purpose:** Section 3.3: both classical comparators follow the path by LOS guidance with a fixed look-ahead (with [80]).
 - **Full text held:** no
 - **Claim checked against the full text:** no. Open Word comment (22 October 2026): publisher location on the title page.
 
@@ -970,7 +982,7 @@ together with these cover all 82 references.
 - **Authors:** Fossen, T.I.; Breivik, M.; Skjetne, R.
 - **Venue and year:** IFAC Proc. Vol. 36(21), 211–216; 2003
 - **Link:** https://doi.org/10.1016/S1474-6670(17)37809-6 (found)
-- **Purpose:** Section 3.3: LOS guidance with a look-ahead distance (with [79]).
+- **Purpose:** Section 3.3: LOS guidance with a fixed look-ahead distance (with [79]).
 - **Full text held:** no
 - **Claim checked against the full text:** no. The pages 211–216 agree with the Crossref record (findings, item 7).
 
@@ -1037,3 +1049,10 @@ together with these cover all 82 references.
   (arXiv preprint), [72] (PMLR), [73] (arXiv), [76] (JMLR), [77] (arXiv). [7], [42] and [43] are
   open access, but ScienceDirect refused the automated download (HTTP 403); they stay in Group C.
   New finding 10 ([66] randomizes rendered images, not dynamics).
+- **2026-12-27 (draft Z32).** Source of truth moved to block Z up to Z32. The reference list and
+  its order are unchanged, so no file was renamed; only entry [14] changed (Edition 6.2.0, 2024).
+  Purposes updated for [2], [13], [14], [34], [60], [66], [79] and [80]. Finding 10 resolved by
+  Z3. Checked: [13] against the published Paper 2 PDF (outside the Reference folder) and [60]
+  against the copy in the repository's `References/` folder. Copies of [20], [42], [49] and [60],
+  and Breivik and Fossen (2004), are in that folder, which is outside the Reference folder. Review
+  findings in `PAPER3_REFERENCES_REVIEW_Z32.md`.

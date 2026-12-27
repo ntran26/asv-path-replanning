@@ -150,7 +150,7 @@ mitigate the collision rate (a higher success rate is welcome, not required). Re
 
 **Still to run, in order:**
 1. ~~The trajectory snapshots of each encounter type for the deployed policy.~~ Done: Figure 6
-   (`results/paper_snapshots/`, revised 2026-11-04); the explainer's 10.14 still lists them.
+   (`results/paper_snapshots/`, revised 2026-11-04); listed as done in the explainer's 10.14 since 2026-12-27.
 2. The field trials: designed in `FIELD_TRIALS_PLAN.md`, after the two calibration sessions of
    `FIELD_CALIBRATION_PLAN.md`. Target platform fixed 2026-11-23 (D-1): a low PVC twin-hull
    catamaran with a vertical pipe for the LiDAR, and a virtual hull of its measured outline drawn
@@ -394,9 +394,10 @@ These are facts that earlier drafts or planning files had wrong; the current fil
     smoothness > existence; no term exceeds its weight.
   - 4.5 (runtime safety layer): written (block F, 2026-10-26; Table 13, Algorithm A3).
   - Section 5 waits for the field-trial design.
-- **Explainer artifact** (version checked 2026-12-24: 1798039689-a356; blocks A–I applied, then a
-  direct edit on 2026-12-24: reference widths from the hull side, the four pooling changes from
-  Paper 2, and the 10.5 count of 110 of 240 below 8.60 m):
+- **Explainer artifact** (version checked 2026-12-27: 1798340354-bc2f; blocks A–I applied, then
+  direct edits on 2026-12-24 (reference widths from the hull side, the four pooling changes from
+  Paper 2, the 10.5 count of 110 of 240 below 8.60 m, symbols) and on 2026-12-27 (the field
+  decisions of 24 and 27 December, Paper 3 Z32)):
   - **Built:** Sections 0–12. Section 11 (field trials and the link) built by block H from the
     facts of 2026-12-01; no field result, no simulated case outcome.
   - **Section 10:** complete, 10.1–10.14, on the results data of 2026-10-26: all twelve runs, the

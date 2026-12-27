@@ -1,7 +1,7 @@
 # Field trials: the trial analysis
 
 Code reference for `asv-lidar/field_deployment/DYNAMIC/trial_analysis/`. These scripts turn the
-field-trial sessions' logs into the tables F1 to F5 of Paper 3's field-results section, and into
+field-trial sessions' logs into the tables F1 to F6 of Paper 3's field-results section, and into
 the verdicts of the field claims C-15 to C-20. They read files only; the bridge
 (`udp_live_p3.py`, `field_trials_bridge.md`) writes the logs during the trials, and the analysis
 runs afterwards.
@@ -12,7 +12,7 @@ runs afterwards.
 | --- | --- |
 | **Purpose** | Turn the logs of the field trials into results. |
 | **Input** | a session folder: run sheet, bridge logs and measured tracks |
-| **Output** | tables F1 to F5 and a verdict for every field claim |
+| **Output** | tables F1 to F6 (F6: runs with the safety layer in control) and a verdict for every field claim |
 | **Run** | `python twin.py <session>`, then `python make_tables.py <session>` (from `trial_analysis/`) |
 | **Read first** | [field_trials_bridge.md](field_trials_bridge.md), section 8 |
 | **Related** | [rl_policy_evaluation.md](rl_policy_evaluation.md): the same measures in simulation |
@@ -122,10 +122,14 @@ One bridge run, with one array entry per decision:
 - the tracks and encounter contexts, and the shadow layer's records;
 - the observations, and the command latency.
 
-`policy_span` is the number of decisions before the first command not from the policy or the layer: the
-operator's stop or the bridge's automatic stop. Everything after it is no longer the policy's behaviour.
-`stop_kind` names what ended it (`goal`, `path end`, `pose lost`, `telemetry lost`, `operator`, or empty
-when the log ends under the policy). `no_send` marks a run in which nothing reached the vessel.
+`pauses` counts the presses of the pause key, and `start_press_s` is the time from the first decision back to
+the press that started the policy. A paused run is kept and reported, but `load_session` marks it not valid.
+
+`policy_span` is the number of decisions before the first command not from the policy or the layer: a
+pause, the operator's stop or the bridge's automatic stop. Everything after it is no longer the policy's behaviour.
+`stop_kind` names what ended it (`goal`, `path end`, `pose lost`, `telemetry lost`, `operator`, `paused`, `layer` for a
+stop by the safety layer in control, or empty when the log ends under the policy). `bridge_stop_k` is the
+first decision stopped by the operator or the bridge: the layer's own figures end there. `no_send` marks a run in which nothing reached the vessel.
 
 @code field_deployment/DYNAMIC/trial_analysis/trial_io.py::load_run
 
@@ -138,7 +142,8 @@ when the log ends under the policy). `no_send` marks a run in which nothing reac
    and either is read.
 3. The pose and ego motion are taken from the perception record (what perception actually used),
    or from the sensor frame if absent.
-4. **Automatic stops.** The stop is read from its own record, or from `summary.json`. In the decisions
+4. **Automatic stops.** The stop is read from its own record, or from `summary.json`. They begin at the first decision whose
+   record names one (`auto_stop`): a layer in control may still brake after the goal. In the decisions
    that follow, `sent_message` holds the zero command sent in place of the policy's, and the source
    becomes `auto stop: <kind>`. `parse_cmd` reads rudder and propulsion from the text sent.
 5. Every column is filled as an array.
@@ -274,7 +279,9 @@ For each run:
 @code field_deployment/DYNAMIC/trial_analysis/trial_metrics.py::log_check
 
 The run sheet's outcome stays the reported one. `log_check` lists contradictions for the operator to
-resolve, for example a goal in the sheet for a run the bridge ended on a lost pose.
+resolve, for example a goal in the sheet for a run the bridge ended on a lost pose, or `auto_stop` in the sheet
+for a run without an automatic stop in its log, or any outcome but `layer_stop` for a run that a safety layer
+in control has stopped.
 
 @code field_deployment/DYNAMIC/trial_analysis/trial_metrics.py::target_metrics
 
@@ -287,7 +294,8 @@ With a target track:
 
 @code field_deployment/DYNAMIC/trial_analysis/trial_metrics.py::shadow_metrics
 
-From the shadow layer's records:
+From the layer's records, up to and including the first decision stopped by the operator or the bridge.
+What the layer makes of the coast after the goal is not counted.
 
 - how often it would have changed the command, and its reasons;
 - its brake requests;
@@ -421,7 +429,8 @@ The field run against its twins:
 
 @code field_deployment/DYNAMIC/trial_analysis/twin.py::main
 
-Runs the twins of every valid run (or the listed ones). It refuses any policy file other than the
+Runs the twins of every valid run of one session (or the listed ones), except those with the safety layer
+in control. It refuses any policy file other than the
 deployed one.
 
 ---
@@ -567,7 +576,7 @@ beside it.
 
 @code field_deployment/DYNAMIC/trial_analysis/make_tables.py::c20
 
-Descriptive: the median would-change rate over valid runs, and the number of runs where the layer
+Descriptive: the median would-change rate over the valid runs with the layer in shadow, and the number of runs where the layer
 would have committed to a stop.
 
 @code field_deployment/DYNAMIC/trial_analysis/make_tables.py::f1
@@ -575,7 +584,8 @@ would have committed to a stop.
 **Table F1**, one row per scenario:
 
 - the valid and total runs;
-- the outcome counts (goals, contacts, operator stops);
+- the outcome counts (goals, contacts, operator stops, automatic stops of the bridge); runs with the
+  safety layer in control are not counted here but listed in table F6;
 - the bridge's automatic stops, at the goal and on a fault;
 - the would-be layer stops;
 - the minimum target range (median and range);
@@ -585,7 +595,8 @@ would have committed to a stop.
 @code field_deployment/DYNAMIC/trial_analysis/make_tables.py | F2_COLUMNS | return pd
 
 - **F2** lists the encounter behaviour columns of the family B runs.
-- **F3** puts each valid run beside its twins (via `twin.compare`) and its open-loop errors, and
+- **F3** puts each valid run beside its twins (via `twin.compare`), read from the run's own session folder,
+  names the valid runs without twins, and its open-loop errors, and
   tabulates field against twin success per model.
 
 @code field_deployment/DYNAMIC/trial_analysis/make_tables.py::markdown
@@ -594,7 +605,7 @@ Writes a table as Markdown, with floats to three significant figures and empty c
 
 @code field_deployment/DYNAMIC/trial_analysis/make_tables.py::main
 
-1. It loads every session and computes the per-run metrics, the encounter behaviour and the
+1. It loads every session (a run identifier that occurs twice is refused) and computes the per-run metrics, the encounter behaviour and the
    perception.
 2. It computes the open-loop rows and the twin comparison.
 3. It computes the verdicts (C-16, C-17, C-20, C-15 unless skipped, and C-18 closed loop when twins
@@ -662,6 +673,15 @@ run are compared with the twin's.
 
 The logged commands through the episode's own plant must predict the track far better than through
 the identified parameters or another random draw.
+
+@code field_deployment/DYNAMIC/trial_analysis/selftest.py::check_layer
+
+One logged run is given a goal stop five decisions before its end, and a layer stop before or after it. Only
+the one before counts, in shadow and in control.
+
+@code field_deployment/DYNAMIC/trial_analysis/selftest.py::check_twins_by_session
+
+Two runs with twins in two different session folders must both find them.
 
 @code field_deployment/DYNAMIC/trial_analysis/selftest.py::main
 

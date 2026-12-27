@@ -1719,7 +1719,7 @@ ASVLidarEnv.estimated_pose() -> Tuple[float, float, float]
 
 The pose the controller last received. Reading it never draws new noise.
 
-**Used by** [`ASVLidarEnv._perceive`](#env.ASVLidarEnv._perceive), [`ASVLidarEnv._build_observation`](#env.ASVLidarEnv._build_observation), [`ASVLidarEnv._reward_state`](#env.ASVLidarEnv._reward_state), `reference_controller.ReferenceController.action`, `safety_hull_perception.HullSafetyPerception.snapshot` and 11 more
+**Used by** [`ASVLidarEnv._perceive`](#env.ASVLidarEnv._perceive), [`ASVLidarEnv._build_observation`](#env.ASVLidarEnv._build_observation), [`ASVLidarEnv._reward_state`](#env.ASVLidarEnv._reward_state), `reference_controller.ReferenceController.action`, `safety_hull_perception.HullSafetyPerception.snapshot` and 14 more
 
 <sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L516), lines 516–520</sub>
 

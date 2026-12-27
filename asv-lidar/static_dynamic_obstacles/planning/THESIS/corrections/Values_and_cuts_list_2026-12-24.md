@@ -1,6 +1,10 @@
 # Chapters 3 to 6: values and passages to decide (24 Dec 2026)
 
-Nothing below has been changed in the Word master. The clear cases are already in as tracked changes
+**Decided and applied on 27 December 2026 (AW29, AW30).** Part A: all cut, and A9 in full, without the three items
+proposed to stay. Part B: applied. Part C1: reasons added. Part C2: each value is a symbol in a table, or is not mentioned.
+The sensor and its noise are two rows of Table 3.1 (AW31). The lists below are the proposals as they were made.
+
+The clear cases are already in as tracked changes
 (AW18 in `WORD_MASTER_LOG.md`: 77 values in 36 paragraphs). A short answer is enough, such as
 "A all, B all but B4, C1 keep".
 
@@ -24,7 +28,7 @@ Measure of detail: the published Paper 2. Results, limitations and what is neede
 | A12 | 6.1.5, 6.1.6 | The cache figures (0.55 s, 32 of 49, 203 to 51 ms); the contents of the five log files; the count of 53,058 lines | Appendix H; the text needs only that the table is precomputed and that every decision can be reconstructed |
 | A13 | 6.1.7 | Dates and per-laptop figures that Tables 6.2 and 6.3 already give | Repeats the tables |
 | A14 | 6.1.7 | The labels C-15 and T-14 | Planning labels with no meaning for a reader |
-| A15 | Tables 4.2-4.4, 6.1-6.3 | The "Source: ...md" notes | Working notes; to go before submission in any case |
+| A15 | Tables 4.2-4.4, 6.1-6.3 | The "Source: ...md" notes | Working notes. **Done 2026-12-27 (AW28)** |
 
 ## B. Values with a table row but no symbol
 

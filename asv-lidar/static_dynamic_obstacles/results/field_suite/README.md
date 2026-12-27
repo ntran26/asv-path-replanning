@@ -69,6 +69,16 @@ the goal on 2-4 of 10 seeds. The cell's 4 kept candidates and 400 new draws (gen
 then the smallest DCPA) took generator seed 980324: 10/10 and 10/10 robust from rest. The three
 rule-consistent candidates reached 1-5 of 10 from rest, so no case in this cell meets both.
 
+## Start heading up to 10 deg off (2026-12-27)
+
+`tools/tiers/field_suite_start_error.py`, `results/field_suite/start_error/`. With both ships moving at
+t = 0 the 5 deg draws give the recorded counts (148 of 150); doubled to 10 deg, 143 of 150. From rest at the release offsets, with
+the plant drawn from the training randomisation, 40 paired runs per case: 543 of 600 reach the goal
+from 0 to 5 deg off, 555 of 600 from 5 to 10 deg off (37 pairs lost, 49 gained, sign test p = 0.24).
+By case the change runs from 39 to 32 of 40 (`hard_2`, all lost runs with the bow to starboard) to
+29 to 39 of 40 (`hard_5`). `easy_2` is the weakest from rest in both ranges (25 and 26 of 40), mostly by
+target contacts.
+
 ## Findings
 
 - **L1 head-on and L1 crossing from starboard have no rule-consistent success in their seed

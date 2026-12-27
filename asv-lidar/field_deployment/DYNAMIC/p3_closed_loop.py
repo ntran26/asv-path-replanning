@@ -5,8 +5,8 @@ target, the bridge drives it.  Unlike the replays, the vessel answers the bridge
     python p3_closed_loop.py                     the 20 m pool leg and the 15 field cases
     python p3_closed_loop.py --cases leg,easy_1 --heading-error 3
 
-The vessel starts from rest at the start mark and reports odometry from there (x ahead, y left, 3
-decimals, 10 Hz) and a 2 Hz scan in the vessel's line format; the bridge's own `setup`, `take` and
+The vessel starts from rest at the start mark and reports its pose from there (x along the pool, y left,
+3 decimals, 10 Hz) and a 2 Hz scan in the vessel's line format; the bridge's own `setup`, `take` and
 `handle` read the lines and its `$CMD` text drives the identified model.  The target starts from
 rest with the release offsets of results/field_suite/both_from_rest.  Time is simulated: decisions
 take effect at once and no socket is opened.  --live is the whole program instead: `udp_live_p3.py`
@@ -14,8 +14,9 @@ started as on the water (headless, shadow layer in its worker) against the simul
 UDP on free loopback ports, in real time.  --link-down FROM TO: nothing passes either way between
 these seconds after the first command, and --silence says what the vessel then does with its last
 command (question Q6): hold it, or go to neutral after 1 s.
---heading-error: the vessel's heading off the path at the start, deg clockwise, which
---anchor-heading then takes as the path's heading.
+--heading-error: the vessel's heading off the path at the start, deg clockwise.
+--frame-turn: the pose frame turned against the pool, deg clockwise.  --heading walls (the bridge's
+default) measures it; --heading received (the default here, for an ideal pose) does not.
 --repeats runs each case with that many noise draws: the pose at each decision carries the noise
 the policy was trained with (0.03 m, 0.2 deg), as in the simulator's own runs.
 --ego: the own-motion input of the policy.
@@ -52,7 +53,7 @@ STAMP0 = 36000.0
 class Vessel:
     """The simulated own ship and target of one case, from rest, on the simulator's 0.1 s step."""
 
-    def __init__(self, built, seed, repeat, offset, heading_error):
+    def __init__(self, built, seed, repeat, offset, heading_error, frame_turn=0.0):
         import constants as cfg
         from env import ASVLidarEnv
         from p3_parity_replay import _ts, telemetry_lines
@@ -64,7 +65,7 @@ class Vessel:
         if heading_error:
             env.asv_h += heading_error
             env.model._s[3, 0] += math.radians(heading_error)
-        self.a0 = math.radians(env.asv_h)
+        self.a0 = math.radians(frame_turn)
         self.target = env.targets[0] if env.targets else None
         self.v_target, self.box = 0.0, None
         if self.target:
@@ -120,7 +121,7 @@ def geometry(name):
 
 
 def run(job):
-    name, offset, heading_error, repeat, ego = job
+    name, offset, heading_error, repeat, ego, heading, frame_turn = job
     gc.collect()                    # the run before: its policy holds 0.5 GB until the cycles are collected
     import torch
     torch.set_num_threads(1)
@@ -133,11 +134,11 @@ def run(job):
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         args = live.build_parser().parse_args(geometry(name) + [
-            "--anchor-heading", "--stop-at-goal", "--safety", "off", "--headless", "--run-id", "r",
+            "--heading", heading, "--stop-at-goal", "--safety", "off", "--headless", "--run-id", "r",
             "--out-dir", tempfile.mkdtemp(prefix="p3_closed_loop_")])
         built, seed, _ = live.scenario_from_args(args)
         bridge, _, _ = live.setup(args)
-        ship = Vessel(built, seed, repeat, offset, heading_error)
+        ship = Vessel(built, seed, repeat, offset, heading_error, frame_turn)
     env, target, own_release = ship.env, ship.target, ship.own_release
     sync = PoseSync(BluefinStreamDecoder(lidar_out_beams=cfg.LIDAR_BEAMS, pose_map="nov2026"))
     rng, gyro, convert = np.random.default_rng(1000 + repeat), [0.0], pb.frame_to_sensor
@@ -164,7 +165,8 @@ def run(job):
         return True
 
     dt = cfg.PHYSICS_DT
-    row = {"case": name, "ego": ego, "repeat": repeat, "offset_s": offset, "heading_error_deg": heading_error, "outcome": "timeout",
+    row = {"case": name, "ego": ego, "repeat": repeat, "offset_s": offset, "heading_error_deg": heading_error,
+           "heading": heading, "frame_turn_deg": frame_turn, "outcome": "timeout",
            "max_cross_track_m": 0.0, "max_pose_error_m": 0.0, "min_centre_range_m": None}
     stop_at = None
     for k in range(int(150 / dt)):
@@ -208,20 +210,20 @@ def run(job):
 
 def run_live(job):
     """`udp_live_p3.py` as its own program, steering the simulated vessel in real time."""
-    name, offset, heading_error, link_down, silence = job
+    name, offset, heading_error, link_down, silence, heading, frame_turn = job
     import udp_live_p3 as live
     import p3_bridge as pb
     folder = tempfile.mkdtemp(prefix="p3_closed_loop_live_")
     with contextlib.redirect_stdout(io.StringIO()):
         built, seed, _ = live.scenario_from_args(live.build_parser().parse_args(geometry(name)))
-        ship = Vessel(built, seed, 0, offset, heading_error)
+        ship = Vessel(built, seed, 0, offset, heading_error, frame_turn)
     env, cfg = ship.env, ship.cfg
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.bind(("127.0.0.1", 0))
     sock.settimeout(240.0)                      # the bridge loads its model first: a minute on a busy laptop
     log = open(os.path.join(folder, "bridge.txt"), "w")
     bridge = subprocess.Popen([sys.executable, "-u", os.path.join(HERE, "udp_live_p3.py")] + geometry(name) + [
-        "--anchor-heading", "--stop-at-goal", "--headless", "--bind-ip", "127.0.0.1", "--local-port", "0",
+        "--heading", heading, "--stop-at-goal", "--headless", "--start-now", "--bind-ip", "127.0.0.1", "--local-port", "0",
         "--server-port", str(sock.getsockname()[1]), "--idle-exit-s", "5", "--run-id", "r", "--out-dir", folder],
         cwd=HERE, stdout=log, stderr=subprocess.STDOUT)
     row = {"case": name, "live": True, "link_down": link_down, "silence": silence if link_down else None,
@@ -301,6 +303,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--cases", default="all")
     ap.add_argument("--heading-error", type=float, nargs="+", default=[0.0])
+    ap.add_argument("--heading", choices=("received", "walls"), default="received", help="the bridge's option")
+    ap.add_argument("--frame-turn", type=float, default=0.0)
     ap.add_argument("--repeats", type=int, default=1)
     ap.add_argument("--ego", nargs="+", default=["bridge"], choices=("bridge", "gyro", "gyro+mid", "true"))
     ap.add_argument("--live", action="store_true", help="the whole program over UDP, in real time")
@@ -313,12 +317,12 @@ def main():
                            "summary.json"), encoding="utf-8") as fh:
         chosen = json.load(fh)["chosen"]
     names = ["leg"] + list(chosen) if args.cases == "all" else args.cases.split(",")
-    jobs = [(n, float(chosen[n]["offset_s"]) if n in chosen else 0.0, e, j, g)
+    jobs = [(n, float(chosen[n]["offset_s"]) if n in chosen else 0.0, e, j, g, args.heading, args.frame_turn)
             for n in names for e in args.heading_error for j in range(args.repeats) for g in args.ego]
     work = run
     if args.live:
         work, args.ego = run_live, []
-        jobs = [(n, float(chosen[n]["offset_s"]) if n in chosen else 0.0, e, args.link_down, args.silence)
+        jobs = [(n, float(chosen[n]["offset_s"]) if n in chosen else 0.0, e, args.link_down, args.silence, args.heading, args.frame_turn)
                 for n in names for e in args.heading_error]
     with get_context("spawn").Pool(min(args.processes, len(jobs))) as pool:
         rows = pool.map(work, jobs, chunksize=1)

@@ -19,7 +19,7 @@ Manoeuvres (each starts when Enter is pressed, after the telemetry is flowing):
   turn      run-up, then a fixed rudder until a heading change (e.g. 720 deg) or a time
   zigzag    run-up, then delta/psi zig-zag switching on the measured heading
   stop      run-up (optionally into a steady turn), then full astern, rudder centred, until the
-            measured speed reads stopped, then zero; needs --allow-astern (bench test P-8 first)
+            measured speed reads stopped, then zero; needs --allow-astern
   sequence  a fixed command sequence from a CSV file (t_s, rudder_pct, rpm), zero-order hold
 
 Conventions:
@@ -65,7 +65,7 @@ import threading
 import time
 from datetime import datetime, timezone
 
-from field_common import bind_udp, stop_on_signals, uninterrupted
+from field_common import Server, bind_udp, stop_on_signals, uninterrupted
 
 HELLO = "START"
 ZERO = (0.0, 0.0)
@@ -358,7 +358,7 @@ class Runner:
         self.a = args
         self.out = out
         self.track = PoseTrack(args.speed_window_s, getattr(args, "pose_map", "nov2026"))
-        self.sock = None
+        self.sock = self.server = None
         self.command = None             # (rudder_pct, rpm)
         self.phase = "waiting"
         self.t_start = time.monotonic()
@@ -478,13 +478,17 @@ class Runner:
         self.render()                   # at most --render-fps times a second; a no-op without a window
         self.sock.settimeout(timeout)
         try:
-            data, _ = self.sock.recvfrom(65535)
+            data, sender = self.sock.recvfrom(65535)
         except socket.timeout:
             return False
         except ConnectionResetError:
             return False
         except OSError as exc:
             self.say("[RAW] receive error (%s)" % exc)
+            return False
+        finally:
+            self.server.greet(time.monotonic())
+        if not self.server.accepts(data, sender):
             return False
         now = time.monotonic()
         self.log.write(data if data.endswith(b"\n") else data + b"\n")
@@ -578,6 +582,7 @@ class Runner:
         except OSError:
             pass
         self.local_port = self.sock.getsockname()[1]
+        self.server = Server(self.sock, a.server_ip, a.server_port, a.hello, a.hello_every_s, self.say)
         self.open_files()
         meta = {"program": "udp_manoeuvre.py", "log": os.path.abspath(self.path), "started_utc": utc_now(),
                 "options": {k: v for k, v in vars(a).items() if k != "rows"}, "python": sys.version.split()[0]}
@@ -602,18 +607,13 @@ class Runner:
                 self.view = None
         try:
             # 1. Handshake, until telemetry flows.
-            hellos, t_hello = 0, -1e9
+            hellos = 1
+            self.server.greet(time.monotonic())
             while self.t_first_rx is None or self.t_last_rx is None:
-                if time.monotonic() - t_hello >= a.hello_every_s:
-                    try:
-                        self.sock.sendto((a.hello + "\n").encode(), (a.server_ip, a.server_port))
-                    except OSError as exc:
-                        self.say("[MAN] handshake not sent (%s)" % exc)
-                    hellos += 1
-                    t_hello = time.monotonic()
-                    if hellos > 1:
-                        self.say("[MAN] nothing received yet; handshake sent again (%d)" % hellos)
                 self.receive(0.2)
+                if self.server.hellos > hellos:
+                    hellos = self.server.hellos
+                    self.say("[MAN] nothing received yet; handshake sent again (%d)" % hellos)
             self.say("[MAN] telemetry flowing")
             # 2. Wait for the start (Enter), logging all the while.
             # A fence is only as good as the pose: with one, every manoeuvre needs fresh poses.
@@ -736,6 +736,7 @@ class Runner:
         except Exception:
             pass
         meta.update(finished_utc=utc_now(), ended=self.ended, datagrams=self.n_rx, commands=self.n_cmd,
+                    datagrams_ignored=self.server.ignored, relay=self.server.relay,
                     pose_lines=self.track.count, events=self.events)
         self.close_files(meta)
         self.say("[MAN] ended (%s): %d datagrams, %d commands; %s" % (self.ended, self.n_rx, self.n_cmd,
@@ -808,7 +809,7 @@ def common_args(p, suppress):
                    help="clearance kept from the fence (the pose is the hull reference point; the bow is "
                         "0.86 m ahead of it)")
     p.add_argument("--allow-astern", action="store_true", default=d(False),
-                   help="permit negative S2 (only after the ESC test P-8)")
+                   help="permit negative S2 (astern)")
     p.add_argument("--dry-run", action="store_true", default=d(False), help="log the commands but send none")
     p.add_argument("--no-render", dest="render", action="store_false", default=d(True),
                    help="no window: terminal only (the window is on by default)")
@@ -897,7 +898,7 @@ def finalise(args):
         raise SystemExit("turn: give --heading-change or --duration-s")
     if args.manoeuvre == "stop":
         if not args.allow_astern:
-            raise SystemExit("stop: full astern needs --allow-astern (only after the ESC reverse test, P-8)")
+            raise SystemExit("stop: full astern needs --allow-astern")
         args.astern_rpm = args.astern_s2 / 100.0 * args.rpm_max
     if args.manoeuvre == "sequence":
         rows = []

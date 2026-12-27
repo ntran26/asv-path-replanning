@@ -83,7 +83,7 @@ baselines (framing decision, 2026-10-10; it is not a learner-comparison study).
     the fly from the training seeds), the *validation set* (used to select the
     learners' checkpoints, to tune the classical comparators and for the
     learning curves, never for reported results; never "development set") and
-    the *test set* (test set v4, the held-out evidence). Turn direction is the
+    the *test set* (test set v4, the evidence; not called "held-out", because it also chose the deployed learner). Turn direction is the
     *required turn sense* σ, the *required side* and the *required turn*
     (never "compliant"), and a maneuver that follows the rules is
     *rule-consistent* (never "lawful"). Each section's opening box is labeled
@@ -171,7 +171,7 @@ equations" box (what bold vectors, hats and subscripts mean).
   a point Δ ahead on the path); **PID** (P reacts to error, I to accumulated
   error, D to its rate); **velocity obstacle** (the set of velocities that lead
   to collision within a horizon, drawn as a cone).
-- **LOS-PID + DWA** (facts section 2.2): candidate set, closed-loop prediction through
+- **LOS-DWA** (LOS-PID with a dynamic window; facts section 2.2): candidate set, closed-loop prediction through
   the vessel model, admissibility, objective G, fallback; "knows obstacles, not
   rules".
 - **Encounter-specific VO** (facts section 2.4; the reported VO comparator, decision S18):
@@ -354,7 +354,7 @@ Use `FORMULATION_EQUATIONS.md` exactly.
   | v_port held-heading form (5° dead band, 20° scale) | charging only yaw rate let a wrong-way heading, once reached, cost nothing | yaw-rate only: policies hold the wrong heading |
   | v_act (Rule 8, action owed; `v_r8` in the code) deficit-based (a_req = Δy_req/d_req) | when the target is already clear (9(a) channel-keeping), no alteration is owed | fixed "always alter": the policy learns to always swerve |
   | v_hold speed part keeps rising (up to 3×) | saturating at 0.10 m/s made fleeing an overtaker free | saturating: the policy outruns overtakers |
-  | Smoothness free window (σ = 0.25 for 4 steps after engagement) | Rule 8(b) wants one large alteration, not many small ones | no window: the committed turn is too costly |
+  | Smoothness free window (η_t = 0.25 for 4 steps after engagement) | Rule 8(b) wants one large alteration, not many small ones | no window: the committed turn is too costly |
   | Carve-outs R-2 (U_eff = 0.4 U_ref) and R-5 (hold astern) | without them the rule-consistent Rule 8(e) slowdown is structurally unlearnable; gated so "always slow" is not rewarded | ungated: the degenerate always-slow policy |
   | Slowdown credited only if stopping clears (≥ 1.76 m) | stopping in a reciprocal target's path preserves the conflict | unconditional: the policy stops in front of head-on targets |
   | Verified property | from one engagement state a 30° crossing turn in the required direction earns +61 (discounted) over the same turn the wrong way, from either side | — |
@@ -382,7 +382,7 @@ Use facts section 6.
   seeds) / the **validation set** (270
   episodes: 120 decoupled + 150 coupled; checkpoint selection, comparator
   tuning and learning curves) /
-  the **test set** (test set v4: 1,000 held-out episodes, 664 decoupled + 336 coupled,
+  the **test set** (test set v4: 1,000 episodes, 664 decoupled + 336 coupled,
   touched once per policy) / robustness set, with a seed-namespace diagram
   showing they never overlap; checkpoint selection score. (No width sweep or
   perception-degradation study: excluded from the paper, 2026-10-14.)
@@ -449,16 +449,16 @@ data they describe and re-checked whenever the data file is replaced.
 
 **What to show and what not to.** Describe the numbers; never declare a claim confirmed or a
 learner "best" beyond what the data show with its spread. Learners always with their seeds (a
-dot per seed, the mean, the range); the two classical comparators, LOS-PID + DWA and the
+dot per seed, the mean, the range); the two classical comparators, LOS-DWA and the
 encounter-specific VO, labeled with their settings version (v2) and drawn without a seed spread,
 because each is one deterministic run. In running text the second is "the encounter-specific
 VO", lower case. COLREGs behavior is not given as compliance rates (it is shown by the
-trajectory snapshots, which are pending). The deployed policy (SAC seed 0 since 2026-10-25) is
+trajectory snapshots, which are in the paper and not on this page). The deployed policy (SAC seed 0 since 2026-10-25) is
 read from the data and named only in this section. COLREGs-VO is not a reported comparator (decision S18)
 and appears nowhere in this section. No mention of a field-deployment test set; the coupled
 cells are named only by encounter type.
 
-"In this section": what the four learners and the two classical comparators achieve on the held-out
+"In this section": what the four learners and the two classical comparators achieve on the
 test set, broken down by family, encounter type, place and target behavior, and how stable that
 is across seeds and checkpoint choice. / Which results are still to come.
 
@@ -472,16 +472,16 @@ is across seeds and checkpoint choice. / Which results are still to come.
   episode succeeds when the vessel reaches the goal without touching the target, a panel or the
   boundary within the time limit; otherwise it ends as a collision (by type) or a timeout.
 - **Status board** (small grid of chips, from the JSON `meta`, `learner_summary`,
-  `comparators` and `deployment`): learners and seeds done; LOS-PID + DWA and the
+  `comparators` and `deployment`): learners and seeds done; LOS-DWA and the
   encounter-specific VO at comparators v2, each with one line on its settings from its status
   string; the deployed policy and the rule that chose it (the better of SAC and TQC by
   three-seed mean success on the test set, then the seed with the best validation score);
-  COLREGs trajectory snapshots pending (for the deployed policy); the safety layer on the test
+  COLREGs trajectory snapshots done (for the deployed policy; shown in the paper); the safety layer on the test
   set, done once `safety_layer` is in the data (10.13); field trials in Section 11.
 
 **10.2 Headline success**
 - ▶ **Figure: success on test set v4** — horizontal dot plot, one row per method, grouped
-  off-policy (SAC, TQC), on-policy (PPO, RecurrentPPO), classical (LOS-PID + DWA and the
+  off-policy (SAC, TQC), on-policy (PPO, RecurrentPPO), classical (LOS-DWA and the
   encounter-specific VO, v2; a comparator without test-set data would be an empty dashed row
   marked "pending"). Per learner: a dot per seed
   with its Wilson whisker, a thick tick at the seed mean, a light band over the seed range. The
@@ -498,7 +498,7 @@ is across seeds and checkpoint choice. / Which results are still to come.
   minimum panel and boundary clearance), target ship (ship-domain intrusion rate, deepest
   intrusion and time inside, closest approach centre to centre, minimum hull-to-hull
   clearance), actuation (rudder saturation, mean rudder rate, control effort). Columns: SAC,
-  TQC, PPO, RecurrentPPO, LOS-PID + DWA (v2), encounter-specific VO (v2). Each
+  TQC, PPO, RecurrentPPO, LOS-DWA (v2), encounter-specific VO (v2). Each
   cell: point and [lower, upper]. Scope tabs All / Decoupled / Coupled. No bold "best" cells.
   Footnotes from the results file (IQM for continuous metrics; which episodes each row covers;
   the ship domain 3.14 m ahead, 1.57 m astern, 1.25 m abeam, entered by the target's centre;
@@ -634,8 +634,8 @@ is across seeds and checkpoint choice. / Which results are still to come.
   is passed beyond what the counts show.
 
 **10.14 Still to come**
-- The trajectory snapshots of each encounter type for the deployed policy; the field trials'
-  results (Section 11 describes the trials). Each as a short `.planned`-style list item, dropped once
+- The trajectory snapshots of each encounter type for the deployed policy, listed as done (shown in
+  the paper, not on this page); the field trials' results (Section 11 describes the trials). Each as a short `.planned`-style list item, dropped once
   its data exists.
 
 **Takeaways** (three bullets, numbers rendered from the data): which learners succeed most often,
@@ -656,9 +656,9 @@ Wilson interval, stratified bootstrap, RMS (root mean square), selected checkpoi
 seed, the outcome terms (success, collision by type, timeout), and, for 10.12, the weighted
 episode integral and a term's realized per-step magnitude.
 
-### 11. Field trials and the vessel–computer link (built 2026-12-01; updated 2026-12-10: the relay route, one-hour bookings, gates, no trial run yet)
+### 11. Field trials and the vessel–computer link (built 2026-12-01; updated 2026-12-27: the safety layer per run, two pose sources, astern first in the crash stops; no trial run yet)
 
-Subsystem color: testing. Facts: `MASTER_ARTIFACT_FACTS.md` section 7 (updated 2026-12-10). Detail
+Subsystem color: testing. Facts: `MASTER_ARTIFACT_FACTS.md` section 7 (updated 2026-12-27). Detail
 where needed: `FIELD_TRIALS_PLAN.md`, `FIELD_SESSIONS_PLAN.md` and `FIELD_CALIBRATION_PLAN.md`.
 
 **Rules for the section:**
@@ -668,7 +668,11 @@ where needed: `FIELD_TRIALS_PLAN.md`, `FIELD_SESSIONS_PLAN.md` and `FIELD_CALIBR
   Section 10 and the results files.
 - The 15 trial cases are named by layout and encounter, with nothing said about how they were
   chosen.
-- The safety layer runs in shadow mode only on the water.
+- On the water, the safety layer runs in shadow mode in the runs that evaluate the policy. It is in
+  control only in further runs, chosen run by run, reported apart and made only after a crash stop
+  has worked on the water (gate G-5).
+- No date of a field-data session is given and no earlier run is named; Paper 2's field work is
+  "the previous study".
 - Ground truth is known to the operators, never to the policy.
 - Open items are marked as open, not resolved.
 - The lab sessions' numbers are about the link and its timing; the policy's commands in the lab
@@ -701,12 +705,12 @@ to come.
   - the operator stop and the radio-control override.
   A step control and play/pause; labeled illustrative timing.
 - **Decoding step by step** (facts 7.3), with a small table of conventions:
-  - the November pose layout x = −B, y = A, heading = −C;
+  - the pose layout x = −B, y = A, heading = −C;
   - ranges × 0.1 m, 0 for no return, beam 0 rolled to dead ahead;
   - stale frames;
   - ego motion over 0.5 s, with the sway sign reversed;
   - the rudder sign −1 and S2 = n/24 × 100.
-- **The lab checks of 2026-12-03** (facts 7.3): the relay against the vessel's recording, the
+- **The lab checks** (facts 7.3): the relay against the vessel's recording, the
   decision timing, the commands followed; the IMU finding; the note that lab behavior is not a
   result.
 
@@ -716,12 +720,13 @@ to come.
 - the contrast with Paper 2's observation.
 
 **11.4 The safety layer on the water:**
-- shadow mode only, and why (run time on the main field computer, facts 7.2);
+- shadow mode in the runs that evaluate the policy, and why (the policy's own behavior; run time on
+  the main field computer, facts 7.2);
 - what is logged;
 - its would-be interventions reported apart;
 - the stops in order of use (facts 7.2): the radio-control override, Esc, the goal stop, and the
-  full-astern key only after gate G-5;
-- it is refined after the trials.
+  full-astern key, a back-up only after gate G-5; the radio control stays the main stop;
+- the further runs with the layer in control, reported apart.
 
 **11.5 The target vessel and ground truth:**
 - the catamaran with its vertical pipe, and the virtual hull drawn at the tracked pipe
@@ -743,7 +748,7 @@ to come.
 - Constant-velocity targets only, stated as a limitation.
 
 **11.7 Procedure and sessions** (facts 7.7):
-- ▶ a timeline: D0 (done), the lab sessions of 2026-12-01 and 2026-12-03 (done), the next pool
+- ▶ a timeline: D0 (done), the two lab sessions (done), the next pool
   session (S1 core, pose source, the policy on a 20 m leg with no target), the rest of S1, S2,
   then T1, T2, T3 with their numbers of bookings;
 - a booking: about one hour, one round of every case, 6 runs; 3 valid runs per case aimed for, 2
@@ -757,15 +762,16 @@ to come.
 
 **11.8 Measurement and the sim-to-field comparison:**
 - the logs;
-- the metric axes;
+- the metric axes, with an automatic stop of the bridge and a stop by the safety layer as outcomes of
+  their own;
 - trajectory snapshots against the rule conditions;
 - the three levels of comparison (model, closed-loop twin in the training and the calibrated
   model, population);
 - the attribution rule;
 - the comparison's conditional place in the paper (facts 7.8).
 
-**11.9 Status and open items (2026-12-10):** the facts 7 status line and section 7.9, as a
-`.planned`-style list, with the item closed since 2026-12-01 marked done.
+**11.9 Status and open items (2026-12-27):** the facts 7 status line and section 7.9, as a
+`.planned`-style list, with the closed item marked done.
 
 **Takeaways:** three bullets on the link, the evaluation design, and the status.
 

@@ -181,10 +181,11 @@ seed : seed of the episode
 repeat : number of the repeat, added to the seed
 offset : time the target starts after the own ship [s]; negative starts it before
 heading_error : error of the start heading [deg]
+frame_turn : the pose frame turned against the pool, clockwise [deg]
 
 [p3_closed_loop.py:run]
 . Steer a simulated vessel through one case, in simulated time.
-job : case, start offset [s], heading error [deg], repeat and kind of own-motion estimate
+job : case, start offset [s], heading error [deg], repeat, kind of own-motion estimate, the bridge's `--heading` and the turn of the pose frame [deg]
 -> the result of the run
 
 [p3_disturbance_study.py:run]
@@ -210,3 +211,20 @@ job : case, start offset [s], heading error [deg], and the two settings of the l
 
 [p3_timing.py:main]
 . Time the bridge on episodes from the test set, and write the percentiles.
+
+[position_check.py:read]
+path : the run's `telemetry.log`
+-> the run's options, the time of SPACE, the poses of each topic, the scans
+
+[position_check.py:by_walls]
+ranges : one scan, clockwise [m]
+yaw_deg : heading in the pose frame [deg]
+rotation : clockwise rotation from the pose frame to the pool [deg]
+beam0_deg : direction of the first beam [deg]
+pool : width and length of the pool [m]
+-> the position in the pool (x, y) [m], or None without a wall in either direction
+
+[position_check.py:check]
+run_dir : folder of the run
+pool : width and length of the pool [m]
+-> for each topic and the walls: end position, distance to the goal, error, largest jump

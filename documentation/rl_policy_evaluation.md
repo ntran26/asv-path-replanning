@@ -771,7 +771,7 @@ Per group: the episode count, success rate, target-collision rate, other-collisi
 panel), and the further columns asked for; the test set adds the time-out rate.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L216"><code>static_dynamic_obstacles/tools/tiers/common.py</code></a>, lines 216–233 (18 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L218"><code>static_dynamic_obstacles/tools/tiers/common.py</code></a>, lines 218–235 (18 lines)</summary>
 
 ```python
 OUTCOME_COLUMNS = {
@@ -1005,7 +1005,7 @@ Three **scripted** policies serve checks of the reward: a path follower, and the
 compliant way or the wrong way when it gives way. `make_policy` turns any of them, or a trained model,
 into one function from the observation to the action.
 
-<sub>Source: [`static_dynamic_obstacles/tools/tiers/common.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L100), lines 100–106</sub>
+<sub>Source: [`static_dynamic_obstacles/tools/tiers/common.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L102), lines 102–108</sub>
 
 ```python
 CONTROLLERS = {"los_dwa": ("classical.los_dwa", "LosDwaController"),
@@ -1037,7 +1037,7 @@ make_controller(policy)
 
 **Used by** [`make_policy`](#common.make_policy)
 
-<sub>Source: [`static_dynamic_obstacles/tools/tiers/common.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L109), lines 109–114</sub>
+<sub>Source: [`static_dynamic_obstacles/tools/tiers/common.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L111), lines 111–116</sub>
 
 ```python
 def make_controller(policy: str):
@@ -1072,7 +1072,7 @@ make_policy(policy, env, model=None)
 
 **Used by** [`run_episode`](#common.run_episode)
 
-<sub>Source: [`static_dynamic_obstacles/tools/tiers/common.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L117), lines 117–126</sub>
+<sub>Source: [`static_dynamic_obstacles/tools/tiers/common.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L119), lines 119–128</sub>
 
 ```python
 def make_policy(policy: str, env, model=None):
@@ -1122,7 +1122,7 @@ computed offline.
 **Used by** `_job`
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L139"><code>static_dynamic_obstacles/tools/tiers/common.py</code></a>, lines 139–156 (18 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L141"><code>static_dynamic_obstacles/tools/tiers/common.py</code></a>, lines 141–158 (18 lines)</summary>
 
 ```python
 def run_episode(env, built, seed: int, policy: str, model=None, obstacles: Optional[int] = None,
@@ -1510,7 +1510,7 @@ set `constants` values in every worker, for A/B switches such as the safety laye
 run-time switches is evaluated with them.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L165"><code>static_dynamic_obstacles/tools/tiers/common.py</code></a>, lines 165–184 (20 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L167"><code>static_dynamic_obstacles/tools/tiers/common.py</code></a>, lines 167–186 (20 lines)</summary>
 
 ```python
 def _init_worker(model_path: Optional[str], overrides: Optional[Dict] = None) -> None:
@@ -1561,7 +1561,7 @@ Loads a model with the learner its run recorded.
 
 **Used by** [`_init_worker`](#common._init_worker)
 
-<sub>Source: [`static_dynamic_obstacles/tools/tiers/common.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L129), lines 129–133</sub>
+<sub>Source: [`static_dynamic_obstacles/tools/tiers/common.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L131), lines 131–135</sub>
 
 ```python
 def load_model(model_path):
@@ -1596,7 +1596,7 @@ run_pool(jobs, model_path=None, processes=None, overrides=None) -> List[Dict]
 
 Runs the episode jobs in a process pool, one episode per task, results in job order.
 
-<sub>Source: [`static_dynamic_obstacles/tools/tiers/common.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L196), lines 196–206</sub>
+<sub>Source: [`static_dynamic_obstacles/tools/tiers/common.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L198), lines 198–208</sub>
 
 ```python
 def run_pool(jobs: List, model_path: Optional[str] = None, processes: int = None,

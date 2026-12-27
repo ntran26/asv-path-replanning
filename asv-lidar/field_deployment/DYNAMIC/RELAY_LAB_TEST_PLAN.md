@@ -2,7 +2,7 @@
 
 Purpose: confirm in the lab that data acquisition through `ros2_relay.py` and the displays run
 smoothly, before the relay replaces the vessel's 2 Hz UDP stream at the basin. No command reaches
-the vessel in any test here: the relay runs without `--vessel` (commands counted and dropped) and
+the vessel in any test here: the relays use bench ports, where commands are counted and dropped, and
 the bridge runs with `--no-send`.
 
 - Part A: the recording of 2026-11-26 on the Ubuntu lab laptop alone (no vessel, no network).
@@ -142,7 +142,7 @@ python udp_raw_logger.py --server-ip 127.0.0.1 --server-port 15051 --local-port 
 ```
 
 ```bash
-python udp_live_p3.py --server-ip 127.0.0.1 --server-port 15052 --local-port 15001 --layout L1 --run-id lab-A4 --no-send
+python udp_live_p3.py --server-ip 127.0.0.1 --server-port 15052 --local-port 15001 --layout L1 --run-id lab-A4 --no-send --start-now
 ```
 
 ```bash
@@ -165,8 +165,8 @@ With A4's set-up running, one at a time:
 | Action | Expected |
 | --- | --- |
 | Space in the bag tab (pause 20 s), then Space again | relay reports 0/s and names the domain to check; logger "last ... ago" grows; the bridge waits; all resume without a restart when play resumes |
-| Ctrl+C on the logger, then start it again with a new `--out` | the relay drops to 1 listening, then back to 2; the bridge carries on |
-| Ctrl+C on each relay, then start it again | the restarted relay has no listeners: the logger re-sends START only until its first datagram and the bridge sends it once (as in July), so neither is expected to resume; both are restarted after the relay. Confirm, and note any that resumes. |
+| Ctrl+C on the logger, then start it again with a new `--out` | the relay drops to 1 listening after 10 s, then back to 2; the bridge carries on |
+| Ctrl+C on each relay, then start it again | since 2026-12-27 both tools say every 2 s that they are still there, so both resume by themselves within 2 s of the relay's return (a run under way stays stopped by its watchdog). Before that change neither resumed. |
 | Ctrl+C on each program at the end | clean exit, no traceback; the logs end with the last line received |
 
 Pass: every row as expected, or the observed behaviour written down. The start order for the basin
@@ -274,7 +274,7 @@ python ros2_relay.py --listen-port 5052 --log lab_$(date +%F)/B4-relay.log
 ```
 
 ```bash
-python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5002 --layout L1 --run-id lab-B4 --no-send
+python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5002 --layout L1 --run-id lab-B4 --no-send --start-now
 ```
 
 Pass: as A4 (decisions 0.49 to 0.60 s apart, every pose fresh), with the vessel still and while
@@ -290,7 +290,7 @@ resume by themselves (time to resume written down), or the restart needed is not
 
 ## Not in this plan
 
-- Commands through the relay (`--vessel`): whether the vessel accepts `$CMD` from a sender that
+- Commands through the relay (`--vessel`, given explicitly on a bench port): whether the vessel accepts `$CMD` from a sender that
   never sent START is a question for the operator, tested at the basin with the vessel in the
   water and the operator's stop at hand.
 - The bridge's switch to full-precision poses and the gyro yaw rate (bridge item B-3): once that
@@ -314,7 +314,7 @@ resume by themselves (time to resume written down), or the restart needed is not
 | B3 | 2026-12-01 | not run | LiDAR down |
 | B4 | 2026-12-01 | not run | the bridge needs the LiDAR |
 | B1 | 2026-12-03 | pass | `/scan` 10 Hz, `/map_odom` 50 Hz, `/imu/data_raw` 100 Hz, no gap over 0.42 s; bag `lab_2026-12-03/rosbag2_2026_12_03-11_17_30_0.mcap` (no `metadata.yaml`) |
-| B2 | 2026-12-03 | pass | `R1.log`, `R1-1.log`: pose 50/s, LiDAR 2.0/s, IMU 10 samples/s, no decoder error, none lost; heading followed the turns; `GYRO` z same sign as the turn (96 %); scans show the walls; relayed lines equal the bag's poses (to the rounding) and scans (exactly) |
+| B2 | 2026-12-03 | pass | `R1.log`, `R1-1.log`: pose 50/s, second pose 50/s, LiDAR 2.0/s, IMU 10 samples/s, no decoder error, none lost; heading followed the turns; `GYRO` z same sign as the turn (96 %); scans show the walls; relayed lines equal the bag's poses (to the rounding) and scans (exactly) |
 | B3 | 2026-12-03 | not run | |
 | B4 | 2026-12-03 | pass | `lab-R2`: 316 decisions 0.50 s apart (93 % within 0.49-0.60 s, all within 0.47-0.61 s), every pose fresh; vessel still and carried. Sending run `lab-C6` the same (193 decisions); servos and propeller followed the policy (observed) |
 | B5 | | | |

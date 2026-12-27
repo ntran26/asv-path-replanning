@@ -19,8 +19,8 @@ confirmed as written (decision, 2026-10-10).
   (Szlapczynski & Szlapczynska, 2017, review): fore 2.0 L_pp = 3.14 m, aft 1.0 L_pp = 1.57 m,
   abeam max(0.75 L_pp, 1.25 m) = 1.25 m with L_pp = 1.57 m. The abeam value is floored at the
   LiDAR's 1.0 m minimum range plus half the beam (1.0 + 0.25 m), because a domain smaller than
-  the sensor can resolve would be a blind spot. The proportions are provisional, pending the
-  turning-circle measurements. d_req = 2 × 1.25 = 2.5 m.
+  the sensor can resolve would be a blind spot. The proportions are final: the
+  formulation is frozen (2026-12-27). d_req = 2 × 1.25 = 2.5 m.
 - **F6** Both texts are right in their own convention; the facts file had the mapping wrong. In
   the identified equations δ is positive to port, so the commanded angle is δ_c = −40° × a_δ:
   a positive policy command turns the vessel to starboard, as Section 4's steering laws assume.
@@ -55,7 +55,7 @@ confirmed as written (decision, 2026-10-10).
   the tracked target over the first 10 s; the clearance score uses the same windows. The second
   is right: the plain LOS-PID candidates run at full and half U_nom.
 - **F16** Remove the narrow-channel VO variant from Section 4: the encounter-specific VO is not a
-  Paper 3 comparator (decision 2026-10-08). The comparators are LOS-PID + DWA and COLREGs-VO.
+  Paper 3 comparator (decision 2026-10-08). The comparators are LOS-DWA and COLREGs-VO.
   *Superseded 2026-10-20 (decision S18):* the encounter-specific VO is the reported VO
   comparator and COLREGs-VO only drives the reactive target (facts section 2.4).
 - **F17** Verified: Khatib, O. (1986). Real-time obstacle avoidance for manipulators and mobile
@@ -92,10 +92,10 @@ confirmed as written (decision, 2026-10-10).
   bearing of 20–160° to either side, course within ±10° of the own ship's, speed ratio
   0.85–1.15; accepted only if its CPA is at least 4 m or does not occur within the 90 s episode.
 - **F27** The study's function: the smallest centre-to-centre miss distance at which the
-  target's hull outline, moving along the straight relative track (relative course c, speed
+  target's hull outline, moving along the straight relative track (heading-crossing angle C_T, speed
   ratio k), never touches the own hull drawn as a rectangle inflated by 0.15 m each side
   (2.025 × 0.80 m). Found by bisection between 0 and 4 m (14 halvings, 2 cm steps along the
-  track), cached per 0.5° of c and 0.05 of k. Floor = that + 0.35 m; being-overtaken d₀ is
+  track), cached per 0.5° of C_T and 0.05 of k. Floor = that + 0.35 m; being-overtaken d₀ is
   uniform on [floor, max(2.0, floor + 0.5)] m. A computation from the hull outlines matches if
   it uses these two shapes and the 0.15 m margin.
 - **F28** Each crossing draw first decides whether it is to be unescapable (probability 0.20),

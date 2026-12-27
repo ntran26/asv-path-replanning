@@ -122,7 +122,7 @@ import threading
 import time
 from datetime import datetime, timezone
 
-from field_common import bind_udp, stop_on_signals, uninterrupted
+from field_common import Server, bind_udp, stop_on_signals, uninterrupted
 
 HELLO = "START"
 ZERO = (0.0, 0.0)
@@ -747,8 +747,7 @@ m_stop(ctx, a, track)
    `--stop-speed` (0.08 m/s), or after `--max-astern-s` (8 s) at most.
 4. Propulsion off, and logging at rest for `--after-s`.
 
-Astern needs `--allow-astern`, which is given only after the speed controller's reverse test (P-8)
-has passed on the bench.
+Astern needs `--allow-astern`, a guard against sending it by mistake.
 
 **Used by** [`Runner.generator`](#udp_manoeuvre.Runner.generator)
 
@@ -860,7 +859,7 @@ def __init__(self, args, out=sys.stdout):
     self.a = args
     self.out = out
     self.track = PoseTrack(args.speed_window_s, getattr(args, "pose_map", "nov2026"))
-    self.sock = None
+    self.sock = self.server = None
     self.command = None             # (rudder_pct, rpm)
     self.phase = "waiting"
     self.t_start = time.monotonic()
@@ -908,7 +907,7 @@ Runner.say(text)
 | --- | --- |
 | `text` | the message |
 
-**Used by** [`ros2_relay.UdpLink.poll`](field_trials_link.md#ros2_relay.UdpLink.poll), [`telemetry_view.TelemetryView.close`](field_trials_link.md#telemetry_view.TelemetryView.close), `telemetry_view.SafeView._guard`, [`Runner.event`](#udp_manoeuvre.Runner.event), [`Runner.send`](#udp_manoeuvre.Runner.send) and 4 more
+**Used by** [`Runner.event`](#udp_manoeuvre.Runner.event), [`Runner.send`](#udp_manoeuvre.Runner.send), [`Runner.receive`](#udp_manoeuvre.Runner.receive), `Runner.write_meta`, `Runner.run` and 1 more
 
 <sub>Source: [`field_deployment/DYNAMIC/udp_manoeuvre.py`](../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L377), lines 377–384</sub>
 
@@ -1215,6 +1214,8 @@ Runner.receive(timeout)
 
 Waits up to `timeout` for one datagram (redrawing the window first, at most at its frame rate).
 
+Each call also greets the server when due. A datagram of another sender is dropped.
+
 1. The datagram goes to the log unchanged, and its arrival to the arrivals file.
 2. Each line is then fed to the pose track and the window. Only stamped lines count as telemetry
    for the watchdog: the vessel answers each command with `hey`, and those replies must not keep
@@ -1224,20 +1225,24 @@ Waits up to `timeout` for one datagram (redrawing the window first, at most at i
 **Used by** [`Runner.drain`](#udp_manoeuvre.Runner.drain), `Runner.run`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L477"><code>field_deployment/DYNAMIC/udp_manoeuvre.py</code></a>, lines 477–504 (28 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L477"><code>field_deployment/DYNAMIC/udp_manoeuvre.py</code></a>, lines 477–508 (32 lines)</summary>
 
 ```python
 def receive(self, timeout):
     self.render()                   # at most --render-fps times a second; a no-op without a window
     self.sock.settimeout(timeout)
     try:
-        data, _ = self.sock.recvfrom(65535)
+        data, sender = self.sock.recvfrom(65535)
     except socket.timeout:
         return False
     except ConnectionResetError:
         return False
     except OSError as exc:
         self.say("[RAW] receive error (%s)" % exc)
+        return False
+    finally:
+        self.server.greet(time.monotonic())
+    if not self.server.accepts(data, sender):
         return False
     now = time.monotonic()
     self.log.write(data if data.endswith(b"\n") else data + b"\n")
@@ -1272,7 +1277,7 @@ Redraw the window when a frame is due.
 
 **Used by** [`Runner.receive`](#udp_manoeuvre.Runner.receive)
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_manoeuvre.py`](../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L506), lines 506–508</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_manoeuvre.py`](../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L510), lines 510–512</sub>
 
 ```python
 def render(self):
@@ -1298,7 +1303,7 @@ Runner.drain(until)
 
 **Used by** `Runner.run`
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_manoeuvre.py`](../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L510), lines 510–517</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_manoeuvre.py`](../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L514), lines 514–521</sub>
 
 ```python
 def drain(self, until):
@@ -1327,7 +1332,7 @@ Open the log files of the run.
 
 **Used by** `Runner.run`
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_manoeuvre.py`](../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L520), lines 520–530</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_manoeuvre.py`](../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L524), lines 524–534</sub>
 
 ```python
 def open_files(self):
@@ -1361,7 +1366,7 @@ Runner.close_files(meta)
 
 **Used by** [`Runner.finish`](#udp_manoeuvre.Runner.finish)
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_manoeuvre.py`](../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L532), lines 532–538</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_manoeuvre.py`](../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L536), lines 536–542</sub>
 
 ```python
 def close_files(self, meta):
@@ -1391,7 +1396,7 @@ receive the pose track.
 **Used by** `Runner.run`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L547"><code>field_deployment/DYNAMIC/udp_manoeuvre.py</code></a>, lines 547–566 (20 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L551"><code>field_deployment/DYNAMIC/udp_manoeuvre.py</code></a>, lines 551–570 (20 lines)</summary>
 
 ```python
 def generator(self):
@@ -1430,7 +1435,7 @@ Set-up:
    document, section 8.4).
 
 <details>
-<summary>Source: <code>Runner.run</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L568"><code>field_deployment/DYNAMIC/udp_manoeuvre.py</code></a>, lines 568–602 (35 lines)</summary>
+<summary>Source: <code>Runner.run</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L572"><code>field_deployment/DYNAMIC/udp_manoeuvre.py</code></a>, lines 572–607 (36 lines)</summary>
 
 ```python
 def run(self, start_event=None):
@@ -1446,6 +1451,7 @@ def run(self, start_event=None):
     except OSError:
         pass
     self.local_port = self.sock.getsockname()[1]
+    self.server = Server(self.sock, a.server_ip, a.server_port, a.hello, a.hello_every_s, self.say)
     self.open_files()
     meta = {"program": "udp_manoeuvre.py", "log": os.path.abspath(self.path), "started_utc": utc_now(),
             "options": {k: v for k, v in vars(a).items() if k != "rows"}, "python": sys.version.split()[0]}
@@ -1475,27 +1481,19 @@ def run(self, start_event=None):
 **Step 1, handshake.** `START` is sent every `--hello-every-s` until a datagram *and* a stamped
 telemetry line have arrived.
 
-<details>
-<summary>Source: <code>Runner.run</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L604"><code>field_deployment/DYNAMIC/udp_manoeuvre.py</code></a>, lines 604–617 (14 lines)</summary>
+<sub>Source: `Runner.run` in [`field_deployment/DYNAMIC/udp_manoeuvre.py`](../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L609), lines 609–617</sub>
 
 ```python
 # 1. Handshake, until telemetry flows.
-hellos, t_hello = 0, -1e9
+hellos = 1
+self.server.greet(time.monotonic())
 while self.t_first_rx is None or self.t_last_rx is None:
-    if time.monotonic() - t_hello >= a.hello_every_s:
-        try:
-            self.sock.sendto((a.hello + "\n").encode(), (a.server_ip, a.server_port))
-        except OSError as exc:
-            self.say("[MAN] handshake not sent (%s)" % exc)
-        hellos += 1
-        t_hello = time.monotonic()
-        if hellos > 1:
-            self.say("[MAN] nothing received yet; handshake sent again (%d)" % hellos)
     self.receive(0.2)
+    if self.server.hellos > hellos:
+        hellos = self.server.hellos
+        self.say("[MAN] nothing received yet; handshake sent again (%d)" % hellos)
 self.say("[MAN] telemetry flowing")
 ```
-
-</details>
 
 **Step 2, waiting for Enter.**
 
@@ -1697,7 +1695,7 @@ summary.
 **Used by** `Runner.run`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L733"><code>field_deployment/DYNAMIC/udp_manoeuvre.py</code></a>, lines 733–752 (20 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L733"><code>field_deployment/DYNAMIC/udp_manoeuvre.py</code></a>, lines 733–753 (21 lines)</summary>
 
 ```python
 def finish(self, meta):
@@ -1706,6 +1704,7 @@ def finish(self, meta):
     except Exception:
         pass
     meta.update(finished_utc=utc_now(), ended=self.ended, datagrams=self.n_rx, commands=self.n_cmd,
+                datagrams_ignored=self.server.ignored, relay=self.server.relay,
                 pose_lines=self.track.count, events=self.events)
     self.close_files(meta)
     self.say("[MAN] ended (%s): %d datagrams, %d commands; %s" % (self.ended, self.n_rx, self.n_cmd,
@@ -1750,7 +1749,7 @@ meta file.
 **Used by** [`Runner.view_status`](#udp_manoeuvre.Runner.view_status), `Runner.run`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L755"><code>field_deployment/DYNAMIC/udp_manoeuvre.py</code></a>, lines 755–778 (24 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L756"><code>field_deployment/DYNAMIC/udp_manoeuvre.py</code></a>, lines 756–779 (24 lines)</summary>
 
 ```python
 def describe(a):
@@ -1824,7 +1823,7 @@ The fence case still ends at the fence, at the box's opposite edge.
 **Used by** [`test_manoeuvre`](#field_script_tests.test_manoeuvre)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/field_script_tests.py#L221"><code>field_deployment/DYNAMIC/field_script_tests.py</code></a>, lines 221–278 (58 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/field_script_tests.py#L312"><code>field_deployment/DYNAMIC/field_script_tests.py</code></a>, lines 312–369 (58 lines)</summary>
 
 ```python
 class ToyVessel(threading.Thread):
@@ -1917,7 +1916,7 @@ Eight cases, each against a fresh stand-in vessel, with the window off and Enter
 | `sequence` | rows from a CSV file sent at their times (±30 % rudder at rpm 6, S2 25) |
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/field_script_tests.py#L281"><code>field_deployment/DYNAMIC/field_script_tests.py</code></a>, lines 281–369 (89 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/field_script_tests.py#L372"><code>field_deployment/DYNAMIC/field_script_tests.py</code></a>, lines 372–460 (89 lines)</summary>
 
 ```python
 def test_manoeuvre() -> int:
@@ -2057,7 +2056,7 @@ otherwise be read as an option.
 **Used by** [`build_parser`](#udp_manoeuvre.build_parser)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L782"><code>field_deployment/DYNAMIC/udp_manoeuvre.py</code></a>, lines 782–822 (41 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L783"><code>field_deployment/DYNAMIC/udp_manoeuvre.py</code></a>, lines 783–823 (41 lines)</summary>
 
 ```python
 def common_args(p, suppress):
@@ -2089,7 +2088,7 @@ def common_args(p, suppress):
                    help="clearance kept from the fence (the pose is the hull reference point; the bow is "
                         "0.86 m ahead of it)")
     p.add_argument("--allow-astern", action="store_true", default=d(False),
-                   help="permit negative S2 (only after the ESC test P-8)")
+                   help="permit negative S2 (astern)")
     p.add_argument("--dry-run", action="store_true", default=d(False), help="log the commands but send none")
     p.add_argument("--no-render", dest="render", action="store_false", default=d(True),
                    help="no window: terminal only (the window is on by default)")
@@ -2121,7 +2120,7 @@ sub-command the shared options and turns off abbreviated option names.
 **Used by** [`field_script_tests.test_manoeuvre`](#field_script_tests.test_manoeuvre), [`main`](#udp_manoeuvre.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L825"><code>field_deployment/DYNAMIC/udp_manoeuvre.py</code></a>, lines 825–887 (63 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L826"><code>field_deployment/DYNAMIC/udp_manoeuvre.py</code></a>, lines 826–888 (63 lines)</summary>
 
 ```python
 def build_parser():
@@ -2231,7 +2230,7 @@ finalise(args)
 **Used by** [`field_script_tests.test_manoeuvre`](#field_script_tests.test_manoeuvre), [`main`](#udp_manoeuvre.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L890"><code>field_deployment/DYNAMIC/udp_manoeuvre.py</code></a>, lines 890–932 (43 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L891"><code>field_deployment/DYNAMIC/udp_manoeuvre.py</code></a>, lines 891–933 (43 lines)</summary>
 
 ```python
 def finalise(args):
@@ -2244,7 +2243,7 @@ def finalise(args):
         raise SystemExit("turn: give --heading-change or --duration-s")
     if args.manoeuvre == "stop":
         if not args.allow_astern:
-            raise SystemExit("stop: full astern needs --allow-astern (only after the ESC reverse test, P-8)")
+            raise SystemExit("stop: full astern needs --allow-astern")
         args.astern_rpm = args.astern_s2 / 100.0 * args.rpm_max
     if args.manoeuvre == "sequence":
         rows = []
@@ -2294,7 +2293,7 @@ Send one manoeuvre and record it.
 The exit status is 0 for a completed manoeuvre, 1 for an aborted one, and 2 if the port could not
 be opened.
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_manoeuvre.py`](../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L935), lines 935–942</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_manoeuvre.py`](../asv-lidar/field_deployment/DYNAMIC/udp_manoeuvre.py#L936), lines 936–943</sub>
 
 ```python
 def main():

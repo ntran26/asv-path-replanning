@@ -1,11 +1,25 @@
-"""What the field programs share: how they end, and how they take their UDP port.  Standard library only."""
+"""What the field programs share: how they end, how they take their UDP port, and whom they listen to.
+Standard library only."""
 
 import contextlib
+import json
 import os
+import re
 import signal
 import socket
 import sys
 import threading
+
+# The relays of the shore computer: one per pose source, both running for a whole session.
+RELAY_PORTS = {"map": 5051, "odom": 5052}
+# Beside its pose lines each relay sends the other source's pose, as [time]MAP,A,B,C or [time]ODOM,A,B,C.
+SECOND_POSE = {"map": "ODOM", "odom": "MAP"}
+SECOND_POSE_LINE = re.compile(r"^\[(?P<ts>\d{2}:\d{2}:\d{2}\.\d{6})\](?P<name>MAP|ODOM),"
+                              r"(?P<a>[-+]\d+\.\d+),(?P<b>[-+]\d+\.\d+),(?P<c>[-+]\d+\.\d+)\s*$")
+RELAY_HEADER = "#RELAY,"            # a relay's first line to a tool, and the first line of its log
+STILL_HERE = "HERE"                 # a tool says so to its relay ...
+START_EVERY_S = 2.0                 # ... this often (START, until the first answer) ...
+CLIENT_SILENT_S = 10.0              # ... and the relay forgets a tool that has been silent for this long
 
 
 def stop_on_signals() -> None:
@@ -61,3 +75,53 @@ def bind_udp(ip: str, port: int) -> socket.socket:
         sock.close()
         raise
     return sock
+
+
+class Server:
+    """What a tool listens to: the vessel, or one relay on this computer.
+
+    A relay goes on streaming to a port for some seconds after its tool has moved to the other
+    relay, so datagrams of any other sender are ignored (2026-12-27, FR-01).  On this computer the
+    port has to match as well; the vessel may answer from any port of its own.
+    """
+
+    def __init__(self, sock, ip: str, port: int, hello: str = "START", every_s: float = START_EVERY_S, say=print) -> None:
+        self.sock, self.hello, self.every_s, self.say = sock, hello, every_s, say
+        self.address = (ip, port)
+        try:
+            self.host = socket.gethostbyname(ip)
+        except OSError as exc:
+            raise SystemExit("[UDP] --server-ip %s is not an address (%s)" % (ip, exc))
+        self.heard = False                  # a datagram of this server has arrived
+        self.relay = None                   # the relay's own description (its #RELAY line)
+        self.ignored = 0                    # datagrams of other senders
+        self.hellos = 0
+        self.t_hello = None
+
+    def accepts(self, data: bytes, sender) -> bool:
+        if sender[0] != self.host or (self.host.startswith("127.") and sender[1] != self.address[1]):
+            self.ignored += 1
+            if self.ignored == 1:
+                self.say("[UDP] datagrams from %s:%d are ignored: this run listens to %s:%d only" % (sender[:2] + self.address))
+            return False
+        self.heard = True
+        if data.startswith(RELAY_HEADER.encode()):
+            try:
+                self.relay = json.loads(data.decode()[len(RELAY_HEADER):])
+            except ValueError:
+                pass
+        return True
+
+    def greet(self, now: float) -> bool:
+        """START until the first answer; then, to a relay only, a sign of life.  True when sent."""
+        every_s = START_EVERY_S if self.relay else 0.0 if self.heard else self.every_s
+        if self.t_hello is not None and (every_s <= 0 or now - self.t_hello < every_s):
+            return False
+        self.t_hello = now
+        try:
+            self.sock.sendto(((STILL_HERE if self.relay else self.hello) + "\n").encode(), self.address)
+        except OSError as exc:
+            self.say("[UDP] handshake not sent (%s): check --server-ip and the network" % exc)
+            return False
+        self.hellos += self.relay is None
+        return True

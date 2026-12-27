@@ -1,0 +1,112 @@
+{
+ "draws": 40,
+ "recorded_robust": {
+  "easy_1": "10/10",
+  "easy_2": "10/10",
+  "easy_3": "10/10",
+  "easy_4": "10/10",
+  "easy_5": "10/10",
+  "medium_1": "10/10",
+  "medium_2": "10/10",
+  "medium_3": "8/10",
+  "medium_4": "10/10",
+  "medium_5": "10/10",
+  "hard_1": "10/10",
+  "hard_2": "10/10",
+  "hard_3": "10/10",
+  "hard_4": "10/10",
+  "hard_5": "10/10"
+ },
+ "total": {
+  "moving up to 10": {
+   "runs": 150,
+   "goals": 143,
+   "contacts": 7
+  },
+  "moving up to 5": {
+   "runs": 150,
+   "goals": 148,
+   "contacts": 2
+  },
+  "rest 0 to 5": {
+   "runs": 600,
+   "goals": 543,
+   "contacts": 57
+  },
+  "rest 5 to 10": {
+   "runs": 600,
+   "goals": 555,
+   "contacts": 45
+  }
+ },
+ "goals": {
+  "moving up to 10": {
+   "easy_1": 10,
+   "easy_2": 10,
+   "easy_3": 10,
+   "easy_4": 10,
+   "easy_5": 10,
+   "hard_1": 10,
+   "hard_2": 7,
+   "hard_3": 10,
+   "hard_4": 10,
+   "hard_5": 10,
+   "medium_1": 10,
+   "medium_2": 10,
+   "medium_3": 6,
+   "medium_4": 10,
+   "medium_5": 10
+  },
+  "moving up to 5": {
+   "easy_1": 10,
+   "easy_2": 10,
+   "easy_3": 10,
+   "easy_4": 10,
+   "easy_5": 10,
+   "hard_1": 10,
+   "hard_2": 10,
+   "hard_3": 10,
+   "hard_4": 10,
+   "hard_5": 10,
+   "medium_1": 10,
+   "medium_2": 10,
+   "medium_3": 8,
+   "medium_4": 10,
+   "medium_5": 10
+  },
+  "rest 0 to 5": {
+   "easy_1": 40,
+   "easy_2": 25,
+   "easy_3": 38,
+   "easy_4": 40,
+   "easy_5": 37,
+   "hard_1": 39,
+   "hard_2": 39,
+   "hard_3": 39,
+   "hard_4": 38,
+   "hard_5": 29,
+   "medium_1": 38,
+   "medium_2": 37,
+   "medium_3": 31,
+   "medium_4": 33,
+   "medium_5": 40
+  },
+  "rest 5 to 10": {
+   "easy_1": 40,
+   "easy_2": 26,
+   "easy_3": 40,
+   "easy_4": 40,
+   "easy_5": 39,
+   "hard_1": 40,
+   "hard_2": 32,
+   "hard_3": 37,
+   "hard_4": 40,
+   "hard_5": 39,
+   "medium_1": 37,
+   "medium_2": 35,
+   "medium_3": 33,
+   "medium_4": 37,
+   "medium_5": 40
+  }
+ }
+}

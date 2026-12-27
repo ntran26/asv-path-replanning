@@ -56,6 +56,7 @@ TS_RE = re.compile(r"^\[(\d{2}):(\d{2}):(\d{2})\.(\d{6})\]")
 DEFAULT_UDP_LOGS = ("2026-07-03/1.log", "2026-07-03/2.log", "2026-07-03/3.log")
 FALLBACK_TEST_CASE: Optional[int] = None    # --test-case, for logs without a #CONFIG line
 POSE_MAP = "july"                            # --pose-map: the layout of the replayed logs
+HEADING = "received"                         # --heading: received, as the July bridge did, or walls
 
 
 def line_time(line: str) -> Optional[float]:
@@ -87,7 +88,7 @@ def run_id_for(path: str) -> str:
 def args_for(path: str, out_dir: str, extra: List[str] = ()) -> argparse.Namespace:
     return bridge_cli.build_parser().parse_args(
         ["--test-case", str(log_test_case(path)), "--run-id", run_id_for(path), "--out-dir", out_dir,
-         "--pose-map", POSE_MAP, "--safety", "shadow", "--no-send", "--headless", *extra])
+         "--pose-map", POSE_MAP, "--safety", "shadow", "--no-send", "--headless", "--heading", HEADING, *extra])
 
 
 class RunnerShadow(bridge_cli.InlineShadow):
@@ -203,7 +204,8 @@ def replay_udp(path: str, out_dir: str, *, port: int, local_port: int, idle_exit
                                  "--run-id", run_id_for(path), "--out-dir", out_dir, "--server-port", str(port),
                                  "--pose-map", POSE_MAP,
                                  "--local-port", str(local_port),
-                                 "--safety", "shadow", "--no-send", "--headless", "--idle-exit-s", str(idle_exit_s)],
+                                 "--safety", "shadow", "--no-send", "--headless", "--start-now", "--idle-exit-s", str(idle_exit_s),
+                                 "--heading", HEADING],
                                 cwd=pb.HERE, stdout=console, stderr=subprocess.STDOUT)
         elapsed = time.monotonic() - started
         try:
@@ -317,8 +319,12 @@ def main() -> int:
     ap.add_argument("--pose-map", choices=("july", "nov2026"), default="july",
                     help="pose layout of the logs: july for the July and February 2026 logs (the default "
                          "here), nov2026 for the vessel's logs since November 2026")
+    ap.add_argument("--heading", choices=("received", "walls"), default="received",
+                    help="received: as the July bridge; walls: each log's frame turned by its first scan's heading "
+                         "against the pool walls")
     args = ap.parse_args()
-    global FALLBACK_TEST_CASE, POSE_MAP
+    global FALLBACK_TEST_CASE, POSE_MAP, HEADING
+    HEADING = args.heading
     FALLBACK_TEST_CASE = args.test_case
     POSE_MAP = args.pose_map
     out = os.path.join(OUT_ROOT, args.tag)

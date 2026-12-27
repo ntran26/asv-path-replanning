@@ -26,6 +26,8 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
+if str(Path(__file__).parent) not in sys.path:      # also when this file is loaded from another folder
+    sys.path.append(str(Path(__file__).parent))
 
 import constants as cfg  # noqa: E402
 import curriculum  # noqa: E402

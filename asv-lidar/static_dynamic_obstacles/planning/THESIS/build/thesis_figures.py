@@ -15,7 +15,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt                                        # noqa: E402
 import numpy as np                                                     # noqa: E402
 from matplotlib.lines import Line2D                                    # noqa: E402
-from matplotlib.patches import Circle, Patch, Rectangle                # noqa: E402
+from matplotlib.patches import Patch, Rectangle                        # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT.parents[2] / "0 Thesis" / "drafts" / "figures_2026-12-24"
@@ -38,10 +38,10 @@ def save(fig, name):
 
 
 def fig_3_2():
-    """Full-rudder turns of the model at 6 and 12 RPM, without a safety fence, and the logged radii."""
+    """Full-rudder turns of the model at 6 and 12 RPM, without a safety fence."""
     import field_sessions_figures as fs
     style()
-    fig, axes = plt.subplots(1, 2, figsize=(4.9, 4.4), sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(4.9, 3.3), sharey=True)
     for ax, rpm, runup, title in zip(axes, (6, 12), (14.0, 7.0), ("(a) 6 RPM", "(b) 12 RPM")):
         smp, _ = fs.run(fs.model_at(2.5, 2.0, 0.0), fs.turn_controller(rpm, 100, runup, 400.0), fence=False)
         turn = [p for p in smp if p[7] == "turn"]
@@ -50,18 +50,14 @@ def fig_3_2():
               f"{0.25 * (np.ptp(x) + np.ptp(y)):.2f} m")
         ax.add_patch(Rectangle((0, 0), 10, 25, fill=False, lw=1.6, ec="#24292f"))
         ax.plot([p[1] for p in smp], [p[2] for p in smp], color=BLUE, lw=1.6)
-        for rad, ls in ((2.4, "-"), (3.9, (0, (4, 2)))):
-            ax.add_patch(Circle((turn[0][1] + rad, turn[0][2]), rad, fill=False, ec=GREEN, lw=1.4, ls=ls))
         ax.plot(turn[0][1], turn[0][2], "o", ms=4, color="#24292f")
         ax.set_xlim(-0.8, 14.2); ax.set_ylim(-0.6, 16); ax.set_aspect("equal")
         ax.set_title(title, loc="left"); ax.set_xlabel("x (m)")
     axes[0].set_ylabel("y (m)")
     h = [Line2D([], [], color=BLUE, lw=1.6, label="Model"), Line2D([], [], color="#24292f", lw=1.6, label="Basin wall"),
-         Line2D([], [], color=GREEN, lw=1.4, label="Logged turn, 0.85 m/s (radius 2.4 m)"),
-         Line2D([], [], color=GREEN, lw=1.4, ls=(0, (4, 2)), label="Logged turn, 1.34 m/s (radius 3.9 m)"),
          Line2D([], [], marker="o", ls="", ms=4, color="#24292f", label="Rudder put hard over")]
-    fig.legend(handles=h, loc="lower center", ncol=2)
-    fig.tight_layout(rect=(0, 0.14, 1, 1))
+    fig.legend(handles=h, loc="lower center", ncol=3)
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
     save(fig, "Fig3-2_turning_circles")
 
 
@@ -180,7 +176,7 @@ def fig_4_5():
     for a in axes.flat:
         a.grid(axis="y", color="#d0d7de", lw=0.5); a.spines[["top", "right"]].set_visible(False)
     fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="lower center", ncol=3)
-    fig.tight_layout(rect=(0, 0.06, 1, 1))
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
     save(fig, "Fig4-5_static_eval_by_panels")
 
 

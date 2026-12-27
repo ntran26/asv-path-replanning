@@ -56,7 +56,7 @@ import signal
 import subprocess
 import sys
 import time
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -563,7 +563,7 @@ class SafetyDecision:
 
 
 class SafetyLayer:
-    """E1 on one environment interface: `"shadow"` (decision D-4) or `"active"`."""
+    """E1 on one environment interface: `"shadow"` or `"active"`, chosen run by run (decision D-4)."""
 
     def __init__(self, mode: str = "shadow") -> None:
         if mode not in ("shadow", "active"):
@@ -646,7 +646,11 @@ class Bridge:
         self.executed = np.zeros(2, dtype=np.float32)
         self.k = 0
 
-    def decide(self, sensor: SensorFrame, *, override_s2: Optional[float] = None) -> Decision:
+    def decide(self, sensor: SensorFrame, *, override_s2: Optional[float] = None,
+               adjust: Optional[Callable[[Command], Command]] = None) -> Decision:
+        """`adjust`: the live program's last word on the command (its pause, its limit on the layer's
+        braking), before the layer and the next observation are told what was issued.  The simulator
+        has no such step, and without it the decision is the simulator's (`p3_parity_replay.py`)."""
         t0 = time.perf_counter()
         executed_prev = self.executed.copy()
         obs = (self.env.begin(self.built, sensor, seed=self.seed) if self.k == 0
@@ -662,6 +666,8 @@ class Bridge:
         command = resolve_command(out, brake=brake, observed_surge=self.env._observed_surge,
                                   override_s2=override_s2,
                                   source="layer" if safety is not None and safety.changed else "policy")
+        if adjust is not None:
+            command = adjust(command)
         if self.layer is not None:
             self.layer.issued(self.env, command.rudder_pct, command.rpm)
         self.executed = command.executed.copy()

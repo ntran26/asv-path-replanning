@@ -70,23 +70,23 @@ uncertainty; S2-A measures day-to-day variation.
 | --- | --- | --- |
 | P-1 | Telemetry and log rate raised to at least 10 Hz for pose and command in session 1, and pose resolution finer than the July 0.1 m and 0.1 deg | servo dynamics are faster than the 1 Hz Nyquist limit of 2 Hz logs; at the July resolution the bridge's ego inputs differ from the simulator's by 0.11-0.16 on average (normalised units, section 3a). At 10 Hz the decoder's velocity from pose differences spans 0.1 s and gets noisier, so its estimator changes with the rate (or the IMU supplies the ego motion, O-2) |
 | P-2 | Every script derives dt from timestamps and checks it against the logged configuration | session 1 runs at a different rate from the 2 Hz control rate |
-| P-3 | Independent rudder angle measurement: rudder feedback if it exists, else a 60 fps camera on a protractor at the rudder post with a synchronising event | without it S1-B yields another lumped delay |
+| P-3 | **Dropped 2026-12-27: the rudder angle cannot be measured.** Full rudder stays the estimated +/-40 deg | S1-B gives the timing of the rudder from video; the fit identifies the effect of the rudder command, with any error of the angle inside the rudder coefficients |
 | P-4 | Rate limiter state logged (off by default, as in training: `RUDDER_COMMAND_LIMIT = False`) | the simulator and the bridge must agree |
 | P-5 | One clock for IMU (100 Hz or more, raw gyro and accelerometer), LiDAR and commands, or a measured offset; a stationary period and a sharp yaw impulse at the start and end of each session | a clock offset appears in the fit as actuator lag |
 | P-6 | Analysis pre-registered: empty tables, metric definitions, thresholds (section 7) and the committed fit script | session 1's mid-session check runs that script unchanged |
-| P-7 | Landmark survey of fixed facility features for scan-to-map registration; furniture at the far end excluded; the bridge then runs with the registered map frame (`--origin map`) | registration anchors the pose without external instrumentation; it is also the expected fix for the phantom moving tracks at the basin wall (section 3a) |
-| P-8 | Reverse on the bench: the ESC accepts negative S2, dead band, ramp, current on a direct +62 to -100 reversal | **if the ESC cannot reverse, S1-C2 is void and the safety layer's stop does not exist on the water** |
-| P-9 | Paper 3 bridge (`FIELD_TRIALS_PLAN.md` section 3), at least for S2-C. **Done 2026-11-05** (section 3a). Repeated 2026-11-14 on the personal laptop (shore-laptop candidate, O-10; `field_deployment/UDP_BENCH_HANDOVER.md`, section 4): parity 32/32 runs and 1,497 decisions equal; the 19 July logs in process and three over UDP loopback equal to the in-process run and reproduced offline, so the UDP replay is no longer provisional. No separate two-device test (handover step 6 not run); UDP across devices is first exercised by the vessel link (handover step 7) at the next basin booking | the existing bridge builds the Paper 2 observation |
+| P-7 | **Dropped 2026-12-27.** The landmark survey and the registered map frame are replaced by the start mark, with the heading of `/odometry/filtered`, reset with the bow up the pool before every run and checked against the pool walls in the LiDAR scan (`udp_live_p3.py --heading received`); x and y from `/odometry/filtered` or `/map_odom`, compared in the calibration sessions | the odometry follows the vessel when it drifts between the reset and the start |
+| P-8 | **Settled 2026-12-27: no bench test; astern, also straight from full ahead, is first tried on the water** (S1-C2), with the radio control as the main stop. Was: reverse on the bench: the ESC accepts negative S2, dead band, ramp, current on a direct +62 to -100 reversal | **if the ESC cannot reverse, S1-C2 is void and the safety layer's stop does not exist on the water** |
+| P-9 | Paper 3 bridge (`FIELD_TRIALS_PLAN.md` section 3), at least for S2-C. **Done 2026-11-05** (section 3a). Repeated 2026-11-14 on the personal laptop (shore-laptop candidate, O-10; `field_deployment/DYNAMIC/UDP_BENCH_HANDOVER.md`, section 4): parity 32/32 runs and 1,497 decisions equal; the 19 July logs in process and three over UDP loopback equal to the in-process run and reproduced offline, so the UDP replay is no longer provisional. No separate two-device test (handover step 6 not run); UDP across devices is first exercised by the vessel link (handover step 7) at the next basin booking | the existing bridge builds the Paper 2 observation |
 | P-10 | Run time per decision on the shore laptop, with communication: the command path (observation, policy, command) and, for the optional active block only, the E1 layer in the loop; p99 below the 0.5 s decision interval | otherwise the policy, or the layer, cannot run at 2 Hz. Development laptop (section 3a): command path met, E1 in the loop not met. Personal laptop (2026-11-14, 2 cores, other applications holding about half the CPU): command path p99 0.03 s on test-set streams and 0.09 s from the LiDAR line to the sent command on the July logs over UDP loopback, met; E1 in the loop p99 0.89 s with 5 % of decisions above 0.5 s, not met. Active mode therefore runs at 2 Hz on neither laptop; shadow mode is unaffected. Ubuntu lab laptop, the main field computer (2026-11-25, with the stopping table): command path p99 18 ms and LiDAR line to sent p99 51 ms on the July logs over UDP, met; E1 in the loop p99 0.70 s with 3.9 % of decisions above 0.5 s, not met. The vessel-link latency is not in these figures |
 | P-11 | Shore laptop and network: free UDP ports for the bridge and the vessel link, UDP allowed on the session network | on the development laptop UDP 5000, 5001 and 5050 are held by system services (the July bridge listened on 5000), and the university network blocks UDP. Personal laptop (2026-11-14), the shore laptop, linked to the laptop that controls the vessel with the July ports and command line (bridge on 5000, the vessel-control laptop on 5050; `udp_live_p3.py` keeps the July option names and accepts `--shadow` for `--no-send`): UDP 5000 (bridge), 5001, 15000 and 15050 free; 5050 held by the Connected Devices Platform service, which matters only for a fake vessel on the same laptop; UDP not restricted on its networks. No two-device bench test (handover step 6 not run); the vessel link (handover step 7: START reaches the vessel, frames and pose pair at 2 Hz, no `$CMD` sent) is scheduled for the start of the next basin booking, before any session |
 | P-12 | An operator stop independent of the shore laptop (radio-control override or vessel-side kill), tested on the bench. **The radio-control override (2026-11-24)**: the manual safety layer for every run | the bridge's stop key acts only while the bridge runs and its window has focus |
 
 ## 3a. Bench results of the Paper 3 bridge (2026-11-05)
 
-Record: `field_deployment/README_P3_BRIDGE.md`, outputs under `field_deployment/p3_bench/`
+Record: `field_deployment/DYNAMIC/README_P3_BRIDGE.md`, outputs under `field_deployment/DYNAMIC/p3_bench/`
 (development laptop, not the shore laptop).
 
-- **Bridge.** `field_deployment/udp_live_p3.py` (live, UDP) on `p3_bridge.py` (core). The
+- **Bridge.** `field_deployment/DYNAMIC/udp_live_p3.py` (live, UDP) on `p3_bridge.py` (core). The
   observation is built by the simulator's own environment class with its sensor models replaced
   by the live scan, pose and ego motion; `src/`, `configs/`, `env.py` and `udp_live_rl.py` are
   unchanged. E1 in shadow mode runs in a separate worker process, so it never delays a command.
@@ -107,7 +107,7 @@ Record: `field_deployment/README_P3_BRIDGE.md`, outputs under `field_deployment/
 
 | Finding | Where it is handled |
 | --- | --- |
-| Phantom moving tracks: in the target-free July logs, 42 % of decisions carry a moving track, 61 % of them within 1 m of the map boundary or beyond it. They reach the policy's target branch, and the shadow layer would commit a stop in 15 of 19 replays. The July runs were open loop at about twice the deployed cruise speed, so this tests the pipeline, not the trials | P-7 (registered map frame), S2-C and T-15 |
+| Phantom moving tracks: in the target-free July logs, 42 % of decisions carry a moving track, 61 % of them within 1 m of the map boundary or beyond it. They reach the policy's target branch, and the shadow layer would commit a stop in 15 of 19 replays. The July runs were open loop at about twice the deployed cruise speed, so this tests the pipeline, not the trials. With the heading measured on the pool walls the share is 38 %, so a turned map frame is not the main cause | S2-C and T-15 |
 | Telemetry resolution: at 0.1 m and 0.1 deg at 2 Hz the ego, target and context inputs drift well away from the simulator's | P-1, O-1, O-2 |
 | Pose reference point: whether the localisation reports the hull reference point or the LiDAR (0.86 m ahead) is not established; the bridge supports both (`--pose-point`) | S1-A, O-9 |
 | UDP ports and network on the development laptop | P-11 |
@@ -119,7 +119,7 @@ Ordered by irreversibility; the priority block S1-D comes before the discretiona
 
 | Block | Time | Content | Yields |
 | --- | --- | --- | --- |
-| S1-A Sensing baseline | 25 min | Stationary at a known pose, 5 min, then a sharp yaw impulse; at three positions (mid-basin, near the light wall, near the matte black wall), at a surveyed pose and heading | gyro bias, localisation drift at rest, LiDAR returns and range noise, return rate against the black wall, aft self-occlusion; **the pose reference point** (the telemetry pose against the surveyed hull and LiDAR positions, O-9); the bridge's conversion from real telemetry, which the bench cannot check |
+| S1-A Sensing baseline | 25 min | Stationary at a known pose, 5 min, then a sharp yaw impulse; at three positions (mid-basin, near the light wall, near the matte black wall), at a position and heading measured by tape | gyro bias, localisation drift at rest, LiDAR returns and range noise, return rate against the black wall, aft self-occlusion; **the pose reference point** (the telemetry pose against the measured hull and LiDAR positions, O-9); the bridge's conversion from real telemetry, which the bench cannot check |
 | S1-B Actuators (limiter off) | 35 min | Rudder steps 0 to +/-25, 50, 100 % and +/-100 to -/+100 %, 5 repeats each; one 10 %/s ramp | servo rate, first-order lag and transport delay, separately |
 | S1-C Surge | 45 min | Acceleration from rest at RPM 6, 9, 12, 15, 18, 21, 24 (2 runs each); coast-downs from RPM 9, 15, 21 (3 runs each) | thrust curve and drag, separately |
 | S1-C2 Crash stops | 30 min | From straight settled speed at RPM 9, 12, 15 (3 runs each); **from a steady turn at RPM 12, helm 50 % and 100 %, both signs (2 runs each)**; full astern, rudder centred, as the reported layer's stop; logged to rest; side camera on a marked line | reverse efficiency, thrust delay, astern overshoot, head reach; heading change, yaw-rate decay and lateral drift from the stop command to rest |
@@ -134,7 +134,7 @@ current model puts the radius at about the same value at RPM 6 as at RPM 12 (5.2
 143 s at helm 50 %, which sets the 20 min the RPM 6 circles add to S1-D.
 
 **Full circles fit (O-3, 2026-11-24).** The February 2026 radio-control log
-`field_deployment/data/test_4.log` holds two sustained full-rudder turns of more than two
+`field_deployment/DYNAMIC/data/test_4.log` holds two sustained full-rudder turns of more than two
 circles each: radius 2.4 m at 0.85 m/s and 3.9 m at 1.34 m/s, both at about 19 deg/s, the larger
 spanning 8.6 x 8.3 m; `test_1.log` crosses 10.9 m sideways, so the basin is wider than the
 simulator's 10 m map. The model's full-helm prior (radius 5.3 m, 10.0 deg/s at RPM 12) turns
@@ -152,7 +152,7 @@ it was not fitted on.
 | --- | --- | --- | --- |
 | S2-A Repeatability | 45 min | Without refitting: turning circles at helm 50 and 100 %, one RPM sweep point, one 20/20 zig-zag | day-to-day parameter variation (the honest randomisation width) |
 | S2-B Open-loop replay | 45 min | Fixed command sequences from session 1 and from the policy, no feedback, against the model's free-run prediction; three crash stops at RPM 12 as holdout | heading and position error against horizon (as `bluefin/REPORT.md` V1); holdout for the stop parameters |
-| S2-C Closed-loop dress rehearsal | 80 min | The deployed policy through the Paper 3 bridge with the registered map frame, no target, on layouts L1, L2 and L3 and an open leg, 2 runs each; field-trial logging and the safety layer in the field-trial mode (shadow) | closed-loop check of the calibrated simulator (each run re-simulated from its logged start); **the phantom-track check (T-15)**: with no target on the water, any moving track is a phantom; rehearsal of the trial procedure, positioning, reset and abort |
+| S2-C Closed-loop dress rehearsal | 80 min | The deployed policy through the Paper 3 bridge, frame from the start mark and the odometry reset, no target, on layouts L1, L2 and L3 and an open leg, 2 runs each; field-trial logging and the safety layer in the field-trial mode (shadow) | closed-loop check of the calibrated simulator (each run re-simulated from its logged start); **the phantom-track check (T-15)**: with no target on the water, any moving track is a phantom; rehearsal of the trial procedure, positioning, reset and abort |
 | S2-D Contingency | 40 min | Unallocated; recovers a lost session-1 block at the cost of S2-C | - |
 
 ## 6. Fit and outputs
@@ -163,7 +163,7 @@ it was not fitted on.
 - **Outputs:**
   1. raw logs with the configuration of every run, and a manoeuvre index (run, manoeuvre,
      parameters, validity);
-  2. the landmark survey;
+  2. the checks of the start frame: walls against the taped centreline, angle of the LiDAR mount;
   3. the manoeuvring quantities of section 4 in reportable form;
   4. an updated parameter set with day-to-day intervals and the acceptance suite re-run;
   5. a coverage report: the identified parameters and manoeuvring quantities against the
@@ -191,7 +191,7 @@ it was not fitted on.
 | T-12 | reverse response against the detector | S1-C2 | efficiency and onset inside the weak-strong bracket (0.25-0.5, 0-0.75 s), or recorded as outside with its consequence for the layer |
 | T-13 | drift after a stop from a turn | S1-C2 | heading change and lateral drift to rest measured at helm 50 and 100 %, both signs |
 | T-14 | run time on the shore laptop | P-10 | command path p99 below 0.5 s per decision with communication (required); E1 in the loop p99 below 0.5 s (required only for the optional active block; not met on the development laptop, nor on the personal laptop, p99 0.89 s with 5 % of decisions above 0.5 s, 2026-11-14, nor on the Ubuntu lab laptop, p99 0.70 s with 3.9 %, 2026-11-25) |
-| T-15 | phantom moving tracks | S2-C | on the target-free runs, the share of decisions with a moving track and the shadow layer's stop commitments reported; the trials start only if the registered map frame removes the wall phantoms, or the remaining rate is recorded with its effect on the target branch. In simulation (2026-12-23) a false track on 45 % of decisions lowers the goals from 141 to 120 of 150 and raises target contacts from 1 to 17 |
+| T-15 | phantom moving tracks | S2-C | on the target-free runs, the share of decisions with a moving track and the shadow layer's stop commitments reported; the acceptable share is set after these runs and before the first trial (decided 2026-12-27), and the trials start only if the measured share is below it. In simulation (2026-12-23) a false track on 45 % of decisions lowers the goals from 141 to 120 of 150 and raises target contacts from 1 to 17 |
 
 ## 8. Contingency ordering
 
@@ -215,12 +215,12 @@ session-2 validation data.
 | Id | Question | Consequence |
 | --- | --- | --- |
 | O-1 | Can the vessel telemetry exceed 2 Hz, and by how much, and at what pose resolution? | decides whether S1-B separates the actuator terms, and how close the bridge's ego inputs come to the simulator's |
-| O-2 | Is the IMU installed, raw at 100 Hz or more, on the bridge clock? Installed on the Bluefin (2026-11-23); its line format and rate are first seen in a data-collection session on 2026-11-26, recorded with `field_deployment/udp_raw_logger.py` (no decoder, so an unknown line type cannot stop the recording) | surge and yaw-rate identification; field ego estimate |
+| O-2 | Is the IMU installed, raw at 100 Hz or more, on the bridge clock? Installed on the Bluefin (2026-11-23); its line format and rate are first seen in a data-collection session on 2026-11-26, recorded with `field_deployment/DYNAMIC/udp_raw_logger.py` (no decoder, so an unknown line type cannot stop the recording) | surge and yaw-rate identification; field ego estimate |
 | O-3 | Does a full turning circle fit the basin at RPM 12? **Yes at full rudder (2026-11-24):** the February radio-control circles measured radius 2.4-3.9 m and spanned at most 8.6 x 8.3 m (section 4) | tactical-diameter quantities available or not |
-| O-4 | Rudder position feedback, or the P-3 camera method? | S1-B decisive or lumped |
+| O-4 | Rudder position feedback, or the P-3 camera method? **Closed 2026-12-27: neither; the angle stays estimated** | S1-B decisive or lumped |
 | O-5 | Is the black wall still present and matte? | registration design |
-| O-6 | Does the ESC reverse, with what dead band and ramp (P-8)? | **the layer's stop on the water** |
-| O-7 | Is a direct full-ahead-to-full-astern reversal safe for motor, gearbox and battery? | if a ramp is needed, the layer's stop and the simulator's stop distances change |
+| O-6 | Does the ESC reverse, with what dead band and ramp (P-8)? Seen under radio control on 2026-11-26; through `$CMD` measured in S1-C2 | **the layer's stop on the water** |
+| O-7 | Is a direct full-ahead-to-full-astern reversal safe for motor, gearbox and battery? **Closed 2026-12-27: accepted on the water** | if a ramp is needed, the layer's stop and the simulator's stop distances change |
 | O-8 | Basin booking dates and lead time; risk assessment | schedule |
 | O-9 | Does the localisation report the hull reference point or the LiDAR's position (0.86 m ahead)? | the bridge's `--pose-point` setting; a wrong choice shifts every range and boundary ray by up to 0.86 m |
 | O-10 | Which laptop is the shore laptop, and does it have free UDP ports and a network that passes UDP (P-11)? | the live bridge cannot connect otherwise; P-10 is measured on it. Decided 2026-11-14: the personal laptop (Intel i7-6600U, 2 cores, 4 threads, 7.9 GB, Windows 10), linked to the laptop that controls the vessel as in July; parity exact, bridge port free, UDP not restricted, command path met, E1 in the loop not met (as on the development laptop, which the university network and its held ports exclude). The link is first tested by handover step 7 at the next basin booking; on the day, other applications closed. **Changed 2026-11-25: the Ubuntu lab laptop is the main machine for calibration and field trials** (raw logger, manoeuvre sender and the Paper 3 bridge). The personal laptop's 2026-11-14 figures remain the record for that laptop; P-9 to P-11 and T-14 are repeated on the Ubuntu laptop before the bridge runs there (`FIELD_SESSIONS_PLAN.md` B-8). The personal laptop (Windows) is the back-up for both the UTAS laptop and the Ubuntu field computer (2026-11-25), so it keeps a current clone and its Python 3.10.11 environment |

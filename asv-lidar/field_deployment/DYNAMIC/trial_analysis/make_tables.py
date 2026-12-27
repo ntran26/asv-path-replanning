@@ -85,7 +85,7 @@ def c17(rows: List[Dict], results_csv: Path, variants=("FIX", "VAR")) -> Dict:
 
 
 def c20(rows: List[Dict]) -> Dict:
-    valid = [r for r in rows if r["valid"]]
+    valid = [r for r in rows if r["valid"] and r["safety"] == "shadow"]
     return {"runs": len(valid),
             "would_change_rate_median": float(np.nanmedian([r["shadow_would_change_rate"] for r in valid])) if valid else float("nan"),
             "runs_with_stop_commitment": sum(bool(r["shadow_stop_committed"]) for r in valid),
@@ -107,11 +107,13 @@ def f1(rows: List[Dict], results_csv: Path, variants=("FIX", "VAR")) -> pd.DataF
         s = e[e.cell == cell] if cell else e.iloc[0:0]
         out.append({"scenario": sid, "family": g[0]["family"], "encounter": g[0]["encounter"],
                     "layout": g[0]["layout"], "valid / runs": f"{len(v)} / {len(g)}",
+                    "paused (not valid)": sum(r["pauses"] > 0 for r in g),
                     "goals": sum(r["outcome"] == "goal" for r in v),
                     "contact panel": sum(r["outcome"] == "contact_panel" for r in v),
                     "contact boundary": sum(r["outcome"] == "contact_boundary" for r in v),
                     "contact target": sum(r["outcome"] == "contact_target" for r in v),
                     "operator stops": sum(r["outcome"] == "operator_stop" for r in v),
+                    "automatic stops": sum(r["outcome"] == "auto_stop" for r in v),
                     "bridge goal stops": sum(r["bridge_stop"] == "goal" for r in v),
                     "bridge fault stops": sum(r["bridge_stop"] in tm.BRIDGE_FAULT_STOPS for r in v),
                     "would-be layer stops": sum(bool(r["shadow_stop_committed"]) for r in v),
@@ -126,23 +128,34 @@ F2_COLUMNS = ("run_id", "encounter", "valid", "outcome", "bridge_stop", "reached
               "target_side_at_cpa", "crossed_ahead", "cpa_m", "speed_reduction_mps", "rule", "rule_compliant")
 
 
-def f3(rows: List[Dict], twins_dir: Path, open_loop_rows: List[Dict]) -> (pd.DataFrame, pd.DataFrame):
+F6_COLUMNS = {"run_id": "run_id", "scenario_id": "scenario", "layout": "layout", "valid": "valid", "outcome": "outcome",
+              "pose_source": "pose source", "decisions": "decisions", "shadow_would_change": "decisions changed", "shadow_stop_committed": "layer stop",
+              "shadow_stop_time_s": "stop time s", "min_target_range": "min target range m",
+              "min_obstacle_clearance": "min panel clearance m", "min_boundary_clearance": "min boundary clearance m",
+              "command_p99_s": "command time p99 s", "log_check": "log_check"}
+
+
+def f3(rows: List[Dict], twins_dirs: Dict[str, Path], open_loop_rows: List[Dict]) -> (pd.DataFrame, pd.DataFrame):
     import twin as twinmod   # the comparison helpers; importing it loads the simulator
     by_run = {r["run_id"]: r for r in open_loop_rows}
-    out, agreement = [], []
+    out, agreement, without = [], [], []
     for r in rows:
         if not r["valid"]:
             continue
         row = {"run_id": r["run_id"], "family": r["family"], "encounter": r["encounter"], "outcome": r["outcome"]}
         for name in ("training", "calibrated"):
-            path = twins_dir / r["run_id"] / f"twins_{name}.csv"
+            path = twins_dirs[r["run_id"]] / r["run_id"] / f"twins_{name}.csv"
             if not path.exists():
                 continue
             cmp_ = twinmod.compare(r, pd.read_csv(path).to_dict("records"))
             row.update({f"{name}_{k}": v for k, v in cmp_.items()})
             agreement.append({"model": name, "field_success": cmp_["field_success"], "twin_success": cmp_["twin_success"]})
+        if not any(k.endswith("_twin_runs") for k in row):
+            without.append(r["run_id"])
         row.update({k: v for k, v in by_run.get(r["run_id"], {}).items() if k not in ("run_id",)})
         out.append(row)
+    if without:
+        print(f"WARNING: no simulated twins (twin.py) for {len(without)} valid run(s): {', '.join(without)}")
     table = pd.DataFrame(agreement)
     if len(table):
         table = (table.groupby(["model", "field_success", "twin_success"]).size()
@@ -172,13 +185,17 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("sessions", nargs="+", type=Path)
     ap.add_argument("--calibrated", help="parameter JSON of the session-1 fit (open-loop columns)")
-    ap.add_argument("--twins", type=Path, help="twin output folder (default <session>/analysis/twins)")
+    ap.add_argument("--twins", type=Path, help="twin output folder of all sessions (default: each <session>/analysis/twins)")
     ap.add_argument("--results", type=Path, default=TEST_SET_RESULTS, help="test set v4 episodes.csv of the deployed policy")
     ap.add_argument("--variants", default="FIX,VAR", help="test set target variants pooled for C-17 and F1")
     ap.add_argument("--skip-c15", action="store_true", help="skip the observation-space check (loads the simulator)")
     ap.add_argument("--out", type=Path)
     args = ap.parse_args()
-    inputs = [i for s in args.sessions for i in tio.load_session(s)]
+    sessions = [(s, tio.load_session(s)) for s in args.sessions]
+    inputs = [i for _, loaded in sessions for i in loaded]
+    twins_dirs = {i.run.run_id: args.twins or s / "analysis" / "twins" for s, loaded in sessions for i in loaded}
+    if len(twins_dirs) < len(inputs):
+        raise SystemExit("a run identifier occurs twice in these sessions")
     out = args.out or (args.sessions[0] / "analysis")
     out.mkdir(parents=True, exist_ok=True)
 
@@ -187,32 +204,37 @@ def main() -> int:
         r = tm.run_metrics(inp)
         r["sim_cell"] = tio.sim_cell(inp.sheet)
         rows.append(r)
-    behaviour = [b for b in (tm.encounter_behaviour(i) for i in inputs) if b]
+    # Runs with the safety layer in control are not the policy's own: table F6, and in no claim.
+    layer_rows = [r for r in rows if r["safety"] == "active"]
+    all_rows, rows = rows, [r for r in rows if r["safety"] != "active"]
+    policy_inputs = [i for i in inputs if i.run.safety_mode != "active"]
+    behaviour = [b for b in (tm.encounter_behaviour(i) for i in policy_inputs) if b]
     perc = [tm.perception(i) for i in inputs]
 
     import open_loop as ol
     models = ol.load_models(args.calibrated)
-    runs = [r for r in (ol.bluefin_run(i) for i in inputs if i.sheet["valid"]) if r]
+    runs = [r for r in (ol.bluefin_run(i) for i in policy_inputs if i.sheet["valid"]) if r]
     ol_rows = ol.per_run_table(runs, models) if runs else []
 
-    twins_dir = args.twins or (args.sessions[0] / "analysis" / "twins")
-    t3, agreement = f3(rows, twins_dir, ol_rows)
+    t3, agreement = f3(rows, twins_dirs, ol_rows)
     variants = tuple(v for v in args.variants.split(",") if v)
     verdicts = {"C-16": tm.c16_verdict(behaviour), "C-17": c17(rows, args.results, variants), "C-20": c20(rows)}
     if not args.skip_c15:
-        verdicts["C-15 water"] = c15_water(inputs)
+        verdicts["C-15 water"] = c15_water(policy_inputs)
     if len(agreement):
         verdicts["C-18 closed loop"] = {"outcome_agreement": agreement.to_dict("records"), "descriptive": True}
 
     tables = {"f1_runs_by_scenario": f1(rows, args.results, variants),
               "f2_family_b": pd.DataFrame([{k: b.get(k) for k in F2_COLUMNS} for b in behaviour if b["family"] == "B"]),
               "f3_sim_to_field": t3, "f3_outcome_agreement": agreement, "f5_perception": f5(perc),
-              "per_run_metrics": pd.DataFrame(rows)}
+              "f6_layer_in_control": pd.DataFrame([{new: r[old] for old, new in F6_COLUMNS.items()} for r in layer_rows]),
+              "per_run_metrics": pd.DataFrame(all_rows)}
     for name, df in tables.items():
         df.to_csv(out / f"{name}.csv", index=False)
     (out / "verdicts.json").write_text(json.dumps(verdicts, indent=2, default=str))
     md = ["# Section 5 tables (generated)", ""]
-    md += [markdown(tables[k], k) for k in ("f1_runs_by_scenario", "f2_family_b", "f3_outcome_agreement", "f5_perception")]
+    md += [markdown(tables[k], k) for k in ("f1_runs_by_scenario", "f2_family_b", "f3_outcome_agreement", "f5_perception",
+                                                "f6_layer_in_control")]
     md += ["### Verdicts", "", "```json", json.dumps(verdicts, indent=2, default=str), "```", ""]
     (out / "tables.md").write_text("\n".join(md), encoding="utf-8")
     print(f"{len(inputs)} runs -> {out}")

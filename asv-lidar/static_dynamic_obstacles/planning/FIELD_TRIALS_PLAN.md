@@ -28,13 +28,13 @@ markers of the draft wait for. The vessel-model calibration that precedes it is
 | Observation | the baseline-v3 70-value observation: 27 pooled LiDAR sectors, 7 map-boundary rays, ego motion, path terms, the tracked-target branch and the encounter-context branch, built by the simulator's own modules |
 | Decision rate | 2 Hz; rudder command limiter as in training (off, `RUDDER_COMMAND_LIMIT = False`) |
 | Speed | cruise 0.558 m/s at RPM 6; propulsion range 0-12 (no astern from the policy) |
-| Safety layer | E1 (V16 with the permanent stop, boundary-and-targets trigger, collision-hull detector, W = 2.5 s), in shadow mode (D-4), in a separate worker process off the command path |
-| Operator stop | always armed on the bridge, independent of the layer; plus a stop independent of the shore laptop (`FIELD_CALIBRATION_PLAN.md` P-12) |
-| Map | the basin's navigable polygon as in simulation, in the map frame registered on the landmark survey (`--origin map`, P-7), at the estimated pose |
+| Safety layer | E1 (V16 with the permanent stop, boundary-and-targets trigger, collision-hull detector, W = 2.5 s), chosen run by run (D-4): in shadow mode, in a separate worker process off the command path, for the runs that carry the claims; in control in extra runs |
+| Operator stop | the radio-control override, in every session (`FIELD_CALIBRATION_PLAN.md` P-12); the bridge's E key (full astern) as a back-up, once a crash stop has worked |
+| Map | the basin's navigable polygon as in simulation, placed by the start mark, with the heading of `/odometry/filtered`, reset with the bow up the pool and checked against the pool walls (2026-12-27; the landmark survey P-7 is dropped), at the estimated pose |
 
 ## 3. Software before any trial: the Paper 3 bridge
 
-The existing bridge (`field_deployment/udp_live_rl.py`, last changed 2026-09-14) builds the Paper 2
+The existing bridge (`field_deployment/STATIC/udp_live_rl.py`, last changed 2026-09-14) builds the Paper 2
 observation and carries only the original stop latch. The deployed policy cannot run on the
 vessel until a Paper 3 bridge exists:
 
@@ -54,8 +54,8 @@ vessel until a Paper 3 bridge exists:
 5. **Logging** (section 5): everything the sim-to-field comparison and the future-work field-data
    study need, on one clock.
 
-**Built 2026-11-05.** `field_deployment/udp_live_p3.py` (live) on `field_deployment/p3_bridge.py`
-(core); record and bench results `field_deployment/README_P3_BRIDGE.md`, summarised in
+**Built 2026-11-05.** `field_deployment/DYNAMIC/udp_live_p3.py` (live) on `field_deployment/DYNAMIC/p3_bridge.py`
+(core); record and bench results `field_deployment/DYNAMIC/README_P3_BRIDGE.md`, summarised in
 `FIELD_CALIBRATION_PLAN.md` section 3a. The bridge subclasses the simulator's environment and
 replaces only its sensor models with the live data, so the observation is the simulator's own
 code (item 1). Items 2 and 3 pass: observation, action, issued command and every E1 decision
@@ -67,11 +67,14 @@ mode. Item 5 is in place (per run: `decisions.jsonl`, `shadow.jsonl`, `telemetry
 - **Phantom moving tracks.** In the target-free July logs a moving track is present on 42 % of
   decisions, mostly at the basin wall, and it reaches the policy's target branch. In the trials
   a phantom would compete with the real target in the tracker and the encounter classifier.
-  The registered map frame (P-7) is the expected fix; the dress rehearsal checks it (T-15), and
+  A turned map frame explains a small part only: with the heading measured on the pool walls the share is
+  38 % (2026-12-27). The dress rehearsal measures it (T-15), the
+  acceptable share is set after it and before the first trial, and
   the family A runs report the remaining rate (section 6, Perception).
 - **Active mode.** E1 in the loop takes p99 0.89-2.06 s per decision on the development laptop,
-  above the 0.5 s interval. Shadow mode (D-4) is unaffected; the optional active block needs the
-  layer to meet T-14 on the shore laptop, besides the ESC reversal (P-8).
+  above the 0.5 s interval. Shadow mode (D-4) is unaffected. On the Ubuntu shore laptop p99 is
+  0.70 s, with about 4 % of decisions above the interval; the runs with the layer in control accept
+  these late commands (2026-12-27) and wait only for a crash stop that works (S1-C2).
 - **Pose reference point** (hull or LiDAR) settled at S1-A; **telemetry resolution** raised
   (P-1); **UDP ports and network** on the shore laptop (P-11); the UDP test repeated on the
   field device.
@@ -110,7 +113,8 @@ both target variants):
 simulated result of the same cell is reported beside each field result, so a cell that fails in
 simulation (L2 head-on, 0/5) is expected to fail on the water too, and says something either way.
 
-**Repeats:** 3 runs per scenario (2 at minimum), each from the same marked start, the variation
+**Repeats:** 3 runs per scenario (2 at minimum; **pending, 2026-12-27:** all 15 field cases will be attempted, but the number
+of cases and runs depends on what the supervisor can set up), each from the same marked start, the variation
 reported as a range.
 
 **Core set** (about 40 runs; priority tiers for the contingency of section 9):
@@ -132,17 +136,17 @@ family B), `medium_1`-`medium_5` (L1) and `hard_1`-`hard_5` (L2 or L3), numbered
 the identified plant and in 8-10 of 10 runs with a randomised plant and a perturbed start and
 target launch; 11 of 15 meet the Section 3.4.3 rule conditions on the nominal run (`medium_3` was
 re-picked on 2026-11-24 for the start from rest; `results/field_suite/README.md`). At 3 repeats
-the suite is 45 runs. The families, repeats and tiers above apply unchanged. The bridge loads a
+the suite is 45 runs (number of runs pending, section 4). The families, repeats and tiers above apply unchanged. The bridge loads a
 case by name (`udp_live_p3.py --scenario easy_1`).
 
 ## 5. Measurement
 
-- **Own ship:** scan-to-map pose anchored on surveyed landmarks, with the IMU
-  (`FIELD_CALIBRATION_PLAN.md` P-5, P-7).
+- **Own ship:** the odometry's heading, x and y from the source chosen in the calibration sessions, placed by the start mark and checked against the pool walls, with the IMU (`FIELD_CALIBRATION_PLAN.md` P-5).
 - **Target ground truth** (decision D-2): target metrics (range, DCPA, passing side) need the
   target's true track, independent of the own ship's tracker, which is itself under test. The
   ground truth of both ships and of any static obstacles is estimated by the operators during
-  each trial's set-up (2026-11-25); it never reaches the policy.
+  each trial's set-up (2026-11-25); it never reaches the policy. The target's track is an estimate from
+  its start mark, its line and its speed; there is no overhead video (2026-12-27).
 - **Logged per run, on one clock:** raw LiDAR ranges, pose and IMU, the observation vector,
   the policy action, the issued command after the layer and the bridge, the tracker's tracks and
   the encounter context, every safety-layer decision (branch, predicted clearances, stop
@@ -156,7 +160,7 @@ simulation are compared like for like; no weighted scalar.
 
 | Axis | Metrics |
 | --- | --- |
-| Outcome | goal; contact by type (panel, boundary, target); safety-layer stop; operator stop; timeout |
+| Outcome | goal; contact by type (panel, boundary, target); safety-layer stop; operator stop; automatic stop of the bridge; timeout |
 | Clearance | minimum distance to panels and boundary; minimum target range; DCPA at the closest approach |
 | Path keeping | RMS cross-track error; path-length ratio; completion time |
 | Motion | mean and minimum speed; rudder rate and reversals |
@@ -191,7 +195,7 @@ reportable.
 - Start: the own ship held at the marked start, heading set, policy engaged at the start signal;
   the target launched from its own mark so that the encounter geometry (time and place of the
   closest approach) matches the scenario.
-- Abort: the operator stop on the bridge, and a person at the target's control. Abort criteria
+- Abort: the take-over by radio control, and a person at the target's control. Abort criteria
   are written down before the session.
 - Run sheet per run: scenario, repeat, start time, any deviation (target late, start misplaced),
   validity flag. Invalid runs are kept and reported as invalid, not dropped.
@@ -201,7 +205,7 @@ reportable.
 
 **Revised 2026-11-24.** The trials run in two stages: encounters with the target alone in the
 open basin first (`easy_1`-`easy_5`, session T1), then with static obstacles added (`medium_1`-
-`medium_5` on L1, T2; `hard_1`-`hard_5` on L3 and L2, T3). At 3 runs per case that is three
+`medium_5` on L1, T2; `hard_1`-`hard_5` on L3 and L2, T3). At 3 runs per case (pending, section 4) that is three
 sessions, and more add repeats (D-5). Protocol, expected results and
 run validity: `FIELD_SESSIONS_PLAN.md` sections 7-10. The tiers of section 4 no longer set the
 session order. The earlier plan, for the record:
@@ -209,7 +213,7 @@ session order. The earlier plan, for the record:
 Two trial sessions of about 4 h after the calibration sessions (decision D-5), at roughly 6-8
 min per run including reset:
 - **Session T1:** tier 1 (24 runs).
-- **Session T2:** tier 2, then tier 3 as time allows, and any safety-layer-active block (D-4).
+- **Session T2:** tier 2, then tier 3 as time allows, and any runs with the safety layer in control (D-4).
 - **Contingency:** tier 3 is dropped first, then tier 2's L3 runs. Family B's four core encounters
   and family A are never dropped.
 
@@ -219,9 +223,9 @@ Decided 2026-11-05 (D-1, D-2, D-4, D-5); D-3 and D-6 follow the recommendation u
 
 | Id | Decision | Status |
 | --- | --- | --- |
-| D-1 | **Target vessel** | **Platform fixed 2026-11-23; dimensions pending.** A low twin-hull catamaran of two PVC pipes (in the manner of a small WAM-V), whose hulls sit below the LiDAR's scan plane. A vertical pipe in the middle of its deck is the LiDAR's target, so the LiDAR returns only that pipe. The bridge therefore draws a virtual hull, with the measured outline, at the tracked pipe centre before perception, so that the scan the policy sees holds the target's outline as in simulation. To fix once the dimensions arrive: the outline and the pipe's position on it; where the virtual hull's heading comes from (the track's velocity while the target moves; the run sheet's heading when it is slow or stopped); whether the pipe's own returns are kept inside the outline; the logging of the drawn hull beside the measured scan. Consequence to check on the bench: the tracker's admission gates and the safety layer's partial-hull completion assume a target of the own ship's size (1.73 x 0.50 m), so the target's outline is compared with those assumptions before the trials |
-| D-2 | **Target ground truth** | **Provided, after the two calibration sessions**; the method is fixed then. Target metrics (range, DCPA, passing side, tracker error) wait on it. **Decided 2026-11-25:** the ground truth of both ships and of any static obstacles is estimated by the operators as part of each trial's set-up, which replicates the predefined simulated scenario; it is known to the operators only and never reaches the policy, whose view of the target remains the LiDAR track. The measurement details are fixed after the calibration sessions |
+| D-1 | **Target vessel** | **Platform fixed 2026-11-23; dimensions pending. Recommended 2026-12-27: a pipe or drum of 0.30 m or more.** By geometry at 0.5 deg between beams, four returns are certain up to 3.2 m for 0.11 m, 5.7 m for 0.20 m and 8.6 m for 0.30 m; two returns up to 6.3, 11.5 and 17 m. In simulation (2026-12-27; 211 episodes with a constant-speed target, layer off), success and target collisions are 0.905 and 0.052 with the full hull, 0.725 and 0.251 with a 0.11 m pipe and no drawn hull, 0.867 and 0.057 with a 0.30 m pipe and no drawn hull, and 0.882 and 0.062 with the hull drawn from a pose 5 cm and up to 10 deg off. Drawn only once the target is within 8 m: 0.839 and 0.104; within 5 m: 0.763 and 0.209. Only the 0.11 m pipe and these two ranges differ from the full hull (paired sign tests, p < 0.02). Outlines from 1.2 x 0.6 m to 2.2 x 0.9 m give 0.867 to 0.891. A low twin-hull catamaran of two PVC pipes (in the manner of a small WAM-V), whose hulls sit below the LiDAR's scan plane. A vertical pipe in the middle of its deck is the LiDAR's target, so the LiDAR returns only that pipe. The bridge therefore draws a virtual hull, with the measured outline, at the tracked pipe centre before perception, so that the scan the policy sees holds the target's outline as in simulation. To fix once the dimensions arrive: the outline and the pipe's position on it; where the virtual hull's heading comes from (the track's velocity while the target moves; the run sheet's heading when it is slow or stopped); whether the pipe's own returns are kept inside the outline; the logging of the drawn hull beside the measured scan. Consequence to check on the bench: the tracker's admission gates and the safety layer's partial-hull completion assume a target of the own ship's size (1.73 x 0.50 m), so the target's outline is compared with those assumptions before the trials |
+| D-2 | **Target ground truth** | **Provided, after the two calibration sessions**; the method is fixed then. Target metrics (range, DCPA, passing side, tracker error) wait on it. **Decided 2026-11-25:** the ground truth of both ships and of any static obstacles is estimated by the operators as part of each trial's set-up, which replicates the predefined simulated scenario; it is known to the operators only and never reaches the policy, whose view of the target remains the LiDAR track. **Decided 2026-12-27:** the target's track is an estimate from its start mark, its line and its speed; there is no place for an overhead camera |
 | D-3 | Speed-changing targets | none; stated as a limitation |
-| D-4 | **Safety layer mode** | **Shadow mode**: the layer computes and logs every decision without acting; the operator stop is the physical safety. Learned behaviour is then reported as the policy's own, as in Section 4, and the layer's would-be interventions are measured on the water. An active block on the hardest scenarios is optional, and possible only if the layer meets T-14 on the shore laptop (p99 0.89-2.06 s on the development laptop, 2026-11-05) and the ESC reverses (P-8) |
+| D-4 | **Safety layer mode** | **Revised 2026-12-27: chosen run by run.** Shadow mode for the runs that carry the claims; extra repeats with the layer in control, once a crash stop has worked on the water and only on a layout whose target-free runs show no stop by the layer in shadow, reported apart. In the bridge the layer's braking ends in zero commands once the vessel has stopped or after 8 s, and may still act after the goal stop. The earlier decision: **shadow mode**: the layer computes and logs every decision without acting; the operator stop is the physical safety. Learned behaviour is then reported as the policy's own, as in Section 4, and the layer's would-be interventions are measured on the water. An active block on the hardest scenarios is optional, and possible only if the layer meets T-14 on the shore laptop (p99 0.89-2.06 s on the development laptop, 2026-11-05) and the ESC reverses (P-8) |
 | D-5 | **Trial sessions** | **Three or more after calibration (revised 2026-11-24)**: target only (T1), then static obstacles on L1 (T2) and on L3 and L2 (T3), further sessions for repeats (`FIELD_SESSIONS_PLAN.md`); first decided as two (2026-11-05) |
 | D-6 | Static-obstacle material and contact tolerance | as Paper 2 |

@@ -1,7 +1,7 @@
 # Paper 3 field bridge
 
 The live UDP bridge that runs Paper 3's deployed policy on the Bluefin vessel, with the E1
-safety layer in shadow mode. Design: `static_dynamic_obstacles/planning/FIELD_TRIALS_PLAN.md`
+safety layer in shadow, in control or off, chosen for each run. Design: `static_dynamic_obstacles/planning/FIELD_TRIALS_PLAN.md`
 sections 3 and 5; bench items P-9 and P-10 of `planning/FIELD_CALIBRATION_PLAN.md`.
 This folder holds only the November 2026 (Paper 3) tools. The July 2026 bridge (`udp_live_rl.py`,
 Paper 2 observation) and its modules are in `../STATIC/`, unchanged; the Paper 3 bridge keeps two of
@@ -17,6 +17,8 @@ its parts in `p3_link.py` and reads `../STATIC/test_run.py` only for `--test-cas
 | `p3_timing.py` | Run time per decision on this computer (P-10, T-14) |
 | `p3_stopping_profiles.pkl` | Precomputed stopping profiles (built by `python p3_bridge.py --build-stopping-table`) |
 | `udp_raw_logger.py` | Handshake and raw log only, no decoder, no command; standard library only (data-collection sessions, a new line type such as the IMU's) |
+| `pool_walls.py` | The vessel's heading against the pool walls, from the LiDAR scan: the check of the received heading, or its source (`--heading walls`) |
+| `position_check.py` | After a run: `/odometry/filtered` and `/map_odom` against the pool walls, from the run's own log |
 | `field_common.py` | Shared by the field scripts: port binding, and a clean stop when a terminal closes |
 | `field_script_tests.py`, `p3_stop_tests.py` | Tests, apart from the field scripts: the relay, the manoeuvre sender and the logger; the bridge's automatic stops |
 | `udp_manoeuvre.py` | Scripted calibration manoeuvres over the same link (hold, coast, rudder steps, ramp, turn, zig-zag on the measured heading, crash stop with `--allow-astern`, a command sequence from a file); raw telemetry with every `#CMD` on one clock; Ctrl+C, a telemetry watchdog and a time limit send zero commands; standard library only; tests in `field_script_tests.py` (`planning/FIELD_SESSIONS_PLAN.md`, B-2) |
@@ -31,7 +33,7 @@ its parts in `p3_link.py` and reads `../STATIC/test_run.py` only for `--test-cas
 | Rudder | `100 * clip(a0)`, no limiter (`RUDDER_COMMAND_LIMIT = False`; the bridge refuses to run with it on); vessel sign reversed (`--rudder-sign -1`) |
 | Propulsion | `CRUISE_RPM + RPM_DELTA * a1` clipped to 0-12 rpm-units, `S2 = rpm / 24 * 100` (0-50); negative S2 only from a stop |
 | Safety layer | `safety_v21.SafetyFilterV21EC(estop_window_s=2.5, use_static_points=False, braking_fallback=False)`, shadow mode by default |
-| Physical stop | the operator stop (E key), always armed |
+| Stop on the water | the radio-control override, in every session; the E key (full astern) only as a back-up, once a crash stop has worked |
 
 ### Observation adapter
 
@@ -56,8 +58,22 @@ Conventions at the field boundary (`frame_to_sensor`):
   surge and yaw rate (compass sense, deg/s) pass through;
 * `--origin start` (default) anchors the first pose at the path start, as the July bridge did,
   with the telemetry axes taken as the basin's; `--origin map` takes telemetry in the map frame
-  up to `--map-rotation` (deg, clockwise) and `--map-offset dx,dy`, for a pose registered on
-  the landmark survey (P-7);
+  up to `--map-rotation` (deg, clockwise) and `--map-offset dx,dy` (kept, not used in the plan since
+  2026-12-27);
+* `--pose-source map`: x and y from `/map_odom`, the heading from `/odometry/filtered` (`MapPosition`, 2026-12-27). The relay
+  sends both; the bridge joins them because only it knows the moment of SPACE. The map's steps are turned by the difference
+  of the two headings, fixed at SPACE. A map pose without an odometry heading within 0.05 s is not used,
+  and a start needs the two topics steady against each other for 10 s (2 deg, 0.3 m; an odometry reset sends `/map_odom` to
+  zero for up to 8 s);
+* `--heading received`, with `--origin start` (the default, and the setting for all trials,
+  2026-12-27): the odometry's heading as it is, plus `--map-rotation`. The odometry reset, bow up the pool, sets
+  the path's direction. The pool walls in the scans are the check (`walls_say`, a warning above 3 deg);
+* `--heading walls`, the fallback: the rotation
+  from the pose frame to the pool is the median over the last 3 s of wall heading minus received
+  heading (`pool_walls.py`), fixed at the start. Of the four values that fit the walls, the one nearest to
+  `--map-rotation` (0 by default) is taken, so the pose topic's zero has to point up the pool within 35 deg, or
+  `--map-rotation` says roughly how it is turned; the vessel may point any way. The vessel keeps its true heading, and the
+  path is straight along the pool;
 * `--pose-point origin` (default, the July assumption) takes the telemetry pose as the
   simulator's vessel reference point; `--pose-point sensor` takes it as the LiDAR's, 0.8625 m
   ahead on the centreline, and moves it back (and removes the lever arm from the sway);
@@ -84,7 +100,7 @@ Conventions at the field boundary (`frame_to_sensor`):
   follows the pose heading's (slope 0.93-1.01), while their offset from it drifts within a run
   (standard deviation 4-102 deg), so they come from another heading source, not yet identified.
 
-### Safety layer in shadow mode (D-4)
+### Safety layer: shadow mode, or in control (D-4)
 
 The layer reads the bridge's environment as its environment interface (estimated pose,
 measured ego motion, tracks and encounter contexts, `boundary_polygon`, the gated scan) and is
@@ -101,8 +117,9 @@ checks that its observation equals the bridge's. `--shadow-inline` runs it in th
 process after the command has gone.
 
 `--safety active` puts E1 between the policy and the command, with its brake as full astern
-(S2 = -100) above the stop speed and zero below it. It is for the optional active block only,
-after the ESC is shown to reverse (P-8, O-6) and the layer meets T-14 (see Timing).
+(S2 = -100) above the stop speed and zero below it. It is chosen run by run
+(decided 2026-12-27), once a crash stop through `$CMD` has worked on the water (S1-C2); some of its
+decisions exceed the 0.5 s interval, and those commands go out late (see Timing).
 
 ### Stopping-profile table
 
@@ -128,11 +145,16 @@ python p3_bridge.py --build-stopping-table
 Live, on the shore laptop (one bridge process per run; the run identifier is the run sheet's):
 
 ```bash
-python udp_live_p3.py --server-ip 10.201.205.110 --layout L1 --run-id T1-A-L1-r1
+python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --layout L1 --stop-at-goal --rudder-sign -1 --run-id T2-L1-r1
 ```
 
-The link is the July one: the shore laptop runs the bridge, which listens on 5000 and sends to
-5050 on the laptop that controls the vessel (`--server-ip`). The command line keeps the July
+The procedure on the water is in `POOL_SESSION_S1.md` and `FIELD_TRIALS_SESSIONS.md`. `--pose-source`
+reads the relay of that source on this laptop (`ros2_relay.py`), and refuses a relay that sends another
+topic. The bridge listens to that relay only, whatever else still streams to its port, and tells it
+every 2 s that it is still there.
+
+Without `--pose-source` the link is the July one: the bridge listens on 5000 and sends to 5050 on the
+laptop that controls the vessel (`--server-ip`). The command line keeps the July
 bridge's (`../STATIC/udp_live_rl.py`) names and defaults for the options both share: `--bind-ip`
 (0.0.0.0), `--local-port` (5000), `--server-ip`, `--server-port` (5050), `--test-case`,
 `--lidar-index0-deg`, `--rudder-sign`, `--no-pose-sync`, `--pose-wait-s`, the `--estop-*`
@@ -156,20 +178,71 @@ set-up printed at start-up, or a test set v4 ID),
 Shadow session on the bench, against a July log:
 
 ```bash
-python fake_vessel_replay.py --log 2026-07-03/1.log
+python fake_vessel_replay.py --log 2026-07-03/1.log --port 15050
 ```
 
 ```bash
-python udp_live_p3.py --test-case 1 --run-id bench-0703-1 --no-send
+python udp_live_p3.py --server-port 15050 --local-port 15000 --pose-map july --test-case 1 --heading received --run-id bench-0703-1 --no-send --start-now
 ```
 
-Keys: E operator stop (full astern until the measured surge reads stopped, then zero
+Keys: SPACE starts the policy, pauses it and continues it (next section); E operator stop (full astern until the measured surge reads stopped, then zero
 propulsion), R release after the minimum hold, ESC quit. The key acts only while the bridge
 runs and its window has focus; a stop that does not depend on the shore laptop is outside the
 bridge. A frame the bridge cannot process is logged and answered with `$CMD,0.00,0.00`.
 
 The start-up takes about half a minute for the imports and as long again for the shadow
-worker; START goes to the vessel only once both are ready.
+worker; START goes out only once both are ready, and again every 2 s until the first line arrives. **On
+the water, everyone keeps clear of the vessel from the moment the command is entered.**
+
+### Start, pause and continue: SPACE (2026-12-27)
+
+1. **Before the start** the bridge decides nothing. It sends `$CMD,0.00,0.00` every 0.5 s, logs what it
+   receives, and shows its checks on the panel:
+
+   | Check | Passes when |
+   | --- | --- |
+   | link | the server is heard; with `--pose-source`, the relay has described itself (another topic ends the run) |
+   | LiDAR | at least 5 scans in the last 3 s, the last one less than 1 s ago, with at least one return |
+   | pose | the last two scans came with a new pose |
+   | start mark, `--heading walls` | walls at least 5 m long found in at least 4 scans of the last 3 s; the rotation scatters by at most 2 deg and is within 35 deg of `--map-rotation`; the heading is within 10 deg of the path (`StartKey.HEADING_DEG`, which only limits the start). The angle is said in words, and the vessel, its scan and the path are drawn. The distances to the walls are shown; the position is judged by eye |
+   | start mark, `--heading received` | the received heading is within 10 deg of the path's (read before the first SPACE only); the position is judged by eye. A line for information gives the check against the walls: agreement, a warning above 3 deg (the banner says so too), or not read |
+   | start mark, `--origin map` | the pose is within 0.2 m and 10 deg of the path's start |
+
+   The layer's mode and whether commands are sent are shown for information. All passed: `READY ...
+   PRESS SPACE TO START`. An earlier SPACE is refused, with the missing check named.
+2. **SPACE starts.** The frame is anchored at the pose of that moment, not at the first one received.
+   The bridge, its tracker and its observation begin with the next LiDAR scan, as an episode does in
+   simulation. The press is logged (`start_press` in `summary.json`, `#P3START` in `telemetry.log`):
+   the target's release is timed on it.
+3. **SPACE pauses.** A zero command goes out at the press, not at the next scan. Perception, tracker and
+   decisions go on and are logged with the zero command as the executed one, so that the policy can go
+   on without a jump. **It is not a brake**: the vessel coasts. The watchdog, the automatic stops and E
+   stay armed. The safety layer cannot brake in a pause.
+   On the water a paused run is not continued: Esc, the vessel back on its mark, a new run with a new run id.
+4. **SPACE continues**, if the link, LiDAR and pose checks pass. It is ignored after an automatic stop,
+   the goal stop or a stop by the layer, and while E holds. After E and R a paused run is still paused.
+
+A held key counts once, and two presses must be 0.5 s apart. A run with a pause is marked in
+`summary.json` (`paused`, `pauses`), and the analysis counts it as not valid. A run ended before its
+start keeps its folder as `<run-id>-not-started-<time>`, and the identifier stays free.
+`--start-now` (bench only) starts at the first LiDAR scan without checks or key, as before this change;
+`--headless` needs it.
+
+### The safety layer in control
+
+A slow decision (about 4 % of them on the Ubuntu laptop, at most 1.2 s) also holds back the keys and
+the window until it is done; the radio control does not wait. SPACE and Esc are read again before its
+command goes out, so the late command is replaced by zeros. The layer was not moved to a thread of its
+own: two threads would then change the state the next decision starts from.
+
+The layer may still brake after the goal stop and after the stop past the path's end, but not once the
+pose or the telemetry is lost. Its braking ends in zero commands when the measured surge reads stopped
+(`--estop-stop-speed`) or after `--estop-max-brake-s` (8 s). This limit belongs to the bridge
+(`Bridge.decide`, argument `adjust`): the simulator and its layer have none, and the parity checks run
+without it.
+
+A stop by the layer shows `SAFETY LAYER STOP` on the panel and rings the terminal's bell; the run is then
+ended with Esc.
 
 ### Unexpected line types (added 2026-11-23)
 
@@ -196,7 +269,7 @@ ignored, taken as a scan, decoder error). It needs only Python 3.6 or later and
 vessel, and `--check <log>` gives the line kinds of a saved log.
 
 ```bash
-python udp_raw_logger.py --server-ip 10.201.205.110 --out imu_test_1.log
+python udp_raw_logger.py --server-ip 192.168.8.198 --out imu_test_1.log
 ```
 
 ## Logs (one clock)
@@ -309,13 +382,13 @@ vessel-link latency is not in these figures: the bench has no vessel.
 
 | Item | Finding | Consequence |
 | --- | --- | --- |
-| E1 run time (T-14) | p99 0.89-2.06 s per decision, above the 0.5 s interval | active mode (`--safety active`) does not run at 2 Hz on this laptop; the optional active block (D-4) needs a faster layer or computer, measured again on the shore laptop |
-| Phantom tracks | on the July logs (no target), 42 % of decisions carry a dynamic track; 61 % of these lie within 1 m of the map boundary or outside it, 35 % elsewhere, 4 % near a panel; median speed 0.23 m/s, p90 0.65 m/s. They reach the target branch, and the shadow layer would commit a stop in 15 of 19 replays (as early as decision 2, on a phantom 3.3 m away given 1.08 m/s) | most look like basin-wall returns surviving the gate under the start-anchored map frame and 0.1 m / 0.1 deg poses; registration on the landmark survey (P-7, `--origin map`) and the S2-C dress rehearsal must show them gone before the trials |
+| E1 run time (T-14) | p99 0.89-2.06 s per decision, above the 0.5 s interval | active mode (`--safety active`) misses the 2 Hz on some decisions; on the Ubuntu shore laptop p99 0.70 s, about 4 % of decisions above 0.5 s, at most 1.2 s. Accepted for the runs with the layer in control (2026-12-27) |
+| Phantom tracks | on the July logs (no target), 42 % of decisions carry a dynamic track; 61 % of these lie within 1 m of the map boundary or outside it, 35 % elsewhere, 4 % near a panel; median speed 0.23 m/s, p90 0.65 m/s. They reach the target branch, and the shadow layer would commit a stop in 15 of 19 replays (as early as decision 2, on a phantom 3.3 m away given 1.08 m/s) | most look like basin-wall returns surviving the gate under the start-anchored map frame and 0.1 m / 0.1 deg poses; the S2-C dress rehearsal measures what is left (T-15). **Tested 2026-12-27** on the same logs with the frame turned by the walls' heading: 37.5 % instead of 42.4 % of 1,085 decisions, the layer's stops unchanged (15 of 19). The frame explains a small part only: in the logs whose rotation is 5 deg or more the share falls from 40 to 28 %, in the others it stays (46 %) (`p3_shadow_replay.py --heading walls`, `p3_bench/shadow_replay/walls_on_20261227` and `walls_off_20261227`) |
 | Telemetry resolution (P-1, O-2) | at the July resolution (pose 0.1 m and 0.1 deg at 2 Hz, ego by pose differences), the observation moves from the simulator's on average by 0.11-0.16 (ego), 0.03-0.09 (path), up to 0.40 (target) and 0.53 (context), in normalised units | higher pose resolution, or an ego estimate from the IMU, before the trials. The rate itself is set on the vessel: the July logs carry frames exactly 0.5 s apart by the vessel's own time stamps, with `hey` lines and no `HDG` or RC lines; the February logs (radio-controlled) 0.1 s apart, with `HDG` and RC lines and no `hey`; a receiver cannot thin a stream that regularly or remove line types, so the difference is the onboard program's mode or setting. Since 2026-11-20 the ego estimate spans the decision interval at either rate (`--ego-window-s`) |
 | Pose point | the July bridge took the telemetry pose as the vessel reference point; whether the localisation reports the LiDAR's (0.86 m ahead) is not established | settle at S1-A, then `--pose-point` |
-| Map frame | `--origin start` assumes the telemetry axes are the basin's and the vessel sits on the path start at the first frame | `--origin map` with the P-7 registration |
+| Map frame | `--origin start` alone assumes the telemetry axes are the basin's; in the July logs they were off by 3 deg or more in 9 of 19, up to 22 deg (the walls against the received heading at the start). In simulation (4 cases, vessel tilted by -5, 0 and 5 deg, `p3_closed_loop.py --frame-turn 10`), a pose frame turned by 10 deg gives 7 of 12 goals and position errors up to 3.9 m with the received heading, and 11 of 12 and 0.09 m with the walls, the same as with an ideal pose | the odometry reset with the bow up the pool, checked against the walls; `--heading walls` as fallback; the position still depends on the start mark |
 | UDP ports on this laptop | UDP 5000, 5001 and 5050 are held by system services (`nidmsrv.exe`, `lktsrv.exe`, `svchost.exe`); the July bridge listened on 5000 | free ports, or another laptop, before a session; UDP itself is blocked on this laptop's network (UTAS). Personal laptop (2026-11-14), the shore laptop for the link to the laptop that controls the vessel: 5000 free, 5050 held by `svchost.exe` (CDPSvc), which affects only a fake vessel on the same machine; UDP not restricted on its networks; step 6 of `UDP_BENCH_HANDOVER.md` not run (the link is not between two bench laptops; loopback taken as the bench test); the link is first tested at step 7, at the next basin booking, with the July ports |
-| Operator stop | the E key acts only while the bridge runs and has focus | a stop independent of the shore laptop belongs to the session's safety plan |
-| Active stop | full astern (S2 = -100) | void until P-8 (ESC reverse) and T-12 |
+| Operator stop | the E key acts only while the bridge runs and has focus, and waits for a slow decision of a safety layer in control | the radio-control override is the main stop in every session |
+| Active stop | full astern (S2 = -100) | first tried by the crash stops S1-C2 on the water, without a bench test (2026-12-27, T-12); the radio control is the main stop |
 | Target footprint (D-1) | the tracker's admission gates and the layer's hull completion assume a target of the own ship's size | measure the real target's detected footprint on the bench |
 | Start-up | about 30 s of imports, and as long again for the worker; the stopping table removes the cold-cache delays | start the bridge before the vessel is released |

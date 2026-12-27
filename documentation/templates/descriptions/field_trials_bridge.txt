@@ -214,6 +214,25 @@ release : the operator allows the stop to end
 ip : address to listen on
 port : port to listen on
 
+[Server.__init__]
+. The tool's side of the link: whom it listens to.
+sock : the tool's socket
+ip : address of the vessel or the relay
+port : its port
+hello : text of the handshake
+every_s : time between two handshakes until the first answer [s]; 0 sends one only
+say : prints the messages
+
+[Server.accepts]
+. Whether a datagram comes from this server.
+data : the datagram
+sender : its address (IP, port)
+
+[Server.greet]
+. Send the handshake or the sign of life when it is due.
+now : the time on the program's clock [s]
+-> whether it was sent
+
 [uninterrupted]
 -> a context manager: use it in a `with` statement
 
@@ -269,7 +288,17 @@ window_s : time over which the pose is differenced [s]; 0 takes consecutive pose
 keep_s : poses older than this are dropped [s]
 jump_m : a step of the position above this is not counted as motion [m]; 0 switches this off
 
+[MapPosition.line]
+line : a received line
+-> the line for the decoder; empty when it cannot be used
+
+[MapPosition.fix]
+. Keep the present angle between the two frames for the rest of the run.
+
 [FrameHandler.__init__]
+walls : headings measured on the pool walls (`WallHeading`), or None
+heading : `received`, or `walls` to take the heading from them
+map_position : joins the two pose topics (`MapPosition`), or None
 . Set up one run: logs, counters and stops.
 bridge : the bridge (`Bridge`)
 start_xy : start of the path on the map (x, y) [m]
@@ -280,9 +309,68 @@ shadow : function called after every decision, or None
 min_interval_s : a scan that comes sooner after the last decision is skipped [s]
 ego_window_s, ego_jump_m : `window_s` and `jump_m` of `EgoWindow`
 lidar_raw_beams : number of values a scan must have; 0 accepts any
-start_heading : heading of the path at its start [deg]; None trusts the telemetry's heading
 stop_at_goal : send zero commands once the goal is reached
 max_stale_frames : stop after this many decisions without a new pose; 0 switches this off
+
+[FrameHandler.anchor]
+x, y : position in the telemetry's frame [m]
+yaw_deg : heading in the telemetry's frame [deg]
+
+[FrameHandler._issue]
+command : the command as resolved (`Command`)
+-> the command that goes out
+
+[FrameHandler._layer_may_brake]
+command : the command of this decision (`Command`)
+-> True when the layer's braking goes out although the run has stopped
+
+[FrameHandler.note_event]
+kind : `pause` or `continue`
+details : further fields of the line
+
+[zero_command]
+source : what asked for it, kept in the log
+
+[wrap]
+angle : an angle [deg]
+period : 360, or 90 for a heading known from walls only [deg]
+-> the angle, between minus and plus half a period
+
+[renamed]
+walls : distance to each wall [m], by name
+quarter_turns : how many quarter turns anticlockwise the new direction lies
+
+[scan_walls]
+ranges : one scan, clockwise from dead ahead [m]
+-> heading against the walls [deg] and distance to each wall found [m]; None and {} without walls
+
+[WallHeading]
+path_deg : heading of the path in the pool [deg]
+beam0_deg : bearing of the scan's first beam, clockwise from the bow [deg]
+expected_deg : rotation from the pose frame to the pool, as far as it is known (`--map-rotation`) [deg]
+
+[WallHeading.add]
+. Measure one scan against the walls, and drop those older than `SPAN_S`.
+now : arrival time of the scan [s]
+ranges : the scan, clockwise [m]
+yaw_deg : heading received with the scan [deg]
+
+[WallHeading.scatter]
+. How far the measured rotations lie apart.
+-> largest minus smallest rotation of the scans held [deg]
+
+[StartKey]
+handler : the frame handler of the run
+link : the connection to the relay or the vessel (`Server`)
+pose_sync : pairs scans with poses; its decoder holds the latest pose
+watchdog : armed at the start (`Watchdog`)
+send : sends one message
+pose_source : `map`, `odom` or None; with a name, the relay must have described itself
+sending : False when the run sends nothing
+waiting : False starts with the first LiDAR scan
+
+[warm_up]
+handler : the frame handler of the run; only its bridge's set-up is used
 
 [FrameHandler.note_line]
 -> why the line must not be decoded, or None
@@ -311,6 +399,14 @@ reason : text for the console and the log
 [panel_banner]
 quiet_s : time since the last line [s], or None
 -> the text and its colour, or None
+
+[seconds_since]
+stamp : time stamp of a line, HH:MM:SS with fractions, in brackets or without
+
+[note_relay]
+relay : the relay's description
+handler : the frame handler of the run
+pose_source : `map`, `odom` or None (not checked)
 
 [Watchdog]
 limit_s : longest time without a decision [s]; 0 switches the check off

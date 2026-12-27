@@ -1,8 +1,9 @@
 """
-Tests of the field scripts, kept apart from them: the relay, the manoeuvre sender and the raw logger.
+Tests of the field scripts, kept apart from them: the relay, the switch between two relays, the
+manoeuvre sender and the raw logger.
 
-    python field_script_tests.py                      (all three, about a minute)
-    python field_script_tests.py relay                (or: manoeuvre, logger)
+    python field_script_tests.py                      (all four, about a minute)
+    python field_script_tests.py relay                (or: switch, manoeuvre, logger)
 
 On this machine only: stand-in vessels on free loopback ports, no ROS, no vessel, no field port.
 The bridge has its own tests: p3_stop_tests.py (stops), p3_parity_replay.py and
@@ -14,10 +15,12 @@ import contextlib
 import csv
 import datetime
 import io
+import json
 import math
 import os
 import signal
 import socket
+import sys
 import tempfile
 import threading
 import time
@@ -117,6 +120,17 @@ def test_relay() -> int:
     passed = [round(k * 0.0977, 4) for k in range(60) if gate(k * 0.0977)]
     if len(passed) != 12 or max(np.diff(passed)) > 0.6 or min(np.diff(passed)) < 0.425:
         problems.append("LiDAR gate %s" % passed)
+    # The other pose topic goes along as a named line, which no reader takes for the pose
+    from types import SimpleNamespace as NS
+    message = NS(pose=NS(pose=NS(position=NS(x=1.0, y=2.0), orientation=NS(x=0.0, y=0.0, z=math.sin(math.radians(15.0)), w=math.cos(math.radians(15.0))))))
+    for source, name in (("map", "ODOM"), ("odom", "MAP")):
+        fmt = relay.Formatter(NS(lidar_hz=2.0, imu_hz=10.0, stamp="receive", pose_layout="vessel", pose_decimals=3, pose_source=source))
+        (kind, line), = fmt.second(message, t)
+        if (kind, line) != ("second pose", "[11:08:36.543843]%s,+001.000,+002.000,+030.000" % name):
+            problems.append("second pose line %s" % line)
+        m = field_common.SECOND_POSE_LINE.match(line)
+        if m is None or m.group("name") != name or log_parser.BluefinStreamDecoder._re_pose.match(line):
+            problems.append("second pose line read as %s" % m)
     # The parser reads every kind
     dec = log_parser.BluefinStreamDecoder.raw_format()
     lines = [relay.pose_line(t, 1.0, 2.0, 30.0)] + g + [relay.lidar_line(t + 0.05, [5.0] * 720)]
@@ -201,6 +215,18 @@ def test_relay() -> int:
         pass
     if left != [b"$CMD,0.00,25.00"] + [b"$CMD,0.00,0.00"] * 3:
         problems.append("on exit the vessel got %r" % left)
+    # Where commands go when --vessel is not given: to the vessel, but nowhere on a bench port
+    live, given = relay.run_live, []
+    relay.run_live = lambda args: given.append(args.vessel)
+    argv = sys.argv
+    try:
+        for extra in ([], ["--listen-port", "15051"], ["--listen-port", "15051", "--vessel", "127.0.0.1:9"], ["--vessel", ""]):
+            sys.argv = ["ros2_relay.py"] + extra
+            relay.main()
+    finally:
+        relay.run_live, sys.argv = live, argv
+    if given != [relay.VESSEL, "", "127.0.0.1:9", ""]:
+        problems.append("commands forwarded to %s" % given)
     problems += second_signal()
     vessel.close()
     for s in tools:
@@ -210,8 +236,73 @@ def test_relay() -> int:
         return 1
     print("[TEST] PASSED: pose, LiDAR and IMU lines as the vessel's log writes them (and the July "
           "layout), log_parser reads them, LiDAR rate gate, handshake and streaming to two tools, "
-          "command forwarding, also after a network drop; zero commands on exit, also "
+          "command forwarding, also after a network drop, and none from a bench port by default; zero commands on exit, also "
           "with further signals during them")
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# From one relay to the other, on one local port (FIELD_REVIEW_2026-12-27.md, FR-01)
+# ---------------------------------------------------------------------------
+class Streaming(threading.Thread):
+    """A relay whose pose lines all carry the same x, so that a log shows where each came from."""
+
+    def __init__(self, source, x):
+        super().__init__(daemon=True)
+        self.said, self.over = [], threading.Event()
+        self.header = relay.RELAY_HEADER + json.dumps({"pose_source": source, "stamp": "receive"})
+        self.link = relay.UdpLink("127.0.0.1", 0, hey_hz=0, say=self.said.append, header=self.header)
+        self.x = x
+        self.start()
+
+    def run(self):
+        while not self.over.wait(0.02):
+            self.link.poll()
+            self.link.emit("pose", relay.pose_line(time.time(), self.x, 0.0, 0.0))
+
+
+def test_switch() -> int:
+    """Two relays and one local port: each run reads its own relay only, and a relay forgets a tool that has gone."""
+    problems = []
+    folder = tempfile.mkdtemp(prefix="relay_switch_test_")
+    free = field_common.bind_udp("127.0.0.1", 0)
+    port = free.getsockname()[1]
+    free.close()
+    before = field_common.START_EVERY_S, relay.CLIENT_SILENT_S
+    field_common.START_EVERY_S, relay.CLIENT_SILENT_S = 0.2, 1.0
+    relays = {"odom": Streaming("odom", 1.0), "map": Streaming("map", 2.0)}
+    try:
+        for k, name in enumerate(("odom", "map", "odom", "map")):
+            args = logger.build_parser().parse_args(["--bind-ip", "127.0.0.1", "--local-port", str(port), "--server-ip", "127.0.0.1",
+                                                     "--server-port", str(relays[name].link.port), "--no-render",
+                                                     "--duration-s", "0.6" if k < 3 else "2.0",
+                                                     "--out", os.path.join(folder, "%d_%s.log" % (k, name))])
+            meta = logger.record(args, out=Quiet())
+            with open(meta["log"], encoding="utf-8") as fh:
+                got = [line.split("]")[1].split(",")[0] for line in fh if line.startswith("[")]
+            want = "%+06.1f" % relays[name].x
+            if len(got) < 10 or set(got) != {want}:
+                problems.append("run %d on %s: %d lines, x %s, expected %s only" % (k, name, len(got), sorted(set(got)), want))
+            if k and not meta["datagrams_ignored"]:
+                problems.append("run %d: the other relay was not streaming, nothing tested" % k)
+            if (meta["relay"] or {}).get("pose_source") != name:
+                problems.append("run %d: relay named as %s" % (k, meta["relay"]))
+        # The last run took twice the silence limit: its own relay kept it, the other forgot it
+        if relays["odom"].link.clients or not relays["map"].link.clients:
+            problems.append("after 2 s on the map relay: odom %s, map %s" % (relays["odom"].link.clients, relays["map"].link.clients))
+        if any("silent" in s for s in relays["map"].said[-1:]):
+            problems.append("the map relay dropped a tool that was listening")
+    finally:
+        field_common.START_EVERY_S, relay.CLIENT_SILENT_S = before
+        for r in relays.values():
+            r.over.set()
+            r.join(2.0)
+            r.link.close()
+    if problems:
+        print("[TEST] FAILED:\n  " + "\n  ".join(problems))
+        return 1
+    print("[TEST] PASSED: four runs in turn on two relays from one local port, each with its own relay's "
+          "lines only; a relay keeps the tool that listens and forgets the one that has gone")
     return 0
 
 
@@ -473,15 +564,15 @@ def test_logger() -> int:
 
 
 # ---------------------------------------------------------------------------
-TESTS = {"relay": test_relay, "manoeuvre": test_manoeuvre, "logger": test_logger}
+TESTS = {"relay": test_relay, "switch": test_switch, "manoeuvre": test_manoeuvre, "logger": test_logger}
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("which", nargs="*", metavar="{relay,manoeuvre,logger}", help="default: all three")
+    ap.add_argument("which", nargs="*", metavar="{relay,switch,manoeuvre,logger}", help="default: all four")
     which = ap.parse_args().which or list(TESTS)
     if set(which) - set(TESTS):
-        ap.error("choose from relay, manoeuvre, logger")
+        ap.error("choose from relay, switch, manoeuvre, logger")
     failed = 0
     for name in which:
         print("== %s" % name, flush=True)

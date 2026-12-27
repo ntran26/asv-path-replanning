@@ -106,3 +106,16 @@ tree as it then stands, with the safety and paper tool entry points added.
    keep their historical paths; `archive/INDEX.md` maps them.
 5. Commit on request; the personal laptop pulls and re-runs parity (`--modes shadow` at least)
    before the next basin session that uses the bridge.
+
+## 6. Import scan repeated (2026-12-27)
+
+- **Safety layer.** E1 (`safety_v21`) loads 25 of the 46 `safety_*` modules at run time. A wider static scan from
+  the bridge, training and test entry points reaches 36. The other ten can move, so "none of them can move" in
+  section 2 no longer holds: `safety_v5`, `safety_v12`, `safety_v18`, `safety_v19`, `safety_recovery`, `safety_feedback`,
+  `safety_course_backup`, `safety_heading_memory`, `safety_source_points`, `safety_track_fallback`. Their tests and the
+  campaign tools that import them move with them.
+- **Diagnostics.** 120 scripts. 89 are not reached by the entry points, not imported by a test or tool, and not named in the
+  live planning documents. Some of them made the test and validation sets or the reported results
+  (`prepare_testset_v4`, `prepare_validation_set`, `v21_iteration`, `v21_report`, `a18_a19_verify`, `compute_budget`)
+  and stay, as in section 3.
+- **Timing unchanged:** after the calibration sessions.

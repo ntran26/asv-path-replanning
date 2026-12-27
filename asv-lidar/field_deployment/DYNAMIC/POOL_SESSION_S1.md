@@ -1,4 +1,4 @@
-# Next pool session: S1 core, pose sources, path following (under 1 hour)
+# Next pool session: S1 core, path following (under 1 hour)
 
 Three aims in one booking of less than an hour of pool time:
 
@@ -6,9 +6,8 @@ Three aims in one booking of less than an hour of pool time:
    fit, chosen by the calibration plan's priority (`FIELD_CALIBRATION_PLAN.md` section 8): the
    in-water command check, rudder steps (S1-B) and full-rudder turning circles at RPM 12 and 6
    (S1-D). The rest of S1 waits for the next booking (section 7).
-2. **Pose source.** `/map_odom` (`--pose-source map`) against `/odometry/filtered`
-   (`--pose-source odom`): both relayed and logged for the whole session, and the path runs
-   alternate between them.
+2. **Pose source for x and y.** The heading always comes from `/odometry/filtered` (decided 2026-12-27). x and y
+   come from `/odometry/filtered` and from `/map_odom` in turn, two path runs each; the source is chosen afterwards.
 3. **Path following by the deployed policy.** The policy drives the vessel through the Paper 3
    bridge (commands sent) along a straight leg with no obstacle and no target.
 
@@ -20,14 +19,15 @@ booking (section 1).
 | A Start checks | 10 min | relays and loggers up for the whole session; link; clock and IMU push; **radio-control override over `$CMD`** (must pass) |
 | B Odometry reset and command check | 5 min | reset at the start mark S; `hold` and `turn` in the water (rudder sign) |
 | C S1 core | 25 min | S1-B rudder steps (held at the side); S1-D full-rudder circles, RPM 12 and RPM 6, both sides |
-| D Path following | 15 min | the policy on the leg (5, 2) to (5, 22): odom, map, odom, map |
+| D Path following | 15 min | the policy on the leg (5, 2) to (5, 22): x and y from odom, map, odom, map |
 | E End | 3 min | clock and IMU push again; everything stopped; the bag copied |
 
 ## 0. Safety for this session
 
-- **No astern.** The ESC reverse (P-8) is not confirmed. No crash stops (S1-C2), no
+- **No astern through `$CMD` in this session.** It is first tried in the crash stops (S1-C2) of the
+  next booking, on the water, with no bench test before it (decided 2026-12-27). Until then no
   `--allow-astern`, and **the bridge's E key is not used**: its stop commands full astern
-  (S2 = -100), whose effect on this ESC is unknown.
+  (S2 = -100). The radio control is the main stop, in this session and in all later ones.
 - **The stops:**
   1. the **radio-control override**, in the safety person's hand for every commanded run; block A
      confirms that it wins over `$CMD` (question Q8 of `LAB_SESSION_2026-12-01.md`), and no
@@ -35,7 +35,8 @@ booking (section 1).
   2. **Esc** in the bridge's window or **Ctrl+C** in a tool's terminal: the tool sends
      `$CMD,0.00,0.00` three times and the vessel coasts (closing a system terminal does the same
      on Ubuntu; confirmed for the bridge in the dry run of 2026-12-23). Esc needs the bridge's window in
-     front: the panel shows `KEYS OFF` when it is not;
+     front: the panel shows `KEYS OFF` when it is not. **SPACE** pauses the bridge (zero commands, the
+     vessel coasts just the same); the run is then ended with Esc and started again;
   3. the manoeuvre sender's fence and watchdog (1.5 s without telemetry, or without a pose when a
      fence is given), and the bridge's automatic stops (block D).
 - Without reverse, the vessel stops by coasting: from 1.1 m/s the model needs about 13 m to fall to
@@ -69,6 +70,7 @@ Questions for the operator, answered before the booking:
 
 | | Question | Answer |
 | --- | --- | --- |
+| R-3 | What is the angle between the LiDAR's zero and the bow, if any? Do the side walls run parallel to the taped centreline? | |
 | R-1 | How is the odometry reset to zero (the command used on 2026-12-03)? How long does it take? | |
 | R-2 | Will the vessel record a bag of every topic (`ros2 bag record -a`) for the whole session? | |
 | Q8 | Does the radio-control override win over `$CMD` at all times, and how is it engaged? | |
@@ -129,7 +131,8 @@ python ros2_relay.py --pose-source odom --pose-decimals 3 --listen-port 5052 --l
 ```
 
 Each forwards the tools' `$CMD` to the vessel (192.168.8.198:5050 by default) and prints its pose
-source first. Tab 3:
+source first. A tool reads its own relay only, so tab 5 keeps local port 5003 for both sources; the
+relay it has left goes on counting it as listening for 10 s. Tab 3:
 
 ```bash
 python udp_raw_logger.py --server-ip 127.0.0.1 --server-port 5051 --local-port 5001 --out $S/session-map.log
@@ -146,7 +149,7 @@ The two loggers record both sources for every minute of the session, with their 
 
 ## 3. Block A: start checks (10 min)
 
-1. **Link:** both relays report `pose 50/s, LiDAR 2.0/s, IMU 30.0/s; 1 listening`; both logger
+1. **Link:** both relays report `pose 50/s, second pose 50/s, LiDAR 2.0/s, IMU 30.0/s; 1 listening`; both logger
    windows show the vessel.
 2. **Clock and IMU push** (`FIELD_SESSIONS_PLAN.md` 2.4, and the rest part of S1-A): the vessel
    at S, bow up the basin, 60 s still, one sharp yaw push by hand, 30 s still. Note the time.
@@ -163,7 +166,7 @@ of blocks C and D starts with propulsion.**
 
 ## 4. Block B: odometry reset and command check (5 min)
 
-**Reset.** The vessel at S, bow up the basin; the operator resets the odometry (R-1). Then, in a
+**Reset.** The vessel at S, **bow straight up the basin**: the heading of this moment is the path's direction in the runs of block D. The operator resets the odometry (R-1). Then, in a
 ROS tab:
 
 ```bash
@@ -172,7 +175,8 @@ ros2 topic echo --once /odometry/filtered --field pose.pose
 
 Pass: position within a few centimetres of zero, orientation `z` near 0 and `w` near 1. In the
 odom relay's frame S is then (0, 0) and the basin is x from -5 to 5, y from -2 to 23: the fence
-below. The odometry drifts (0.9 m and 3 deg median after a minute of driving on 2026-11-26), so
+below. The odometry may drift (by how much is not known: on 2026-11-26 it and `/map_odom` differed by 0.9 m and
+3 deg, median, after a minute of driving, while `/map_odom` itself jumped by up to 2.5 m), so
 **the reset is repeated at S before every commanded run**, after 10 s still at S (those 10 s also
 give the drift of both sources since the last reset).
 
@@ -195,8 +199,8 @@ All from tab 5 on the odom relay, with the reset at S before each run (block B) 
 `--fence=-5,5,-2,23` (margin 1.5 m). Run identifiers `S1-<block>-<nn>`.
 
 **S1-B rudder steps** (4 min). The vessel held at the side (the servo needs no headway); no fence,
-since a held vessel sits inside the margin. A phone films the rudder against a protractor or the
-hull (P-3):
+since a held vessel sits inside the margin. A phone films the rudder for its timing only (delay and
+time to settle); its angle cannot be measured, and full rudder stays the estimated +/-40 deg:
 
 ```bash
 python udp_manoeuvre.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5003 --rudder-sign $SIGN --out $S/S1-B-01.log steps --rpm 0 --rudder 25 50 100 --repeats 2 --hold-s 4
@@ -232,55 +236,71 @@ quarter of the path length ahead, and on a 12 m leg a third of the simulated run
 safety person stops the vessel by radio control with reverse** (section 0). No obstacle and no
 target; the safety layer runs in shadow (it logs what it would do and changes nothing).
 
-Two options added to the bridge for this block (2026-12-04):
+Two options of the bridge for this block:
 
-- `--anchor-heading`: the first pose is placed at the path start (as `--origin start` always did)
-  **and** the first heading is taken as the path's heading. With the vessel at S pointing up the
-  basin, both sources then start the policy at (5, 2), heading 0, whatever their frame's zero;
-  the rotation applied is printed and kept in `summary.json` (`anchor_rotation_deg`). Without it,
-  the map source would start the policy at the map frame's heading (+60 deg at S on 2026-11-26).
+- `--heading received` (the default): the pose at the press of SPACE is placed at the path start, and the
+  heading is the odometry's as received, zeroed at the reset with the bow up the pool. The path is straight
+  up the pool whichever way the vessel points at SPACE. The pool walls in the last 3 s of scans check it: `walls
+  agree within 1.2 deg`, or a warning above 3 deg (reset again). Fallback: `--heading walls`.
 - `--stop-at-goal`: once the simulator's goal test passes (within 0.5 m of the goal, or within
   1.25 m of the path's end and 1.6 m of the path), every later command is `$CMD,0.00,0.00`; the
   bridge prints `goal reached` and `summary.json` keeps the decision (`goal_stop_at_decision`).
 
 **Before the first run, the reverse stop is rehearsed once by radio control** (no program in tab 5):
 from S up the centreline to about 0.8 m/s, full reverse near mid-basin (y about 12), at least 8 m
-from the far wall. Pass: the vessel stops in about 3 s and at most 3 m, on a heading the safety
-person can hold. The time goes on the run sheet; the loggers record the distance. If it does not
+from the far wall. The operator calls, and the safety person reverses at the call. Pass: the vessel
+stops within 3 m counted from the call (decided 2026-12-27), on a heading the safety person can hold. The
+time goes on the run sheet; the loggers record the distance. If it does not
 stop within 3 m, block D is not run: nothing else stops the vessel after the goal.
 
-Before each run: the vessel at S, bow up the basin, 10 s still, the odometry reset (both sources'
-runs, so that every run starts the same way), the safety person ready.
+**Everyone keeps clear of the vessel from the moment the bridge's command is entered.** The bridge loads
+for 30 s to a minute, then sends zero commands only and shows its checks. When the panel reads
+`READY ... PRESS SPACE TO START`, **SPACE** starts the policy, and the vessel drives off within half a
+second. The frame is placed at the pose of that moment, so the vessel's placement is looked at once
+more before the press.
 
-Odom run (tab 5):
+Before each run: the vessel at S, 10 s still, **the odometry reset with the bow straight up the pool** (it sets the
+path's direction), then **about 10 s of waiting**: the reset also sends `/map_odom` to zero, and SLAM needed up to 8 s to put it
+back (lab, 2026-12-03). In a map run the bridge refuses `READY` until the two topics have been steady against each other for
+10 s, and says so. At SPACE the vessel is within 0.2 m of S and within 10 deg of the path, the words, the
+drawing and the wall check on the panel compared with the vessel, the safety person ready.
+
+Odom run (tab 5): x, y and heading from `/odometry/filtered`.
 
 ```bash
-python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5003 --start 5,2 --goal 5,22 --anchor-heading --stop-at-goal --rudder-sign $SIGN --run-id S1-PF-odom-r1
+python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --start 5,2 --goal 5,22 --stop-at-goal --rudder-sign $SIGN --run-id S1-PF-odom-r1
 ```
 
-Map run:
+Map run: x and y from `/map_odom`, the heading from `/odometry/filtered`. The bridge turns the map's displacement by the
+difference of the two headings at SPACE, and refuses `READY` in words without a fresh odometry heading or while `/map_odom` has not settled.
 
 ```bash
-python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5051 --local-port 5003 --start 5,2 --goal 5,22 --anchor-heading --stop-at-goal --rudder-sign $SIGN --run-id S1-PF-map-r1
+python udp_live_p3.py --pose-source map --heading received --local-port 5003 --start 5,2 --goal 5,22 --stop-at-goal --rudder-sign $SIGN --run-id S1-PF-map-r1
 ```
 
-| Run | Source | Port |
+| Run | x and y | Port |
 | --- | --- | --- |
 | S1-PF-odom-r1 | odom | 5052 |
 | S1-PF-map-r1 | map | 5051 |
 | S1-PF-odom-r2 | odom | 5052 |
 | S1-PF-map-r2 | map | 5051 |
 
+Both topics are in every run's `telemetry.log`, so every run compares them on the same motion.
+
+**At the end of each run**, once the vessel lies still: 3 s more with the bridge running, for the wall distances; then
+Esc; then at once the tape from the pose point (the point that lay on the mark at S) to the goal mark; only then back to S.
+
 Since 2026-12-23 the bridge also sends zeros for the rest of the run, with a large banner and a
 bell, when telemetry or the pose is lost for 1.5 s, or when the vessel passes the end of the path
 without the goal (`FIELD_CODE_REVIEW_2026-12-23.md`). It only cuts propulsion: the take-over by
-radio control is the same as at `goal reached`. **After any take-over, Esc before the transmitter
-is released.**
+radio control is the same as at `goal reached`. **After any take-over, Esc (or SPACE, the pause) before
+the transmitter is released.** Esc is the surer: a second SPACE continues the run. A paused run does not
+count: Esc, the vessel back at S, a new run with a new run id.
 
 During the run: the operator watches the panel (track against the green path, the command line)
 and calls `goal reached` aloud; the safety person takes over at any sign of the vessel heading for
 a wall, **at the call, and when the bow passes the y = 21 marks without it**, and stops the vessel
-with reverse. Then **Esc** ends the bridge; the safety person brings the vessel back to S. Each run
+with reverse. After 3 s at rest **Esc** ends the bridge, the tape is taken, and the safety person brings the vessel back to S. Each run
 records `p3_runs/<run-id>/display.mp4`.
 
 Pass, per run: the bridge logs decisions 0.49 to 0.60 s apart with every pose fresh; the policy
@@ -331,10 +351,9 @@ What to expect on the water:
 **Rehearsal with the bridge itself (simulation, 2026-12-23).** `p3_closed_loop.py`: the simulated
 vessel answers the bridge's commands (`p3_bench/closed_loop/`).
 
-- **Start heading.** `--anchor-heading` takes the heading at S as the path's, so an error there turns
-  the whole path. With the vessel 3 deg off, the bridge's position is up to 1.15 m out by the end of
-  the leg; with 5 deg, 1.9 m. The bridge still reports `goal reached`. The bow is lined up with the
-  centreline marks before each run.
+- **Start heading.** With the path turned to the vessel's heading, as the bridge did until 2026-12-27, an
+  error at S gave 1.15 m of position error by the end of the leg for 3 deg, 1.9 m for 5 deg, and the bridge
+  still reported `goal reached`. With the heading measured on the walls the error stays below 0.1 m for a start 5 or 10 deg off.
 - **Lost link.** In real time over UDP, link cut 15 s into the leg. Cut for 3 s: the bridge stops the
   run and its zeros arrive once the link is back. Cut for good, vessel holding its last command:
   the zeros cannot arrive and the vessel reaches the wall line at 0.21 m/s. Cut for good, vessel
@@ -349,7 +368,7 @@ the vessel's bag copied **whole, with its folder and `metadata.yaml`** (a bare `
 index).
 
 Not in this session, for the next booking (`FIELD_SESSIONS_PLAN.md` 5.2): S1-A at three positions
-(25 min), S1-C surge (45 min), S1-C2 crash stops (after P-8), S1-D partial helm and RPM 18,
+(25 min), S1-C surge (45 min), S1-C2 crash stops, S1-D partial helm and RPM 18,
 S1-E zig-zags, and the fit with S1-F at the desk.
 
 If this session runs short, drop in this order: the coast-down; S1-D-04 then S1-D-03 (RPM 6); the
@@ -367,12 +386,20 @@ and the session logs:
   model, the fitted parameters with intervals, and the thresholds met.
 - **S1:** the circles' steady turn rate, radius and speed loss against the model; the rudder
   steps' delay and lag (S1-B), with the rudder video.
-- **Pose source:** at every return to S (10 s still before each reset), each source's pose against
-  the S mark, which gives the drift since the last reset; position jumps per minute; the
-  bridge's turn rate against the gyro; each path run replayed offline with the other source.
-  Simulation (2026-12-23, `FIELD_CODE_REVIEW_2026-12-23.md`): jumps of the size seen on 2026-11-26
-  cost the policy little, a lasting 0.9 m error costs much more. So the drift at S over the length
-  of a run counts for more in the choice than the number of small jumps.
+- **Pose source for x and y:** `python position_check.py p3_runs/S1-PF-*` prints, for each topic in each run, the
+  end position, its distance from the goal (beside the tape's), the error against the pool walls and the largest jump.
+  The reference is the LiDAR's distance to the walls ahead, astern, left and right, at the start and at the end;
+  `--pool` takes the measured size of the pool. **The figure that decides is the position error at the end**, the median
+  over the four runs, for the two topics; the largest jump comes second. Simulation
+  (2026-12-23, `FIELD_CODE_REVIEW_2026-12-23.md`) gives the order: jumps of the size seen on 2026-11-26 cost the
+  policy little, a lasting 0.9 m error costs much more. The walls are read to about 0.1 m; a smaller difference between
+  the topics decides nothing. The map's turn is taken from one pair of headings at SPACE: 1 deg of error in it moves
+  the map's end position by 0.35 m sideways over the 20 m, and counts as the map's error.
+- **Heading:** on each path run, the walls' direction in the scans against the received heading shows how good
+  the reset was (`start_press.walls.difference_deg`) and how far the odometry's heading drifts to the end; the
+  course over ground on a straight stretch against that heading shows an angle of the LiDAR
+  mount; the tape shows whether S and the goal lie parallel to the side walls. The pool's own size is
+  measured too: the July scans give 14.3 m between the side walls and 26.7 m along.
 - **Path following:** cross-track error along the leg, time and speed to the goal, the policy's
   rudder and RPM, against the same leg in simulation from rest.
 
@@ -389,10 +416,10 @@ and the session logs:
 | S1-D-03 | odom | | | | |
 | S1-D-04 | odom | | | | |
 | Reverse stop by radio control | — | — | | | stopped in (s, m): |
-| S1-PF-odom-r1 | odom | | | | |
-| S1-PF-map-r1 | map | | | | |
-| S1-PF-odom-r2 | odom | | | | |
-| S1-PF-map-r2 | map | | | | |
+| S1-PF-odom-r1 | odom | | | | tape to goal (m): |
+| S1-PF-map-r1 | map | | | | tape to goal (m): |
+| S1-PF-odom-r2 | odom | | | | tape to goal (m): |
+| S1-PF-map-r2 | map | | | | tape to goal (m): |
 
 ## Results
 

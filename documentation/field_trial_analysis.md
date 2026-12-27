@@ -2,7 +2,7 @@
 # Field trials: the trial analysis
 
 Code reference for `asv-lidar/field_deployment/DYNAMIC/trial_analysis/`. These scripts turn the
-field-trial sessions' logs into the tables F1 to F5 of Paper 3's field-results section, and into
+field-trial sessions' logs into the tables F1 to F6 of Paper 3's field-results section, and into
 the verdicts of the field claims C-15 to C-20. They read files only; the bridge
 (`udp_live_p3.py`, `field_trials_bridge.md`) writes the logs during the trials, and the analysis
 runs afterwards.
@@ -13,7 +13,7 @@ runs afterwards.
 | --- | --- |
 | **Purpose** | Turn the logs of the field trials into results. |
 | **Input** | a session folder: run sheet, bridge logs and measured tracks |
-| **Output** | tables F1 to F5 and a verdict for every field claim |
+| **Output** | tables F1 to F6 (F6: runs with the safety layer in control) and a verdict for every field claim |
 | **Run** | `python twin.py <session>`, then `python make_tables.py <session>` (from `trial_analysis/`) |
 | **Read first** | [field_trials_bridge.md](field_trials_bridge.md), section 8 |
 | **Related** | [rl_policy_evaluation.md](rl_policy_evaluation.md): the same measures in simulation |
@@ -98,7 +98,7 @@ it, using the simulator's own functions wherever they exist.
   set's cell code, and the operator's outcome to the simulator's outcome string.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L42"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 42–78 (37 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L44"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 44–81 (38 lines)</summary>
 
 ```python
 HERE = Path(__file__).resolve().parent
@@ -126,7 +126,8 @@ DT = float(cfg.UPDATE_RATE)
 FAMILIES = ("A", "B", "C")
 ENCOUNTERS = ("none", "head_on", "crossing_starboard", "crossing_port", "overtaking", "being_overtaken")
 CORE_ENCOUNTERS = ("head_on", "crossing_starboard", "crossing_port", "overtaking")   # C-16
-OUTCOMES = ("goal", "contact_panel", "contact_boundary", "contact_target", "operator_stop", "timeout")
+OUTCOMES = ("goal", "contact_panel", "contact_boundary", "contact_target", "operator_stop", "auto_stop",
+            "layer_stop", "timeout")
 LAYOUTS = ("L1", "L2", "L3", "open")
 # encounter -> (simulator class, crossing side), as `tools/diagnostics/colregs_compliance.py` reads them
 ENCOUNTER_CLASS = {"none": ("no_target", ""), "head_on": ("head_on", ""),
@@ -137,7 +138,7 @@ CELL_CODE = {"head_on": "HO", "crossing_starboard": "CRS", "crossing_port": "CRP
              "overtaking": "OT", "being_overtaken": "BO", "none": "NT"}
 # the operator's outcome -> the simulator's outcome string
 SIM_OUTCOME = {"goal": "goal", "contact_panel": "collision:obstacle", "contact_boundary": "collision:boundary",
-               "contact_target": "collision:target", "operator_stop": "operator_stop", "timeout": "timeout"}
+               "contact_target": "collision:target", "operator_stop": "operator_stop",
 ```
 
 </details>
@@ -166,7 +167,7 @@ load_module(name, path)
 Imports a file under a unique module name, for files whose names would clash with another module
 (the tiers' `common.py`).
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_io.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L81), lines 81–89</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_io.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L85), lines 85–93</sub>
 
 ```python
 def load_module(name: str, path: Path):
@@ -207,7 +208,7 @@ wrap180(a)
 
 **Used by** [`trial_metrics.encounter_behaviour`](#trial_metrics.encounter_behaviour), [`trial_metrics.perception`](#trial_metrics.perception)
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_io.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L92), lines 92–93</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_io.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L96), lines 96–97</sub>
 
 ```python
 def wrap180(a):
@@ -226,7 +227,8 @@ Everything the bridge logged in one run, as arrays with one entry per decision.
 class FieldRun(
     run_id, folder, header, path, boundary, panels, start, goal, t, t_unix, pose, ego, action,
     rudder_pct, vessel_rudder, rpm, s2, source, operator_stop, sent, tx_vessel_rudder, tx_rpm,
-    auto_stop, auto_stop_k, tracks, contexts, shadow, observation, command_latency)
+    auto_stop, auto_stop_k, pauses, start_press_s, tracks, contexts, shadow, observation,
+    command_latency)
 ```
 
 **Fields**
@@ -250,26 +252,30 @@ class FieldRun(
 | `vessel_rudder` | `np.ndarray` | issued rudder, the vessel's convention (`$CMD` field) |
 | `rpm` | `np.ndarray` | issued propulsion, rpm-units |
 | `s2` | `np.ndarray` | issued propulsion command S2 [%] |
-| `source` | `List[str]` | "policy", "layer" (active mode), the operator's stop, or "auto stop: <kind>" |
+| `source` | `List[str]` | "policy", "layer" or "layer brake" (layer in control), the operator's stop, or "auto stop: <kind>" |
 | `operator_stop` | `List[str]` | state of the operator's stop at every decision |
 | `sent` | `np.ndarray` | bool: the command left the bridge (False in --no-send runs and on a send error) |
 | `tx_vessel_rudder` | `np.ndarray` | the command the vessel last received, `$CMD` fields: rudder (vessel convention) |
 | `tx_rpm` | `np.ndarray` | and propulsion in rpm-units (S2 / 100 x 24); NaN before the first one |
 | `auto_stop` | `Optional[Dict]` | the bridge's automatic stop: kind, reason, after_decision (None: no stop) |
-| `auto_stop_k` | `Optional[int]` | index of the first decision whose zero command replaced the policy's |
+| `auto_stop_k` | `Optional[int]` | index of the first decision after which the policy's command no longer went out |
+| `pauses` | `int` | presses of the pause key (SPACE); such a run is not the policy's own |
+| `start_press_s` | `float` | s from the first decision to the SPACE that started the policy (negative); NaN: no key |
 | `tracks` | `List[List[Dict]]` | the tracker's tracks at every decision |
 | `contexts` | `List[Dict[str, Dict]]` | the encounter contexts at every decision |
 | `shadow` | `List[Optional[Dict]]` | the layer's record per decision, None where absent |
 | `observation` | `List[Dict]` | the 70-value observation by branch |
-| `command_latency` | `np.ndarray` | s from the LiDAR line to the sent command (NaN if not logged) |
+| `command_latency` | `np.ndarray` | s from the LiDAR line to the sent command (NaN if not logged): from its arrival |
 
 **Methods**
 
 | Name | Purpose |
 | --- | --- |
 | `no_send` | Nothing reached the vessel: a --no-send run (or every send failed). |
-| `stop_kind` | How the bridge ended the policy's control: an automatic stop's kind ("goal", "path end", "pose lost", "telemetry lost"), "operator", or "" (the log ends under the policy). |
-| `policy_span` | Decisions before the first command not from the policy (an operator stop, or the bridge's automatic stop, which sends zeros in place of the policy's command). |
+| `bridge_stop_k` | The first decision under a pause, an operator stop or the bridge's automatic stop (n: none). |
+| `layer_stop_k` | The decision at which the safety layer stopped the vessel for good, or in shadow would have, while the run was still going on; later ones (coasting after the goal) do not count. |
+| `stop_kind` | How the policy's control ended: "layer" (a safety layer in control), "operator", "paused", an automatic stop's kind ("goal", "path end", "pose lost", "telemetry lost"), or "" (the log ends under the policy). |
+| `policy_span` | Decisions before the first command not from the policy (an operator stop, the stop of a safety layer in control, or the bridge's automatic stop, which sends zeros in place of the policy's command). |
 
 **How it works**
 
@@ -287,15 +293,19 @@ One bridge run, with one array entry per decision:
 - the tracks and encounter contexts, and the shadow layer's records;
 - the observations, and the command latency.
 
-`policy_span` is the number of decisions before the first command not from the policy or the layer: the
-operator's stop or the bridge's automatic stop. Everything after it is no longer the policy's behaviour.
-`stop_kind` names what ended it (`goal`, `path end`, `pose lost`, `telemetry lost`, `operator`, or empty
-when the log ends under the policy). `no_send` marks a run in which nothing reached the vessel.
+`pauses` counts the presses of the pause key, and `start_press_s` is the time from the first decision back to
+the press that started the policy. A paused run is kept and reported, but `load_session` marks it not valid.
+
+`policy_span` is the number of decisions before the first command not from the policy or the layer: a
+pause, the operator's stop or the bridge's automatic stop. Everything after it is no longer the policy's behaviour.
+`stop_kind` names what ended it (`goal`, `path end`, `pose lost`, `telemetry lost`, `operator`, `paused`, `layer` for a
+stop by the safety layer in control, or empty when the log ends under the policy). `bridge_stop_k` is the
+first decision stopped by the operator or the bridge: the layer's own figures end there. `no_send` marks a run in which nothing reached the vessel.
 
 **Used by** [`load_run`](#trial_io.load_run)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L104"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 104–165 (62 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L108"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 108–191 (84 lines)</summary>
 
 ```python
 @dataclass
@@ -319,18 +329,21 @@ class FieldRun:
     vessel_rudder: np.ndarray   # issued rudder, the vessel's convention (`$CMD` field)
     rpm: np.ndarray             # issued propulsion, rpm-units
     s2: np.ndarray
-    source: List[str]           # "policy", "layer" (active mode), the operator's stop, or "auto stop: <kind>"
+    source: List[str]           # "policy", "layer" or "layer brake" (layer in control), the operator's stop, or "auto stop: <kind>"
     operator_stop: List[str]
     sent: np.ndarray            # bool: the command left the bridge (False in --no-send runs and on a send error)
     tx_vessel_rudder: np.ndarray  # the command the vessel last received, `$CMD` fields: rudder (vessel convention)
     tx_rpm: np.ndarray            # and propulsion in rpm-units (S2 / 100 x 24); NaN before the first one
     auto_stop: Optional[Dict]     # the bridge's automatic stop: kind, reason, after_decision (None: no stop)
-    auto_stop_k: Optional[int]    # index of the first decision whose zero command replaced the policy's
+    auto_stop_k: Optional[int]    # index of the first decision after which the policy's command no longer went out
+    pauses: int                   # presses of the pause key (SPACE); such a run is not the policy's own
+    start_press_s: float          # s from the first decision to the SPACE that started the policy (negative); NaN: no key
     tracks: List[List[Dict]]
     contexts: List[Dict[str, Dict]]
     shadow: List[Optional[Dict]]  # the layer's record per decision, None where absent
     observation: List[Dict]       # the 70-value observation by branch
-    command_latency: np.ndarray   # s from the LiDAR line to the sent command (NaN if not logged)
+    command_latency: np.ndarray   # s from the LiDAR line to the sent command (NaN if not logged): from its arrival
+                                  # at the relay, else from its reading by the bridge
 
     @property
     def n(self) -> int:
@@ -346,16 +359,35 @@ class FieldRun:
         return bool((self.header.get("args") or {}).get("no_send")) or not bool(np.any(self.sent))
 
     @property
+    def pose_source(self) -> str:
+        return str((self.header.get("args") or {}).get("pose_source") or "")
+
+    def bridge_stop_k(self) -> int:
+        """The first decision under a pause, an operator stop or the bridge's automatic stop (n: none)."""
+        by_hand = next((k for k, src in enumerate(self.source) if src in ("operator", "paused")), self.n)
+        return by_hand if self.auto_stop_k is None else min(by_hand, self.auto_stop_k)
+
+    def layer_stop_k(self) -> Optional[int]:
+        """The decision at which the safety layer stopped the vessel for good, or in shadow would have,
+        while the run was still going on; later ones (coasting after the goal) do not count."""
+        end = self.bridge_stop_k()
+        return next((k for k, r in enumerate(self.shadow[:end + 1]) if r and r.get("committed") is not None), None)
+
+    @property
     def stop_kind(self) -> str:
-        """How the bridge ended the policy's control: an automatic stop's kind ("goal", "path end",
-        "pose lost", "telemetry lost"), "operator", or "" (the log ends under the policy)."""
-        if any(src == "operator" for src in self.source[:self.policy_span() + 1]):
-            return "operator"
+        """How the policy's control ended: "layer" (a safety layer in control), "operator", "paused", an automatic
+        stop's kind ("goal", "path end", "pose lost", "telemetry lost"), or "" (the log ends under the policy)."""
+        if self.safety_mode == "active" and self.layer_stop_k() is not None:
+            return "layer"
+        k = self.bridge_stop_k()
+        if k < self.n and self.source[k] in ("operator", "paused"):
+            return self.source[k]
         return str(self.auto_stop["kind"]) if self.auto_stop else ""
 
     def policy_span(self) -> int:
-        """Decisions before the first command not from the policy (an operator stop, or the
-        bridge's automatic stop, which sends zeros in place of the policy's command)."""
+        """Decisions before the first command not from the policy (an operator stop, the stop of a
+        safety layer in control, or the bridge's automatic stop, which sends zeros in place of the
+        policy's command)."""
         for k, src in enumerate(self.source):
             if src not in ("policy", "layer"):
                 return k
@@ -395,7 +427,8 @@ load_run(folder) -> FieldRun
    and either is read.
 3. The pose and ego motion are taken from the perception record (what perception actually used),
    or from the sensor frame if absent.
-4. **Automatic stops.** The stop is read from its own record, or from `summary.json`. In the decisions
+4. **Automatic stops.** The stop is read from its own record, or from `summary.json`. They begin at the first decision whose
+   record names one (`auto_stop`): a layer in control may still brake after the goal. In the decisions
    that follow, `sent_message` holds the zero command sent in place of the policy's, and the source
    becomes `auto stop: <kind>`. `parse_cmd` reads rudder and propulsion from the text sent.
 5. Every column is filled as an array.
@@ -403,7 +436,7 @@ load_run(folder) -> FieldRun
 **Used by** [`load_session`](#trial_io.load_session)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L182"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 182–265 (84 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L208"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 208–297 (90 lines)</summary>
 
 ```python
 def load_run(folder: Path) -> FieldRun:
@@ -453,9 +486,12 @@ def load_run(folder: Path) -> FieldRun:
 
     def source_of(r):
         src = str(r["command"].get("source", "policy"))
-        if r.get("auto_stop") and src in ("policy", "layer") and message_of(r) != r["command"].get("message"):
+        if r.get("auto_stop") and src != "operator" and message_of(r) != r["command"].get("message"):
             return f"auto stop: {r['auto_stop']}"
         return src
+
+    def latency_of(seconds):
+        return float(seconds.get("stamp_to_sent", seconds.get("lidar_line_to_sent", np.nan)) or np.nan)
 
     sent = np.array([bool(r.get("sent", True)) for r in dec])
     tx_rudder, tx_rpm = np.full(len(dec), np.nan), np.full(len(dec), np.nan)
@@ -465,7 +501,10 @@ def load_run(folder: Path) -> FieldRun:
             held = parse_cmd(message_of(r))
         tx_rudder[k], tx_rpm[k] = held
     sources = [source_of(r) for r in dec]
-    auto_k = next((k for k, s in enumerate(sources) if s.startswith("auto stop")), None)
+    # A safety layer in control may still brake after the goal stop, so not from the message alone.
+    auto_k = next((k for k, r in enumerate(dec) if r.get("auto_stop") and sources[k] != "operator"), None)
+    pauses = sum(r.get("type") == "pause" for r in rows)
+    press, first = header.get("start_press"), (dec[0].get("clock") or {}).get("t_wall_released")
 
     return FieldRun(
         run_id=str(header.get("run_id", folder.name)), folder=folder, header=header,
@@ -482,13 +521,13 @@ def load_run(folder: Path) -> FieldRun:
         s2=np.array([r["command"]["s2"] for r in dec], dtype=float),
         source=sources,
         operator_stop=[str((r.get("operator_stop") or {}).get("state", "")) for r in dec],
-        sent=sent, tx_vessel_rudder=tx_rudder, tx_rpm=tx_rpm, auto_stop=auto_stop, auto_stop_k=auto_k,
+        sent=sent, tx_vessel_rudder=tx_rudder, tx_rpm=tx_rpm, auto_stop=auto_stop, auto_stop_k=auto_k, pauses=pauses,
+        start_press_s=float(press["t_perf"]) - float(first) if press and first is not None else np.nan,
         tracks=[list((r.get("perception") or {}).get("tracks") or []) for r in dec],
         contexts=[dict((r.get("perception") or {}).get("contexts") or {}) for r in dec],
         shadow=[r.get("safety") if r.get("safety") is not None else shadow_by_k.get(int(r["k"])) for r in dec],
         observation=[r.get("observation") or {} for r in dec],
-        command_latency=np.array([float((r.get("seconds") or {}).get("lidar_line_to_sent", np.nan) or np.nan)
-                                  for r in dec]),
+        command_latency=np.array([latency_of(r.get("seconds") or {}) for r in dec]),
     )
 ```
 
@@ -525,7 +564,7 @@ with the run and the field named: a typo cannot silently drop a run from a claim
 **Used by** [`load_session`](#trial_io.load_session)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L271"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 271–284 (14 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L303"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 303–316 (14 lines)</summary>
 
 ```python
 def load_run_sheet(path: Path) -> List[Dict]:
@@ -571,7 +610,7 @@ the same cell.
 
 **Used by** [`make_tables.main`](#make_tables.main)
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_io.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L287), lines 287–291</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_io.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L319), lines 319–323</sub>
 
 ```python
 def sim_cell(sheet_row: Dict) -> Optional[str]:
@@ -611,7 +650,7 @@ linearly. The heading is stored unwrapped, so that interpolating between 359° a
 **Used by** [`make_track`](#trial_io.make_track)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L297"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 297–317 (21 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L329"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 329–349 (21 lines)</summary>
 
 ```python
 @dataclass
@@ -668,7 +707,7 @@ nearest pair is used.
 **Used by** [`make_track`](#trial_io.make_track)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L320"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 320–334 (15 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L352"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 352–366 (15 lines)</summary>
 
 ```python
 def ground_speed(t: np.ndarray, x: np.ndarray, y: np.ndarray, half_span_s: float = 0.5) -> np.ndarray:
@@ -720,7 +759,7 @@ the direction is meaningless, so the last known heading is held there.
 **Used by** [`load_track`](#trial_io.load_track), [`own_track`](#trial_io.own_track)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L337"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 337–358 (22 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L369"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 369–390 (22 lines)</summary>
 
 ```python
 def make_track(t, x, y, heading_deg=None, speed=None) -> Track:
@@ -782,7 +821,7 @@ load_track(path, run) -> Track
 **Used by** [`load_session`](#trial_io.load_session)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L361"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 361–379 (19 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L393"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 393–411 (19 lines)</summary>
 
 ```python
 def load_track(path: Path, run: FieldRun) -> Track:
@@ -829,7 +868,7 @@ own_track(run, gt=None) -> Track
 
 **Used by** [`trial_metrics.run_metrics`](#trial_metrics.run_metrics), [`trial_metrics.encounter_behaviour`](#trial_metrics.encounter_behaviour), [`trial_metrics.perception`](#trial_metrics.perception), [`twin.twin_spec`](#twin.twin_spec)
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_io.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L382), lines 382–386</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_io.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L414), lines 414–418</sub>
 
 ```python
 def own_track(run: FieldRun, gt: Optional[Track] = None) -> Track:
@@ -860,7 +899,7 @@ uniform_grid(run, end=None) -> np.ndarray
 
 **Used by** [`trial_metrics.encounter_behaviour`](#trial_metrics.encounter_behaviour)
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_io.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L389), lines 389–392</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_io.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L421), lines 421–424</sub>
 
 ```python
 def uniform_grid(run: FieldRun, end: Optional[float] = None) -> np.ndarray:
@@ -890,7 +929,7 @@ nearest_decision(run, times) -> np.ndarray
 
 **Used by** [`trial_metrics.encounter_behaviour`](#trial_metrics.encounter_behaviour)
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_io.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L395), lines 395–398</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_io.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L427), lines 427–430</sub>
 
 ```python
 def nearest_decision(run: FieldRun, times: Sequence[float]) -> np.ndarray:
@@ -925,7 +964,7 @@ class TrialInputs(sheet, run, target, own_gt)
 
 **Used by** [`load_session`](#trial_io.load_session)
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_io.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L401), lines 401–406</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_io.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L433), lines 433–438</sub>
 
 ```python
 @dataclass
@@ -960,7 +999,7 @@ load_session(session_dir, require_truth=False) -> List[TrialInputs]
 **Used by** [`make_tables.main`](#make_tables.main), [`open_loop.main`](#open_loop.main), [`selftest.main`](#selftest.main), [`twin.main`](#twin.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L409"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 409–427 (19 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_io.py#L441"><code>field_deployment/DYNAMIC/trial_analysis/trial_io.py</code></a>, lines 441–460 (20 lines)</summary>
 
 ```python
 def load_session(session_dir: Path, *, require_truth: bool = False) -> List[TrialInputs]:
@@ -972,6 +1011,7 @@ def load_session(session_dir: Path, *, require_truth: bool = False) -> List[Tria
         if not (folder / "decisions.jsonl").exists():
             raise FileNotFoundError(f"run {row['run_id']}: no decisions.jsonl under {folder}")
         run = load_run(folder)
+        row["valid"] = row["valid"] and not run.pauses      # a paused run is kept, but is not the policy's own
         gt_dir = session_dir / "ground_truth"
         target = own = None
         if (gt_dir / f"{row['run_id']}_target.csv").exists():
@@ -1315,10 +1355,10 @@ For each run:
 - **`log_check`:** where the run sheet and the log disagree;
 - the target and shadow metrics below.
 
-**Used by** [`make_tables.main`](#make_tables.main), [`selftest.check_twins`](#selftest.check_twins)
+**Used by** [`make_tables.main`](#make_tables.main), [`selftest.check_twins`](#selftest.check_twins), [`selftest.check_layer`](#selftest.check_layer), [`selftest.check_twins_by_session`](#selftest.check_twins_by_session)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L138"><code>field_deployment/DYNAMIC/trial_analysis/trial_metrics.py</code></a>, lines 138–191 (54 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L138"><code>field_deployment/DYNAMIC/trial_analysis/trial_metrics.py</code></a>, lines 138–196 (59 lines)</summary>
 
 ```python
 def run_metrics(inp: TrialInputs) -> Dict:
@@ -1345,12 +1385,15 @@ def run_metrics(inp: TrialInputs) -> Dict:
         "run_id": run.run_id, "scenario_id": sheet.get("scenario_id", ""), "family": sheet["family"],
         "encounter": sheet["encounter"], "layout": sheet["layout"], "repeat": sheet.get("repeat", ""),
         "valid": bool(sheet["valid"]), "outcome": sheet["outcome"], "decisions": run.n,
-        "policy_decisions": span, "operator_stop": run.stop_kind == "operator",
+        "pauses": run.pauses, "start_press_s": run.start_press_s, "policy_decisions": span, "operator_stop": run.stop_kind == "operator",
         "bridge_stop": run.stop_kind,
+        "safety": run.safety_mode, "pose_source": run.pose_source,
         "auto_stop_reason": str((run.auto_stop or {}).get("reason") or ""),
         "auto_stop_decision": run.auto_stop_k if run.auto_stop_k is not None else -1,
         "commands_sent": int(np.sum(run.sent)), "no_send": run.no_send,
         "scored_states": len(states),
+        "command_p99_s": (float(np.nanpercentile(run.command_latency, 99))
+                          if np.any(np.isfinite(run.command_latency)) else float("nan")),
         "duration_s": float(times[-1]),
         "goal_geometric": k_goal is not None,
         "completion_time_s": float(times[k_goal]) if k_goal is not None else float("nan"),
@@ -1372,7 +1415,9 @@ def run_metrics(inp: TrialInputs) -> Dict:
     row["contact_boundary_geometric"] = row["min_boundary_clearance"] <= 0.0
     row.update(target_metrics(inp, ox, oy, oh, states))
     contacts = [kind for kind in ("panel", "boundary", "target") if row[f"contact_{kind}_geometric"]]
-    row["log_check"] = log_check(sheet["outcome"], run.stop_kind, k_goal is not None, run.no_send, contacts)
+    layer_stop = run.stop_kind == "layer"
+    row["log_check"] = log_check(sheet["outcome"], run.stop_kind, k_goal is not None, run.no_send, contacts,
+                                 layer_stop, paused=bool(run.pauses))
     row.update(shadow_metrics(inp))
     return row
 ```
@@ -1386,7 +1431,8 @@ def run_metrics(inp: TrialInputs) -> Dict:
 Where the run sheet's outcome and the bridge log disagree ("" when they do not).
 
 ```python
-log_check(outcome, stop_kind, goal_geometric, no_send, contacts=()) -> str
+log_check(
+    outcome, stop_kind, goal_geometric, no_send, contacts=(), layer_stop=False, paused=False) -> str
 ```
 
 **Parameters**
@@ -1398,26 +1444,33 @@ log_check(outcome, stop_kind, goal_geometric, no_send, contacts=()) -> str
 | `goal_geometric` | `bool` |  | the logged pose passed the goal test |
 | `no_send` | `bool` |  | no command reached the vessel |
 | `contacts` | `List[str]` | `()` | what the hull touched: `panel`, `boundary` or `target` |
+| `layer_stop` | `bool` | `False` | the safety layer, in control, stopped the vessel for good |
+| `paused` | `bool` | `False` | the operator paused the run with SPACE |
 
 **Returns** `str`
 
 **How it works**
 
 The run sheet's outcome stays the reported one. `log_check` lists contradictions for the operator to
-resolve, for example a goal in the sheet for a run the bridge ended on a lost pose.
+resolve, for example a goal in the sheet for a run the bridge ended on a lost pose, or `auto_stop` in the sheet
+for a run without an automatic stop in its log, or any outcome but `layer_stop` for a run that a safety layer
+in control has stopped.
 
 **Used by** [`run_metrics`](#trial_metrics.run_metrics)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L197"><code>field_deployment/DYNAMIC/trial_analysis/trial_metrics.py</code></a>, lines 197–216 (20 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L202"><code>field_deployment/DYNAMIC/trial_analysis/trial_metrics.py</code></a>, lines 202–232 (31 lines)</summary>
 
 ```python
 def log_check(outcome: str, stop_kind: str, goal_geometric: bool, no_send: bool,
-              contacts: List[str] = ()) -> str:
+              contacts: List[str] = (), layer_stop: bool = False, paused: bool = False) -> str:
     """Where the run sheet's outcome and the bridge log disagree ("" when they do not).  The
     sheet's outcome stays the reported one; this flags the run for the operator's notes.
-    `contacts`: the geometric contacts of the scored states ("panel", "boundary", "target")."""
+    `contacts`: the geometric contacts of the scored states ("panel", "boundary", "target");
+    `layer_stop`: the safety layer, in control, committed to a stop; `paused`: the operator paused the run."""
     notes = []
+    if paused:
+        notes.append("paused by the operator: kept, counted as not valid")
     if no_send:
         notes.append("no command reached the vessel (--no-send)")
     if stop_kind == "goal" and outcome != "goal":
@@ -1426,7 +1479,15 @@ def log_check(outcome: str, stop_kind: str, goal_geometric: bool, no_send: bool,
         notes.append(f"the sheet says goal, the bridge stopped on '{stop_kind}'")
     if outcome == "goal" and not goal_geometric:
         notes.append("the sheet says goal, the logged pose never passes the goal test")
-    if outcome in ("timeout", "operator_stop") and goal_geometric:
+    if outcome == "auto_stop" and stop_kind not in BRIDGE_FAULT_STOPS:
+        notes.append("the sheet says auto_stop, the log has no automatic stop other than at the goal")
+    if layer_stop and outcome != "layer_stop":
+        notes.append(f"the safety layer stopped the vessel, the sheet says {outcome}")
+    if outcome == "layer_stop" and not layer_stop:
+        notes.append("the sheet says layer_stop, the log has no stop by a safety layer in control")
+    if outcome == "timeout" and stop_kind in BRIDGE_FAULT_STOPS:
+        notes.append(f"the bridge stopped on '{stop_kind}', the sheet says timeout")
+    if outcome in ("timeout", "operator_stop", "auto_stop", "layer_stop") and goal_geometric:
         notes.append(f"the logged pose passes the goal test, the sheet says {outcome}")
     for kind in contacts:
         if outcome != f"contact_{kind}":
@@ -1468,7 +1529,7 @@ With a target track:
 **Used by** [`run_metrics`](#trial_metrics.run_metrics)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L219"><code>field_deployment/DYNAMIC/trial_analysis/trial_metrics.py</code></a>, lines 219–234 (16 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L235"><code>field_deployment/DYNAMIC/trial_analysis/trial_metrics.py</code></a>, lines 235–250 (16 lines)</summary>
 
 ```python
 def target_metrics(inp: TrialInputs, ox, oy, oh, states) -> Dict:
@@ -1495,7 +1556,7 @@ def target_metrics(inp: TrialInputs, ox, oy, oh, states) -> Dict:
 
 #### `shadow_metrics()`
 
-The shadow layer's would-be interventions (C-20), reported apart from the policy.
+The layer's interventions, would-be ones in shadow (C-20), reported apart from the policy.
 
 ```python
 shadow_metrics(inp) -> Dict
@@ -1511,7 +1572,8 @@ shadow_metrics(inp) -> Dict
 
 **How it works**
 
-From the shadow layer's records:
+From the layer's records, up to and including the first decision stopped by the operator or the bridge.
+What the layer makes of the coast after the goal is not counted.
 
 - how often it would have changed the command, and its reasons;
 - its brake requests;
@@ -1520,15 +1582,17 @@ From the shadow layer's records:
 **Used by** [`run_metrics`](#trial_metrics.run_metrics)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L237"><code>field_deployment/DYNAMIC/trial_analysis/trial_metrics.py</code></a>, lines 237–249 (13 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L253"><code>field_deployment/DYNAMIC/trial_analysis/trial_metrics.py</code></a>, lines 253–267 (15 lines)</summary>
 
 ```python
 def shadow_metrics(inp: TrialInputs) -> Dict:
-    """The shadow layer's would-be interventions (C-20), reported apart from the policy."""
+    """The layer's interventions, would-be ones in shadow (C-20), reported apart from the policy.
+    Up to the operator's or the bridge's stop: what the layer makes of the vessel's coast after the
+    goal, or of its handling by radio control, says nothing about the policy."""
     run = inp.run
-    recs = [(k, r) for k, r in enumerate(run.shadow) if r]
+    recs = [(k, r) for k, r in enumerate(run.shadow[:run.bridge_stop_k() + 1]) if r]
     whys = Counter(str(r.get("why", "")) for _, r in recs if r.get("changed"))
-    committed = next((k for k, r in recs if r.get("committed") is not None), None)
+    committed = run.layer_stop_k()
     changed = sum(bool(r.get("changed")) for _, r in recs)
     return {"shadow_decisions": len(recs), "shadow_would_change": changed,
             "shadow_would_change_rate": changed / len(recs) if recs else float("nan"),
@@ -1579,7 +1643,7 @@ encounter_behaviour(inp) -> Optional[Dict]
 **Used by** [`make_tables.main`](#make_tables.main), [`selftest.check_rules`](#selftest.check_rules)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L255"><code>field_deployment/DYNAMIC/trial_analysis/trial_metrics.py</code></a>, lines 255–303 (49 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L273"><code>field_deployment/DYNAMIC/trial_analysis/trial_metrics.py</code></a>, lines 273–321 (49 lines)</summary>
 
 ```python
 def encounter_behaviour(inp: TrialInputs) -> Optional[Dict]:
@@ -1661,7 +1725,7 @@ when all four types are.
 
 **Used by** [`make_tables.main`](#make_tables.main)
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_metrics.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L306), lines 306–317</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/trial_metrics.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L324), lines 324–335</sub>
 
 ```python
 def c16_verdict(behaviour_rows: List[Dict]) -> Dict:
@@ -1720,7 +1784,7 @@ heading errors, the agreement, and the phantom share.
 **Used by** [`make_tables.main`](#make_tables.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L323"><code>field_deployment/DYNAMIC/trial_analysis/trial_metrics.py</code></a>, lines 323–381 (59 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/trial_metrics.py#L341"><code>field_deployment/DYNAMIC/trial_analysis/trial_metrics.py</code></a>, lines 341–400 (60 lines)</summary>
 
 ```python
 def perception(inp: TrialInputs) -> Dict:
@@ -1769,7 +1833,8 @@ def perception(inp: TrialInputs) -> Dict:
     nan = float("nan")
     delay = (float(run.t[assoc_k[0]] - run.t[k_enter]) if (k_enter is not None and assoc_k) else nan)
     return {"run_id": run.run_id, "family": sheet["family"], "encounter": sheet["encounter"],
-            "layout": sheet["layout"], "valid": bool(sheet["valid"]),
+            "layout": sheet["layout"], "valid": bool(sheet["valid"]), "safety": run.safety_mode,
+            "pose_source": run.pose_source,
             "target_entered_scan_s": float(run.t[k_enter]) if k_enter is not None else nan,
             "track_confirmation_delay_s": delay,
             "target_tracked_share": (len(assoc_k) / int(in_scan.sum())) if in_scan.any() else nan,
@@ -2278,11 +2343,12 @@ main() -> int
 
 **How it works**
 
-Runs the twins of every valid run (or the listed ones). It refuses any policy file other than the
+Runs the twins of every valid run of one session (or the listed ones), except those with the safety layer
+in control. It refuses any policy file other than the
 deployed one.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L237"><code>field_deployment/DYNAMIC/trial_analysis/twin.py</code></a>, lines 237–262 (26 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L237"><code>field_deployment/DYNAMIC/trial_analysis/twin.py</code></a>, lines 237–263 (27 lines)</summary>
 
 ```python
 def main() -> int:
@@ -2291,11 +2357,12 @@ def main() -> int:
     ap.add_argument("--seeds", type=int, default=DEFAULT_SEEDS)
     ap.add_argument("--calibrated", help="parameter JSON of the session-1 fit (keys of ship.IDENTIFIED)")
     ap.add_argument("--processes", type=int, default=max(1, min(6, (os.cpu_count() or 2) - 2)))
-    ap.add_argument("--runs", help="comma-separated run ids (default: every valid run)")
+    ap.add_argument("--runs", help="comma-separated run ids (default: every valid run not under a safety layer in control)")
     ap.add_argument("--model", default=pb.DEFAULT_MODEL)
     ap.add_argument("--out", type=Path)
     args = ap.parse_args()
-    inputs = [i for i in tio.load_session(args.session_dir) if i.sheet["valid"]]
+    # A run with the safety layer in control is in no table with twins (make_tables.py, F6).
+    inputs = [i for i in tio.load_session(args.session_dir) if i.sheet["valid"] and i.run.safety_mode != "active"]
     if args.runs:
         wanted = set(args.runs.split(","))
         inputs = [i for i in inputs if i.run.run_id in wanted]
@@ -3117,16 +3184,16 @@ c20(rows) -> Dict
 
 **How it works**
 
-Descriptive: the median would-change rate over valid runs, and the number of runs where the layer
+Descriptive: the median would-change rate over the valid runs with the layer in shadow, and the number of runs where the layer
 would have committed to a stop.
 
-**Used by** [`main`](#make_tables.main)
+**Used by** [`main`](#make_tables.main), [`selftest.check_layer`](#selftest.check_layer)
 
 <sub>Source: [`field_deployment/DYNAMIC/trial_analysis/make_tables.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L87), lines 87–92</sub>
 
 ```python
 def c20(rows: List[Dict]) -> Dict:
-    valid = [r for r in rows if r["valid"]]
+    valid = [r for r in rows if r["valid"] and r["safety"] == "shadow"]
     return {"runs": len(valid),
             "would_change_rate_median": float(np.nanmedian([r["shadow_would_change_rate"] for r in valid])) if valid else float("nan"),
             "runs_with_stop_commitment": sum(bool(r["shadow_stop_committed"]) for r in valid),
@@ -3158,7 +3225,8 @@ f1(rows, results_csv, variants=('FIX', 'VAR')) -> pd.DataFrame
 **Table F1**, one row per scenario:
 
 - the valid and total runs;
-- the outcome counts (goals, contacts, operator stops);
+- the outcome counts (goals, contacts, operator stops, automatic stops of the bridge); runs with the
+  safety layer in control are not counted here but listed in table F6;
 - the bridge's automatic stops, at the goal and on a fault;
 - the would-be layer stops;
 - the minimum target range (median and range);
@@ -3168,7 +3236,7 @@ f1(rows, results_csv, variants=('FIX', 'VAR')) -> pd.DataFrame
 **Used by** [`main`](#make_tables.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L98"><code>field_deployment/DYNAMIC/trial_analysis/make_tables.py</code></a>, lines 98–121 (24 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L98"><code>field_deployment/DYNAMIC/trial_analysis/make_tables.py</code></a>, lines 98–123 (26 lines)</summary>
 
 ```python
 def f1(rows: List[Dict], results_csv: Path, variants=("FIX", "VAR")) -> pd.DataFrame:
@@ -3183,11 +3251,13 @@ def f1(rows: List[Dict], results_csv: Path, variants=("FIX", "VAR")) -> pd.DataF
         s = e[e.cell == cell] if cell else e.iloc[0:0]
         out.append({"scenario": sid, "family": g[0]["family"], "encounter": g[0]["encounter"],
                     "layout": g[0]["layout"], "valid / runs": f"{len(v)} / {len(g)}",
+                    "paused (not valid)": sum(r["pauses"] > 0 for r in g),
                     "goals": sum(r["outcome"] == "goal" for r in v),
                     "contact panel": sum(r["outcome"] == "contact_panel" for r in v),
                     "contact boundary": sum(r["outcome"] == "contact_boundary" for r in v),
                     "contact target": sum(r["outcome"] == "contact_target" for r in v),
                     "operator stops": sum(r["outcome"] == "operator_stop" for r in v),
+                    "automatic stops": sum(r["outcome"] == "auto_stop" for r in v),
                     "bridge goal stops": sum(r["bridge_stop"] == "goal" for r in v),
                     "bridge fault stops": sum(r["bridge_stop"] in tm.BRIDGE_FAULT_STOPS for r in v),
                     "would-be layer stops": sum(bool(r["shadow_stop_committed"]) for r in v),
@@ -3200,11 +3270,12 @@ def f1(rows: List[Dict], results_csv: Path, variants=("FIX", "VAR")) -> pd.DataF
 </details>
 
 - **F2** lists the encounter behaviour columns of the family B runs.
-- **F3** puts each valid run beside its twins (via `twin.compare`) and its open-loop errors, and
+- **F3** puts each valid run beside its twins (via `twin.compare`), read from the run's own session folder,
+  names the valid runs without twins, and its open-loop errors, and
   tabulates field against twin success per model.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L124"><code>field_deployment/DYNAMIC/trial_analysis/make_tables.py</code></a>, lines 124–150 (27 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L126"><code>field_deployment/DYNAMIC/trial_analysis/make_tables.py</code></a>, lines 126–163 (38 lines)</summary>
 
 ```python
 F2_COLUMNS = ("run_id", "encounter", "valid", "outcome", "bridge_stop", "reached_cpa_without_stop", "first_manoeuvre",
@@ -3212,23 +3283,34 @@ F2_COLUMNS = ("run_id", "encounter", "valid", "outcome", "bridge_stop", "reached
               "target_side_at_cpa", "crossed_ahead", "cpa_m", "speed_reduction_mps", "rule", "rule_compliant")
 
 
-def f3(rows: List[Dict], twins_dir: Path, open_loop_rows: List[Dict]) -> (pd.DataFrame, pd.DataFrame):
+F6_COLUMNS = {"run_id": "run_id", "scenario_id": "scenario", "layout": "layout", "valid": "valid", "outcome": "outcome",
+              "pose_source": "pose source", "decisions": "decisions", "shadow_would_change": "decisions changed", "shadow_stop_committed": "layer stop",
+              "shadow_stop_time_s": "stop time s", "min_target_range": "min target range m",
+              "min_obstacle_clearance": "min panel clearance m", "min_boundary_clearance": "min boundary clearance m",
+              "command_p99_s": "command time p99 s", "log_check": "log_check"}
+
+
+def f3(rows: List[Dict], twins_dirs: Dict[str, Path], open_loop_rows: List[Dict]) -> (pd.DataFrame, pd.DataFrame):
     import twin as twinmod   # the comparison helpers; importing it loads the simulator
     by_run = {r["run_id"]: r for r in open_loop_rows}
-    out, agreement = [], []
+    out, agreement, without = [], [], []
     for r in rows:
         if not r["valid"]:
             continue
         row = {"run_id": r["run_id"], "family": r["family"], "encounter": r["encounter"], "outcome": r["outcome"]}
         for name in ("training", "calibrated"):
-            path = twins_dir / r["run_id"] / f"twins_{name}.csv"
+            path = twins_dirs[r["run_id"]] / r["run_id"] / f"twins_{name}.csv"
             if not path.exists():
                 continue
             cmp_ = twinmod.compare(r, pd.read_csv(path).to_dict("records"))
             row.update({f"{name}_{k}": v for k, v in cmp_.items()})
             agreement.append({"model": name, "field_success": cmp_["field_success"], "twin_success": cmp_["twin_success"]})
+        if not any(k.endswith("_twin_runs") for k in row):
+            without.append(r["run_id"])
         row.update({k: v for k, v in by_run.get(r["run_id"], {}).items() if k not in ("run_id",)})
         out.append(row)
+    if without:
+        print(f"WARNING: no simulated twins (twin.py) for {len(without)} valid run(s): {', '.join(without)}")
     table = pd.DataFrame(agreement)
     if len(table):
         table = (table.groupby(["model", "field_success", "twin_success"]).size()
@@ -3263,7 +3345,7 @@ Writes a table as Markdown, with floats to three significant figures and empty c
 
 **Used by** [`main`](#make_tables.main)
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/make_tables.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L157), lines 157–168</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/make_tables.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L170), lines 170–181</sub>
 
 ```python
 def markdown(df: pd.DataFrame, title: str) -> str:
@@ -3292,9 +3374,11 @@ main() -> int
 
 **Returns** `int`
 
+**Raises** `SystemExit`
+
 **How it works**
 
-1. It loads every session and computes the per-run metrics, the encounter behaviour and the
+1. It loads every session (a run identifier that occurs twice is refused) and computes the per-run metrics, the encounter behaviour and the
    perception.
 2. It computes the open-loop rows and the twin comparison.
 3. It computes the verdicts (C-16, C-17, C-20, C-15 unless skipped, and C-18 closed loop when twins
@@ -3302,20 +3386,24 @@ main() -> int
 4. It writes every table as CSV, plus `verdicts.json` and `tables.md`.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L171"><code>field_deployment/DYNAMIC/trial_analysis/make_tables.py</code></a>, lines 171–220 (50 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L184"><code>field_deployment/DYNAMIC/trial_analysis/make_tables.py</code></a>, lines 184–242 (59 lines)</summary>
 
 ```python
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("sessions", nargs="+", type=Path)
     ap.add_argument("--calibrated", help="parameter JSON of the session-1 fit (open-loop columns)")
-    ap.add_argument("--twins", type=Path, help="twin output folder (default <session>/analysis/twins)")
+    ap.add_argument("--twins", type=Path, help="twin output folder of all sessions (default: each <session>/analysis/twins)")
     ap.add_argument("--results", type=Path, default=TEST_SET_RESULTS, help="test set v4 episodes.csv of the deployed policy")
     ap.add_argument("--variants", default="FIX,VAR", help="test set target variants pooled for C-17 and F1")
     ap.add_argument("--skip-c15", action="store_true", help="skip the observation-space check (loads the simulator)")
     ap.add_argument("--out", type=Path)
     args = ap.parse_args()
-    inputs = [i for s in args.sessions for i in tio.load_session(s)]
+    sessions = [(s, tio.load_session(s)) for s in args.sessions]
+    inputs = [i for _, loaded in sessions for i in loaded]
+    twins_dirs = {i.run.run_id: args.twins or s / "analysis" / "twins" for s, loaded in sessions for i in loaded}
+    if len(twins_dirs) < len(inputs):
+        raise SystemExit("a run identifier occurs twice in these sessions")
     out = args.out or (args.sessions[0] / "analysis")
     out.mkdir(parents=True, exist_ok=True)
 
@@ -3324,32 +3412,37 @@ def main() -> int:
         r = tm.run_metrics(inp)
         r["sim_cell"] = tio.sim_cell(inp.sheet)
         rows.append(r)
-    behaviour = [b for b in (tm.encounter_behaviour(i) for i in inputs) if b]
+    # Runs with the safety layer in control are not the policy's own: table F6, and in no claim.
+    layer_rows = [r for r in rows if r["safety"] == "active"]
+    all_rows, rows = rows, [r for r in rows if r["safety"] != "active"]
+    policy_inputs = [i for i in inputs if i.run.safety_mode != "active"]
+    behaviour = [b for b in (tm.encounter_behaviour(i) for i in policy_inputs) if b]
     perc = [tm.perception(i) for i in inputs]
 
     import open_loop as ol
     models = ol.load_models(args.calibrated)
-    runs = [r for r in (ol.bluefin_run(i) for i in inputs if i.sheet["valid"]) if r]
+    runs = [r for r in (ol.bluefin_run(i) for i in policy_inputs if i.sheet["valid"]) if r]
     ol_rows = ol.per_run_table(runs, models) if runs else []
 
-    twins_dir = args.twins or (args.sessions[0] / "analysis" / "twins")
-    t3, agreement = f3(rows, twins_dir, ol_rows)
+    t3, agreement = f3(rows, twins_dirs, ol_rows)
     variants = tuple(v for v in args.variants.split(",") if v)
     verdicts = {"C-16": tm.c16_verdict(behaviour), "C-17": c17(rows, args.results, variants), "C-20": c20(rows)}
     if not args.skip_c15:
-        verdicts["C-15 water"] = c15_water(inputs)
+        verdicts["C-15 water"] = c15_water(policy_inputs)
     if len(agreement):
         verdicts["C-18 closed loop"] = {"outcome_agreement": agreement.to_dict("records"), "descriptive": True}
 
     tables = {"f1_runs_by_scenario": f1(rows, args.results, variants),
               "f2_family_b": pd.DataFrame([{k: b.get(k) for k in F2_COLUMNS} for b in behaviour if b["family"] == "B"]),
               "f3_sim_to_field": t3, "f3_outcome_agreement": agreement, "f5_perception": f5(perc),
-              "per_run_metrics": pd.DataFrame(rows)}
+              "f6_layer_in_control": pd.DataFrame([{new: r[old] for old, new in F6_COLUMNS.items()} for r in layer_rows]),
+              "per_run_metrics": pd.DataFrame(all_rows)}
     for name, df in tables.items():
         df.to_csv(out / f"{name}.csv", index=False)
     (out / "verdicts.json").write_text(json.dumps(verdicts, indent=2, default=str))
     md = ["# Section 5 tables (generated)", ""]
-    md += [markdown(tables[k], k) for k in ("f1_runs_by_scenario", "f2_family_b", "f3_outcome_agreement", "f5_perception")]
+    md += [markdown(tables[k], k) for k in ("f1_runs_by_scenario", "f2_family_b", "f3_outcome_agreement", "f5_perception",
+                                                "f6_layer_in_control")]
     md += ["### Verdicts", "", "```json", json.dumps(verdicts, indent=2, default=str), "```", ""]
     (out / "tables.md").write_text("\n".join(md), encoding="utf-8")
     print(f"{len(inputs)} runs -> {out}")
@@ -3743,7 +3836,7 @@ approach, crossing ahead).
 **Used by** [`main`](#selftest.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/selftest.py#L43"><code>field_deployment/DYNAMIC/trial_analysis/selftest.py</code></a>, lines 43–61 (19 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/selftest.py#L48"><code>field_deployment/DYNAMIC/trial_analysis/selftest.py</code></a>, lines 48–66 (19 lines)</summary>
 
 ```python
 def check_rules(session: Path, inputs) -> list:
@@ -3797,7 +3890,7 @@ run are compared with the twin's.
 **Used by** [`main`](#selftest.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/selftest.py#L64"><code>field_deployment/DYNAMIC/trial_analysis/selftest.py</code></a>, lines 64–80 (17 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/selftest.py#L69"><code>field_deployment/DYNAMIC/trial_analysis/selftest.py</code></a>, lines 69–85 (17 lines)</summary>
 
 ```python
 def check_twins(session: Path, inputs) -> list:
@@ -3848,7 +3941,7 @@ the identified parameters or another random draw.
 **Used by** [`main`](#selftest.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/selftest.py#L83"><code>field_deployment/DYNAMIC/trial_analysis/selftest.py</code></a>, lines 83–96 (14 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/selftest.py#L88"><code>field_deployment/DYNAMIC/trial_analysis/selftest.py</code></a>, lines 88–101 (14 lines)</summary>
 
 ```python
 def check_open_loop(session: Path, inputs) -> list:
@@ -3869,6 +3962,107 @@ def check_open_loop(session: Path, inputs) -> list:
 
 </details>
 
+<a id="selftest.check_layer"></a>
+
+#### `check_layer()`
+
+A layer stop counts only while the run goes on.
+
+```python
+check_layer(inputs) -> dict
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `inputs` | the runs of a session (`TrialInputs`) |
+
+**Returns** `dict` – one entry per check
+
+**How it works**
+
+One logged run is given a goal stop five decisions before its end, and a layer stop before or after it. Only
+the one before counts, in shadow and in control.
+
+**Used by** [`main`](#selftest.main)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/selftest.py#L104"><code>field_deployment/DYNAMIC/trial_analysis/selftest.py</code></a>, lines 104–130 (27 lines)</summary>
+
+```python
+def check_layer(inputs) -> dict:
+    """One logged run, given a goal stop five decisions before its end and a layer stop before or after it."""
+    base, out = inputs[0], {}
+    n = base.run.n
+    source = ["policy"] * (n - 5) + ["auto stop: goal"] * 5
+
+    def case(mode, commit_k, source):
+        shadow = [{"changed": k >= commit_k, "brake": k >= commit_k, "why": "stop",
+                   "committed": commit_k if k >= commit_k else None} for k in range(n)]
+        run = dataclasses.replace(base.run, source=source, shadow=shadow, auto_stop={"kind": "goal"}, auto_stop_k=n - 5,
+                                  header={**base.run.header, "safety": {"mode": mode}})
+        return dataclasses.replace(base, run=run, sheet={**base.sheet, "outcome": "goal"})
+
+    for mode in ("shadow", "active"):
+        after, before = (tm.run_metrics(case(mode, k, source)) for k in (n - 2, n - 9))
+        out[f"{mode}: after the goal not counted"] = (not after["shadow_stop_committed"] and after["shadow_would_change"] == 0
+                                                      and after["bridge_stop"] == "goal" and "safety layer" not in after["log_check"])
+        out[f"{mode}: before the goal counted"] = before["shadow_stop_committed"] and before["shadow_would_change"] == 5
+    braked = tm.run_metrics(case("active", n - 9, ["policy"] * (n - 9) + ["layer brake"] * 4 + ["operator"] * 5))
+    out["active: a layer stop before the operator's is named and flagged"] = (
+        braked["bridge_stop"] == "layer" and "the safety layer stopped the vessel" in braked["log_check"])
+    paused = dataclasses.replace(base, run=dataclasses.replace(base.run, pauses=1, source=["policy"] * (n - 6) + ["paused"] * 6))
+    row = tm.run_metrics(paused)
+    out["a paused run is named and flagged"] = row["bridge_stop"] == "paused" and "paused by the operator" in row["log_check"]
+    out["C-20 on shadow runs only"] = make_tables.c20([dict(tm.run_metrics(case(m, n - 9, source)), valid=True)
+                                                       for m in ("shadow", "active", "off")])["runs"] == 1
+    return {k: bool(v) for k, v in out.items()}
+```
+
+</details>
+
+<a id="selftest.check_twins_by_session"></a>
+
+#### `check_twins_by_session()`
+
+The twins of a run are looked up in its own session folder.
+
+```python
+check_twins_by_session(inputs) -> bool
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `inputs` | the runs of a session (`TrialInputs`) |
+
+**Returns** `bool`
+
+**How it works**
+
+Two runs with twins in two different session folders must both find them.
+
+**Used by** [`main`](#selftest.main)
+
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/selftest.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/selftest.py#L133), lines 133–144</sub>
+
+```python
+def check_twins_by_session(inputs) -> bool:
+    """Two sessions, one run each: both runs find their twins."""
+    rows = [tm.run_metrics(i) for i in inputs[:2]]
+    dirs = {}
+    for r in rows:
+        r["valid"] = True
+        dirs[r["run_id"]] = Path(tempfile.mkdtemp(prefix="trial_selftest_"))
+        folder = dirs[r["run_id"]] / r["run_id"]
+        folder.mkdir()
+        (folder / "twins_training.csv").write_text("outcome,rms_cte\ngoal,0.5\n", encoding="utf-8")
+    table, _ = make_tables.f3(rows, dirs, [])
+    return bool(table["training_twin_runs"].eq(1).all())
+```
+
 <a id="selftest.main"></a>
 
 #### `main()`
@@ -3887,7 +4081,7 @@ The report goes to `selftest_report.json` beside the session. Result on 2026-11-
 agree in every run, twin outcomes equal 12 of 12, largest twin track deviation 0.18 m.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/selftest.py#L99"><code>field_deployment/DYNAMIC/trial_analysis/selftest.py</code></a>, lines 99–114 (16 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/selftest.py#L147"><code>field_deployment/DYNAMIC/trial_analysis/selftest.py</code></a>, lines 147–165 (19 lines)</summary>
 
 ```python
 def main() -> int:
@@ -3896,9 +4090,12 @@ def main() -> int:
     args = ap.parse_args()
     inputs = tio.load_session(args.session)
     report = {"rules": check_rules(args.session, inputs), "open_loop": check_open_loop(args.session, inputs),
+              "layer": check_layer(inputs), "twins_found_by_session": check_twins_by_session(inputs),
               "twins": check_twins(args.session, inputs)}
     report["summary"] = {
         "rule_checks_agree": f"{sum(r['agree'] for r in report['rules'])} / {len(report['rules'])}",
+        "layer_checks": f"{sum(report['layer'].values())} / {len(report['layer'])}",
+        "twins_found_by_session": report["twins_found_by_session"],
         "twin_outcomes_equal": f"{sum(r['outcome_equal'] for r in report['twins'])} / {len(report['twins'])}",
         "twin_max_track_deviation_m": max(r["max_track_deviation_m"] for r in report["twins"]),
     }
@@ -3965,7 +4162,7 @@ Every class and function explained above, by file.
 | [`run_metrics()`](#trial_metrics.run_metrics) | The measures of one run, as for a simulated episode. |
 | [`log_check()`](#trial_metrics.log_check) | Where the run sheet's outcome and the bridge log disagree ("" when they do not). |
 | [`target_metrics()`](#trial_metrics.target_metrics) | Closest distance to the target, contact with it, and how much of the run its track covers. |
-| [`shadow_metrics()`](#trial_metrics.shadow_metrics) | The shadow layer's would-be interventions (C-20), reported apart from the policy. |
+| [`shadow_metrics()`](#trial_metrics.shadow_metrics) | The layer's interventions, would-be ones in shadow (C-20), reported apart from the policy. |
 | [`encounter_behaviour()`](#trial_metrics.encounter_behaviour) | How the vessel behaved towards the target, by the rules of the simulator's checks. |
 | [`c16_verdict()`](#trial_metrics.c16_verdict) | C-16: in each core encounter type of family B, at least 2 of the runs that reach the closest approach without a stop pass the rule conditions (registered with 3 runs per type). |
 | [`perception()`](#trial_metrics.perception) | How well the target was detected and tracked. |
@@ -4038,4 +4235,6 @@ Every class and function explained above, by file.
 | [`check_rules()`](#selftest.check_rules) | The rule checks must give the same result on the logs as in the simulator. |
 | [`check_twins()`](#selftest.check_twins) | A run simulated again must repeat itself. |
 | [`check_open_loop()`](#selftest.check_open_loop) | The logged commands must reproduce the track with the right vessel. |
+| [`check_layer()`](#selftest.check_layer) | A layer stop counts only while the run goes on. |
+| [`check_twins_by_session()`](#selftest.check_twins_by_session) | The twins of a run are looked up in its own session folder. |
 | [`main()`](#selftest.main) | Test the whole analysis on a made-up session. |

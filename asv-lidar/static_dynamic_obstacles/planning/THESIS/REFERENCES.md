@@ -1,4 +1,4 @@
-# Thesis references: the citable sources (2026-12-09)
+# Thesis references: the citable sources (2026-12-09, updated 2026-12-27)
 
 Merged from the reference lists of Paper 1 (ICMCR 2026, 21 entries), Paper 2 (*Drones* 2026, 36
 entries) and the Paper 3 draft (rev. 23 Nov 2026, 78 entries; the 8 Dec condensed draft has the
@@ -16,6 +16,12 @@ is article 739023 (doi:10.3389/frobt.2021.739023); the Lambert entry below is co
 Fossen's handbook appears as the 2011 edition in Paper 2 and the 2021 2nd edition in Paper 3;
 the 2021 edition is used. Paper 3 still flags the pages of Fossen et al. (2003) and the publisher
 location of Fossen (2021) for checking.
+Checked 2026-12-27: `{Fossen, 2002}` follows the title page of the book (*Marine Control Systems*,
+Trondheim); the line-break artefact in the title of `{Hu, 2022}` is removed.
+
+**Not cited in the thesis** (`Thesis_master.docx` after AW34, checked 2026-12-27; entries kept):
+`{Chu, 2023}`, `{Lixandru, 2024}` and `{Xu, 2021}` (Paper 1 only), and
+`{International Hydrographic Organization, 2020}` (replaced by the 2024 entry).
 
 **Paper 3 numbering.** "Cited in" gives the rev. 23 Nov numbers. The condensed draft of 9 Dec
 (the source file `briefs/Ch03_sources/P3_Sections2-3_and_5_rev09Dec.md`) keeps them for [1]-[73]
@@ -49,7 +55,7 @@ and renumbers the last five (checked 2026-12-09 against its reference list):
 | `{Enevoldsen, 2021}` | Enevoldsen, T.T.; Galeazzi, R. Grounding-aware RRT for Path Planning and Safe Navigation of Marine Crafts in Confined Waters. IFAC-PapersOnLine 2021, 54, 195–201. https://doi.org/10.1016/j.ifacol.2021.10.093. | P2[2] |
 | `{Eriksen, 2019}` | Eriksen, B.-O.H.; Breivik, M.; Wilthil, E.F.; Flåten, A.L.; Brekke, E.F. The branching-course model predictive control algorithm for maritime collision avoidance. J. Field Robot. 2019, 36, 1222–1249. | P3[25] |
 | `{Fiorini, 1998}` | Fiorini, P.; Shiller, Z. Motion planning in dynamic environments using velocity obstacles. Int. J. Robot. Res. 1998, 17, 760–772. | P3[75] |
-| `{Fossen, 2002}` | Fossen, T.I. Marine Control System—Guidance, Navigation and Control of Ships, Rigs and Underwater Vehicles; Marine Cybernetics: Tiller, Norway, 2002. | P2[25] |
+| `{Fossen, 2002}` | Fossen, T.I. Marine Control Systems: Guidance, Navigation and Control of Ships, Rigs and Underwater Vehicles; Marine Cybernetics: Trondheim, Norway, 2002. | P2[25] |
 | `{Fossen, 2003}` | Fossen, T.I.; Breivik, M.; Skjetne, R. Line-of-sight path following of underactuated marine craft. IFAC Proc. Vol. 2003, 36(21), 211–216. | P3[78] |
 | `{Fossen, 2021}` | Fossen, T.I. Handbook of Marine Craft Hydrodynamics and Motion Control, 2nd ed.; Wiley: Chichester, UK, 2021. | P3[74], P2[8] |
 | `{Fox, 1997}` | Fox, D.; Burgard, W.; Thrun, S. The dynamic window approach to collision avoidance. IEEE Robot. Autom. Mag. 1997, 4, 23–33. | P3[21] |
@@ -70,7 +76,7 @@ and renumbers the last five (checked 2026-12-09 against its reference list):
 | `{Heiberg, 2022}` | Heiberg, A.; Larsen, T.N.; Meyer, E.; Rasheed, A.; San, O.; Varagnolo, D. Risk-based implementation of COLREGs for autonomous surface vehicles using deep reinforcement learning. Neural Netw. 2022, 152, 17–33. https://doi.org/10.1016/j.neunet.2022.04.008. | P3[40] |
 | `{Helgesen, 2022}` | Helgesen, Ø.K.; Vasstein, K.; Brekke, E.F.; Stahl, A. Heterogeneous multi-sensor tracking for an autonomous surface vehicle in a littoral environment. Ocean Eng. 2022, 252, 111168. https://doi.org/10.1016/j.oceaneng.2022.111168. | P3[10] |
 | `{Hochreiter, 1997}` | Hochreiter, S.; Schmidhuber, J. Long short-term memory. Neural Comput. 1997, 9, 1735–1780. | P3[71] |
-| `{Hu, 2022}` | Hu, L.; Hu, H.; Naeem, W.; Wang, Z. A review on COLREGs-compliant navigation of autonomous surface vehicles: From tra- ditional to learning-based approaches. J. Autom. Intell. 2022, 1, 100003. https://doi.org/10.1016/j.jai.2022.100003. | P2[6] |
+| `{Hu, 2022}` | Hu, L.; Hu, H.; Naeem, W.; Wang, Z. A review on COLREGs-compliant navigation of autonomous surface vehicles: From traditional to learning-based approaches. J. Autom. Intell. 2022, 1, 100003. https://doi.org/10.1016/j.jai.2022.100003. | P2[6] |
 | `{Huang, 2019}` | Huang, Y.; Chen, L.; van Gelder, P.H.A.J.M. Generalized velocity obstacle algorithm for preventing ship collisions at sea. Ocean Eng. 2019, 173, 142–156. https://doi.org/10.1016/j.oceaneng.2018.12.053. | P3[20] |
 | `{Huang, 2020}` | Huang, Y.; Chen, L.; Chen, P.; Negenborn, R.R.; van Gelder, P.H.A.J.M. Ship collision avoidance methods: State-of-the-art. Saf. Sci. 2020, 121, 451–473. | P3[14] |
 | `{International Maritime Organization, 1972}` | International Maritime Organization. Convention on the International Regulations for Preventing Collisions at Sea, 1972 (COLREGs), as amended; IMO: London, UK, 1972. | P3[6] |
@@ -175,16 +181,17 @@ a draft.
 | `{International Maritime Organization, 2021}` | International Maritime Organization. *Outcome of the Regulatory Scoping Exercise for the Use of Maritime Autonomous Surface Ships (MASS)*; MSC.1/Circ.1638; IMO: London, UK, 3 June 2021. | 2026-12-10, full text (PDF); COLREG assessment, Annex p. 87 |
 | `{Schmidt, 2020}` | Schmidt, V. Hydrographic survey with autonomous surface vehicles. *International Hydrographic Review* 2020, November, 189–201. | 2026-12-10, full text (PDF); volume number and DOI not shown in the PDF, to complete from the IHR record |
 | `{Specht, 2024}` | Specht, C.; Śliwińska, D. Hydrographic inspection using a USV of a harbour bottom deepened by the periodic actuation of SAR vessel propellers. *Remote Sensing* 2024, 16(14), 2522. https://doi.org/10.3390/rs16142522 | 2026-12-10, full text (PDF); a marina harbour in Gdańsk: cite for USVs in harbour survey only |
-| `{International Hydrographic Organization, 2020}` | International Hydrographic Organization. *S-44, IHO Standards for Hydrographic Surveys*, Edition 6.0.0; IHO: Monaco, September 2020. | 2026-12-10, full text (PDF). **Superseded:** Edition 6.1.0 (2022) and Edition 6.2.0 (October 2024, adoption announced in IHO CL 21/2025). Cite the current edition once its text is checked; until then `[CHECK: S-44 edition]` |
+| `{International Hydrographic Organization, 2020}` | International Hydrographic Organization. *S-44, IHO Standards for Hydrographic Surveys*, Edition 6.0.0; IHO: Monaco, September 2020. | 2026-12-10, full text (PDF). **Superseded:** Edition 6.1.0 (2022) and Edition 6.2.0 (October 2024, adoption announced in IHO CL 21/2025). Not cited in the thesis since 2026-12-24: the text cites `{International Hydrographic Organization, 2024}` |
 | `{Pardo, 2018}` | Pardo, F.; Tavakoli, A.; Levdik, V.; Kormushev, P. Time limits in reinforcement learning. In *Proceedings of the 35th International Conference on Machine Learning (ICML)*, Stockholm, Sweden, 2018; PMLR 80, pp. 4045–4054. https://proceedings.mlr.press/v80/pardo18a.html (no DOI) | 2026-12-11, PMLR page (pages) and arXiv 1712.00378 abstract: time limits used only to facilitate learning are handled by bootstrapping from the value of the state at the end of each partial episode; otherwise the remaining time belongs in the agent's input. Chapter 4 Section 4.6 |
-| `{Chen, 2021}` | Chen, Y.; Jankovic, M.; Santillo, M.; Ames, A.D. Backup control barrier functions: formulation and comparative study. In *Proceedings of the 60th IEEE Conference on Decision and Control (CDC)*, Austin, TX, USA, 2021; pp. 6835–6841. https://doi.org/10.1109/CDC45484.2021.9683111 | 2026-12-11, Crossref record; arXiv 2104.11332 abstract: the backup CBF guarantees feasibility of the CBF quadratic program through a control invariant set defined implicitly by a fixed backup policy, evaluated online by forward integration under that policy. Chapter 6 Section 6.6 |
-| `{Ames, 2017}` | Ames, A.D.; Xu, X.; Grizzle, J.W.; Tabuada, P. Control barrier function based quadratic programs for safety critical systems. *IEEE Transactions on Automatic Control* 2017, 62(8), 3861–3876. https://doi.org/10.1109/TAC.2016.2638961 | 2026-12-11, Crossref record; arXiv 1609.06408 abstract: safety is specified as forward invariance of a set, and CBF inequality constraints on the input imply that invariance. Cite for that point only; "certified safe set" is not the paper's wording (Chapter 6 Section 6.6) |
+| `{Chen, 2021}` | Chen, Y.; Jankovic, M.; Santillo, M.; Ames, A.D. Backup control barrier functions: formulation and comparative study. In *Proceedings of the 60th IEEE Conference on Decision and Control (CDC)*, Austin, TX, USA, 2021; pp. 6835–6841. https://doi.org/10.1109/CDC45484.2021.9683111 | 2026-12-11, Crossref record; arXiv 2104.11332 abstract: the backup CBF guarantees feasibility of the CBF quadratic program through a control invariant set defined implicitly by a fixed backup policy, evaluated online by forward integration under that policy. Section 5.9.5 |
+| `{Ames, 2017}` | Ames, A.D.; Xu, X.; Grizzle, J.W.; Tabuada, P. Control barrier function based quadratic programs for safety critical systems. *IEEE Transactions on Automatic Control* 2017, 62(8), 3861–3876. https://doi.org/10.1109/TAC.2016.2638961 | 2026-12-11, Crossref record; arXiv 1609.06408 abstract: safety is specified as forward invariance of a set, and CBF inequality constraints on the input imply that invariance. Cite for that point only; "certified safe set" is not the paper's wording (Section 5.9.5) |
 | `{International Hydrographic Organization, 2024}` | International Hydrographic Organization. *S-44, IHO Standards for Hydrographic Surveys*, Edition 6.2.0; IHO: Monaco, October 2024. | 2026-12-24, full text (PDF, iho.int); Section 1.5 Special Order and 1.6 Exclusive Order both name harbours, berthing areas and critical areas of fairways and channels. Replaces the 2020 entry |
 | `{Wabersich, 2021}` | Wabersich, K.P.; Zeilinger, M.N. A predictive safety filter for learning-based control of constrained nonlinear dynamical systems. *Automatica* 2021, 129, 109597. https://doi.org/10.1016/j.automatica.2021.109597 | 2026-12-23, arXiv 1812.05506 full text (Assumption 4.2, Eq. (5f)); published text not read |
 | `{Bastani, 2021}` | Bastani, O. Safe reinforcement learning with nonlinear dynamics via model predictive shielding. In *Proceedings of the 2021 American Control Conference (ACC)*, 2021; pp. 3488–3494. https://doi.org/10.23919/ACC50511.2021.9483182 | 2026-12-23, arXiv 1905.10691 full text; published text not read |
 | `{Macenski, 2022}` | Macenski, S.; Foote, T.; Gerkey, B.; Lalancette, C.; Woodall, W. Robot Operating System 2: design, architecture, and uses in the wild. *Science Robotics* 2022, 7(66), eabm6074. https://doi.org/10.1126/scirobotics.abm6074 | 2026-12-23, abstract |
 | `{Macenski, 2021}` | Macenski, S.; Jambrecic, I. SLAM Toolbox: SLAM for the dynamic world. *Journal of Open Source Software* 2021, 6(61), 2783. https://doi.org/10.21105/joss.02783 | 2026-12-23, abstract |
 | `{McNemar, 1947}` | McNemar, Q. Note on the sampling error of the difference between correlated proportions or percentages. *Psychometrika* 1947, 12(2), 153–157. https://doi.org/10.1007/BF02295996 | 2026-12-23, abstract only; PDF advisable |
+| `{Wilson, 1927}` | Wilson, E.B. Probable inference, the law of succession, and statistical inference. *Journal of the American Statistical Association* 1927, 22(158), 209–212. https://doi.org/10.1080/01621459.1927.10502953 | 2026-12-27, Crossref record (author, title, volume, issue, pages, DOI); no abstract exists and the text was not read. Cited as the origin of the Wilson score interval (Section G.3) |
 
 
 **Rule 9 sources (2026-12-10; `planning/RULE9_SIGNIFICANCE.md` section 4).** PDFs in
@@ -201,6 +208,7 @@ a draft.
   addressed; handling them needed). The review labels traffic separation schemes R9 and narrow
   channels R10, the reverse of the COLREGs; its Table 1 column 9 shows two approaches addressing
   and two partly addressing, column 10 one. No count is taken from it.
-- `{International Hydrographic Organization, 2020}`: Edition 6.0.0 lists berthing areas, harbours
+- `{International Hydrographic Organization, 2020}` (no longer cited; the 2024 entry is used):
+  Edition 6.0.0 lists berthing areas, harbours
   and critical areas of fairways and shipping channels as examples of Special Order areas
   (section 1.5); Order 1a names no such examples.
