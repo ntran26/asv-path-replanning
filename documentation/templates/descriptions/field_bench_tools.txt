@@ -182,6 +182,12 @@ repeat : number of the repeat, added to the seed
 offset : time the target starts after the own ship [s]; negative starts it before
 heading_error : error of the start heading [deg]
 frame_turn : the pose frame turned against the pool, clockwise [deg]
+pillar : side of the target's pillar, the only part of it that the LiDAR sees [m]; 0 shows the whole hull
+losses : `none`, or `july` or `november` to lose the pillars as often as in the recordings of July or November 2026
+beside : distance of an extra static pillar from the target's line [m]; 0 for none
+static : side of the static obstacles' pillars [m]; 0 leaves the 1 m squares
+scans : scans a second, 2 or 10
+in_runs : a lost pillar mostly stays lost for seconds
 
 [p3_closed_loop.py:run]
 . Steer a simulated vessel through one case, in simulated time.

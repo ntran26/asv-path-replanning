@@ -397,7 +397,7 @@ ReferencePath.project(x, y, course_deg) -> PathState
 4. **Look-ahead:** the point one look-ahead distance further along, and the bearing error to it.
 5. The continuous arc length.
 
-**Used by** [`env.ASVLidarEnv._build_observation`](rl_policy_env.md#env.ASVLidarEnv._build_observation), [`env.ASVLidarEnv._update_path_errors`](rl_policy_env.md#env.ASVLidarEnv._update_path_errors), [`env_scenarios.ScenarioMixin._obstacles_clear_of_encounter`](rl_policy_env.md#env_scenarios.ScenarioMixin._obstacles_clear_of_encounter), `reference_controller.ReferenceController.action`, `common.Perception.snapshot` and 3 more
+**Used by** [`env.ASVLidarEnv._build_observation`](rl_policy_env.md#env.ASVLidarEnv._build_observation), [`env.ASVLidarEnv._update_path_errors`](rl_policy_env.md#env.ASVLidarEnv._update_path_errors), [`env_scenarios.ScenarioMixin._obstacles_clear_of_encounter`](rl_policy_env.md#env_scenarios.ScenarioMixin._obstacles_clear_of_encounter), `reference_controller.ReferenceController.action`, `common.Perception.snapshot` and 4 more
 
 <details>
 <summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/path.py#L135"><code>static_dynamic_obstacles/src/path.py</code></a>, lines 135–163 (29 lines)</summary>
@@ -1849,7 +1849,7 @@ Places the outline at a pose: each offset (f, l) goes to
 $(x + f\sin\psi + l\cos\psi,\ y + f\cos\psi - l\sin\psi)$, using the forward vector (sin ψ, cos ψ) and the
 starboard vector (cos ψ, −sin ψ).
 
-**Used by** [`field_training._straight_clearance`](rl_policy_training.md#field_training._straight_clearance), [`field_training._inside_box`](rl_policy_training.md#field_training._inside_box), [`paper2_set.nominal_check`](rl_policy_evaluation.md#paper2_set.nominal_check), `scenario._contact_free_dcpa_cached`, [`scenario.crossing_escape_feasible`](#scenario.crossing_escape_feasible) and 3 more
+**Used by** [`field_training._straight_clearance`](rl_policy_training.md#field_training._straight_clearance), [`field_training._inside_box`](rl_policy_training.md#field_training._inside_box), [`paper2_set.nominal_check`](rl_policy_evaluation.md#paper2_set.nominal_check), `scenario._contact_free_dcpa_cached`, [`scenario.crossing_escape_feasible`](#scenario.crossing_escape_feasible) and 6 more
 
 <sub>Source: [`static_dynamic_obstacles/src/targets.py`](../asv-lidar/static_dynamic_obstacles/src/targets.py#L53), lines 53–60</sub>
 
@@ -2565,7 +2565,7 @@ ObstacleSampler.normal(num_obs) -> List[Box]
 
 **Returns** `List[Box]`
 
-**Used by** `boundary_raycast.PoseNoise.perturb`, [`corridor.sample`](#corridor.sample), [`env.ASVLidarEnv._sample_ego`](rl_policy_env.md#env.ASVLidarEnv._sample_ego), [`ObstacleSampler.sample`](#obstacles.ObstacleSampler.sample), [`ObstacleSampler.gate`](#obstacles.ObstacleSampler.gate) and 12 more
+**Used by** `boundary_raycast.PoseNoise.perturb`, [`corridor.sample`](#corridor.sample), [`env.ASVLidarEnv._sample_ego`](rl_policy_env.md#env.ASVLidarEnv._sample_ego), [`ObstacleSampler.sample`](#obstacles.ObstacleSampler.sample), [`ObstacleSampler.gate`](#obstacles.ObstacleSampler.gate) and 13 more
 
 <details>
 <summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/obstacles.py#L168"><code>static_dynamic_obstacles/src/obstacles.py</code></a>, lines 168–181 (14 lines)</summary>

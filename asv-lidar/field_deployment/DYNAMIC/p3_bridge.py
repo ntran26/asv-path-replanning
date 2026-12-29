@@ -120,6 +120,8 @@ class SensorFrame:
                   (positive clockwise)
     pose_stale    the frame carries the previous frame's pose (no new pose line arrived)
     missed_cycles whole decision intervals since the previous frame, less one
+    drawn         the ranges with the target's hull and the static squares drawn in (`target_hull.py`), or None; perception
+                  reads these in place of `ranges`, which stay as measured
     """
     t: float
     ranges: np.ndarray
@@ -127,6 +129,7 @@ class SensorFrame:
     ego: Tuple[float, float, float]
     pose_stale: bool = False
     missed_cycles: int = 0
+    drawn: Optional[np.ndarray] = None
 
 
 class _Draw:
@@ -164,7 +167,8 @@ class LiveEnv(ASVLidarEnv):
         (the 1 m dead zone and the aft mask; dropout is off), then pooled."""
         lidar = self.lidar
         lidar.heading = float(heading_deg)
-        ranges = np.asarray(self._frame.ranges, dtype=np.float64)
+        frame = self._frame
+        ranges = np.asarray(frame.ranges if frame.drawn is None else frame.drawn, dtype=np.float64)
         if ranges.shape != (cfg.LIDAR_BEAMS,) or not np.all(np.isfinite(ranges)):
             raise ValueError(f"a scan needs {cfg.LIDAR_BEAMS} finite ranges, got shape {ranges.shape}")
         lidar.ranges = lidar._degrade(sim_lidar.apply_min_range(ranges))
@@ -845,6 +849,18 @@ def decision_record(decision: Decision, *, run_id: str) -> Dict[str, Any]:
                         "source": c.source, "executed": c.executed.tolist(), "message": c.message()},
             "perception": None, "safety": None,
             "seconds": dict(decision.seconds)}
+
+
+def logged_sensor(record: Dict[str, Any]) -> SensorFrame:
+    """The sensor frame of a logged decision, with the target's hull and the static squares, if drawn."""
+    s, hull = record["sensor"], record.get("target_hull") or {}
+    ranges = np.asarray(s["ranges"], dtype=np.float64)
+    drawn = None
+    if hull.get("beam_index") is not None:
+        drawn = ranges.copy()
+        drawn[hull["beam_index"]] = hull["beam_range"]
+    return SensorFrame(t=record["t_frame"], ranges=ranges, pose=tuple(s["pose"]), ego=tuple(s["ego"]),
+                       pose_stale=bool(s["pose_stale"]), missed_cycles=int(s["missed_cycles"]), drawn=drawn)
 
 
 def source_hashes() -> Dict[str, str]:

@@ -1,7 +1,7 @@
 <!-- Built by documentation/tools/build_code_docs.py. -->
 # Index of functions and classes
 
-The 890 classes and functions explained in these documents, by name (a method is listed under its own name, not its class). Each links to its entry.
+The 907 classes and functions explained in these documents, by name (a method is listed under its own name, not its class). Each links to its entry.
 
 | Name | File | Purpose |
 | --- | --- | --- |
@@ -201,6 +201,7 @@ The 890 classes and functions explained in these documents, by name (a method is
 | [`Runner.drain()`](field_trials_manoeuvre.md#udp_manoeuvre.Runner.drain) | `udp_manoeuvre.py` | Receive until the monotonic time `until` (at least one short wait). |
 | [`class _Draw`](field_trials_bridge.md#p3_bridge._Draw) | `p3_bridge.py` | Stands in for the staleness stream: staleness is supplied, never drawn. |
 | [`Renderer.draw()`](rl_policy_evaluation.md#render.Renderer.draw) | `render.py` | Draw one frame of the scene and its panel. |
+| [`TargetHull.draw()`](field_trials_bridge.md#target_hull.TargetHull.draw) | `target_hull.py` | The scan of a decision, with the hull and the squares drawn (`drawn`), or as it came where there is nothing to draw. |
 | [`TelemetryView._draw()`](field_trials_link.md#telemetry_view.TelemetryView._draw) | `telemetry_view.py` | Draw one frame. |
 | [`ScenarioMixin._draw_handback()`](rl_policy_env.md#env_scenarios.ScenarioMixin._draw_handback) | `env_scenarios.py` | Decide whether this episode starts from a recorded state, and draw it. |
 | [`ScenarioMixin._draw_scenario()`](rl_policy_env.md#env_scenarios.ScenarioMixin._draw_scenario) | `env_scenarios.py` | A collided layout to replay, a field layout, or a scenario of the current stage. |
@@ -342,6 +343,7 @@ The 890 classes and functions explained in these documents, by name (a method is
 | [`ScenarioMixin._jittered()`](rl_policy_env.md#env_scenarios.ScenarioMixin._jittered) | `env_scenarios.py` | The state with its heading and speed varied, kept only if the hull stays clear. |
 | [`jsonable()`](field_trials_bridge.md#p3_bridge.jsonable) | `p3_bridge.py` | JSON-ready copy: arrays to lists, non-finite floats to strings, dataclasses to dicts. |
 | [`kasa()`](vessel_model.md#feb_analysis.kasa) | `feb_analysis.py` | Algebraic circle fit: radius and rms residual. |
+| [`FrameHandler._keep_between()`](field_trials_bridge.md#udp_live_p3.FrameHandler._keep_between) | `udp_live_p3.py` | A scan between two decisions, with the last pose if that is as near as a decision's must be; dropped otherwise. |
 | [`_keep_budget_model()`](rl_policy_training.md#train_asv._keep_budget_model) | `train_asv.py` | Keep the model at the frozen budget as `final_model_2500000.zip`. |
 | [`ASVLidarEnv._keep_for_replay()`](rl_policy_env.md#env.ASVLidarEnv._keep_for_replay) | `env.py` | Keep a field layout that ended in a collision (`failure_replay` stages). |
 | [`class Kinds`](field_trials_link.md#udp_raw_logger.Kinds) | `udp_raw_logger.py` | Counts, first example and rate of each line kind. |
@@ -381,6 +383,11 @@ The 890 classes and functions explained in these documents, by name (a method is
 | [`load_track()`](field_trial_analysis.md#trial_io.load_track) | `trial_io.py` | Read a measured track (ground truth). |
 | [`ASVLidarEnv.local_channel_width()`](rl_policy_env.md#env.ASVLidarEnv.local_channel_width) | `env.py` | Twice the distance from the path to the edge on the side of the deviation. |
 | [`log_check()`](field_trial_analysis.md#trial_metrics.log_check) | `trial_metrics.py` | Where the run sheet's outcome and the bridge log disagree ("" when they do not). |
+| [`logged_sensor()`](field_trials_bridge.md#p3_bridge.logged_sensor) | `p3_bridge.py` | The sensor frame of a logged decision, with the target's hull and the static squares, if drawn. |
+| [`Square.look()`](field_trials_bridge.md#target_hull.Square.look) | `target_hull.py` | The pillars of one scan, without the target. |
+| [`TargetHull._look()`](field_trials_bridge.md#target_hull.TargetHull._look) | `target_hull.py` | The pillars of one scan to the tracks, then the choice of the target. |
+| [`TargetHull.look()`](field_trials_bridge.md#target_hull.TargetHull.look) | `target_hull.py` | One scan, in the order of time: where the pillars are. |
+| [`FrameHandler.look_between()`](field_trials_bridge.md#udp_live_p3.FrameHandler.look_between) | `udp_live_p3.py` | The scans between two decisions, up to this time, to the hull and the squares. |
 | [`m_coast()`](field_trials_manoeuvre.md#udp_manoeuvre.m_coast) | `udp_manoeuvre.py` | Run up, then switch the propulsion off. |
 | [`m_hold()`](field_trials_manoeuvre.md#udp_manoeuvre.m_hold) | `udp_manoeuvre.py` | Hold one command. |
 | [`m_ramp()`](field_trials_manoeuvre.md#udp_manoeuvre.m_ramp) | `udp_manoeuvre.py` | Move the rudder slowly from one side to the other. |
@@ -444,6 +451,7 @@ The 890 classes and functions explained in these documents, by name (a method is
 | [`model_stop()`](vessel_model.md#feb_analysis.model_stop) | `feb_analysis.py` | The same manoeuvre on the model: settled at the measured speed (in a full-helm turn if the measured stop began in one), then rudder centred and a reverse force F (after `onset` s). |
 | [`motion_evidence()`](rl_policy_perception.md#tracking.motion_evidence) | `tracking.py` | Count the points that appeared and vacated between two observations of a track. |
 | [`class MotionEvidence`](rl_policy_perception.md#tracking.MotionEvidence) | `tracking.py` | Points of a track that appeared or vacated over the window. |
+| [`Track.moves_along()`](field_trials_bridge.md#target_hull.Track.moves_along) | `target_hull.py` | It goes on in the direction `ahead`, about as fast as the case says, and in more than one step, which a jump of the pose would show too. |
 | [`multistart()`](vessel_model.md#fit_final.multistart) | `fit_final.py` | The best of several fits from different starting points. |
 | [`naive_heading()`](vessel_model.md#validate.naive_heading) | `validate.py` | Predicted heading (deg) under a naive rule with the same window resets. |
 | [`naive_rms()`](vessel_model.md#refit_v4.naive_rms) | `refit_v4.py` | RMS heading error of a naive rule [deg]. |
@@ -517,6 +525,7 @@ The 890 classes and functions explained in these documents, by name (a method is
 | [`perception()`](field_trial_analysis.md#trial_metrics.perception) | `trial_metrics.py` | How well the target was detected and tracked. |
 | [`InfoMixin._perception_block()`](rl_policy_env.md#env_info.InfoMixin._perception_block) | `env_info.py` | The perceived target beside the true one, with its track. |
 | [`perception_record()`](field_trials_bridge.md#p3_bridge.perception_record) | `p3_bridge.py` | The tracker's tracks and the encounter contexts of this decision (truth fields are empty in the field and left out). |
+| [`TargetHull.pillars()`](field_trials_bridge.md#target_hull.TargetHull.pillars) | `target_hull.py` | The middle of every group of returns that could be a pillar of this side; `points` in the scan's order. |
 | [`pin_to_cpus()`](rl_policy_training.md#training_process.pin_to_cpus) | `training_process.py` | When `training` (the `train_formulation` module) starts its workers, pin them to `worker_cpus`, and this process to `learner_cpus` at AboveNormal priority. |
 | [`ScenarioGenerator._place_null()`](rl_policy_world.md#scenario.ScenarioGenerator._place_null) | `scenario.py` | Place a null target: at range, on a nearly parallel course, without a close approach. |
 | [`_plain()`](rl_policy_constants.md#baseline_config._plain) | `baseline_config.py` | JSON-normalised copy, so tuples, numpy scalars and lists compare equal. |
@@ -683,6 +692,7 @@ The 890 classes and functions explained in these documents, by name (a method is
 | [`save_best()`](vessel_model.md#fit_final.save_best) | `fit_final.py` | Keep a vector as the best so far. |
 | [`FormulationEvalCallback._save_best_model()`](rl_policy_training.md#validation.FormulationEvalCallback._save_best_model) | `validation.py` | Save the model with its normalisation and replay buffer. |
 | [`save_replay_buffer()`](rl_policy_training.md#training_support.save_replay_buffer) | `training_support.py` | Write the buffer under a temporary name, then rename it. |
+| [`TargetHull.say()`](field_trials_bridge.md#target_hull.TargetHull.say) | `target_hull.py` | For the operator's panel. |
 | [`Runner.say()`](field_trials_manoeuvre.md#udp_manoeuvre.Runner.say) | `udp_manoeuvre.py` | Print a message, in the terminal and in the window. |
 | [`Lidar.scan()`](rl_policy_vessel_sensors.md#asv_lidar.Lidar.scan) | `asv_lidar.py` | Cast all beams from `pos` against `obstacles` (panels and target hulls), then pool. |
 | [`scan_to_points()`](rl_policy_perception.md#tracking.scan_to_points) | `tracking.py` | World coordinates of the returns in a scan; empty beams are dropped. |
@@ -728,6 +738,7 @@ The 890 classes and functions explained in these documents, by name (a method is
 | [`shadow_metrics()`](field_trial_analysis.md#trial_metrics.shadow_metrics) | `trial_metrics.py` | The layer's interventions, would-be ones in shadow (C-20), reported apart from the policy. |
 | [`shadow_worker()`](field_trials_bridge.md#p3_bridge.shadow_worker) | `p3_bridge.py` | Worker process: the shadow layer off the control path, one record per decision. |
 | [`class ShadowRunner`](field_trials_bridge.md#p3_bridge.ShadowRunner) | `p3_bridge.py` | E1 in shadow from decision inputs: its own `LiveEnv`, fed the bridge's frames. |
+| [`shapes()`](field_trials_bridge.md#target_hull.shapes) | `target_hull.py` | [("hull" or "square", its corners on the map)] as drawn into one scan; `report` as in the log (`target_hull`). |
 | [`sheet_fields()`](field_trial_analysis.md#synthetic.sheet_fields) | `synthetic.py` | The run-sheet entries of a test episode. |
 | [`class ShipModel`](vessel_model.md#ship_model_v3.ShipModel) | `ship_model_v3.py` | 3-DOF manoeuvring model with an explicit actuator path. |
 | [`sigma_bow()`](rl_policy_perception.md#geometry.sigma_bow) | `geometry.py` | Severity of crossing ahead: 1 dead ahead of the target, falling to 0 at the bow arc. |
@@ -751,6 +762,7 @@ The 890 classes and functions explained in these documents, by name (a method is
 | [`source_hashes()`](field_trials_bridge.md#p3_bridge.source_hashes) | `p3_bridge.py` | The SHA-256 hash of every source file the bridge uses. |
 | [`speed_profile()`](rl_policy_evaluation.md#paper2_set.speed_profile) | `paper2_set.py` | The `T-VS` twin's single speed change: at a random fraction of the drawn TCPA, to a slower or a faster speed (even odds), ramped at the model vessel's acceleration, the final speed kept inside `FIELD_TARGET_SPEED_RANGE` (the other direction if one does not fit; None if neither does). |
 | [`split_target()`](rl_policy_perception.md#observation.split_target) | `observation.py` | Split the `target` branch into (slot features, presence bits). |
+| [`class Square`](field_trials_bridge.md#target_hull.Square) | `target_hull.py` | One static obstacle: a pillar near its layout mark, from its first finding to the end of the run. |
 | [`stage_at()`](rl_policy_training.md#training_support.stage_at) | `training_support.py` | The curriculum stage at a fraction of the step budget. |
 | [`ScenarioMixin._stage_param()`](rl_policy_env.md#env_scenarios.ScenarioMixin._stage_param) | `env_scenarios.py` | One setting of the present curriculum stage. |
 | [`stage_params()`](rl_policy_constants.md#curriculum.stage_params) | `curriculum.py` | (RPM_DELTA, RPM_FLOOR, RPM_CEIL) of a propulsion stage. |
@@ -769,6 +781,7 @@ The 890 classes and functions explained in these documents, by name (a method is
 | [`steady_turn()`](vessel_model.md#simulate.steady_turn) | `simulate.py` | Steady-state surge speed and yaw rate for each candidate at each helm. |
 | [`ASVLidarEnv.step()`](rl_policy_env.md#env.ASVLidarEnv.step) | `env.py` | Carry out one action and advance the simulation by one decision interval. |
 | [`Target.step()`](rl_policy_world.md#targets.Target.step) | `targets.py` | Move the target ship by one time step, and let it react if its behaviour says so. |
+| [`class Still`](field_trials_bridge.md#target_hull.Still) | `target_hull.py` | The places that hold something static: the layout's panels, and all that has given returns for `STILL_S`. |
 | [`FrameHandler.stop()`](field_trials_bridge.md#udp_live_p3.FrameHandler.stop) | `udp_live_p3.py` | Zero rudder and propulsion for the rest of the run. |
 | [`stop_box()`](rl_policy_evaluation.md#paper2_set.stop_box) | `paper2_set.py` | The box the target's hull must stay inside: the basin less the wall margin. |
 | [`stop_on_signals()`](field_trials_bridge.md#field_common.stop_on_signals) | `field_common.py` | End on a closed terminal (SIGHUP) or `kill` (SIGTERM) as on Ctrl+C. |
@@ -787,9 +800,11 @@ The 890 classes and functions explained in these documents, by name (a method is
 | [`FrameHandler.take()`](field_trials_bridge.md#udp_live_p3.FrameHandler.take) | `udp_live_p3.py` | One received line (socket or log): logged, then decoded if it can be. |
 | [`ReferencePath.tangent()`](rl_policy_world.md#path.ReferencePath.tangent) | `path.py` | Unit tangent at a path index, by central difference where possible. |
 | [`target_gap()`](safety_layer.md#common.target_gap) | `common.py` | SAT gap between the own hull and the track's hull at constant velocity, (K, n). |
+| [`target_hull_problem()`](field_trials_bridge.md#udp_live_p3.target_hull_problem) | `udp_live_p3.py` | Why --target-hull cannot be used with these arguments; empty when it can. |
 | [`target_metrics()`](field_trial_analysis.md#trial_metrics.target_metrics) | `trial_metrics.py` | Closest distance to the target, contact with it, and how much of the run its track covers. |
 | [`ObstacleSampler.target_side()`](rl_policy_world.md#obstacles.ObstacleSampler.target_side) | `obstacles.py` | Leave the side towards the path passable and block the wide side. |
 | [`target_track()`](rl_policy_world.md#feasibility_st.target_track) | `feasibility_st.py` | (n, 2) target positions every `dt`, as the scenario moves it (no reaction). |
+| [`class TargetHull`](field_trials_bridge.md#target_hull.TargetHull) | `target_hull.py` | The hull of one field case's target, and the squares of its static obstacles. |
 | [`class _Tee`](rl_policy_training.md#training_process._Tee) | `training_process.py` | A stream that writes to the console and to a file. |
 | [`telemetry_check()`](field_bench_tools.md#p3_parity_replay.telemetry_check) | `p3_parity_replay.py` | Measure the error the text format adds. |
 | [`telemetry_lines()`](field_bench_tools.md#p3_parity_replay.telemetry_lines) | `p3_parity_replay.py` | One cycle as the vessel sends it: the pose line, then the LiDAR line. |
@@ -813,6 +828,7 @@ The 890 classes and functions explained in these documents, by name (a method is
 | [`timed_pass()`](field_bench_tools.md#p3_timing.timed_pass) | `p3_timing.py` | Run the bridge on recorded sensor data and time every part. |
 | [`timing()`](field_bench_tools.md#p3_shadow_replay.timing) | `p3_shadow_replay.py` | Run time of every part of a decision. |
 | [`class ToyVessel`](field_trials_manoeuvre.md#field_script_tests.ToyVessel) | `field_script_tests.py` | Answers START, streams pose (10 Hz) and LiDAR (2 Hz) lines in the vessel's format, obeys $CMD. |
+| [`class Track`](field_trials_bridge.md#target_hull.Track) | `target_hull.py` | The sightings of one pillar-sized object. |
 | [`class Track`](field_trial_analysis.md#trial_io.Track) | `trial_io.py` | A track on the run's time base (s from the first decision), interpolated linearly. |
 | [`ScenarioGenerator._track_inside()`](rl_policy_world.md#scenario.ScenarioGenerator._track_inside) | `scenario.py` | True when the whole hull stays inside the area along the target's track. |
 | [`track_record()`](field_trials_bridge.md#p3_bridge.track_record) | `p3_bridge.py` | One track as plain values. |
@@ -825,6 +841,7 @@ The 890 classes and functions explained in these documents, by name (a method is
 | [`true_point_clearance()`](safety_layer.md#safety_estop.true_point_clearance) | `safety_estop.py` | Distance from the true (uninflated) hull rectangle to the nearest point, (K, n). |
 | [`_ts_to_seconds()`](vessel_model.md#build_dataset._ts_to_seconds) | `build_dataset.py` | Time stamp to seconds of the day. |
 | [`_ts_to_seconds()`](field_trials_link.md#log_parser._ts_to_seconds) | `log_parser.py` | Convert HH:MM:SS.microsec to seconds (float) |
+| [`TargetHull._turn()`](field_trials_bridge.md#target_hull.TargetHull._turn) | `target_hull.py` | The hull's heading: the course while the target clearly moves, the case's heading otherwise, without a jump. |
 | [`turn_rate_stats()`](vessel_model.md#simulate.turn_rate_stats) | `simulate.py` | Pooled p90 of |yaw rate| (deg/s) per candidate, sampled as the log is. |
 | [`turning_circle()`](vessel_model.md#vessel_sim.turning_circle) | `vessel_sim.py` | Hold helm and report the settled turn. |
 | [`twin_spec()`](field_trial_analysis.md#twin.twin_spec) | `twin.py` | What is needed to simulate a run again. |

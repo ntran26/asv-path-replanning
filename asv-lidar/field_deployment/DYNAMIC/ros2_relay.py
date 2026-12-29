@@ -14,6 +14,8 @@ answers "hey" and streams lines to it, one line per datagram.  Several tools can
                                               takes its heading from it, the other tools ignore it
     [HH:MM:SS.ffffff][ r0, r1, ..., r719]     /scan: range x 10, truncated (0.1 m steps); no return
                                               and returns of 1.0 m or less are 0
+    [HH:MM:SS.ffffff]SCAN[ r0, ..., r719]     with --all-scans: the scans between those lines, named, so
+                                              that only the bridge's --target-hull reads them
     [HH:MM:SS.ffffff]<ms>,GYRO,x,y,z          /imu/data_raw: angular rate, deg/s
     [HH:MM:SS.ffffff]<ms>,ACCEL,x,y,z         /imu/data_raw: linear acceleration, m/s^2
     [HH:MM:SS.ffffff]<ms>,QUAT,x,y,z,w        /imu/data_raw: orientation
@@ -36,7 +38,8 @@ written as a `#RELAY,{...}` line at the head of --log, so a log says which sourc
 
 Rates.  Poses: every message of the pose topic (86 Hz on 2026-11-26, 50 Hz on 2026-12-03).  LiDAR: --lidar-hz 2 (default), one scan per
 0.5 s, the bridge's decision interval (the bridge decides on every LiDAR line); 0 gives every scan
-(10 Hz) for logging.  IMU: --imu-hz 10 (default, as the vessel's log); 0 gives every message (100 Hz).
+(10 Hz) for logging, never for a run of the bridge: its decisions would come unevenly, and a lost pose
+would not stop it.  --all-scans is the way to give the bridge every scan.  IMU: --imu-hz 10 (default, as the vessel's log); 0 gives every message (100 Hz).
 Line stamps are this laptop's clock when the message arrives (--stamp receive, as the vessel's log
 stamps its own arrival times) or the message's own stamp (--stamp header).
 
@@ -170,7 +173,7 @@ class UdpLink:
         self.t_hey = 0.0
         self.say = say
         self.log = open(log_path, "a", buffering=1) if log_path else None
-        self.counts = {"pose": 0, "second pose": 0, "LiDAR": 0, "IMU": 0, "sent": 0, "cmd_forwarded": 0, "cmd_dropped": 0,
+        self.counts = {"pose": 0, "second pose": 0, "LiDAR": 0, "scan between": 0, "IMU": 0, "sent": 0, "cmd_forwarded": 0, "cmd_dropped": 0,
                        "cmd_errors": 0, "send_errors": 0}
 
     def poll(self) -> None:
@@ -277,9 +280,11 @@ class Formatter:
         return [("second pose", line[:cut] + SECOND_POSE[self.args.pose_source] + "," + line[cut:])]
 
     def scan(self, msg, t_arrival):
-        if not self.lidar_gate(self.msg_stamp(msg)):
+        due = self.lidar_gate(self.msg_stamp(msg))
+        if not due and not self.args.all_scans:
             return []
-        return [("LiDAR", lidar_line(self.line_time(msg, t_arrival), msg.ranges))]
+        line = lidar_line(self.line_time(msg, t_arrival), msg.ranges)
+        return [("LiDAR", line) if due else ("scan between", line.replace("]", "]SCAN", 1))]
 
     def imu(self, msg, t_arrival):
         if self.args.imu_hz < 0 or not self.imu_gate(self.msg_stamp(msg)):
@@ -296,7 +301,7 @@ def header_line(args, *, mode: str) -> str:
     info = {"program": "ros2_relay.py", "mode": mode, "started": datetime.datetime.now().isoformat(timespec="seconds"),
             "pose_source": args.pose_source if args.pose_topic == POSE_SOURCES.get(args.pose_source) else "topic",
             "pose_topic": args.pose_topic, "second_pose_topic": args.second_topic, "pose_decimals": args.pose_decimals, "pose_layout": args.pose_layout,
-            "scan_topic": args.scan_topic, "lidar_hz": args.lidar_hz, "imu_topic": args.imu_topic, "imu_hz": args.imu_hz,
+            "scan_topic": args.scan_topic, "lidar_hz": args.lidar_hz, "all_scans": args.all_scans, "imu_topic": args.imu_topic, "imu_hz": args.imu_hz,
             "stamp": args.stamp}
     if mode == "live":
         info.update(listen="%s:%d" % (args.listen_ip, args.listen_port), vessel=args.vessel,
@@ -347,7 +352,7 @@ def run_live(args) -> None:
     def report():
         now, c = time.monotonic(), dict(link.counts)
         dt = now - last["t"]
-        rates = ", ".join("%s %.1f/s" % (k, (c[k] - last["c"][k]) / dt) for k in ("pose", "second pose", "LiDAR", "IMU"))
+        rates = ", ".join("%s %.1f/s" % (k, (c[k] - last["c"][k]) / dt) for k in ("pose", "second pose", "LiDAR", "scan between", "IMU"))
         print("[RELAY] %s; %d listening; commands forwarded %d, dropped %d, FAILED %d" % (
             rates, len(link.clients), c["cmd_forwarded"], c["cmd_dropped"], c["cmd_errors"]))
         for kind, topic in (("pose", args.pose_topic), ("second pose", args.second_topic)):
@@ -362,7 +367,7 @@ def run_live(args) -> None:
         args.pose_decimals, "; heading 0 = the odometry's last reset" if args.pose_topic == POSE_SOURCES["odom"] else ""))
     print("[RELAY] listening for START on %s:%d; topics %s, %s, %s; LiDAR %s, IMU %s; pose layout %s; "
           "ROS_DOMAIN_ID %s; commands %s" % (args.listen_ip, link.port, args.pose_topic, args.scan_topic,
-                                             args.imu_topic, rate_text(args.lidar_hz), rate_text(args.imu_hz),
+                                             args.imu_topic, rate_text(args.lidar_hz) + (" and the scans between" if args.all_scans else ""), rate_text(args.imu_hz),
                                              args.pose_layout, os.environ.get("ROS_DOMAIN_ID", "0 (not set)"),
                                              "GO TO THE VESSEL at %s:%d" % vessel if vessel else "dropped (no --vessel)"))
     try:
@@ -406,7 +411,7 @@ def run_bag(args) -> None:
         handlers[args.second_topic] = fmt.second
     classes = {t: get_message(types[t]) for t in handlers}
     reader.set_filter(rosbag2_py.StorageFilter(topics=list(handlers)))
-    counts = {"pose": 0, "second pose": 0, "LiDAR": 0, "IMU": 0}
+    counts = {"pose": 0, "second pose": 0, "LiDAR": 0, "scan between": 0, "IMU": 0}
     with open(args.log, "w") as out:
         out.write(header_line(args, mode="bag") + "\n")
         while reader.has_next():
@@ -441,6 +446,8 @@ def main() -> None:
                          "and up); \"\": drop them" % (VESSEL, BENCH_PORT))
     ap.add_argument("--log", default=None, help="also write every line to this file (appended; with --bag: written)")
     ap.add_argument("--lidar-hz", type=float, default=2.0, help="LiDAR lines per second (0: every scan)")
+    ap.add_argument("--all-scans", action="store_true",
+                    help="also send the scans between the LiDAR lines, as SCAN lines: for a run with the bridge's --target-hull")
     ap.add_argument("--imu-hz", type=float, default=10.0, help="IMU samples per second (0: every message, -1: none)")
     ap.add_argument("--pose-layout", choices=("vessel", "july"), default="vessel")
     ap.add_argument("--pose-decimals", type=int, default=1, help="1: as the vessel; more for finer positions")

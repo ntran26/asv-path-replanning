@@ -587,7 +587,16 @@ python p3_closed_loop.py --cases easy_1 --live             # the whole program o
 - Both ships start from rest. `own_release` and `target_release` hold one of them back, by the offsets
   that restore the planned encounter from a standing start.
 - `obey` reads a `$CMD` message and undoes the vessel's rudder sign.
-- `lines` writes the pose from the start mark (x along the pool, y left; turned by `--frame-turn`) at 10 Hz, and a scan at 2 Hz.
+- `lines` writes the pose from the start mark (x along the pool, y left; turned by `--frame-turn`) at 10 Hz, and a scan at 2 Hz. With `--scans 10`
+  it writes the scans between as well, each cast from where the ships are then.
+- With `--pillar` the target is the field platform, 1.48 m x 0.65 m, and the LiDAR sees only its pillar; `--target-hull` lets the bridge
+  draw the hull. `hull_error` compares the drawn hull with the true one, as seen from the vessel.
+- With `--static-pillar` the layout's obstacles are pillars as well, for the LiDAR and for contacts. `square_errors` compares the drawn squares with
+  them, and `clearances` measures the own hull's distance to the pillars and to 1 m squares in their place.
+- `--losses` takes a pillar out of a scan as often, by range, as in the July or the November recordings, each scan drawn on its own.
+  With `--losses-in-runs` the draws hang together over seconds, as those of D0-6 did: at 6-8 m a pillar was in 0.38 of the scans and in at least
+  one of five for 0.70 of the decisions, where independent draws give 0.91.
+- `--keep DIR` keeps each run's log and adds `truth.jsonl`, the true poses and shapes per decision.
 - `step` moves both ships by 0.1 s and returns what the own ship's hull touches. Collisions therefore
   use the true positions.
 

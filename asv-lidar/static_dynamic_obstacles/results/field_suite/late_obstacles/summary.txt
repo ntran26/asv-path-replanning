@@ -1,0 +1,29 @@
+static_4.5_target_99   easy         goal 48/50  collision:target 2
+static_4.5_target_99   medium+hard  goal 78/100  collision:obstacle 17  collision:target 5
+static_6_target_6      easy         goal 47/50  collision:target 3
+static_6_target_6      medium+hard  goal 74/100  collision:obstacle 1  collision:target 25
+static_6_target_99     easy         goal 48/50  collision:target 2
+static_6_target_99     medium+hard  goal 85/100  collision:obstacle 2  collision:target 13
+static_8_target_8      easy         goal 46/50  collision:target 4
+static_8_target_8      medium+hard  goal 96/100  collision:obstacle 4
+static_99_target_6     easy         goal 47/50  collision:target 3
+static_99_target_6     medium+hard  goal 97/100  collision:obstacle 3
+static_99_target_99    easy         goal 48/50  collision:target 2
+static_99_target_99    medium+hard  goal 98/100  collision:obstacle 2
+
+case       s4.5/t99  s6/t6  s6/t99  s8/t8  s99/t6  s99/t99
+easy_1             10        9        10        8         9         10
+easy_2              8        8         8        8         8          8
+easy_3             10       10        10       10        10         10
+easy_4             10       10        10       10        10         10
+easy_5             10       10        10       10        10         10
+medium_1            6        9        10        9         9         10
+medium_2           10       10        10       10        10          9
+medium_3           10       10        10        7         9         10
+medium_4           10       10        10       10         9          9
+medium_5           10       10        10       10        10         10
+hard_1              5        5        10       10        10         10
+hard_2             10        0         0       10        10         10
+hard_3              1        0         5       10        10         10
+hard_4              6       10        10       10        10         10
+hard_5             10       10        10       10        10         10

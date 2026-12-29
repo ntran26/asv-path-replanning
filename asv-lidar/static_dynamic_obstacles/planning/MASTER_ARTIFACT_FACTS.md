@@ -843,12 +843,13 @@ The cycle:
 
 - **Target vessel (D-1):** a low twin-hull catamaran of PVC pipes, whose hulls sit below the
   LiDAR's scan plane.
-  - A vertical pipe on its deck is the LiDAR's target.
-  - The bridge draws a virtual hull with the measured outline at the tracked pipe, before
+  - A square pillar in the middle of its hull, 0.3 to 0.5 m a side, is the LiDAR's target (2026-12-28; a pipe before).
+  - The bridge draws a virtual hull with the measured outline at the tracked pillar, before
     perception. The policy's scan therefore holds a target outline, as in simulation.
   - The target driver drives it along its line, at the speed of a speed table measured per
     throttle setting.
-  - The dimensions and the speed table are pending, and the details follow from them.
+  - The target measures 1.48 x 0.65 m (2026-12-28). The pillar's side length and the speed
+    table are pending, and the details follow from them.
 - **Ground truth (D-2):**
   - The operators estimate the positions of both ships and of any static obstacles during each
     trial's set-up, which replicates the predefined simulated scenario.
@@ -964,8 +965,8 @@ is recorded with its consequence, before T1:
 | G-4 | the radio-control override shown to win over the command line |
 | G-5 | astern through the command line, first tried by the crash stops on the water, without a bench test (decided 2026-12-27); until one has worked, no full-astern stop key and no run with the safety layer in control |
 | G-6 | the command units mapped to the servo outputs |
-| G-7 | the target platform: outline and pipe position measured, a speed table per throttle setting, the tracker accepting the pipe |
-| G-8 | the virtual hull at the tracked pipe, in the bridge |
+| G-7 | the target platform: outline and pillar measured, a speed table per throttle setting, the tracker accepting the pillar |
+| G-8 | the virtual hull at the tracked pillar, in the bridge |
 | G-9 | the ground-truth method for both ships |
 | G-10 | pre-registration: scenario order, metric definitions, empty result tables (scripts written; definitions to confirm) |
 | G-11 | a release gate: a way to start the own ship at a set moment against the target's launch |

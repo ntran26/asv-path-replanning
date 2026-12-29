@@ -38,10 +38,11 @@ def renamed(walls: Dict[str, float], quarter_turns: int) -> Dict[str, float]:
     return {sides[(sides.index(name) + quarter_turns) % 4]: d for name, d in walls.items()}
 
 
-def scan_walls(ranges) -> Tuple[Optional[float], Dict[str, float]]:
+def scan_walls(ranges, unbroken: bool = False) -> Tuple[Optional[float], Dict[str, float]]:
     """(heading against the walls, deg in [-45, 45); distance to each wall found, m), from ranges clockwise with
     beam 0 dead ahead.  The walls are named as seen from a vessel on that heading: ahead, right, astern,
-    left; distances are from the LiDAR.  (None, {}) without walls."""
+    left; distances are from the LiDAR.  (None, {}) without walls.  `unbroken`: only lines with a return on
+    half their length or more; a few objects in a row between two side walls are none (`target_hull.py`)."""
     r = np.asarray(ranges, dtype=float)
     a = np.arange(len(r)) * (2.0 * math.pi / len(r))
     keep = (r > MIN_RANGE_M) & (r < MAX_RANGE_M)
@@ -78,7 +79,9 @@ def scan_walls(ranges) -> Tuple[Optional[float], Dict[str, float]]:
             fit = np.polyfit(along[on], across[on], 1)
             on = np.abs(across - np.polyval(fit, along)) < NEAR_M
         else:
-            if on.sum() >= MIN_POINTS and np.ptp(along[on]) >= MIN_LENGTH_M:
+            length, covered = np.ptp(along[on]), len(np.unique(np.round(along[on])))    # m of it with a return
+            if (on.sum() >= MIN_POINTS and length >= MIN_LENGTH_M
+                    and not (unbroken and covered < max(MIN_LENGTH_M, 0.5 * length))):
                 angle = math.degrees(math.atan(fit[0]))
                 slopes.append(angle if name in ("ahead", "astern") else -angle)
                 weights.append(on.sum() * np.ptp(along[on]) ** 2)

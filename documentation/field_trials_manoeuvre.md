@@ -1823,7 +1823,7 @@ The fence case still ends at the fence, at the box's opposite edge.
 **Used by** [`test_manoeuvre`](#field_script_tests.test_manoeuvre)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/field_script_tests.py#L312"><code>field_deployment/DYNAMIC/field_script_tests.py</code></a>, lines 312–369 (58 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/field_script_tests.py#L327"><code>field_deployment/DYNAMIC/field_script_tests.py</code></a>, lines 327–384 (58 lines)</summary>
 
 ```python
 class ToyVessel(threading.Thread):
@@ -1916,7 +1916,7 @@ Eight cases, each against a fresh stand-in vessel, with the window off and Enter
 | `sequence` | rows from a CSV file sent at their times (±30 % rudder at rpm 6, S2 25) |
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/field_script_tests.py#L372"><code>field_deployment/DYNAMIC/field_script_tests.py</code></a>, lines 372–460 (89 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/field_script_tests.py#L387"><code>field_deployment/DYNAMIC/field_script_tests.py</code></a>, lines 387–475 (89 lines)</summary>
 
 ```python
 def test_manoeuvre() -> int:

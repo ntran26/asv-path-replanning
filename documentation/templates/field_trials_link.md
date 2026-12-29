@@ -432,6 +432,7 @@ vessel's own text format. Several tools can listen at once.
 | `/map_odom` (`--pose-source map`, default) or `/odometry/filtered` (`--pose-source odom`) | `nav_msgs/Odometry` | pose | every message (86 Hz on 2026-11-26, 50 Hz on 2026-12-03) |
 | the other of the two | `nav_msgs/Odometry` | second pose: `ODOM,` or `MAP,` before the values | every message |
 | `/scan` | `sensor_msgs/LaserScan` | LiDAR | `--lidar-hz` (default 2; 0: every scan, 10 Hz) |
+| `/scan`, with `--all-scans` | `sensor_msgs/LaserScan` | `SCAN` before the values | the scans between the LiDAR lines, 8 Hz |
 | `/imu/data_raw` | `sensor_msgs/Imu` | GYRO, ACCEL, QUAT | `--imu-hz` (default 10; 0: every message; −1: none) |
 
 Two modes:
@@ -606,7 +607,8 @@ reach it.
 - `pose` reads the position and orientation from an `Odometry` message and returns one pose
   line. Poses are never gated.
 - `scan` passes the LiDAR through its gate, judged on the message's own time, and returns one
-  LiDAR line or none.
+  LiDAR line or none. With `--all-scans` a scan that the gate holds back goes out as a `SCAN` line. The LiDAR lines are the same
+  with and without the option, so a tool that does not know the name notices nothing.
 - `imu` returns nothing when the IMU is off (`--imu-hz -1`) or gated; otherwise it returns the
   three IMU lines.
 
@@ -617,7 +619,7 @@ Each method returns a list of `(kind, line)` pairs, so the caller treats every t
 @code field_deployment/DYNAMIC/ros2_relay.py::header_line
 
 The first line of `--log`, and the answer to a handshake: `#RELAY,` and a JSON object with the pose source and topic, the
-decimals, the layout, the scan and IMU topics and rates, the stamp, and the listening address,
+decimals, the layout, the scan and IMU topics and rates, whether all scans are sent, the stamp, and the listening address,
 command target and `ROS_DOMAIN_ID` (live) or the bag (bag mode). A relay log therefore says which
 source it carries. The line starts with `#`, so every tool that reads logs skips it as a comment.
 

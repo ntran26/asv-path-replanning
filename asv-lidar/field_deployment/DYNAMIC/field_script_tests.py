@@ -124,13 +124,28 @@ def test_relay() -> int:
     from types import SimpleNamespace as NS
     message = NS(pose=NS(pose=NS(position=NS(x=1.0, y=2.0), orientation=NS(x=0.0, y=0.0, z=math.sin(math.radians(15.0)), w=math.cos(math.radians(15.0))))))
     for source, name in (("map", "ODOM"), ("odom", "MAP")):
-        fmt = relay.Formatter(NS(lidar_hz=2.0, imu_hz=10.0, stamp="receive", pose_layout="vessel", pose_decimals=3, pose_source=source))
+        fmt = relay.Formatter(NS(lidar_hz=2.0, all_scans=False, imu_hz=10.0, stamp="receive", pose_layout="vessel", pose_decimals=3, pose_source=source))
         (kind, line), = fmt.second(message, t)
         if (kind, line) != ("second pose", "[11:08:36.543843]%s,+001.000,+002.000,+030.000" % name):
             problems.append("second pose line %s" % line)
         m = field_common.SECOND_POSE_LINE.match(line)
         if m is None or m.group("name") != name or log_parser.BluefinStreamDecoder._re_pose.match(line):
             problems.append("second pose line read as %s" % m)
+    # --all-scans: the LiDAR lines stay as they are, the scans between them go along under a name no other reader takes
+    out = {}
+    for every in (False, True):
+        fmt = relay.Formatter(NS(lidar_hz=2.0, all_scans=every, imu_hz=10.0, stamp="receive"))
+        out[every] = [q for k in range(60) for q in fmt.scan(NS(header=NS(stamp=NS(sec=100, nanosec=int(k * 97.7e6))), ranges=[5.0 + 0.1 * k] * 720), t + 0.0977 * k)]
+    between = [line for kind, line in out[True] if kind == "scan between"]
+    if [q for q in out[True] if q[0] == "LiDAR"] != out[False] or len(out[False]) != 12 or len(between) != 48:
+        problems.append("--all-scans: %d LiDAR lines, %d between" % (len(out[False]), len(between)))
+    dec = log_parser.BluefinStreamDecoder()
+    dec.feed(relay.pose_line(t, 1.0, 2.0, 30.0))
+    for line in between:
+        m = field_common.BETWEEN_LINE.match(line)
+        if m is None or dec.feed(line) is not None or dec.feed(m["stamp"] + m["body"]) is None or logger.classify(line) != ("stamped SCAN", "ignored"):
+            problems.append("SCAN line read as %s: %s" % (m, line[:40]))
+            break
     # The parser reads every kind
     dec = log_parser.BluefinStreamDecoder.raw_format()
     lines = [relay.pose_line(t, 1.0, 2.0, 30.0)] + g + [relay.lidar_line(t + 0.05, [5.0] * 720)]

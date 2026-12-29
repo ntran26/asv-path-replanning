@@ -153,8 +153,8 @@ mitigate the collision rate (a higher success rate is welcome, not required). Re
    (`results/paper_snapshots/`, revised 2026-11-04); listed as done in the explainer's 10.14 since 2026-12-27.
 2. The field trials: designed in `FIELD_TRIALS_PLAN.md`, after the two calibration sessions of
    `FIELD_CALIBRATION_PLAN.md`. Target platform fixed 2026-11-23 (D-1): a low PVC twin-hull
-   catamaran with a vertical pipe for the LiDAR, and a virtual hull of its measured outline drawn
-   at the tracked pipe; dimensions pending.
+   catamaran with a square pillar (0.3 to 0.5 m a side) in its middle for the LiDAR, and a virtual
+   hull of its measured outline (1.48 x 0.65 m, 2026-12-28) drawn at the tracked pillar.
    - **Paper 3 bridge built (2026-11-05):** `field_deployment/udp_live_p3.py` and `p3_bridge.py`,
      record `field_deployment/README_P3_BRIDGE.md`. Parity with the simulator exact on 16 test set
      v4 episodes in shadow and active mode (32 runs, 1,497 decisions); all 19 July logs replayed

@@ -3,14 +3,16 @@ Tests of the bridge's automatic stops and of its speed estimate when pose lines 
 (FIELD_CODE_REVIEW_2026-12-23.md, A1, A2, A4-A7, B1, B3, B5 and B6), and of its choice of relay and the
 safety layer's banner and braking, and of the start key (FIELD_REVIEW_2026-12-27.md, FR-01, FR-02, FR-07,
 FR-08, FR-10, FR-14, FR-19 to FR-23), with the heading checked against the pool walls,
-and the position from /map_odom with the heading from the odometry.
+the position from /map_odom with the heading from the odometry, the target's hull and
+the static obstacles' squares drawn from their pillars, and the scans between two decisions, which only
+those two read: the stops and the start key are tested again while they stream.
 
     python p3_stop_tests.py
 
 The real bridge and the deployed policy, on synthetic telemetry: first frame by frame, then the
 whole live program (`udp_live_p3.main`, sending; headless, and with its window on SDL's dummy screen) against a stand-in vessel on free
 loopback ports.  No field port is used (5000-5003 and 5050-5052 stay untouched).  The relay's
-part (A3) is in `python field_script_tests.py relay`.  About a minute and a half.
+part (A3) is in `python field_script_tests.py relay`.  About five minutes.
 """
 
 import contextlib
@@ -31,6 +33,7 @@ import udp_live_p3 as live
 import p3_closed_loop as closed_loop
 import pool_walls
 import position_check
+import target_hull
 import p3_bridge as pb
 import numpy as np
 import constants as cfg
@@ -40,6 +43,30 @@ from p3_link import PoseSync
 
 ZERO = live.EXIT_ZERO
 SCAN = "[" + ",".join(["100"] * 720) + "]"
+
+
+STREAMING = [False]             # the scans between two decisions stream along, and the bridge draws a target's hull
+SETUP = live.setup
+
+
+LOOKS = [0]                     # how many of those scans the hull has looked at
+
+
+def setup_streaming(*args, **options):
+    out = SETUP(*args, **options)
+    if STREAMING[0] and out[0].target_hull is None:
+        out[0].target_hull = target_hull.TargetHull({"start": (5.0, 14.0), "heading_deg": 180.0, "speed_mps": 0.5}, [[(2, 9), (3, 9), (3, 10), (2, 10)]])
+        look = out[0].target_hull.look
+
+        def counted(sensor, deciding=False):
+            LOOKS[0] += not deciding
+            return look(sensor, deciding)
+
+        out[0].target_hull.look = counted
+    return out
+
+
+live.setup = setup_streaming
 
 
 def pool_scan(x, y, heading, panels=(), noise=0.0, seed=0):
@@ -106,7 +133,8 @@ class Case:
 
     def frame(self, t, x, y, heading=0.0, *, fresh=True, scan=SCAN, before=()):
         n = len(self.sent)
-        lines = list(before) + ([pose(t - 0.02, x, y, heading)] if fresh else []) + [stamp(t) + scan]
+        between = [stamp(t - 0.5 + 0.015 * i) + "SCAN" + scan for i in (1, 2, 3, 4)] if STREAMING[0] and t >= 0.5 else []    # near the last pose, so that they count
+        lines = between + list(before) + ([pose(t - 0.02, x, y, heading)] if fresh else []) + [stamp(t) + scan]
         if not fresh:
             lines.append("IMU")             # any later line lets the frame's wait for its pose expire
         with contextlib.redirect_stdout(io.StringIO()):
@@ -482,6 +510,268 @@ def frame_tests():
     check("both checks can be turned off", c.h.stopped is None and ZERO not in c.sent, c.h.stopped)
 
 
+def hull_tests():
+    print("The target's hull and the static squares, drawn from their pillars")
+    caster, pool = live.pb.sim_lidar.Lidar(), [(-4.6, -1.8), (9.7, -1.8), (9.7, 24.9), (-4.6, 24.9)]
+    own, sheet = (5.0, 4.0), {"start": (5.0, 14.0), "heading_deg": 150.0, "speed_mps": 0.5}
+
+    def square(x, y, turn=20.0, side=0.4):
+        return target_hull.hull_polygon(x, y, turn, [(a * side / 2, b * side / 2) for a, b in ((1, 1), (-1, 1), (-1, -1), (1, -1))])
+
+    def follow(where, seconds, others=(), panels=(), heading_error=lambda t: 0.0, course=150.0, **options):
+        """[(t, report, target's place, its scan, the frame)] per decision; `where(t)`: metres run, or None when the pillar is not seen."""
+        hull, out, a = target_hull.TargetHull(sheet, panels, **options), [], math.radians(course)
+        for k in range(0, int(10 * seconds), 1 if STREAMING[0] else 5):
+            t = k / 10
+            run = where(t)
+            place = None if run is None else (5.0 + run * math.sin(a), 14.0 + run * math.cos(a))
+            scene = [square(*o) for o in others] + ([square(*place)] if place else [])
+            ranges = np.round(caster.scan(own, 0.0, obstacles=scene + [pool]), 1)
+            frame = pb.SensorFrame(t=t, ranges=ranges, pose=(*own, heading_error(t)), ego=(0.0, 0.0, 0.0))
+            if k % 5:
+                hull.look(frame)
+                continue
+            kept = ranges.copy()
+            drawn = hull.draw(frame)
+            out.append((t, dict(hull.report), place, np.array_equal(kept, drawn.ranges), drawn))
+        return out
+
+    def off(row):
+        return math.hypot(row[1]["pose"][0] - row[2][0], row[1]["pose"][1] - row[2][1])
+
+    rows = follow(lambda t: 0.5 * t, 12)
+    found = [r for r in rows if r[1]["state"] == "found"]
+    check("a moving target gets its hull within 3 s and keeps it", len(found) >= 18 and rows[6][1]["state"] == "found" and
+          all(r[1]["state"] == "found" for r in rows[6:]), [r[1]["state"] for r in rows])
+    check("  its middle within 0.15 m, its heading within 12 deg", max(map(off, found)) < 0.15
+          and max(abs(r[1]["pose"][2] - 150.0) for r in found) < 12.0, (max(map(off, found)), [r[1]["pose"][2] for r in found]))
+    check("  the measured scan stays as it came, the drawn one is never further", all(r[3] and np.all(r[4].drawn <= r[4].ranges)
+          and r[1]["beams"] == int(np.sum(r[4].drawn < r[4].ranges)) > 0 for r in found))
+
+    states = [r[1]["state"] for r in follow(lambda t: 0.0 if t < 4 else 0.5 * (t - 4), 12)]
+    check("at rest on its mark: waiting, no hull; found once it moves", set(states[:9]) <= {"waiting", "not found"} and "waiting" in states[:9]
+          and states[-1] == "found", states)
+    rows = follow(lambda t: 0.5 * min(t, 6.0), 14)
+    turned = np.abs(np.diff([r[1]["pose"][2] for r in rows if r[1]["pose"]]))
+    check("stopped: still found, on the sheet's heading, without a jump", rows[-1][1]["state"] == "found"
+          and abs(rows[-1][1]["pose"][2] - 150.0) < 1.0 and turned.max() <= 0.5 * target_hull.TURN_DPS + 1e-6, (rows[-1][1], turned.max()))
+    rows = follow(lambda t: 0.5 * t, 9, course=165.0)
+    check("on another course than the sheet's: the hull takes the course", abs(rows[-1][1]["pose"][2] - 165.0) < 8.0, rows[-1][1]["pose"])
+
+    rows = follow(lambda t: None if 5 < t < 9 else 0.5 * t, 13)
+    states = {r[0]: r[1]["state"] for r in rows}
+    check("lost: kept for 2 s, then no hull, then found again", [states[t] for t in (5, 5.5, 7, 7.5, 8.5)] ==
+          ["found", "kept", "kept", "lost", "lost"] and states[10] == "found", states)
+    check("  a lost target has no drawn scan", all(r[4].drawn is None for r in rows if r[1]["state"] == "lost"))
+    states = {r[0]: r[1]["state"] for r in follow(lambda t: None if t > 5 else 0.5 * t, 9, hold_s=1.0)}
+    check("  --hull-hold-s 1: kept for 1 s", states[6] == "kept" and states[6.5] == "lost", states)
+
+    beside = [(5.0 + 3 * math.sin(math.radians(150)) + 0.8, 14.0 + 3 * math.cos(math.radians(150)) + 0.3)]
+    rows = follow(lambda t: 0.5 * t, 14, others=beside)
+    check("passing a pillar 0.85 m off its line: the hull stays with the target", max(off(r) for r in rows if r[1]["pose"]) < 0.3
+          and sum(r[1]["pose"] is not None for r in rows) > 20, [round(off(r), 2) for r in rows if r[1]["pose"]])
+    for name, error in (("a true heading", lambda t: 0.0), ("a heading late by up to 10 deg", lambda t: -10.0 * math.exp(-(t - 8) ** 2 / 4)),
+                        ("a heading drifting 1 deg/s", lambda t: 1.0 * t - 6.0), ("a frame that turns by 13 deg in 3 s", lambda t: 4.3 * min(max(t - 6.0, 0.0), 3.0)),
+                        ("and by 20 deg in 2 s", lambda t: 10.0 * min(max(t - 6.0, 0.0), 2.0))):
+        states = {r[1]["state"] for r in follow(lambda t: None, 14, others=[(5.6, 13.0), (6.0, 11.0), (5.0, 14.0)], heading_error=error)}
+        check(f"pillars at rest on the mark and the line never get a hull, with {name}", not states & {"found", "kept", "lost"}, states)
+
+    hull = target_hull.TargetHull(sheet)
+    ranges = np.round(caster.scan(own, 0.0, obstacles=[square(5.0, 13.0), pool]), 1)
+    paths = []
+    for k, error in enumerate([0.0] * 21 + [1.5] * 4 + [0.0] + [3.0] * 4 + [0.0]):       # the received heading's, in the scans between
+        frame = pb.SensorFrame(t=0.1 * k, ranges=ranges, pose=(*own, error if k % 5 else 0.0), ego=(0.0, 0.0, 0.0))
+        (hull.look if k % 5 else hull.draw)(frame)
+        paths.append(len(hull.others[0].path))
+    check("a scan between two decisions counts while the heading is right to 2 deg, and is left out otherwise",
+          paths[25] - paths[20] == 5 and paths[30] - paths[25] == 1, paths[15:])
+
+    # The static obstacles: marks as squares of 1 m, their pillars up to 0.5 m off.
+    def mark(x, y):
+        return square(x, y, 0.0, 1.0)
+
+    def squares(rows):
+        return [r[1]["squares"] for r in rows]
+
+    def places(rows, i):
+        return [s[i]["place"] for s in squares(rows) if s[i]["place"] is not None]
+
+    marks, stands = [mark(2.0, 9.0), mark(7.5, 12.0)], [(2.3, 9.4), (7.2, 11.8)]
+    for side in (0.25, 0.4, 0.5):
+        rows = follow(lambda t: 0.5 * t, 10, others=[(*p, 20.0, side) for p in stands], panels=marks, static_pillar_m=side)
+        worst = max(math.dist(p, stands[i]) for i in (0, 1) for p in places(rows, i))
+        drawn = target_hull.shapes(rows[-1][1])
+        widths = [np.ptp(np.array(c), axis=0).round(6).tolist() for kind, c in drawn if kind == "square"]
+        check(f"static pillars of {side:g} m: 1 m squares within 1.5 s, 0.1 m from the pillars, not at the marks",
+              all(s["state"] == "found" for s in squares(rows)[3]) and worst < 0.11 and widths == [[1.0, 1.0]] * 2, (worst, widths))
+        check("  the target keeps its hull", rows[-1][1]["state"] == "found" and drawn[0][0] == "hull" and off(rows[-1]) < 0.15, rows[-1][1]["pose"])
+    worst = max(math.dist(p, stands[i]) for side in (0.25, 0.5) for i in (0, 1) for p in places(
+        follow(lambda t: None, 6, others=[(*p, 20.0, side) for p in stands], panels=marks), i))
+    check("  set to 0.4 m with pillars of 0.25 or 0.5 m: within 0.15 m", worst < 0.15, worst)
+    rows = follow(lambda t: None, 6, others=[(*stands[0], 20.0, 0.4)], panels=marks)
+    check("a mark without a pillar gets no square, nor do marks that are not given", not places(rows, 1) and rows[-1][4].drawn is not None
+          and "squares" not in follow(lambda t: None, 2, others=[stands[0]])[-1][1])
+    check("  the log's shapes are the drawn ones", [k for k, _ in target_hull.shapes(json.loads(json.dumps(rows[-1][1])))] == ["square"])
+    hull, frames, seen_until = target_hull.TargetHull(sheet, marks[:1]), [], 3.0
+    for k in range(40):                             # unseen from 3 s to 15 s, then seen 0.3 m away
+        scene = [square(*stands[0])] if 0.5 * k < seen_until else [square(stands[0][0] + 0.3, stands[0][1])] if k >= 30 else []
+        ranges = np.round(caster.scan(own, 0.0, obstacles=scene + [pool]), 1)
+        hull.draw(pb.SensorFrame(t=0.5 * k, ranges=ranges, pose=(*own, 0.0), ego=(0.0, 0.0, 0.0)))
+        frames.append(hull.report["squares"][0])
+    path = np.array([f["place"] for f in frames if f["place"]])
+    check("unseen: the square stays where it was; seen elsewhere: it goes there in steps of 0.2 m at most", frames[29]["state"] == "kept"
+          and frames[29]["place"] == frames[6]["place"] and np.hypot(*np.diff(path, axis=0).T).max() <= 0.2 + 1e-9
+          and abs(path[-1][0] - stands[0][0] - 0.3) < 0.1, (frames[29], path[-1]))
+    for where, run, spot in (("passes a mark without a pillar, 0.4 m off", lambda t: 0.5 * t, 3.0), ("slowly", lambda t: 0.25 * t, 1.5)):
+        near = (5.0 + spot * math.sin(math.radians(150)) + 0.35, 14.0 + spot * math.cos(math.radians(150)) + 0.2)
+        rows = follow(run, 14, panels=[mark(*near)])
+        check(f"the target {where}: no square", not places(rows, 0), places(rows, 0)[:3])
+    near = (5.0 + 2 * math.sin(math.radians(150)) + 0.85, 14.0 + 2 * math.cos(math.radians(150)) + 0.5)
+    rows = follow(lambda t: 0.5 * t, 14, others=[near], panels=[mark(near[0] - 0.4, near[1] - 0.2)])
+    check("the target passes a pillar 1 m off its line: square and hull keep to their own", max(math.dist(p, near) for p in places(rows, 0)) < 0.2
+          and max(off(r) for r in rows if r[1]["pose"]) < 0.3 and sum(r[1]["pose"] is not None for r in rows) > 15,
+          (max(math.dist(p, near) for p in places(rows, 0)), [round(off(r), 2) for r in rows if r[1]["pose"]]))
+    rows = follow(lambda t: 0.0 if t < 6 else 0.5 * (t - 6), 14, panels=[mark(5.9, 14.4)])
+    check("a target waiting 1 m from a mark without a pillar: no square left once it is found", rows[-1][1]["state"] == "found"
+          and squares(rows)[-1][0]["place"] is None, squares(rows)[-1])
+
+    # The whole bridge on one field case, the target and the static obstacles seen as pillars.
+    seen, handlers, draw, setup = [], [], target_hull.TargetHull.draw, live.setup
+
+    if STREAMING[0]:
+        return
+
+    def spy(self, sensor):
+        out = draw(self, sensor)
+        seen.append((sensor.ranges.copy(), out.drawn))
+        return out
+
+    def keep(*args, **options):
+        handlers.append(setup(*args, **options))
+        return handlers[-1]
+
+    target_hull.TargetHull.draw, live.setup = spy, keep
+    try:
+        rows = [closed_loop.run(("hard_4", 0.0, 0.0, 0, "bridge", "received", 0.0, {"pillar": 0.4, "losses": "none", "beside": 0.0, "static": 0.4}, extra))
+                for extra in (["--target-hull"], [])]
+    finally:
+        target_hull.TargetHull.draw, live.setup = draw, setup
+    logs = [[json.loads(line) for line in open(os.path.join(h[1], "decisions.jsonl"), encoding="utf-8")] for h in handlers]
+    on, plain = [[r for r in log if r.get("type") == "decision"] for log in logs]
+    check("hard_4 through the bridge: hull and squares drawn, none exchanged", rows[0]["hull"].get("found", 0) > 20
+          and len(rows[0]["squares_found"]) == 3 and rows[0]["hull_on_other"] == rows[0]["square_on_target"] == 0 and rows[0]["bridge_errors"] == 0, rows[0])
+    check("  the log has the measured scan and the hull beside it", len(on) == len(seen) and all(
+        np.allclose(r["sensor"]["ranges"], s[0], atol=1e-3) and r["target_hull"]["state"] for r, s in zip(on, seen)), (len(on), len(seen)))
+    again = [pb.logged_sensor(r).drawn for r in on]
+    check("  the log gives the drawn scan back", all((a is None) == (s[1] is None) and (a is None or np.allclose(a, s[1], atol=1e-3))
+                                                      for a, s in zip(again, seen)))
+    check("  without the option there is no hull in the log or its header", plain and not any("target_hull" in r for r in plain)
+          and "target_sheet" not in json.dumps(logs[1][0]))
+    panel = ["\n".join(live.status_lines(h[0], run_id="r", geometry="g", safety="off", send=True, stats={"lines": 0, "backlog_frames": 0},
+                                         pose_sync=PoseSync(BluefinStreamDecoder(lidar_out_beams=cfg.LIDAR_BEAMS)))) for h in handlers]
+    check("  the panel names the hull's state and the squares, only with the option", "target hull" in panel[0].lower() and "static squares" in panel[0]
+          and "target hull" not in panel[1].lower() and "static squares" not in panel[1], panel)
+    parse = live.build_parser().parse_args
+    check("--target-hull without a field case is refused", "field case" in live.target_hull_problem(parse(LEG + ["--target-hull"]))
+          and not live.target_hull_problem(parse(["--scenario", "easy_1", "--target-hull"])) and not live.target_hull_problem(parse(LEG)))
+
+
+def between_tests():
+    """The scans between two decisions: they find the pillars, and nothing else in the bridge changes."""
+    print("Ten scans a second for the hull, two for the policy")
+    folder = tempfile.mkdtemp(prefix="p3_between_")
+    with contextlib.redirect_stdout(io.StringIO()):
+        closed_loop.run(("hard_4", 0.0, 0.0, 0, "bridge", "received", 0.0,
+                         {"pillar": 0.4, "losses": "july", "beside": 0.0, "static": 0.4, "scans": 10, "keep": folder}, ["--target-hull"]))
+    with open(os.path.join(folder, "hard_4-0", "telemetry.log"), encoding="utf-8") as fh:
+        ten = [line.rstrip("\n") for line in fh if line.startswith("[")]
+    two = [line for line in ten if "]SCAN[" not in line]
+    check("a run's telemetry.log holds every scan", len(ten) - len(two) > 3.9 * sum("][" in line for line in two) > 200, (len(ten), len(two)))
+
+    def replay(name, lines, *extra, waiting=0, idle=False):
+        """The decisions on these lines.  `waiting`: so many lines are received before their frames are handled;
+        `idle`: the scans between are looked at as soon as the live loop has time."""
+        args = live.build_parser().parse_args(["--scenario", "hard_4", "--safety", "off", "--headless", "--run-id", name, "--out-dir", folder, *extra])
+        sent, held = [], []
+        with contextlib.redirect_stdout(io.StringIO()):
+            handler, run_dir, _ = live.setup(args)
+            sync = PoseSync(BluefinStreamDecoder(lidar_out_beams=cfg.LIDAR_BEAMS))
+            for i, line in enumerate(lines + [""]):
+                frame = handler.take(line, 0.0, sync)
+                if frame is not None:
+                    held.append(frame)
+                if i % (waiting + 1) and i < len(lines):
+                    continue
+                for frame in held:
+                    handler.handle(frame, fresh=True, pose_age_s=0.0, pose_wait_s=0.0, t_release=0.0, send=lambda m: sent.append(m) or True)
+                held = []
+                if idle and handler.target_hull is not None:
+                    handler.look_between()
+            handler.close()
+        with open(os.path.join(run_dir, "decisions.jsonl"), encoding="utf-8") as fh:
+            rows = [r for r in map(json.loads, fh) if r["type"] == "decision"]
+        return rows, sent, handler
+
+    def equal(a, b, *keys):
+        return len(a[0]) == len(b[0]) > 40 and all(p[k] == q[k] for p, q in zip(a[0], b[0]) for k in keys)
+
+    whole = ("k", "sensor", "observation", "action", "command", "sent_message", "telemetry", "other_lines")
+    plain = [replay(f"plain-{n}", lines) for n, lines in ((2, two), (10, ten))]
+    check("without --target-hull the lines between change nothing", equal(*plain, *whole) and plain[0][1] == plain[1][1]
+          and not plain[1][2].between and plain[1][2].line_kinds["scan between"] == len(ten) - len(two))
+    a, b = (replay(f"hull-{n}", lines, "--target-hull") for n, lines in ((2, two), (10, ten)))
+    check("with it: the same decisions on the same measured scans", equal(a, b, "k", "sensor", "telemetry", "other_lines"))
+    drawn = [[r["target_hull"].get("beam_index") for r in run[0]] for run in (a, b)]
+    check("  four more scans per decision, and other beams drawn", all(len(r["target_hull"]["seconds_between"]) == 4 for r in b[0][1:])
+          and "seconds_between" not in str(a[0][-1]["target_hull"]) and drawn[0] != drawn[1], [len(r["target_hull"].get("seconds_between", ())) for r in b[0]])
+    first = [next(r["k"] for r in run[0] if r["target_hull"]["pose"]) for run in (a, b)]
+    check("  the hull is there no later than with two scans a second", first[1] <= first[0], first)
+    pure = [[{k: v for k, v in r["target_hull"].items() if not k.startswith("seconds")} for r in run[0]] for run in
+            (b, replay("backlog", ten, "--target-hull", waiting=60), replay("idle", ten, "--target-hull", idle=True))]
+    check("a backlog of 3 s, or looking at them at once: the same shapes in the same decisions", pure[0] == pure[1] == pure[2])
+    again = replay("again", [q for q in open(os.path.join(folder, "hull-10", "telemetry.log"), encoding="utf-8").read().split("\n") if q.startswith("[")],
+                   "--target-hull")
+    check("telemetry.log gives the same decisions again", equal(b, again, *whole) and pure[0] == [
+        {k: v for k, v in r["target_hull"].items() if not k.startswith("seconds")} for r in again[0]] and b[1] == again[1])
+
+    broken = []
+    for i, line in enumerate(ten):
+        broken.append(line)
+        if i % 40 == 7:
+            broken += [line[:17] + "SCAN[1,2,3]", line[:17] + "SCAN[]", line[:17] + "SCAN[a,b]", "[99:99:99.999999]SCAN" + SCAN]
+    c = replay("broken", broken, "--target-hull")
+    check("unreadable SCAN lines are left out", equal(b, c, "k", "sensor") and c[2].errors == 0 and c[1] == b[1], c[2].errors)
+    look, args = target_hull.TargetHull.look, []
+
+    def failing(self, sensor, deciding=False):
+        if not deciding:
+            raise ValueError("a test")
+        return look(self, sensor, deciding)
+
+    target_hull.TargetHull.look = failing
+    try:
+        c = replay("failing", ten, "--target-hull")
+    finally:
+        target_hull.TargetHull.look = look
+    check("an error in such a scan sends no command and ends nothing: as with two scans a second", equal(a, c, *whole) and c[1] == a[1] and c[2].errors == 0)
+
+    for name, lines, rate, text in (("start-2", two, 2, "WARNING: hull and squares from 2 scans/s only"), ("start-10", ten, 10, "hull and squares from 10 scans/s")):
+        args = live.build_parser().parse_args(["--scenario", "hard_4", "--safety", "off", "--headless", "--run-id", name, "--out-dir", folder, "--target-hull"])
+        with contextlib.redirect_stdout(io.StringIO()):
+            handler, _, _ = live.setup(args)
+            sync = PoseSync(BluefinStreamDecoder(lidar_out_beams=cfg.LIDAR_BEAMS))
+            key = live.StartKey(handler, HEARD, sync, live.Watchdog(handler, 1.5), lambda m: True)
+            key.ready = True
+            for i, line in enumerate(lines[:80 if rate == 10 else 48]):
+                frame = handler.take(line, 0.05 * i, sync)
+                if frame is not None:
+                    key.look(frame, True, 0.05 * i)
+        said = [t for ok, t in key.checks(4.0) if ok is None]
+        check(f"before SPACE the panel tells {rate} scans a second" + ("" if rate == 10 else ", with a warning that does not block the start"),
+              any(text in t for t in said) and ("--all-scans" in key.banner()[0]) == (rate == 2), (said, key.banner()))
+    check("  and during the run", "[10 scans/s]" in b[2].target_hull.say()[0] and "[2 scans/s]" in a[2].target_hull.say()[0], b[2].target_hull.say()[0])
+
+
 def speed_test():
     """A7: 50 Hz poses with a 1 cm error that changes sign every line, read up to 12 lines ahead."""
     print("Speed estimate with pose lines waiting")
@@ -569,6 +859,8 @@ class Vessel(threading.Thread):
                 if self.second:
                     lines.append(("pose", second(self.second, wall, 0.0, 0.5 * t)))
                 lines += [("pose", pose(wall, 0.0, 0.5 * t)), ("lidar", stamp(wall + 0.01) + SCAN)]
+            elif STREAMING[0] and "imu" not in silent:      # it goes on when the LiDAR lines are lost
+                lines.append(("between", stamp(0.1 * (k - k % 5) + 0.015 * (1 + k % 5)) + "SCAN" + SCAN))
             for kind, line in lines:
                 if kind not in silent:
                     try:
@@ -784,7 +1076,7 @@ def live_tests():
           and all(m == ZERO for _, m in got), (failed, got))
     got, summary, failed = live_run("key-live", lambda t: set(), 0, keys=(
         (0.5, "K_SPACE"), (4.5, "K_SPACE"), (6.5, "K_SPACE"), (8.5, "K_SPACE"), (10.6, "K_ESCAPE")))
-    phases = [[m for t, m in got if a < t < b] for a, b in ((0, 4.45), (5.1, 6.45), (6.55, 8.45), (9.1, 10.55))]
+    phases = [[m for t, m in got if a < t < b] for a, b in ((0, 4.45), (5.1, 6.45), (6.7, 8.45), (9.1, 10.55))]        # a key acts within 0.15 s
     check("SPACE in the window: zeros, policy, zeros, policy, and Esc ends it", not failed and all(len(p) >= 2 for p in phases)
           and set(phases[0]) == set(phases[2]) == {ZERO} and ZERO not in phases[1] + phases[3]
           and [m for _, m in got[-3:]] == [ZERO] * 3, (failed, got))
@@ -854,7 +1146,15 @@ if __name__ == "__main__":
     walls_tests()
     map_position_tests()
     layer_brake_tests()
+    hull_tests()
+    between_tests()
     speed_test()
     live_tests()
+    print("AGAIN, with the scans between two decisions streaming and a hull to look for")
+    STREAMING[0], OUT = True, tempfile.mkdtemp(prefix="p3_stop_tests_")
+    for test in (frame_tests, key_tests, layer_brake_tests, hull_tests, live_tests):
+        LOOKS[0] = 0
+        test()
+        check(f"  the scans between were looked at ({LOOKS[0]})", LOOKS[0] > 20 or test is hull_tests)
     print("[TESTS] %s" % ("PASSED" if not problems else "FAILED: " + "; ".join(problems)))
     raise SystemExit(1 if problems else 0)

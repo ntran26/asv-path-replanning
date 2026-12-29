@@ -837,7 +837,7 @@ Pool the present ranges into sectors.
 Lidar._pool() -> None
 ```
 
-**Used by** [`Lidar.reset`](#asv_lidar.Lidar.reset), [`Lidar.repool`](#asv_lidar.Lidar.repool), [`Lidar.scan`](#asv_lidar.Lidar.scan), [`p3_bridge.LiveEnv._supplied_scan`](field_trials_bridge.md#p3_bridge.LiveEnv._supplied_scan)
+**Used by** [`Lidar.reset`](#asv_lidar.Lidar.reset), [`Lidar.repool`](#asv_lidar.Lidar.repool), [`Lidar.scan`](#asv_lidar.Lidar.scan), [`p3_bridge.LiveEnv._supplied_scan`](field_trials_bridge.md#p3_bridge.LiveEnv._supplied_scan), `p3_target_hull_study.episode`
 
 <sub>Source: [`static_dynamic_obstacles/src/asv_lidar.py`](../asv-lidar/static_dynamic_obstacles/src/asv_lidar.py#L52), lines 52–57</sub>
 
@@ -1038,7 +1038,7 @@ array([16.,  3.])
 A return closer than 1 m is not reported by the real sensor, so it becomes "no return". A policy
 trained without the dead zone would rely on returns that never arrive.
 
-**Used by** [`Lidar.scan`](#asv_lidar.Lidar.scan), [`p3_bridge.LiveEnv._supplied_scan`](field_trials_bridge.md#p3_bridge.LiveEnv._supplied_scan)
+**Used by** [`Lidar.scan`](#asv_lidar.Lidar.scan), [`p3_bridge.LiveEnv._supplied_scan`](field_trials_bridge.md#p3_bridge.LiveEnv._supplied_scan), [`target_hull.TargetHull._look`](field_trials_bridge.md#target_hull.TargetHull._look)
 
 <sub>Source: [`static_dynamic_obstacles/src/asv_lidar.py`](../asv-lidar/static_dynamic_obstacles/src/asv_lidar.py#L116), lines 116–122</sub>
 

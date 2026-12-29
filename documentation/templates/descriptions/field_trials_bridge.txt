@@ -42,6 +42,7 @@ raw_beams : number of values a scan must have; 0 accepts any
 ranges : range of every beam [m], beam 0 dead ahead, clockwise
 pose : estimated x [m], y [m] and heading [deg]
 ego : measured surge [m/s], sway [m/s] and yaw rate [deg/s]
+drawn : the ranges with the target's hull and the static squares drawn in [m], or None; perception reads them in place of `ranges`
 
 [_Draw]
 value : the value every draw returns
@@ -182,6 +183,10 @@ decision : the layer's decision (`SafetyDecision`)
 [decision_record]
 . A decision as one line of `decisions.jsonl`.
 
+[logged_sensor]
+record : one decision of `decisions.jsonl`
+-> the sensor frame (`SensorFrame`), with the target's hull and the static squares, if drawn
+
 [source_hashes]
 . The SHA-256 hash of every source file the bridge uses.
 
@@ -299,6 +304,7 @@ line : a received line
 walls : headings measured on the pool walls (`WallHeading`), or None
 heading : `received`, or `walls` to take the heading from them
 map_position : joins the two pose topics (`MapPosition`), or None
+target_hull : draws the target's hull and the static squares into the scan (`TargetHull`), or None
 . Set up one run: logs, counters and stops.
 bridge : the bridge (`Bridge`)
 start_xy : start of the path on the map (x, y) [m]
@@ -342,7 +348,74 @@ quarter_turns : how many quarter turns anticlockwise the new direction lies
 
 [scan_walls]
 ranges : one scan, clockwise from dead ahead [m]
+unbroken : count only lines with a return on half their length or more
 -> heading against the walls [deg] and distance to each wall found [m]; None and {} without walls
+
+[TargetHull]
+sheet : the target's start mark, heading and speed in the field case
+panels : outlines of the layout's panels
+pillar_m : side of the target's pillar [m]
+hold_s : how long the hull is drawn after the last sighting [s]
+static_pillar_m : side of the static obstacles' pillars [m]
+square_m : side of the square drawn around them [m]; 0 for none
+
+[TargetHull.draw]
+sensor : the sensor frame (`SensorFrame`)
+-> the same frame, with `drawn` set where there is something to draw
+
+[TargetHull.look]
+sensor : the sensor frame (`SensorFrame`)
+deciding : the policy decides on this scan
+-> True when the target is in this scan
+
+[TargetHull.pillars]
+points : returns on the map, in the scan's order [m]
+origin : position of the LiDAR on the map [m]
+side : side of the pillars looked for [m]
+-> the middle of every pillar-sized group [m]
+
+[TargetHull._look]
+t : time of the scan [s]
+sensor : the sensor frame (`SensorFrame`)
+in_pool : for every beam, whether it ends clear of the pool walls
+deciding : the policy decides on this scan
+-> True when the target is in this scan
+
+[TargetHull._turn]
+t : time of the scan [s]
+
+[TargetHull.say]
+-> the hull's state in words, and the squares'
+
+[Square]
+mark : the layout mark [m]
+target_speed : the target's speed in the field case [m/s]
+
+[Square.look]
+t : time of the scan [s]
+pillars : the middles of the pillars in this scan, without the target [m]
+
+[shapes]
+report : `target_hull` of one logged decision
+-> kind and corners [m] of every drawn shape
+
+[Track]
+t : time of the first sighting [s]
+centre : its place on the map [m]
+velocity : velocity assumed until the sightings give one [m/s]
+
+[Track.moves_along]
+ahead : direction of the case's line, as a unit vector
+speed : the target's speed in the field case [m/s]
+reach : distance from the LiDAR [m]
+-> True when it moves along the line as the target would
+
+[Still]
+panels : outlines of the layout's panels
+
+[target_hull_problem]
+args : the parsed options
+-> why `--target-hull` cannot be used; empty when it can
 
 [WallHeading]
 path_deg : heading of the path in the pool [deg]
@@ -377,6 +450,13 @@ handler : the frame handler of the run; only its bridge's set-up is used
 
 [FrameHandler.take]
 -> a frame ready for the policy, or None
+
+[FrameHandler._keep_between]
+line : the line without its name, as a LiDAR line
+pose_sync : pairs scans with poses; its decoder holds the last pose
+
+[FrameHandler.look_between]
+before : only the scans from before this time [s]
 
 [FrameHandler.handle]
 . Make one decision and send its command.

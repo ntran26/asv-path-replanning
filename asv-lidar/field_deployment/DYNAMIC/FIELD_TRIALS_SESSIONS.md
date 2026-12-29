@@ -10,7 +10,7 @@ What changed against `FIELD_SESSIONS_PLAN.md` sections 7-10 (written for 4 h ses
 | Item | There | Here |
 | --- | --- | --- |
 | Session length | about 4 h per trial session (T1, T2, T3) | one-hour bookings; each trial session spans several (section 5) |
-| Telemetry | the vessel's UDP stream (2 Hz) | `ros2_relay.py` (poses 50 Hz, LiDAR 2 Hz, IMU 10 Hz), one relay per pose source, both up; the bridge takes x and y from the chosen one (`--pose-source`, G-3) and the heading from the odometry; both are in every log |
+| Telemetry | the vessel's UDP stream (2 Hz) | `ros2_relay.py` (poses 50 Hz, LiDAR 2 Hz, IMU 10 Hz; with `--all-scans` the other eight scans a second, for the hull), one relay per pose source, both up; the bridge takes x and y from the chosen one (`--pose-source`, G-3) and the heading from the odometry; both are in every log |
 | Start of the policy | the registered map frame | the own ship on its start mark; the bridge puts the path's start there. The heading is the odometry's, zeroed with the bow up the pool and checked against the pool walls (`--heading received`, section 2.3) |
 | End of a run | operator | the bridge's goal stop (`--stop-at-goal`): zero commands from the goal on |
 | Operator stop | the E key (full astern) | the radio-control override, in every session (section 3) |
@@ -28,8 +28,8 @@ Every item below is met, or its open state recorded with its consequence, before
 | G-4 | Radio-control override wins over `$CMD` (Q8) | `POOL_SESSION_S1.md` block A | open |
 | G-5 | Astern through `$CMD` (negative S2), also straight from full ahead. ESC reverse under radio control was seen on 2026-11-26 | the crash stops S1-C2 on the water | open; no bench test first (decided 2026-12-27); until a crash stop has worked, no E key and no run with the safety layer in control |
 | G-6 | Unit mapping: `$CMD` rudder % and S2 % against the servo outputs (`SRVO`). The rudder angle itself cannot be measured: full rudder stays the estimated +/-40 deg (decided 2026-12-27) | lab test, vessel on its stand | open |
-| G-7 | Target platform: outline and pipe position measured; speed table per throttle setting (S2-D); the tracker accepts the pipe and finds it beyond 8 m (a pipe of 0.30 m or more is recommended, `FIELD_TRIALS_PLAN.md` D-1) | S2 | open |
-| G-8 | Virtual hull of the target at the tracked pipe in the bridge (B-4) | bench, after G-7 | open |
+| G-7 | Target platform: hull measured (1.48 x 0.65 m, 2026-12-28); one tall square pillar in the middle of the hull, 0.3 to 0.5 m a side and much higher than the scan plane, seen from every side, its side length to be measured; speed table per throttle setting (S2-D); the tracker accepts the pillar and finds it beyond 8 m (July's static obstacles, tall black pillars of the same kind, gave a cluster in 64 % of scans at 4-6 m and 21 % at 6-8 m: the likely case until measured; `FIELD_TRIALS_PLAN.md` D-1) | S2 | open |
+| G-8 | Virtual hull of the target drawn around its pillar in the bridge (B-4), and kept for 2 s after the pillar is lost: `--target-hull`, `--pillar-side` (0.4 m until measured). The target is chosen by the case's start mark, line and speed, **once it moves**; at rest on its mark it has no hull. The same option draws a 1 m square around each static pillar found within 0.8 m of its layout mark (`--static-pillar-side`, 0.4 m until measured). Since 2026-12-29 the pillars are looked for in all ten scans a second (relay with `--all-scans`); the policy keeps its two | bench, then on the water with the target | built, bench checked 2026-12-29; the relay's `--all-scans` to be tried with ROS on the Ubuntu laptop (steps in `README_P3_BRIDGE.md`), then all on the water |
 | G-9 | Ground-truth method for both ships (D-2, B-5), writing `<session>/ground_truth/<run_id>_target.csv` | estimated from the target's start mark, line and speed (decided 2026-12-27; no overhead video): the file is written after each run from the run sheet. How large the error is stays open until S2-D |
 | G-10 | Pre-registration: scenario order, metric definitions (`trial_analysis/README_TRIAL_ANALYSIS.md`), empty tables (B-6) | desk | scripts written; definitions to confirm |
 | G-11 | Release gate: a way to start the own ship at a set moment against the target's launch (section 4.4) | bench | built 2026-12-27: SPACE in the bridge's window; to be tried on the Ubuntu laptop |
@@ -65,11 +65,11 @@ Tabs 1 and 2, the relays (ROS tabs: `source /opt/ros/jazzy/setup.bash`, then
 `unset ROS_AUTOMATIC_DISCOVERY_RANGE; export ROS_DOMAIN_ID=0`). Both forward commands to the vessel:
 
 ```bash
-python ros2_relay.py --pose-source map --pose-decimals 3 --log $T/relay-map.log
+python ros2_relay.py --pose-source map --pose-decimals 3 --all-scans --log $T/relay-map.log
 ```
 
 ```bash
-python ros2_relay.py --pose-source odom --pose-decimals 3 --log $T/relay-odom.log
+python ros2_relay.py --pose-source odom --pose-decimals 3 --all-scans --log $T/relay-odom.log
 ```
 
 Tab 3, a logger on the odom relay for the whole booking (each relay keeps its own log as well):
@@ -83,6 +83,20 @@ Tab 4, the bridge, one run at a time (the case by name):
 ```bash
 python udp_live_p3.py --pose-source odom --heading received --safety $SAFE --local-port 5003 --scenario easy_1 --stop-at-goal --rudder-sign $SIGN --out-dir $T/runs --run-id T1-easy_1-r1
 ```
+
+**With pillars for the target and the static obstacles**, once G-8 has been tried on the water: the same command with `--target-hull`, and
+`--pillar-side` and `--static-pillar-side` as measured:
+
+```bash
+python udp_live_p3.py --pose-source odom --heading received --safety $SAFE --local-port 5003 --scenario medium_1 --target-hull --pillar-side 0.4 --static-pillar-side 0.4 --stop-at-goal --rudder-sign $SIGN --out-dir $T/runs --run-id T2-medium_1-r1
+```
+
+Before SPACE the panel has to say `hull and squares from 10 scans/s`; a warning about few scans means a relay without `--all-scans`.
+A run is not started with it, since runs with two and with ten scans a second are not the same setting. The panel then reads `TARGET HULL: WAITING` or `NOT FOUND` until the target moves, then
+`target hull: found`, and the outline has to lie on the target. In medium and hard cases it also names the three layout marks: each has to
+read `found` once its pillar is in view, with the purple square around the pillar. `NOT FOUND` with the pillar in view means that it
+stands more than 0.8 m from its mark, or that the start position is wrong: then the policy sees the thin pillar only. The setting
+stays the same for all runs that are compared.
 
 **`SAFE=active` has two conditions** (decided 2026-12-27): a crash stop has worked on the water (G-5),
 and the target-free runs of the same layout, with the layer in shadow, show no stop by the layer. A

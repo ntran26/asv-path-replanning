@@ -2209,7 +2209,7 @@ ASVLidarEnv.hull_polygon() -> List[Tuple[float, float]]
 The collision hull: a rectangle of the length and beam, each plus twice the 0.15 m margin, centred
 on the position and rotated by the heading.
 
-**Used by** `ASVLidarEnv.reset`, [`ASVLidarEnv.step`](#env.ASVLidarEnv.step), [`ASVLidarEnv._simulate_interval`](#env.ASVLidarEnv._simulate_interval), [`ASVLidarEnv._reward_state`](#env.ASVLidarEnv._reward_state), [`env_scenarios.ScenarioMixin._apply_initial_conditions`](#env_scenarios.ScenarioMixin._apply_initial_conditions) and 13 more
+**Used by** `ASVLidarEnv.reset`, [`ASVLidarEnv.step`](#env.ASVLidarEnv.step), [`ASVLidarEnv._simulate_interval`](#env.ASVLidarEnv._simulate_interval), [`ASVLidarEnv._reward_state`](#env.ASVLidarEnv._reward_state), [`env_scenarios.ScenarioMixin._apply_initial_conditions`](#env_scenarios.ScenarioMixin._apply_initial_conditions) and 16 more
 
 <sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L692), lines 692–700</sub>
 

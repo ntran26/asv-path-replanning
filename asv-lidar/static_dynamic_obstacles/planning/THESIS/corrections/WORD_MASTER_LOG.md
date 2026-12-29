@@ -63,6 +63,7 @@ Identifiers continue the corrections sequence: AW1, AW2, ...
 | AW40 | 2026-12-27 | 6.2.4; Table C.3 | Punctuation in the crossing row; highlight removed from the sentence on the target's track, which is no longer a marker. Back-up Thesis_master.bak_AW39_2026-12-27.docx | Page check of AW39 |
 | AW41 | 2026-12-27 | 6.2.3; 6.2.5; 6.3.3 | Number of runs per case, minimum of valid runs and the cases that the set-up allows marked [PENDING]; "three runs" and "fewer than two valid runs" worded without numbers; the total of 45 runs deleted; the 15 cases stay as the suite. Back-up Thesis_master.bak_AW40_2026-12-27.docx | M5; user, 2026-12-27: all 15 cases are attempted, depending on what the supervisor can set up |
 | AW42 | 2026-12-27 | 6.2.3; 6.3.1; 6.3.2; Table H.3 | Start-heading limit of a valid run 5° to 10°; the case selection keeps its 5° as half the limit; the check from rest added (555 of 600 runs in the outer half, 543 of 600 in the inner half, hard_2 and hard_5 named). Back-up Thesis_master.bak_AW41_2026-12-27.docx | User, 2026-12-27; `results/field_suite/start_error/` |
+| AW43 | 2026-12-28 | 6.2 (the target platform) | The pipe and the drawn hull removed: "The target's outline is measured." and "The tracker is shown to accept the target, against the hull of the Bluefin's size that its admission gates assume." | Decision of 2026-12-28, after the supervisors' advice; replaces the decision of 2026-12-27 to keep one sentence |
 
 **From AW33 the master is the source for every chapter and appendix**; the drafts are the record.
 

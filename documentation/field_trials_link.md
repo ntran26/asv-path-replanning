@@ -1386,6 +1386,7 @@ vessel's own text format. Several tools can listen at once.
 | `/map_odom` (`--pose-source map`, default) or `/odometry/filtered` (`--pose-source odom`) | `nav_msgs/Odometry` | pose | every message (86 Hz on 2026-11-26, 50 Hz on 2026-12-03) |
 | the other of the two | `nav_msgs/Odometry` | second pose: `ODOM,` or `MAP,` before the values | every message |
 | `/scan` | `sensor_msgs/LaserScan` | LiDAR | `--lidar-hz` (default 2; 0: every scan, 10 Hz) |
+| `/scan`, with `--all-scans` | `sensor_msgs/LaserScan` | `SCAN` before the values | the scans between the LiDAR lines, 8 Hz |
 | `/imu/data_raw` | `sensor_msgs/Imu` | GYRO, ACCEL, QUAT | `--imu-hz` (default 10; 0: every message; −1: none) |
 
 Two modes:
@@ -1424,7 +1425,7 @@ are reproduced character for character.
 - `IMU_COUNTER_MOD` keeps the millisecond counter at nine digits, as the vessel prints it.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L69"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 69–86 (18 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L72"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 72–89 (18 lines)</summary>
 
 ```python
 import argparse
@@ -1476,7 +1477,7 @@ which is how the vessel stamps its own log.
 
 **Used by** [`pose_line`](#ros2_relay.pose_line), [`lidar_line`](#ros2_relay.lidar_line), [`imu_lines`](#ros2_relay.imu_lines)
 
-<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L90), lines 90–92</sub>
+<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L93), lines 93–95</sub>
 
 ```python
 def stamp_text(t: float) -> str:
@@ -1520,7 +1521,7 @@ The result is in degrees, counter-clockwise from the map +x axis.
 
 **Used by** `Formatter.pose`
 
-<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L95), lines 95–96</sub>
+<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L98), lines 98–99</sub>
 
 ```python
 def yaw_deg(qx: float, qy: float, qz: float, qw: float) -> float:
@@ -1563,7 +1564,7 @@ pose_line(t, x, y, yaw, layout='vessel', decimals=1) -> str
 
 **Used by** `field_script_tests.test_relay`, `field_script_tests.Streaming.run`, `Formatter.pose`
 
-<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L99), lines 99–104</sub>
+<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L102), lines 102–107</sub>
 
 ```python
 def pose_line(t: float, x: float, y: float, yaw: float, layout: str = "vessel", decimals: int = 1) -> str:
@@ -1613,7 +1614,7 @@ element.
 
 **Used by** `field_script_tests.test_relay`, [`lidar_line`](#ros2_relay.lidar_line)
 
-<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L107), lines 107–111</sub>
+<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L110), lines 110–114</sub>
 
 ```python
 def lidar_values(ranges) -> np.ndarray:
@@ -1648,7 +1649,7 @@ Joins the integers, each printed three characters wide (`%3d`), inside brackets 
 
 **Used by** `field_script_tests.test_relay`, `Formatter.scan`
 
-<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L114), lines 114–115</sub>
+<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L117), lines 117–118</sub>
 
 ```python
 def lidar_line(t: float, ranges) -> str:
@@ -1686,7 +1687,7 @@ characters wide, six decimals.
 
 **Used by** `field_script_tests.test_relay`, `Formatter.imu`
 
-<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L118), lines 118–125</sub>
+<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L121), lines 121–128</sub>
 
 ```python
 def imu_lines(t: float, stamp_s: float, gyro_rad_s, accel_m_s2, quat_xyzw):
@@ -1742,7 +1743,7 @@ message. The times are the messages' own stamps, so the gate behaves the same li
 **Used by** `field_script_tests.test_relay`, `Formatter.__init__`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L128"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 128–151 (24 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L131"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 131–154 (24 lines)</summary>
 
 ```python
 class RateGate:
@@ -1812,7 +1813,7 @@ UdpLink.__init__(
 - `counts` holds the totals shown in the reports.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L158"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 158–174 (17 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L161"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 161–177 (17 lines)</summary>
 
 ```python
 def __init__(self, listen_ip: str, listen_port: int, vessel=None, hey_hz: float = 2.0, log_path=None,
@@ -1830,7 +1831,7 @@ def __init__(self, listen_ip: str, listen_port: int, vessel=None, hey_hz: float 
     self.t_hey = 0.0
     self.say = say
     self.log = open(log_path, "a", buffering=1) if log_path else None
-    self.counts = {"pose": 0, "second pose": 0, "LiDAR": 0, "IMU": 0, "sent": 0, "cmd_forwarded": 0, "cmd_dropped": 0,
+    self.counts = {"pose": 0, "second pose": 0, "LiDAR": 0, "scan between": 0, "IMU": 0, "sent": 0, "cmd_forwarded": 0, "cmd_dropped": 0,
                    "cmd_errors": 0, "send_errors": 0}
 ```
 
@@ -1864,7 +1865,7 @@ Called every 10 ms by a ROS timer:
 5. Every `1/hey_hz` seconds each client gets another `hey`, as the vessel sends them.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L176"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 176–220 (45 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L179"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 179–223 (45 lines)</summary>
 
 ```python
 def poll(self) -> None:
@@ -1940,7 +1941,7 @@ lost client cannot stop the relay.
 
 **Used by** [`UdpLink.poll`](#ros2_relay.UdpLink.poll), [`UdpLink.emit`](#ros2_relay.UdpLink.emit)
 
-<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L222), lines 222–227</sub>
+<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L225), lines 225–230</sub>
 
 ```python
 def _send(self, line: str, addr) -> None:
@@ -1975,7 +1976,7 @@ takes a copy, so the list may change while it is being walked.
 
 **Used by** `field_script_tests.test_relay`, `field_script_tests.Streaming.run`, `run_live`
 
-<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L229), lines 229–234</sub>
+<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L232), lines 232–237</sub>
 
 ```python
 def emit(self, kind: str, line: str) -> None:
@@ -2003,7 +2004,7 @@ to the vessel three times first: once the relay has ended, the tools' own zero c
 reach it.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L236"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 236–250 (15 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L239"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 239–253 (15 lines)</summary>
 
 ```python
 def close(self) -> None:
@@ -2053,7 +2054,8 @@ class Formatter(args)
 - `pose` reads the position and orientation from an `Odometry` message and returns one pose
   line. Poses are never gated.
 - `scan` passes the LiDAR through its gate, judged on the message's own time, and returns one
-  LiDAR line or none.
+  LiDAR line or none. With `--all-scans` a scan that the gate holds back goes out as a `SCAN` line. The LiDAR lines are the same
+  with and without the option, so a tool that does not know the name notices nothing.
 - `imu` returns nothing when the IMU is off (`--imu-hz -1`) or gated; otherwise it returns the
   three IMU lines.
 
@@ -2062,7 +2064,7 @@ Each method returns a list of `(kind, line)` pairs, so the caller treats every t
 **Used by** `field_script_tests.test_relay`, `run_live`, [`run_bag`](#ros2_relay.run_bag)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L254"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 254–289 (36 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L257"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 257–294 (38 lines)</summary>
 
 ```python
 class Formatter:
@@ -2091,9 +2093,11 @@ class Formatter:
         return [("second pose", line[:cut] + SECOND_POSE[self.args.pose_source] + "," + line[cut:])]
 
     def scan(self, msg, t_arrival):
-        if not self.lidar_gate(self.msg_stamp(msg)):
+        due = self.lidar_gate(self.msg_stamp(msg))
+        if not due and not self.args.all_scans:
             return []
-        return [("LiDAR", lidar_line(self.line_time(msg, t_arrival), msg.ranges))]
+        line = lidar_line(self.line_time(msg, t_arrival), msg.ranges)
+        return [("LiDAR", line) if due else ("scan between", line.replace("]", "]SCAN", 1))]
 
     def imu(self, msg, t_arrival):
         if self.args.imu_hz < 0 or not self.imu_gate(self.msg_stamp(msg)):
@@ -2129,14 +2133,14 @@ header_line(args, mode) -> str
 **How it works**
 
 The first line of `--log`, and the answer to a handshake: `#RELAY,` and a JSON object with the pose source and topic, the
-decimals, the layout, the scan and IMU topics and rates, the stamp, and the listening address,
+decimals, the layout, the scan and IMU topics and rates, whether all scans are sent, the stamp, and the listening address,
 command target and `ROS_DOMAIN_ID` (live) or the bag (bag mode). A relay log therefore says which
 source it carries. The line starts with `#`, so every tool that reads logs skips it as a comment.
 
 **Used by** `run_live`, [`run_bag`](#ros2_relay.run_bag)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L293"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 293–306 (14 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L298"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 298–311 (14 lines)</summary>
 
 ```python
 def header_line(args, *, mode: str) -> str:
@@ -2145,7 +2149,7 @@ def header_line(args, *, mode: str) -> str:
     info = {"program": "ros2_relay.py", "mode": mode, "started": datetime.datetime.now().isoformat(timespec="seconds"),
             "pose_source": args.pose_source if args.pose_topic == POSE_SOURCES.get(args.pose_source) else "topic",
             "pose_topic": args.pose_topic, "second_pose_topic": args.second_topic, "pose_decimals": args.pose_decimals, "pose_layout": args.pose_layout,
-            "scan_topic": args.scan_topic, "lidar_hz": args.lidar_hz, "imu_topic": args.imu_topic, "imu_hz": args.imu_hz,
+            "scan_topic": args.scan_topic, "lidar_hz": args.lidar_hz, "all_scans": args.all_scans, "imu_topic": args.imu_topic, "imu_hz": args.imu_hz,
             "stamp": args.stamp}
     if mode == "live":
         info.update(listen="%s:%d" % (args.listen_ip, args.listen_port), vessel=args.vessel,
@@ -2168,7 +2172,7 @@ def header_line(args, *, mode: str) -> str:
    `time.time()`, and every resulting line is emitted.
 
 <details>
-<summary>Source: <code>run_live</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L309"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 309–336 (28 lines)</summary>
+<summary>Source: <code>run_live</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L314"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 314–341 (28 lines)</summary>
 
 ```python
 def run_live(args) -> None:
@@ -2215,7 +2219,7 @@ def run_live(args) -> None:
    The `finally` block prints the totals and closes everything.
 
 <details>
-<summary>Source: <code>run_live</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L338"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 338–377 (40 lines)</summary>
+<summary>Source: <code>run_live</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L343"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 343–382 (40 lines)</summary>
 
 ```python
 node.create_subscription(Odometry, args.pose_topic, cb(fmt.pose), qos)
@@ -2230,7 +2234,7 @@ last = {"t": time.monotonic(), "c": dict(link.counts)}
 def report():
     now, c = time.monotonic(), dict(link.counts)
     dt = now - last["t"]
-    rates = ", ".join("%s %.1f/s" % (k, (c[k] - last["c"][k]) / dt) for k in ("pose", "second pose", "LiDAR", "IMU"))
+    rates = ", ".join("%s %.1f/s" % (k, (c[k] - last["c"][k]) / dt) for k in ("pose", "second pose", "LiDAR", "scan between", "IMU"))
     print("[RELAY] %s; %d listening; commands forwarded %d, dropped %d, FAILED %d" % (
         rates, len(link.clients), c["cmd_forwarded"], c["cmd_dropped"], c["cmd_errors"]))
     for kind, topic in (("pose", args.pose_topic), ("second pose", args.second_topic)):
@@ -2245,7 +2249,7 @@ print("[RELAY] pose source %s: %s, %d decimal(s)%s" % (
     args.pose_decimals, "; heading 0 = the odometry's last reset" if args.pose_topic == POSE_SOURCES["odom"] else ""))
 print("[RELAY] listening for START on %s:%d; topics %s, %s, %s; LiDAR %s, IMU %s; pose layout %s; "
       "ROS_DOMAIN_ID %s; commands %s" % (args.listen_ip, link.port, args.pose_topic, args.scan_topic,
-                                         args.imu_topic, rate_text(args.lidar_hz), rate_text(args.imu_hz),
+                                         args.imu_topic, rate_text(args.lidar_hz) + (" and the scans between" if args.all_scans else ""), rate_text(args.imu_hz),
                                          args.pose_layout, os.environ.get("ROS_DOMAIN_ID", "0 (not set)"),
                                          "GO TO THE VESSEL at %s:%d" % vessel if vessel else "dropped (no --vessel)"))
 try:
@@ -2298,7 +2302,7 @@ Writes a recorded bag as a raw log, without a ROS network:
 **Used by** [`main`](#ros2_relay.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L381"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 381–417 (37 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L386"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 386–422 (37 lines)</summary>
 
 ```python
 def run_bag(args) -> None:
@@ -2329,7 +2333,7 @@ def run_bag(args) -> None:
         handlers[args.second_topic] = fmt.second
     classes = {t: get_message(types[t]) for t in handlers}
     reader.set_filter(rosbag2_py.StorageFilter(topics=list(handlers)))
-    counts = {"pose": 0, "second pose": 0, "LiDAR": 0, "IMU": 0}
+    counts = {"pose": 0, "second pose": 0, "LiDAR": 0, "scan between": 0, "IMU": 0}
     with open(args.log, "w") as out:
         out.write(header_line(args, mode="bag") + "\n")
         while reader.has_next():
@@ -2354,7 +2358,7 @@ The tests are kept apart from the deployed scripts and need no ROS. This one com
   0.6 s.
 
 <details>
-<summary>Source: <code>test_relay</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/field_script_tests.py#L99"><code>field_deployment/DYNAMIC/field_script_tests.py</code></a>, lines 99–133 (35 lines)</summary>
+<summary>Source: <code>test_relay</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/field_script_tests.py#L99"><code>field_deployment/DYNAMIC/field_script_tests.py</code></a>, lines 99–148 (50 lines)</summary>
 
 ```python
 def test_relay() -> int:
@@ -2385,13 +2389,28 @@ def test_relay() -> int:
     from types import SimpleNamespace as NS
     message = NS(pose=NS(pose=NS(position=NS(x=1.0, y=2.0), orientation=NS(x=0.0, y=0.0, z=math.sin(math.radians(15.0)), w=math.cos(math.radians(15.0))))))
     for source, name in (("map", "ODOM"), ("odom", "MAP")):
-        fmt = relay.Formatter(NS(lidar_hz=2.0, imu_hz=10.0, stamp="receive", pose_layout="vessel", pose_decimals=3, pose_source=source))
+        fmt = relay.Formatter(NS(lidar_hz=2.0, all_scans=False, imu_hz=10.0, stamp="receive", pose_layout="vessel", pose_decimals=3, pose_source=source))
         (kind, line), = fmt.second(message, t)
         if (kind, line) != ("second pose", "[11:08:36.543843]%s,+001.000,+002.000,+030.000" % name):
             problems.append("second pose line %s" % line)
         m = field_common.SECOND_POSE_LINE.match(line)
         if m is None or m.group("name") != name or log_parser.BluefinStreamDecoder._re_pose.match(line):
             problems.append("second pose line read as %s" % m)
+    # --all-scans: the LiDAR lines stay as they are, the scans between them go along under a name no other reader takes
+    out = {}
+    for every in (False, True):
+        fmt = relay.Formatter(NS(lidar_hz=2.0, all_scans=every, imu_hz=10.0, stamp="receive"))
+        out[every] = [q for k in range(60) for q in fmt.scan(NS(header=NS(stamp=NS(sec=100, nanosec=int(k * 97.7e6))), ranges=[5.0 + 0.1 * k] * 720), t + 0.0977 * k)]
+    between = [line for kind, line in out[True] if kind == "scan between"]
+    if [q for q in out[True] if q[0] == "LiDAR"] != out[False] or len(out[False]) != 12 or len(between) != 48:
+        problems.append("--all-scans: %d LiDAR lines, %d between" % (len(out[False]), len(between)))
+    dec = log_parser.BluefinStreamDecoder()
+    dec.feed(relay.pose_line(t, 1.0, 2.0, 30.0))
+    for line in between:
+        m = field_common.BETWEEN_LINE.match(line)
+        if m is None or dec.feed(line) is not None or dec.feed(m["stamp"] + m["body"]) is None or logger.classify(line) != ("stamped SCAN", "ignored"):
+            problems.append("SCAN line read as %s: %s" % (m, line[:40]))
+            break
 ```
 
 </details>
@@ -2401,7 +2420,7 @@ exactly one frame, the gyro value read, and the pose decoded as x = −2, y = 1,
 That is what the `nov2026` reading of (A, B, C) = (1, 2, 30) must give.
 
 <details>
-<summary>Source: <code>test_relay</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/field_script_tests.py#L134"><code>field_deployment/DYNAMIC/field_script_tests.py</code></a>, lines 134–148 (15 lines)</summary>
+<summary>Source: <code>test_relay</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/field_script_tests.py#L149"><code>field_deployment/DYNAMIC/field_script_tests.py</code></a>, lines 149–163 (15 lines)</summary>
 
 ```python
 # The parser reads every kind
@@ -2437,7 +2456,7 @@ Problems are collected in a list, and the result is reported as PASSED or FAILED
 reasons.
 
 <details>
-<summary>Source: <code>test_relay</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/field_script_tests.py#L149"><code>field_deployment/DYNAMIC/field_script_tests.py</code></a>, lines 149–241 (93 lines)</summary>
+<summary>Source: <code>test_relay</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/field_script_tests.py#L164"><code>field_deployment/DYNAMIC/field_script_tests.py</code></a>, lines 164–256 (93 lines)</summary>
 
 ```python
 # UDP: two tools, handshake, streaming, command forwarding
@@ -2556,7 +2575,7 @@ two, always from one local port. Each log must hold the lines of its own relay o
 run that relay must still know the tool while the other has forgotten it.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/field_script_tests.py#L264"><code>field_deployment/DYNAMIC/field_script_tests.py</code></a>, lines 264–306 (43 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/field_script_tests.py#L279"><code>field_deployment/DYNAMIC/field_script_tests.py</code></a>, lines 279–321 (43 lines)</summary>
 
 ```python
 def test_switch() -> int:
@@ -2628,7 +2647,7 @@ runs bag mode or live mode.
 **Used by** `field_script_tests.test_relay`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L432"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 432–474 (43 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L437"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 437–481 (45 lines)</summary>
 
 ```python
 def main() -> None:
@@ -2643,6 +2662,8 @@ def main() -> None:
                          "and up); \"\": drop them" % (VESSEL, BENCH_PORT))
     ap.add_argument("--log", default=None, help="also write every line to this file (appended; with --bag: written)")
     ap.add_argument("--lidar-hz", type=float, default=2.0, help="LiDAR lines per second (0: every scan)")
+    ap.add_argument("--all-scans", action="store_true",
+                    help="also send the scans between the LiDAR lines, as SCAN lines: for a run with the bridge's --target-hull")
     ap.add_argument("--imu-hz", type=float, default=10.0, help="IMU samples per second (0: every message, -1: none)")
     ap.add_argument("--pose-layout", choices=("vessel", "july"), default="vessel")
     ap.add_argument("--pose-decimals", type=int, default=1, help="1: as the vessel; more for finer positions")
@@ -2833,7 +2854,7 @@ Returns the line's kind and what the bridges' decoder would do with it:
 The order of the tests matters: the LiDAR pattern accepts any bracketed text, so it is tried
 after the more specific patterns.
 
-**Used by** [`field_script_tests.test_logger`](#field_script_tests.test_logger), `Kinds.add`
+**Used by** `field_script_tests.test_relay`, [`field_script_tests.test_logger`](#field_script_tests.test_logger), `Kinds.add`
 
 <details>
 <summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L99"><code>field_deployment/DYNAMIC/udp_raw_logger.py</code></a>, lines 99–142 (44 lines)</summary>
@@ -3330,7 +3351,7 @@ Thirteen sample lines and the verdict each must get. They cover every branch of 
 including IMU formats that were considered before the vessel's real one was known.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/field_script_tests.py#L466"><code>field_deployment/DYNAMIC/field_script_tests.py</code></a>, lines 466–482 (17 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/field_script_tests.py#L481"><code>field_deployment/DYNAMIC/field_script_tests.py</code></a>, lines 481–497 (17 lines)</summary>
 
 ```python
 SAMPLE_LINES = [
@@ -3376,7 +3397,7 @@ test_logger() -> int
    arrivals file must agree.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/field_script_tests.py#L485"><code>field_deployment/DYNAMIC/field_script_tests.py</code></a>, lines 485–563 (79 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/field_script_tests.py#L500"><code>field_deployment/DYNAMIC/field_script_tests.py</code></a>, lines 500–578 (79 lines)</summary>
 
 ```python
 def test_logger() -> int:

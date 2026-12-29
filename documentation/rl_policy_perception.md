@@ -147,7 +147,7 @@ array([[2., 6.]])
 Converts each return to a world point: bearing b relative to heading ψ at range r, from sensor
 position (x, y), gives $(x + r\sin(\psi + b),\ y + r\cos(\psi + b))$. No-returns are dropped.
 
-**Used by** `safety_track_persistence.TrackPersistencePerception._scan`, [`segment_scan`](#tracking.segment_scan), [`ScanFrame.from_scan`](#tracking.ScanFrame.from_scan)
+**Used by** `safety_track_persistence.TrackPersistencePerception._scan`, [`segment_scan`](#tracking.segment_scan), [`ScanFrame.from_scan`](#tracking.ScanFrame.from_scan), [`target_hull.TargetHull._look`](field_trials_bridge.md#target_hull.TargetHull._look)
 
 <details>
 <summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/tracking.py#L42"><code>static_dynamic_obstacles/src/tracking.py</code></a>, lines 42–56 (15 lines)</summary>
@@ -197,7 +197,7 @@ sensor_origin(x, y, heading_deg, offset=None) -> Tuple[float, float]
 The LiDAR sits 0.86 m ahead of the vessel's reference point. Lifting from the reference point
 instead would make every static object appear to move by 0.86 m per radian of heading change.
 
-**Used by** [`env.ASVLidarEnv._perceive`](rl_policy_env.md#env.ASVLidarEnv._perceive), `safety_hull_perception.HullSafetyPerception.snapshot`, `safety_perception.SafetyPerception.snapshot`, `safety_track_persistence.TrackPersistencePerception._scan`, `udp_live_p3.Display.draw`
+**Used by** [`env.ASVLidarEnv._perceive`](rl_policy_env.md#env.ASVLidarEnv._perceive), `safety_hull_perception.HullSafetyPerception.snapshot`, `safety_perception.SafetyPerception.snapshot`, `safety_track_persistence.TrackPersistencePerception._scan`, [`target_hull.TargetHull._look`](field_trials_bridge.md#target_hull.TargetHull._look) and 1 more
 
 <sub>Source: [`static_dynamic_obstacles/src/tracking.py`](../asv-lidar/static_dynamic_obstacles/src/tracking.py#L59), lines 59–66</sub>
 

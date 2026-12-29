@@ -1,0 +1,67 @@
+2026-07-02\1.log 90 off (0, 1) x -5.6..0.7 y 0.0..20.7
+   panel (-1.8, 7.1) 213 points
+   panel (-0.3, 7.6) 218 points
+2026-07-02\2.log 42 off (0, 1) x -1.5..0.9 y 0.0..19.4
+   panel (-0.1, 7.2) 212 points
+   panel (1.2, 12.8) 291 points
+2026-07-02\3.log 43 off (0, 1) x -1.3..1.0 y 0.0..19.9
+   panel (-2.4, 13.0) 178 points
+   panel (0.3, 7.5) 241 points
+   panel (2.3, 13.3) 139 points
+2026-07-02\4.log 45 off (0, 1) x 0.0..5.4 y -0.0..20.7
+   panel (3.4, 7.7) 150 points
+   panel (5.4, 13.1) 223 points
+2026-07-02\5.log 43 off (0, 1) x -0.1..6.0 y 0.0..18.4
+   panel (1.4, 8.4) 239 points
+   panel (2.8, 13.9) 215 points
+2026-07-02\6.log 46 off (0, 1) x 0.1..6.1 y -0.0..18.8
+   panel (1.2, 7.9) 286 points
+   panel (2.8, 13.9) 156 points
+   panel (6.0, 8.8) 169 points
+2026-07-02\7.log 47 off (0, 1) x -2.3..0.1 y -0.0..20.5
+   panel (-3.8, 13.1) 151 points
+   panel (-1.3, 7.6) 319 points
+2026-07-02\8.log 43 off (0, 1) x -1.7..0.4 y 0.0..18.4
+   panel (-1.9, 7.6) 302 points
+2026-07-02\9.log 46 off (0, 1) x -3.4..0.1 y 0.0..20.5
+   panel (-5.3, 8.5) 134 points
+   panel (-3.3, 13.7) 256 points
+   panel (-0.7, 8.2) 231 points
+2026-07-03\1.log 49 off (0, 1) x -0.6..1.3 y 0.0..17.9
+   panel (-0.1, 13.6) 374 points
+   panel (1.6, 7.6) 240 points
+2026-07-03\2.log 43 off (0, 1) x -0.1..6.6 y 0.0..19.5
+   panel (1.1, 13.2) 124 points
+   panel (3.8, 7.9) 205 points
+   panel (5.7, 13.7) 156 points
+2026-07-03\3.log 41 off (0, 1) x -4.6..0.5 y 0.0..19.1
+   panel (-4.7, 8.3) 101 points
+   panel (-2.7, 13.5) 220 points
+   panel (-0.0, 7.8) 178 points
+2026-07-03\4.log 43 off (0, 1) x -1.4..1.2 y 0.0..19.7
+   panel (-2.6, 13.1) 148 points
+   panel (0.3, 7.6) 186 points
+   panel (1.8, 13.2) 145 points
+2026-07-03\5.log 44 off (0, 1) x -1.2..0.7 y 0.0..20.6
+   panel (-2.6, 13.0) 119 points
+   panel (0.3, 7.5) 202 points
+   panel (1.9, 12.8) 172 points
+2026-07-03\6.log 47 off (0, 1) x 0.0..3.9 y 0.0..21.3
+   panel (0.1, 13.0) 109 points
+   panel (3.1, 7.6) 260 points
+   panel (4.6, 13.1) 286 points
+range  scans  >=1  >=4 beams  median
+ 1- 2    117  0.87  0.85  23
+ 2- 4    344  0.88  0.85  12
+ 4- 6    324  0.63  0.55  4
+ 6- 8    341  0.28  0.16  0
+ 8-10    180  0.27  0.06  0
+10-13    257  0.14  0.03  0
+radius 1.5 m (allows for position error):
+ 2- 4  >=4 beams 0.94 | beams within 0.3 m of centre line: none 0.26, at the panel 0.38, beyond 0.36, short 0.00
+ 4- 6  >=4 beams 0.64 | beams within 0.3 m of centre line: none 0.64, at the panel 0.21, beyond 0.15, short 0.00
+ 6- 8  >=4 beams 0.21 | beams within 0.3 m of centre line: none 0.89, at the panel 0.08, beyond 0.03, short 0.00
+ 8-10  >=4 beams 0.09 | beams within 0.3 m of centre line: none 0.92, at the panel 0.06, beyond 0.01, short 0.00
+10-13  >=4 beams 0.03 | beams within 0.3 m of centre line: none 0.94, at the panel 0.04, beyond 0.01, short 0.00
+all returns by range (share): 0-4 m 0.09, 4-6 m 0.13, 6-8 m 0.17, 8-10 m 0.15, 10-13 m 0.15, 13-17 m 0.31
+share of beams with no return overall 0.26

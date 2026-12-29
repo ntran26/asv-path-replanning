@@ -16,6 +16,8 @@ RELAY_PORTS = {"map": 5051, "odom": 5052}
 SECOND_POSE = {"map": "ODOM", "odom": "MAP"}
 SECOND_POSE_LINE = re.compile(r"^\[(?P<ts>\d{2}:\d{2}:\d{2}\.\d{6})\](?P<name>MAP|ODOM),"
                               r"(?P<a>[-+]\d+\.\d+),(?P<b>[-+]\d+\.\d+),(?P<c>[-+]\d+\.\d+)\s*$")
+# With --all-scans a relay sends the scans between its LiDAR lines as [time]SCAN[r0,...]: for the bridge's --target-hull only.
+BETWEEN_LINE = re.compile(r"^(?P<stamp>\[\d{2}:\d{2}:\d{2}\.\d{6}\])SCAN(?P<body>\[.*\])\s*$")
 RELAY_HEADER = "#RELAY,"            # a relay's first line to a tool, and the first line of its log
 STILL_HERE = "HERE"                 # a tool says so to its relay ...
 START_EVERY_S = 2.0                 # ... this often (START, until the first answer) ...

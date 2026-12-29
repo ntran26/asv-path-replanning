@@ -32,11 +32,12 @@ tab closed there kills the program before it can send its zero commands.
 | `p3_shadow_replay.py` | the bridge with the safety layer on the July logs | bench, after code changes |
 | `p3_timing.py` | the bridge's run time per decision | bench, on a new computer |
 | `p3_closed_loop.py` | the bridge steering the simulated vessel, on the pool leg and the 15 field cases (`--cases`, `--repeats`, `--heading-error`); `--live` runs the whole program over UDP in real time, `--link-down 15 18` cuts the link | bench, after code changes |
+| `p3_target_hull_study.py` | the target's hull and the static squares drawn from their pillars: on real logs without a target (`logs`; `--scans 10` for recordings with every scan), and on test set v4 in the simulator (`episodes`) | bench, after changes of `target_hull.py` |
 | `position_check.py` | after path runs: each topic's position against the pool walls, and its largest jump: `python position_check.py p3_runs/S1-PF-odom-r1` |
 | `p3_disturbance_study.py` | the same rehearsal with pose jumps, a lasting pose shift or false moving tracks (about 10 minutes for the full study) | bench, pose-source and tracking studies |
 | `calibration_report.py` | manoeuvre logs to measured behaviour, a fitted vessel model and the thresholds (`calibration_report.py $S/*.log --out $S/calibration`; `--no-fit` for the measures alone; tests in `calibration_tests.py`) | after a calibration session |
 | `trial_analysis/*.py` | trial logs to the Paper 3 tables and claim verdicts | after the trials |
-| `p3_bridge.py`, `p3_link.py`, `log_parser.py`, `telemetry_view.py` | modules used by the scripts above | not run directly |
+| `p3_bridge.py`, `p3_link.py`, `target_hull.py`, `log_parser.py`, `telemetry_view.py` | modules used by the scripts above | not run directly |
 
 ### Ports
 
@@ -100,13 +101,20 @@ python ros2_relay.py --pose-source odom --pose-decimals 3 --listen-port 5052 --l
 | `--pose-decimals 3` | finer positions than the vessel's 0.1 m (recommended for the bridge) |
 | `--listen-port` | where tools send `START` (5051 by default; 5000 and 5050 refused) |
 | `--vessel IP:PORT` | where `$CMD` goes (192.168.8.198:5050; `""`, and by default a `--listen-port` of 15000 and up: nowhere) |
-| `--lidar-hz` | LiDAR lines per second (2; 0 for every scan, 10 Hz) |
+| `--all-scans` | also the scans between the LiDAR lines, under a name of their own (`SCAN`): for a run with the bridge's `--target-hull` |
+| `--lidar-hz` | LiDAR lines per second (2; 0 for every scan, 10 Hz: for logs only, never for a run of the bridge) |
 | `--imu-hz` | IMU samples per second (10; 0 for all, -1 for none) |
 | `--log FILE` | every line also written here (appended), after a `#RELAY,{...}` line naming the source |
 
 Prints its pose source, then every 10 s the rates (`pose 50/s, second pose 50/s, LiDAR 2.0/s, IMU 30.0/s`), the
 number of listening tools and the commands forwarded. With no pose it names `ROS_DOMAIN_ID` to
 check. Ctrl+C stops it.
+
+For a run with the target's hull and the static squares, the relay sends every scan:
+
+```bash
+python ros2_relay.py --pose-source odom --pose-decimals 3 --all-scans --listen-port 5052 --log pool/relay-odom.log
+```
 
 Offline, a recorded bag to a raw log (no network):
 
@@ -236,6 +244,9 @@ python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --
 | `--heading received` (default) | the pose topic's heading as it is: the odometry reset, bow up the pool, sets the path's direction. The panel checks it against the pool walls and warns above 3 deg. The vessel may start up to 10 deg off the path |
 | `--heading walls` | fallback: the heading measured on the pool walls. The pose topic's zero has to point up the pool within 35 deg |
 | `--map-rotation 40` | with it, otherwise: how the pose frame is turned against the pool, roughly (deg, clockwise, pose to pool) |
+| `--target-hull` | draw the target's hull (1.48 x 0.65 m) into the scan, around the pillar it carries, and a 1 m square around each static pillar found near a layout mark; field cases only (`--scenario easy_1` ... `hard_5`). The hull appears once the target moves. The relay runs with `--all-scans`, so that the pillars are looked for in ten scans a second. Off by default |
+| `--pillar-side 0.4`, `--hull-hold-s 2` | with it: the side of the target's pillar (m), and how long the hull is drawn after the pillar was last seen (s) |
+| `--static-pillar-side 0.4`, `--square-side 1` | with it: the side of the static pillars, and of the square drawn around them (m; 0 for no squares) |
 | `--stop-at-goal` | zero commands once the goal is reached, or once the vessel is past the end of the path |
 | `--origin map --map-rotation --map-offset` | a registered frame instead of anchoring at the start (map pose source and `--heading received` only; not used in the plan) |
 | `--no-send` (alias `--shadow`) | decide and log, send nothing |

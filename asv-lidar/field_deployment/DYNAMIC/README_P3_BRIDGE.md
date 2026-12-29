@@ -18,6 +18,8 @@ its parts in `p3_link.py` and reads `../STATIC/test_run.py` only for `--test-cas
 | `p3_stopping_profiles.pkl` | Precomputed stopping profiles (built by `python p3_bridge.py --build-stopping-table`) |
 | `udp_raw_logger.py` | Handshake and raw log only, no decoder, no command; standard library only (data-collection sessions, a new line type such as the IMU's) |
 | `pool_walls.py` | The vessel's heading against the pool walls, from the LiDAR scan: the check of the received heading, or its source (`--heading walls`) |
+| `target_hull.py` | The target's hull and 1 m squares for the static obstacles, drawn into the scan around their pillars (`--target-hull`, B-4) |
+| `p3_target_hull_study.py` | Bench study of it: real logs without a target, and test set v4 in the simulator |
 | `position_check.py` | After a run: `/odometry/filtered` and `/map_odom` against the pool walls, from the run's own log |
 | `field_common.py` | Shared by the field scripts: port binding, and a clean stop when a terminal closes |
 | `field_script_tests.py`, `p3_stop_tests.py` | Tests, apart from the field scripts: the relay, the manoeuvre sender and the logger; the bridge's automatic stops |
@@ -378,6 +380,135 @@ still above the interval. Shadow mode is unaffected, because the worker runs it
 off the command path and its decisions do not depend on when they are computed. The
 vessel-link latency is not in these figures: the bench has no vessel.
 
+## The target's hull drawn from its pillar (B-4, 2026-12-28)
+
+`--target-hull` (`target_hull.py`): the pillar is found in the scan and a hull of 1.48 x 0.65 m drawn around it, before the sensor model and
+perception. Off, nothing changes: parity 32 of 32, and the decisions of five closed-loop runs equal those of the program before the change.
+
+Test set v4 in the simulator, the 421 episodes with a constant-speed target, the LiDAR seeing the pillar only
+(`p3_target_hull_study.py episodes`, `p3_bench/target_hull/b4.json`). "Losses as in July": the pillar missing from the scan as often, by
+range, as the black obstacles in July 2026.
+
+| Pillar 0.4 m | Success | Target collisions |
+| --- | --- | --- |
+| always found, hull drawn | 0.886 | 0.052 |
+| always found, no hull | 0.846 | 0.074 |
+| losses as in July, hull drawn | 0.827 | 0.119 |
+| losses as in July, no hull | 0.793 | 0.143 |
+
+- The hull raises the success in both (paired test, p = 0.01 and 0.02). The fall in target collisions is not significant (p = 0.15 and 0.05).
+- **Finding the pillar matters more than drawing the hull:** with July's losses the hull does not bring back what the losses cost.
+- With a 0.35 m pillar: 0.884 / 0.050 always found, 0.824 / 0.121 with the losses.
+- The drawn hull: centre within 0.08 m and heading within 6 deg in 95 % of the decisions with the pillar found; no hull on a static
+  obstacle. While kept, 95 % within 0.34 m, and up to 3 m when the target turned or stopped unseen.
+- The 15 field cases in closed loop (`p3_closed_loop.py --pillar 0.4 --target-hull`, 5 repeats) do not show a gain: 68 of 75 at the goal with
+  the hull, 69 without, 70 with the whole hull visible; with the losses 62 and 60. No hull on a static obstacle in 525 runs, 225 of them
+  with a pillar 0.8 m beside the target's line.
+- Real logs without a target, two scans a second, each read with all 15 cases: no hull in the 19 logs of July 2026 (32,550 readings). In 9 raw logs of February
+  and November 2026, two of 135 pairs of log and case gave one. Both objects moved against the pool walls as well: something
+  moving in or beside the pool, not a static obstacle. The rules were adjusted on these same logs, so they are no independent test.
+- Time per scan on the UTAS laptop: 7 ms on average, 10 ms at most (461 real scans), 12 ms with three squares; the decision interval is 0.5 s.
+
+### The static obstacles' squares
+
+The same option draws a 1 m square around each static pillar found near a layout mark (`target_hull.Square`; guide, section 5.10). The ten
+medium and hard field cases in closed loop, 10 repeats each, both ships from rest, target and obstacles of the same pillar size
+(`p3_closed_loop.py --pillar 0.4 --static-pillar 0.4 --target-hull --repeats 10`; `p3_bench/closed_loop/squares_*.json`). Contacts with
+an obstacle are with the pillar itself.
+
+| Seen by the LiDAR | Drawn | Goal, of 100 | Contact obstacle / target / basin edge | 1 m square touched, runs |
+| --- | --- | --- | --- | --- |
+| 1 m obstacles, whole hull | nothing | 92 | 8 / 0 / 0 | 8 |
+| pillars 0.4 m | hull and squares | 97 | 1 / 2 / 0 | 5 |
+| pillars 0.25 m | hull and squares | 95 | 2 / 2 / 1 | 18 |
+| pillars 0.5 m | hull and squares | 89 | 8 / 2 / 1 | 14 |
+| pillars 0.4 m | hull only | 75 | 15 / 10 / 0 | 47 |
+| pillars 0.4 m | nothing | 79 | 13 / 7 / 0 | 50 |
+| pillars 0.4 m, losses as in July | hull and squares | 77 | 5 / 17 / 0 | 6 |
+| pillars 0.25 m, losses as in July | hull and squares | 76 | 4 / 19 / 1 | 7 |
+| pillars 0.5 m, losses as in July | hull and squares | 76 | 3 / 21 / 0 | 4 |
+| pillars 0.4 m, losses as in July | hull only | 76 | 6 / 17 / 0 | 16 |
+| pillars 0.4 m, losses as in July | nothing | 71 | 3 / 25 / 0 | 14 |
+
+Runs not in the last columns ended beside the goal. The 98 of 100 of `results/field_suite/static_pillars/` comes from the simulator alone;
+through the bridge the same cases with 1 m obstacles give 92, and 96 with the true speeds in place of the bridge's estimate (a difference
+that chance could explain).
+
+- **With every pillar detected the squares bring the result back** to that of 1 m obstacles: 97 against 75 without them (paired test, p < 0.001).
+- **With July's losses they do not raise the success** (77 against 76). Most failures left are contacts with the target, whose pillar is
+  missing from too many scans. The own hull enters a 1 m square less often (6 against 16 runs, p = 0.02).
+- Place of the squares: 0.03 m from the pillar in the median, within 0.06 m in 95 % of the decisions with the pillar in the scan and 0.11 m
+  without, 0.35 m at most.
+- Found 1 s after the release in the median with full detection, and always; with July's losses after 5 s in the median, and 7 to 9 % never.
+- No exchange in 800 runs with squares: no square on the target, no hull on a static pillar.
+- Pose frame turned by 3 deg, July's losses, 0.4 m: 58 and 64 of 100 with the drawing, 55 and 66 without; still no exchange.
+- Real pillars of July 2026: 16 logs, marks set 0.5 m beside the 46 pillars in the scans. All 46 found, no hull drawn, the
+  square 0.08 m from the pillar in the median and 0.21 m in 95 %, steps of 0.2 m at most. The gain of the following was chosen on
+  these logs. The layouts that these logs name do not match: most of the pillars stand 1 to 2 m from the nearest mark,
+  where they would get no square.
+
+### All ten scans a second for the hull and the squares (2026-12-29)
+
+The LiDAR gives ten scans a second and the policy decides on two. With `ros2_relay.py --all-scans` the eight between go to the search for the
+pillars and nowhere else (guide, section 5.10). The decisions keep their times, number and measured scans.
+
+**The hull is in view more often; the runs do not succeed more often.** The 15 field cases in closed loop, target and obstacles as 0.4 m
+pillars, the same seeds at both rates (`p3_closed_loop.py --pillar 0.4 --static-pillar 0.4 --target-hull --scans 10`;
+`p3_bench/closed_loop/scans_*.json`, the two-scan rows without losses, and with July's, for medium and hard in `squares_p0.4_*.json`):
+
+| Pillars missing from the scan | Repeats | Goal, 2 scans/s: easy / medium and hard | Goal, 10 scans/s | Hull drawn after the first sighting, 2 / 10 scans/s |
+| --- | --- | --- | --- | --- |
+| never | 0-9 | 49 of 50 / 97 of 100 | 48 of 50 / 97 of 100 | 84 / 85 % |
+| never | 10-29 | 94 of 100 / 180 of 200 | 93 of 100 / 189 of 200 | 85 / 85 % |
+| as in July, each scan on its own | 0-9 | 39 of 50 / 77 of 100 | 43 of 50 / 76 of 100 | 70 / 81 % |
+| as in July, in runs | 0-9 | 39 of 50 / 71 of 100 | 41 of 50 / 67 of 100 | 63 / 74 % |
+| as in November, each scan on its own | 0-9 | 48 of 50 / 85 of 100 | 48 of 50 / 92 of 100 | 80 / 86 % |
+| as in November, in runs | 0-9 | 49 of 50 / 88 of 100 | 49 of 50 / 82 of 100 | 76 / 85 % |
+| as in November, in runs | 10-29 | - / 165 of 200 | - / 165 of 200 | 73 / 83 % |
+
+- With losses 661 of 800 runs reach the goal with two scans a second and 663 with ten; without losses 420 and 427 of 450. No row differs
+  by more than chance (paired test, p = 0.12 or more). The share of decisions with the hull includes the time after the target has passed.
+- **"In runs"**: in D0-6 a lost pillar mostly stayed lost for seconds. At 6-8 m it was in 0.38 of the scans and in one of five or more for
+  0.70 of the decisions; losses that were independent from scan to scan would give 0.91. The rows with independent losses are therefore too favourable.
+- Repeats 10-29 were added after the first results, for two reasons: 48 of 50 in the easy cases, one less than before, and 12 contacts with
+  an obstacle in place of 2 with November's losses in runs. Neither came back at that size (93 against 94 of 100; 12 against 7 contacts).
+  In the six runs looked at, the square lay within 0.14 m of the pillar well before the contact: the policy saw it and steered too close.
+- No hull on a static obstacle and no square on the target in any run.
+- **The real target of D0-6** (0.25 m cylinder, 26 November; `p3_bench/target_hull/d0_6_target.py`), five stretches in which it went straight: hull
+  in 0.55 of the decisions instead of 0.52. In the two stretches with the pillar in half of the scans or fewer, 0.41 for 0.34 and 0.45 for 0.38, first drawn after 8.0 s at the
+  latest instead of 9.3 s, and 10.9 s instead of 14.0 s. In the last stretch the target all but stood still, so no hull is right; two scans a second drew one in 0.11.
+- **Real logs without a target.** July 2026 (two scans a second): no hull, as before. November, ten scans a second: one hull, in D0-6, on
+  an object that also gets one with two. February 2026 (`data/test_1` to `test_4`): hulls in two logs, on objects that move against the
+  pool walls as well; ten scans a second see such objects sooner and further away, up to 10 m.
+- **A scan between is left out while the received heading is off by more than 2 deg** against the pool walls. Without this rule D0-2 gave two
+  hulls on things at rest: the vessel turned on the spot and its heading drifted by up to 13 deg. The rule was made on that log; the February
+  logs, read afterwards, gave the same with and without it.
+- **Time on the UTAS laptop** (the live program in real time with its window, `hard_4`, sockets in memory; three runs each of 58 decisions): the
+  command leaves 18 ms after its scan has arrived in the median, 22 to 23 ms in 99 %, with two scans a second as with ten (single commands up to 56 ms at two and 54 ms at ten). Without
+  the drawing 8 ms. Each scan between takes 8 ms, 14 ms in 99 %, 22 ms at most, while nothing else waits.
+
+Not run yet, for lack of ROS and of a usable UDP port on the UTAS laptop. On the Ubuntu laptop, in this order:
+
+1. The tests on real sockets: `python p3_stop_tests.py`, then `python field_script_tests.py`.
+2. The relay from the recorded bag: the LiDAR lines have to be the same as without `--all-scans`, with about four SCAN lines to each.
+
+   ```bash
+   python ros2_relay.py --bag ~/rosbag2_2026_11_26-11_08_31 --pose-source map --pose-decimals 3 --all-scans --log all_scans_bag.log
+   ```
+
+3. The relay live, vessel on its stand. Its report has to show about `LiDAR 2.0/s, scan between 8.0/s`.
+
+   ```bash
+   python ros2_relay.py --pose-source odom --pose-decimals 3 --all-scans --log relay-odom.log
+   ```
+
+4. The bridge on it without sending. Before SPACE the panel has to say `hull and squares from 10 scans/s`; with the relay restarted without
+   `--all-scans` it has to warn. The time to the command is `release_to_sent` in `decisions.jsonl`, that of the scans between `seconds_between`.
+
+   ```bash
+   python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --scenario medium_1 --target-hull --pillar-side 0.4 --static-pillar-side 0.4 --stop-at-goal --rudder-sign -1 --no-send --run-id lab-all-scans
+   ```
+
 ## Open items
 
 | Item | Finding | Consequence |
@@ -390,5 +521,6 @@ vessel-link latency is not in these figures: the bench has no vessel.
 | UDP ports on this laptop | UDP 5000, 5001 and 5050 are held by system services (`nidmsrv.exe`, `lktsrv.exe`, `svchost.exe`); the July bridge listened on 5000 | free ports, or another laptop, before a session; UDP itself is blocked on this laptop's network (UTAS). Personal laptop (2026-11-14), the shore laptop for the link to the laptop that controls the vessel: 5000 free, 5050 held by `svchost.exe` (CDPSvc), which affects only a fake vessel on the same machine; UDP not restricted on its networks; step 6 of `UDP_BENCH_HANDOVER.md` not run (the link is not between two bench laptops; loopback taken as the bench test); the link is first tested at step 7, at the next basin booking, with the July ports |
 | Operator stop | the E key acts only while the bridge runs and has focus, and waits for a slow decision of a safety layer in control | the radio-control override is the main stop in every session |
 | Active stop | full astern (S2 = -100) | first tried by the crash stops S1-C2 on the water, without a bench test (2026-12-27, T-12); the radio control is the main stop |
+| Target's hull and static squares (B-4) | checked in simulation and on logs without a target only; no scan of the target's pillar exists; the squares need each pillar within 0.8 m of its mark | first run with the target: the outline against the target, and the pillar's side measured |
 | Target footprint (D-1) | the tracker's admission gates and the layer's hull completion assume a target of the own ship's size | measure the real target's detected footprint on the bench |
 | Start-up | about 30 s of imports, and as long again for the worker; the stopping table removes the cold-cache delays | start the bridge before the vessel is released |

@@ -180,7 +180,7 @@ build(version)
 
 Dispatches to the build of the selected version.
 
-**Used by** [`test_set.main`](#test_set.main)
+**Used by** [`test_set.main`](#test_set.main), `p3_target_hull_study.episodes`
 
 <sub>Source: [`static_dynamic_obstacles/tools/tiers/test_set_builder.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set_builder.py#L81), lines 81–84</sub>
 
@@ -2415,7 +2415,7 @@ recorded digest, so a changed generator or constant is detected), and the **fiel
 crew sets up for the run (leg, panel centres, own ship and target starts, target heading and speed, the
 wall margin at which the target stops, and the closest-approach time).
 
-**Used by** [`simulate`](#field_test_cases.simulate), `main`, `setups._field_setup`, [`setups.suite`](#setups.suite), [`udp_live_p3.scenario_from_args`](field_trials_bridge.md#udp_live_p3.scenario_from_args)
+**Used by** [`simulate`](#field_test_cases.simulate), `main`, `setups._field_setup`, [`setups.suite`](#setups.suite), `p3_target_hull_study.logs` and 2 more
 
 <details>
 <summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_test_cases.py#L405"><code>static_dynamic_obstacles/src/field_test_cases.py</code></a>, lines 405–450 (46 lines)</summary>

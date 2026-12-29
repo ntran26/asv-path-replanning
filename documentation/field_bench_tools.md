@@ -1548,7 +1548,7 @@ offline_from_log(run_dir, built) -> Dict
 **Used by** [`main`](#p3_shadow_replay.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L254"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 254–277 (24 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L254"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 254–274 (21 lines)</summary>
 
 ```python
 def offline_from_log(run_dir: str, built) -> Dict:
@@ -1558,10 +1558,7 @@ def offline_from_log(run_dir: str, built) -> Dict:
     runner = pb.ShadowRunner(built)
     first, compared = None, 0
     for r in decisions:
-        s = r["sensor"]
-        sensor = pb.SensorFrame(t=r["t_frame"], ranges=np.asarray(s["ranges"], dtype=np.float64),
-                                pose=tuple(s["pose"]), ego=tuple(s["ego"]), pose_stale=bool(s["pose_stale"]),
-                                missed_cycles=int(s["missed_cycles"]))
+        sensor = pb.logged_sensor(r)
         obs = {k: np.asarray(v, dtype=np.float32) for k, v in r["observation"].items()}
         decision, same, _ = runner.process(sensor, np.asarray(r["executed_prev"], dtype=np.float32),
                                            np.asarray(r["action"], dtype=np.float32),
@@ -1616,7 +1613,7 @@ percentiles(name, values) -> Dict
 
 **Used by** [`timing`](#p3_shadow_replay.timing)
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_shadow_replay.py`](../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L280), lines 280–286</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_shadow_replay.py`](../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L277), lines 277–283</sub>
 
 ```python
 def percentiles(name: str, values) -> Dict:
@@ -1649,7 +1646,7 @@ timing(run_dirs) -> List[Dict]
 **Used by** [`main`](#p3_shadow_replay.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L289"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 289–304 (16 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L286"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 286–301 (16 lines)</summary>
 
 ```python
 def timing(run_dirs: List[str]) -> List[Dict]:
@@ -1691,7 +1688,7 @@ comparisons with part A and the offline replay. It writes `summary.json` and `ti
 prints PASSED or FAILED. The bench ports 15050 and 15000 are used by default.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L307"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 307–370 (64 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L304"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 304–367 (64 lines)</summary>
 
 ```python
 def main() -> int:
@@ -2882,7 +2879,9 @@ python p3_closed_loop.py --cases easy_1 --live             # the whole program o
 The simulated own ship and target of one case, from rest, on the simulator's 0.1 s step.
 
 ```python
-class Vessel(built, seed, repeat, offset, heading_error, frame_turn=0.0)
+class Vessel(
+    built, seed, repeat, offset, heading_error, frame_turn=0.0, pillar=0.0, losses='none',
+    beside=0.0, static=0.0, scans=2, in_runs=False)
 ```
 
 **Parameters**
@@ -2895,12 +2894,26 @@ class Vessel(built, seed, repeat, offset, heading_error, frame_turn=0.0)
 | `offset` |  | time the target starts after the own ship [s]; negative starts it before |
 | `heading_error` |  | error of the start heading [deg] |
 | `frame_turn` | `0.0` | the pose frame turned against the pool, clockwise [deg] |
+| `pillar` | `0.0` | side of the target's pillar, the only part of it that the LiDAR sees [m]; 0 shows the whole hull |
+| `losses` | `'none'` | `none`, or `july` or `november` to lose the pillars as often as in the recordings of July or November 2026 |
+| `beside` | `0.0` | distance of an extra static pillar from the target's line [m]; 0 for none |
+| `static` | `0.0` | side of the static obstacles' pillars [m]; 0 leaves the 1 m squares |
+| `scans` | `2` | scans a second, 2 or 10 |
+| `in_runs` | `False` | a lost pillar mostly stays lost for seconds |
 
 **Methods**
 
 | Name | Purpose |
 | --- | --- |
-| `lines` | The pose line, and the LiDAR line when a scan is due. |
+| `lines` | The pose line, and the LiDAR line when a scan is due; with 10 scans a second the ones between, named. |
+| `draw_luck` | Every 0.1 s, for each pillar: below its share it is in the scan. |
+| `seen_of` | What the LiDAR's plane meets of the target. |
+| `lost` | Pillar number i, there, is missing from this scan; -1: the target's. |
+| `truly` | Where a place drawn from the pose `own` lies as seen from the vessel, whose true pose is another. |
+| `square_errors` | [(state, mark's number, error m, range m, nearer to the target than to its pillar)] of the drawn squares. |
+| `clearances` | From the own hull to the nearest obstacle, and to the nearest 1 m square in an obstacle's place, m. |
+| `truth` | The true poses and shapes, for a picture of the run. |
+| `hull_error` | (centre error m, heading error deg, nearer to a static obstacle) of a drawn hull, as seen from the vessel: `own` is the pose it was drawn from, and the errors of that pose are not the hull's. |
 | `step` | Both ships over one step from time t; returns what the own ship's hull touches, if anything. |
 
 **How it works**
@@ -2908,24 +2921,43 @@ class Vessel(built, seed, repeat, offset, heading_error, frame_turn=0.0)
 - Both ships start from rest. `own_release` and `target_release` hold one of them back, by the offsets
   that restore the planned encounter from a standing start.
 - `obey` reads a `$CMD` message and undoes the vessel's rudder sign.
-- `lines` writes the pose from the start mark (x along the pool, y left; turned by `--frame-turn`) at 10 Hz, and a scan at 2 Hz.
+- `lines` writes the pose from the start mark (x along the pool, y left; turned by `--frame-turn`) at 10 Hz, and a scan at 2 Hz. With `--scans 10`
+  it writes the scans between as well, each cast from where the ships are then.
+- With `--pillar` the target is the field platform, 1.48 m x 0.65 m, and the LiDAR sees only its pillar; `--target-hull` lets the bridge
+  draw the hull. `hull_error` compares the drawn hull with the true one, as seen from the vessel.
+- With `--static-pillar` the layout's obstacles are pillars as well, for the LiDAR and for contacts. `square_errors` compares the drawn squares with
+  them, and `clearances` measures the own hull's distance to the pillars and to 1 m squares in their place.
+- `--losses` takes a pillar out of a scan as often, by range, as in the July or the November recordings, each scan drawn on its own.
+  With `--losses-in-runs` the draws hang together over seconds, as those of D0-6 did: at 6-8 m a pillar was in 0.38 of the scans and in at least
+  one of five for 0.70 of the decisions, where independent draws give 0.91.
+- `--keep DIR` keeps each run's log and adds `truth.jsonl`, the true poses and shapes per decision.
 - `step` moves both ships by 0.1 s and returns what the own ship's hull touches. Collisions therefore
   use the true positions.
 
 **Used by** [`run`](#p3_closed_loop.run), [`run_live`](#p3_closed_loop.run_live)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_closed_loop.py#L53"><code>field_deployment/DYNAMIC/p3_closed_loop.py</code></a>, lines 53–116 (64 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_closed_loop.py#L79"><code>field_deployment/DYNAMIC/p3_closed_loop.py</code></a>, lines 79–230 (152 lines)</summary>
 
 ```python
 class Vessel:
     """The simulated own ship and target of one case, from rest, on the simulator's 0.1 s step."""
 
-    def __init__(self, built, seed, repeat, offset, heading_error, frame_turn=0.0):
+    def __init__(self, built, seed, repeat, offset, heading_error, frame_turn=0.0, pillar=0.0, losses="none", beside=0.0,
+                 static=0.0, scans=2, in_runs=False):
         import constants as cfg
         from env import ASVLidarEnv
         from p3_parity_replay import _ts, telemetry_lines
+        import targets
+        from target_hull import OUTLINE
         self.cfg, self._ts, self._telemetry = cfg, _ts, telemetry_lines
+        self.pillar, self.losses, self.missing = pillar, losses, np.random.default_rng(5000 + repeat)
+        self.scans, self.in_runs, self.more = scans, in_runs, np.random.default_rng(6000 + repeat)      # more: draws that --scans 2 lacks
+        self.slow = self.luck = None
+        self.square = lambda x, y, h, side=pillar: targets.hull_polygon(x, y, h, [
+            (0.5 * side * a, 0.5 * side * b) for a, b in ((1, 1), (-1, 1), (-1, -1), (1, -1))])
+        if pillar:
+            targets.hull_polygon.__defaults__ = (OUTLINE,)      # the hull that collides, in this process
         env = self.env = ASVLidarEnv(render_mode=None, emergency_stop=False, low_speed_start_frac=0.0,
                                      vessel_randomisation=None)
         env.reset(seed=int(seed or 0) + 10000 * repeat, options={"generated": copy.deepcopy(built), "initial_speed": 0.0})
@@ -2940,6 +2972,15 @@ class Vessel:
             t = self.target
             self.v_target, self.box, self.mark = float(t.speed), t.stop_box, (t.x, t.y)
             t.speed, t.stop_box = 0.0, None
+            if beside:                          # half-way to the closest approach, on the side away from the own ship's path
+                a, along = math.radians(t.heading), 0.5 * self.v_target * 12.0
+                spots = [(t.x + along * math.sin(a) + side * beside * math.cos(a),
+                          t.y + along * math.cos(a) - side * beside * math.sin(a)) for side in (1, -1)]
+                spot = max(spots, key=lambda p: abs(env.path.project(*p, 0.0).cross_track_error))
+                env.obstacles = list(env.obstacles) + [self.square(*spot, t.heading + 20.0, 0.4)]
+        if static:
+            env.obstacles = [self.square(*np.mean(poly, axis=0), 0.0, static) for poly in env.obstacles]
+        self.static = static
         self.own_release, self.target_release = max(0.0, -offset), max(0.0, offset)
         self.command = [0.0, 0.0]               # simulator rudder %, rpm
 
@@ -2948,18 +2989,87 @@ class Vessel:
         self.command = [float(rudder) / rudder_sign, s2_to_rpm(float(s2))]
 
     def lines(self, t, scan):
-        """The pose line, and the LiDAR line when a scan is due."""
+        """The pose line, and the LiDAR line when a scan is due; with 10 scans a second the ones between, named."""
         env, a0 = self.env, self.a0
         dx, dy = env.asv_x - self.x0, env.asv_y - self.y0
         ahead, left = dx * math.sin(a0) + dy * math.cos(a0), -dx * math.cos(a0) + dy * math.sin(a0)
         yaw = -((math.degrees(a0) * -1 + env.asv_h + 180.0) % 360.0 - 180.0)
         out = ["[%s]%+08.3f,%+08.3f,%+08.3f" % (self._ts(STAMP0 + t), ahead, left, yaw)]
-        if scan:
-            scene = list(env.obstacles) + [q.hull() for q in env.targets]
+        self.draw_luck(scan)
+        if scan or self.scans > 2:
+            scene = [q for i, q in enumerate(env.obstacles) if not (self.static and self.lost(i, *np.mean(q, axis=0)))]
+            scene += [self.seen_of(q) for q in env.targets]
             scene += [env.wall_polygon] if env.facility_walls else []
             env.lidar.scan((env.asv_x, env.asv_y), env.asv_h, obstacles=scene)
-            out.append(self._telemetry(STAMP0 + t, (0, 0, 0), env.lidar.ranges, decimals=3)[1])
+            line = self._telemetry(STAMP0 + t, (0, 0, 0), env.lidar.ranges, decimals=3)[1]
+            out.append(line if scan else line.replace("]", "]SCAN", 1))
         return out
+
+    def draw_luck(self, scan):
+        """Every 0.1 s, for each pillar: below its share it is in the scan."""
+        n = (len(self.env.obstacles) if self.static else 0) + bool(self.pillar)
+        if self.losses == "none" or not n:
+            return
+        self.luck = (self.missing if scan else self.more).random(n)
+        if self.in_runs:
+            anew = self.more.random((3, n))
+            self.slow = anew[0] if self.slow is None else np.where(anew[1] < RENEWED, anew[0], self.slow)
+            self.luck = np.where(anew[2] < SLOW_SHARE, self.slow, self.luck)
+
+    def seen_of(self, target):
+        """What the LiDAR's plane meets of the target."""
+        if not self.pillar:
+            return target.hull()
+        if self.lost(-1, target.x, target.y):
+            return [(-500.0, -500.0), (-500.0, -499.0), (-499.0, -499.0)]
+        return self.square(target.x, target.y, target.heading)
+
+    def lost(self, i, x, y):
+        """Pillar number i, there, is missing from this scan; -1: the target's."""
+        if self.losses == "none":
+            return False
+        far, table = math.hypot(x - self.env.asv_x, y - self.env.asv_y), JULY_FOUND if self.losses == "july" else NOVEMBER_FOUND
+        return self.luck[i] >= next(share for below, share in table if far < below)
+
+    def truly(self, x, y, own):
+        """Where a place drawn from the pose `own` lies as seen from the vessel, whose true pose is another."""
+        env = self.env
+        a, dx, dy = math.radians(env.asv_h - own[2]), x - own[0], y - own[1]
+        return env.asv_x + dx * math.cos(a) + dy * math.sin(a), env.asv_y - dx * math.sin(a) + dy * math.cos(a)
+
+    def square_errors(self, report, own):
+        """[(state, mark's number, error m, range m, nearer to the target than to its pillar)] of the drawn squares."""
+        env, out = self.env, []
+        for i, s in enumerate(report.get("squares", ())):
+            if s["place"] is not None:
+                x, y = self.truly(*s["place"], own)
+                px, py = np.mean(env.obstacles[i], axis=0)
+                off = math.hypot(x - px, y - py)
+                out.append((s["state"], i, off, math.hypot(px - env.asv_x, py - env.asv_y), math.hypot(x - self.target.x, y - self.target.y) < off))
+        return out
+
+    def clearances(self):
+        """From the own hull to the nearest obstacle, and to the nearest 1 m square in an obstacle's place, m."""
+        from paper2_set import polygon_distance
+        hull = self.env.hull_polygon()
+        return [min((polygon_distance(hull, q if side is None else self.square(*np.mean(q, axis=0), 0.0, side)) for q in self.env.obstacles),
+                    default=99.0) for side in (None, 1.0)]
+
+    def truth(self, t):
+        """The true poses and shapes, for a picture of the run."""
+        env, q = self.env, self.target
+        return {"t": t, "own": [env.asv_x, env.asv_y, env.asv_h], "own_hull": env.hull_polygon(),
+                "target": [q.x, q.y, q.heading], "target_hull": q.hull(), "target_pillar": self.square(q.x, q.y, q.heading) if self.pillar else None,
+                "obstacles": list(env.obstacles)}
+
+    def hull_error(self, report, own):
+        """(centre error m, heading error deg, nearer to a static obstacle) of a drawn hull, as seen from the vessel:
+        `own` is the pose it was drawn from, and the errors of that pose are not the hull's."""
+        x, y = self.truly(*report["pose"][:2], own)
+        heading = report["pose"][2] + self.env.asv_h - own[2]
+        off = math.hypot(x - self.target.x, y - self.target.y)
+        others = [math.hypot(*(np.mean(poly, axis=0) - (x, y))) for poly in self.env.obstacles]
+        return off, abs((heading - self.target.heading + 180.0) % 360.0 - 180.0), min(others, default=99.0) < off
 
     def step(self, t, dt):
         """Both ships over one step from time t; returns what the own ship's hull touches, if anything."""
@@ -3016,38 +3126,45 @@ One case in simulated time: decisions take effect at once and no socket is opene
 3. The run ends at the bridge's own stop, a contact or 150 s. After a stop the vessel coasts on, and what
    it then touches is recorded (`after_stop`): the time left to take over by radio.
 
-**Used by** [`p3_disturbance_study.run`](#p3_disturbance_study.run), `p3_stop_tests.walls_tests`
+**Used by** [`p3_disturbance_study.run`](#p3_disturbance_study.run), `p3_stop_tests.walls_tests`, `p3_stop_tests.hull_tests`, `p3_stop_tests.between_tests`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_closed_loop.py#L123"><code>field_deployment/DYNAMIC/p3_closed_loop.py</code></a>, lines 123–208 (86 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_closed_loop.py#L237"><code>field_deployment/DYNAMIC/p3_closed_loop.py</code></a>, lines 237–354 (118 lines)</summary>
 
 ```python
 def run(job):
-    name, offset, heading_error, repeat, ego, heading, frame_turn = job
+    name, offset, heading_error, repeat, ego, heading, frame_turn = job[:7]
+    target_seen, extra = dict((job[7:] or ({},))[0]), (job[7:] or (0, []))[1]     # how the pillars are seen, more options of the bridge
+    keep = target_seen.pop("keep", None)
     gc.collect()                    # the run before: its policy holds 0.5 GB until the cycles are collected
     import torch
     torch.set_num_threads(1)
     import udp_live_p3 as live
     import p3_bridge as pb
-    import numpy as np
     import constants as cfg
+    import targets
     from log_parser import BluefinStreamDecoder
     from p3_link import PoseSync
+    targets.hull_polygon.__defaults__ = (targets.HULL_OFFSETS,)     # the case before in this process may have changed it
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         args = live.build_parser().parse_args(geometry(name) + [
-            "--heading", heading, "--stop-at-goal", "--safety", "off", "--headless", "--run-id", "r",
-            "--out-dir", tempfile.mkdtemp(prefix="p3_closed_loop_")])
+            "--heading", heading, "--stop-at-goal", "--safety", "off", "--headless", "--run-id", f"{name}-{repeat}" if keep else "r",
+            "--out-dir", keep or tempfile.mkdtemp(prefix="p3_closed_loop_")] + extra)
         built, seed, _ = live.scenario_from_args(args)
-        bridge, _, _ = live.setup(args)
-        ship = Vessel(built, seed, repeat, offset, heading_error, frame_turn)
+        bridge, folder, _ = live.setup(args)
+        ship = Vessel(built, seed, repeat, offset, heading_error, frame_turn, **target_seen)
     env, target, own_release = ship.env, ship.target, ship.own_release
     sync = PoseSync(BluefinStreamDecoder(lidar_out_beams=cfg.LIDAR_BEAMS, pose_map="nov2026"))
     rng, gyro, convert = np.random.default_rng(1000 + repeat), [0.0], pb.frame_to_sensor
+    rng_between = np.random.default_rng(2000 + repeat)
 
     def sensor_frame(*a, **k):
         s = convert(*a, **k)
         x, y, h = s.pose
+        if "missed_cycles" not in k:            # a scan between two decisions
+            s.pose = tuple(np.array(s.pose) + rng_between.normal(0, (0.03, 0.03, 0.2)))
+            return s
         s.pose = (x + rng.normal(0, 0.03), y + rng.normal(0, 0.03), h + rng.normal(0, 0.2))
         u, v, r = s.ego
         if ego == "gyro+mid":
@@ -3070,7 +3187,7 @@ def run(job):
     row = {"case": name, "ego": ego, "repeat": repeat, "offset_s": offset, "heading_error_deg": heading_error,
            "heading": heading, "frame_turn_deg": frame_turn, "outcome": "timeout",
            "max_cross_track_m": 0.0, "max_pose_error_m": 0.0, "min_centre_range_m": None}
-    stop_at = None
+    stop_at, drawn, squares, truth, clear = None, [], [], [], [99.0, 99.0]
     for k in range(int(150 / dt)):
         t = k * dt
         if t >= own_release - 1e-9:
@@ -3081,8 +3198,17 @@ def run(job):
                     if frame is not None:
                         bridge.handle(frame, fresh=sync.last_fresh, pose_age_s=0.0, pose_wait_s=0.0, t_release=t,
                                       send=send)
-                        ex, ey, _ = bridge.bridge.env.estimated_pose()
+                        ex, ey, eh = bridge.bridge.env.estimated_pose()
                         row["max_pose_error_m"] = max(row["max_pose_error_m"], math.hypot(ex - env.asv_x, ey - env.asv_y))
+                        if keep and target:
+                            truth.append(dict(ship.truth(t), t_frame=frame.t_sec))
+                        own = (ex, ey, eh + (bridge.target_hull.late if bridge.target_hull is not None else 0.0))
+                        if bridge.target_hull is not None and stop_at is None:
+                            squares += [(round(t - own_release, 1), *s) for s in ship.square_errors(bridge.target_hull.report, own)]
+                        if bridge.target_hull is not None and bridge.target_hull.report["pose"] is not None:
+                            far = math.hypot(target.x - env.asv_x, target.y - env.asv_y)
+                            row.setdefault("hull_first", [round(t - ship.target_release, 1), round(far, 1)])
+                            drawn.append((bridge.target_hull.report["state"], *ship.hull_error(bridge.target_hull.report, own)))
             if bridge.stopped is not None and stop_at is None:
                 stop_at = t
                 row.update(outcome=bridge.stopped["kind"], stop_s=round(t - own_release, 1),
@@ -3093,6 +3219,8 @@ def run(job):
         if target and stop_at is None:
             r = math.hypot(target.x - env.asv_x, target.y - env.asv_y)
             row["min_centre_range_m"] = min(r, row["min_centre_range_m"] or r)
+            if ship.static:
+                clear = [min(pair) for pair in zip(clear, ship.clearances())]
         if hit is not None:
             if stop_at is None:
                 row["outcome"] = f"collision:{hit}"
@@ -3105,7 +3233,21 @@ def run(job):
             row["after_stop"] = f"clear, {env.u_body:.2f} m/s"
             break
     row["decisions"], row["bridge_errors"] = bridge.frames, bridge.errors
+    row.update({k: v for k, v in target_seen.items() if v and v != "none"})
+    if bridge.target_hull is not None:
+        row.update(hull=dict(bridge.target_hull.counts), hull_on_other=sum(d[3] for d in drawn),
+                   hull_centre_errors_m={s: [round(d[1], 3) for d in drawn if d[0] == s] for s in ("found", "kept")},
+                   hull_heading_errors_deg={s: [round(d[2], 1) for d in drawn if d[0] == s] for s in ("found", "kept")})
+    if ship.static:
+        row.update(obstacle_clearance_m=clear[0], square_clearance_m=clear[1])
+    if squares:
+        row.update(square_errors_m={s: [round(q[3], 3) for q in squares if q[1] == s] for s in ("found", "kept")},
+                   squares_found={str(q[2]): [q[0], round(q[4], 1)] for q in reversed(squares)},
+                   square_on_target=sum(q[5] for q in squares))
     bridge.close()
+    if keep:
+        with open(os.path.join(folder, "truth.jsonl"), "w", encoding="utf-8") as fh:
+            fh.writelines(json.dumps(pb.jsonable(s)) + "\n" for s in truth)
     pb.frame_to_sensor = convert
     return {k: round(v, 3) if isinstance(v, float) else v for k, v in row.items()}
 ```
@@ -3139,7 +3281,7 @@ the vessel then does with its last command.
 Result: with 10 noise draws per case, 141 of 150 runs of the 15 field cases reach the goal.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_closed_loop.py#L211"><code>field_deployment/DYNAMIC/p3_closed_loop.py</code></a>, lines 211–297 (87 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_closed_loop.py#L357"><code>field_deployment/DYNAMIC/p3_closed_loop.py</code></a>, lines 357–443 (87 lines)</summary>
 
 ```python
 def run_live(job):
@@ -3609,7 +3751,7 @@ it; single stale frames do not stop it; the goal and the end of the path stop it
 after an automatic stop; the watchdog acts after 1.5 s and repeats its zeros.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_stop_tests.py#L400"><code>field_deployment/DYNAMIC/p3_stop_tests.py</code></a>, lines 400–482 (83 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_stop_tests.py#L428"><code>field_deployment/DYNAMIC/p3_stop_tests.py</code></a>, lines 428–510 (83 lines)</summary>
 
 ```python
 def frame_tests():
@@ -3711,7 +3853,7 @@ The live program itself (`udp_live_p3.main`), sending to a stand-in vessel: a Li
 a network drop, an end by signal, and a port already in use.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_stop_tests.py#L748"><code>field_deployment/DYNAMIC/p3_stop_tests.py</code></a>, lines 748–845 (98 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_stop_tests.py#L1040"><code>field_deployment/DYNAMIC/p3_stop_tests.py</code></a>, lines 1040–1137 (98 lines)</summary>
 
 ```python
 def live_tests():
@@ -3753,7 +3895,7 @@ def live_tests():
           and all(m == ZERO for _, m in got), (failed, got))
     got, summary, failed = live_run("key-live", lambda t: set(), 0, keys=(
         (0.5, "K_SPACE"), (4.5, "K_SPACE"), (6.5, "K_SPACE"), (8.5, "K_SPACE"), (10.6, "K_ESCAPE")))
-    phases = [[m for t, m in got if a < t < b] for a, b in ((0, 4.45), (5.1, 6.45), (6.55, 8.45), (9.1, 10.55))]
+    phases = [[m for t, m in got if a < t < b] for a, b in ((0, 4.45), (5.1, 6.45), (6.7, 8.45), (9.1, 10.55))]        # a key acts within 0.15 s
     check("SPACE in the window: zeros, policy, zeros, policy, and Esc ends it", not failed and all(len(p) >= 2 for p in phases)
           and set(phases[0]) == set(phases[2]) == {ZERO} and ZERO not in phases[1] + phases[3]
           and [m for _, m in got[-3:]] == [ZERO] * 3, (failed, got))

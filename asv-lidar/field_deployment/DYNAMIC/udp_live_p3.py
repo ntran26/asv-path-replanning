@@ -31,6 +31,9 @@ Per LiDAR frame (2 Hz):
 - the frame is paired with its own pose line (`p3_link.PoseSync`) and mapped into the
   simulator's frame (`p3_bridge.frame_to_sensor`); the first pose is anchored at the path
   start, as the July bridge did, unless --origin map;
+- with --target-hull, the pillars of the target and of the static obstacles are found in the scan, and the target's
+  hull and the obstacles' squares drawn around them (`target_hull.py`); the log keeps the measured scan, and the drawn beams beside it.
+  The scans between two decisions (a relay with --all-scans) help to find the pillars and do nothing else;
 - the 70-value observation is built by the simulator's perception (`p3_bridge.LiveEnv`), the
   policy acts, the command is resolved as `ASVLidarEnv.step` resolves it, and `$CMD` goes out;
 - the decision then goes to the shadow layer, in a worker process by default, so its run time
@@ -100,9 +103,10 @@ import log_parser
 import pool_walls
 import scenario as scn
 import tracking
-from field_common import RELAY_PORTS, SECOND_POSE_LINE, Server, bind_udp, stop_on_signals, uninterrupted
+from field_common import BETWEEN_LINE, RELAY_PORTS, SECOND_POSE_LINE, Server, bind_udp, stop_on_signals, uninterrupted
 from log_parser import BluefinStreamDecoder
 from p3_link import POSE_MATCH_S, POSE_WAIT_S, PoseSync, apply_emergency_stop
+from target_hull import TargetHull, shapes
 
 
 # The July 2026 bridge's test cases (`test_run.TestCase`), read from the July folder when a July
@@ -503,11 +507,15 @@ class FrameHandler:
                  ego_window_s: float = cfg.UPDATE_RATE, ego_jump_m: float = 0.0, lidar_raw_beams: int = LIDAR_RAW_BEAMS,
                  pose_map: str = "nov2026", walls: Optional[pool_walls.WallHeading] = None,
                  heading: str = "received", map_position: Optional[MapPosition] = None,
-                 stop_at_goal: bool = False, max_stale_frames: int = 0) -> None:
+                 stop_at_goal: bool = False, max_stale_frames: int = 0,
+                 target_hull: Optional[TargetHull] = None) -> None:
         self.bridge, self.policy, self.run_id = bridge, policy, run_id
         self.start_xy, self.transform, self.map_rotation = start_xy, transform, map_rotation
         self.walls, self.heading = walls, heading   # the pool walls in the scans: a check of the received heading, or its source
         self.map_position = map_position            # --pose-source map: joins the two pose topics
+        self.target_hull = target_hull              # --target-hull: draws the target's hull into the scan
+        self.between: Deque = collections.deque(maxlen=600)     # frames of the scans between two decisions, for the hull only
+        self.between_s: List[float] = []            # what they took since the last decision
         self.anchor_rotation: Optional[float] = None
         self.stop_at_goal = stop_at_goal            # --stop-at-goal: zero commands once the goal is reached
         self.goal_k: Optional[int] = None
@@ -643,6 +651,13 @@ class FrameHandler:
         and counted, never raised, so an unexpected line type cannot stop a session.  Such a line
         still gives `pose_sync` an empty line, so a frame held for its pose times out on time.
         """
+        between = BETWEEN_LINE.match(line.strip())
+        if between is not None:                     # a scan between two decisions: the lines below never see it
+            self.raw.write(line + "\n")
+            self.line_kinds["scan between"] += 1
+            if self.target_hull is not None:
+                self._keep_between(between["stamp"] + between["body"], pose_sync)
+            return None
         if self.note_line(line, now) is not None:
             line = ""
         elif self.map_position is not None:
@@ -658,6 +673,32 @@ class FrameHandler:
             self._keep_other({"t_wall": now, "line": line.strip(), "not_decoded": f"{why}: {exc}"})
             self._notice(why, line.strip())
             return None
+
+    def _keep_between(self, line: str, pose_sync) -> None:
+        """A scan between two decisions, with the last pose if that is as near as a decision's must be; dropped otherwise."""
+        decoder = pose_sync.decoder
+        try:
+            if decoder._last_pose is None or not_decodable(line, self.lidar_raw_beams):
+                return
+            frame = decoder.feed(line)              # a LiDAR line changes nothing in the decoder
+            if abs(frame.t_sec - decoder._last_pose_t) <= pose_sync.match_s:
+                self.between.append(frame)
+        except Exception as exc:
+            self._notice(f"scan between, {type(exc).__name__}", line)
+
+    def look_between(self, before: float = math.inf) -> None:
+        """The scans between two decisions, up to this time, to the hull and the squares.  Those from before the first
+        decision are left out, as that decision starts the run."""
+        while self.between and self.between[0].t_sec < before:
+            frame, start = self.between.popleft(), time.perf_counter()
+            if self.t_prev is None or frame.t_sec <= self.t_prev:
+                continue
+            try:
+                self.target_hull.look(pb.frame_to_sensor(frame, self.transform, lidar_index0_deg=self.lidar_index0_deg,
+                                                         pose_point=self.pose_point))
+            except Exception as exc:                # one scan less; the decisions go on
+                self._notice(f"scan between, {type(exc).__name__}: {exc}", frame.ts_str)
+            self.between_s.append(time.perf_counter() - start)
 
     def handle(self, frame, *, fresh: bool, pose_age_s: float, pose_wait_s: float, t_release: float,
                send: Callable[[str], bool]) -> Optional[pb.Decision]:
@@ -683,6 +724,13 @@ class FrameHandler:
         sensor = pb.frame_to_sensor(frame, self.transform, lidar_index0_deg=self.lidar_index0_deg,
                                     pose_stale=not fresh, missed_cycles=pb.missed_cycles(frame.t_sec, self.t_prev),
                                     pose_point=self.pose_point)
+        if self.target_hull is not None:
+            self.look_between(frame.t_sec)
+            t_draw = time.perf_counter()
+            sensor = self.target_hull.draw(sensor)
+            self.target_hull.report["seconds"] = time.perf_counter() - t_draw
+            if self.between_s:
+                self.target_hull.report["seconds_between"], self.between_s = self.between_s, []
         dt_cmd = cfg.UPDATE_RATE if self.t_prev is None else max(1e-3, frame.t_sec - self.t_prev)
         self.t_prev = frame.t_sec
         before = self.latch.state
@@ -731,6 +779,8 @@ class FrameHandler:
 
         record = pb.decision_record(decision, run_id=self.run_id)
         record["perception"] = pb.perception_record(self.bridge.env)
+        if self.target_hull is not None:
+            record["target_hull"] = self.target_hull.report
         if decision.safety is not None:
             record["safety"] = pb.safety_record(decision.safety, compact=self.compact)
         record["telemetry"] = {
@@ -863,8 +913,9 @@ class Display:
                             self.pg.K_SPACE: "space"}.get(event.key, ""))
         return out
 
-    def draw(self, lines: List[str], env, trail, banner, waiting: bool = False, preview=None) -> None:
-        """`waiting`: before the start `env` is the map only, and `preview` the vessel and its scan, if known."""
+    def draw(self, lines: List[str], env, trail, banner, waiting: bool = False, preview=None, drawn=()) -> None:
+        """`waiting`: before the start `env` is the map only, and `preview` the vessel and its scan, if known.
+        `drawn`: the hull and the squares as drawn into the scan (`target_hull.shapes`)."""
         pg, screen = self.pg, self.screen
         screen.fill((20, 20, 25))
         y = 10
@@ -904,6 +955,8 @@ class Display:
                 q = w2s((px, py))
                 if rect.collidepoint(q):
                     screen.set_at(q, (230, 230, 120))
+            for kind, corners in drawn:
+                pg.draw.polygon(screen, (90, 220, 230) if kind == "hull" else (200, 120, 230), [w2s(p) for p in corners], 2)
             for t in [] if waiting else env.tracker.tracks:
                 colour = (255, 120, 40) if t.is_dynamic else (120, 120, 120)
                 pg.draw.circle(screen, colour, w2s(t.position), 6, 2)
@@ -943,6 +996,8 @@ def status_lines(handler: FrameHandler, *, run_id, geometry, safety, send, stats
               f"contexts={[(k, v.cls, v.state) for k, v in env.encounter_contexts.items()]}",
               f"timing obs={1e3 * d.seconds['observation']:.0f} ms policy={1e3 * d.seconds['policy']:.1f} ms",
               f"OPERATOR STOP: {handler.latch.state.upper()}   (E stop, R release)"]
+    if handler.target_hull is not None:
+        lines += handler.target_hull.say()
     if d.safety is not None:
         lines.append(f"E1 ACTIVE: {d.safety.why} changed={d.safety.changed} brake={d.safety.brake} "
                      f"stop={d.safety.committed} {1e3 * d.safety.seconds:.0f} ms")
@@ -978,6 +1033,7 @@ def points(off_deg: float) -> str:
     return f"vessel points {side} the path"
 
 
+HULL_SCANS = 5.0                    # fewer a second for --target-hull are a warning
 WALLS_DEG = 3.0                     # a larger difference between the walls and the received heading is a warning
 
 
@@ -1151,8 +1207,22 @@ class StartKey:
     def checks(self, now: float) -> List[Tuple[Optional[bool], str]]:
         h = self.handler
         walls = [(None, walls_say(h.walls))] if h.heading != "walls" and h.walls is not None and h.walls.scans else []
-        return self.streams(now) + [self.mark(), *walls, (None, f"safety layer: {self.handler.safety_mode}; commands: "
+        return self.streams(now) + [self.mark(), *walls, *self.hull_say(), (None, f"safety layer: {self.handler.safety_mode}; commands: "
                                                   + ("sent" if self.sending else "NOT SENT (--no-send)"))]
+
+    def hull_scans(self) -> Optional[float]:
+        """Scans per second for --target-hull, over the last LOOK_S; None without it, or before the first scans."""
+        if self.handler.target_hull is None or len(self.seen) < 2:
+            return None
+        t0, t1 = self.seen[0][2].t_sec, self.seen[-1][2].t_sec
+        return (len(self.seen) - 1 + sum(t0 < f.t_sec < t1 for f in list(self.handler.between)[-60:])) / max(t1 - t0, 1e-3)
+
+    def hull_say(self) -> List[Tuple[None, str]]:
+        rate = self.hull_scans()
+        if rate is None:
+            return []
+        return [(None, f"hull and squares from {rate:.0f} scans/s" if rate >= HULL_SCANS else
+                 f"WARNING: hull and squares from {rate:.0f} scans/s only: start the relay with --all-scans")]
 
     def say(self, text: str) -> None:
         self.note = text
@@ -1238,6 +1308,8 @@ class StartKey:
         off = self.handler.walls.difference() if self.handler.walls is not None else None
         if self.ready and self.handler.heading != "walls" and off is not None and abs(off) > WALLS_DEG:
             return f"READY, BUT PATH SLANTED {abs(off):.0f} deg\nRESET ODOMETRY, BOW UP POOL", (255, 200, 60)
+        if self.ready and (self.hull_scans() or HULL_SCANS) < HULL_SCANS:
+            return "READY, BUT FEW SCANS FOR THE HULL\nRELAY WITH --all-scans", (255, 200, 60)
         if self.ready:
             return "READY, ZERO COMMANDS\nPRESS SPACE TO START", (80, 230, 120)
         return "NOT READY, ZERO COMMANDS", (255, 200, 60)
@@ -1294,6 +1366,17 @@ def build_parser() -> argparse.ArgumentParser:
                         "the last scans before the start, the frame turned by its difference from the received heading; the "
                         "path is straight up the pool whichever way the vessel points, if the pose's zero points up the pool "
                         "within 35 deg, or --map-rotation says how it is turned (the fallback)")
+    g.add_argument("--target-hull", action="store_true",
+                   help="draw the target's hull (1.48 x 0.65 m) into the scan around the pillar it carries, and a square "
+                        "around each static pillar found near a layout mark, before perception; needs a field case "
+                        "(--scenario), whose start mark, heading and speed select the target.  Without it the policy sees "
+                        "the pillars only")
+    g.add_argument("--pillar-side", type=float, default=0.4, help="m; the side of the target's square pillar")
+    g.add_argument("--static-pillar-side", type=float, default=0.4, help="m; the side of the static obstacles' pillars")
+    g.add_argument("--square-side", type=float, default=1.0,
+                   help="m; the side of the square drawn around a static pillar, whatever the pillar's; 0: no squares")
+    g.add_argument("--hull-hold-s", type=float, default=2.0,
+                   help="s; the hull is drawn on along the target's track for this long after the pillar was last seen")
     g.add_argument("--map-offset", default="0,0", help="dx,dy, m, applied after the rotation (--origin map)")
     ap.add_argument("--lidar-raw-beams", type=int, default=LIDAR_RAW_BEAMS,
                     help="values in a vessel LiDAR line; a bracketed line of another length or with values "
@@ -1352,6 +1435,17 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
+def target_hull_problem(args) -> str:
+    """Why --target-hull cannot be used with these arguments; empty when it can."""
+    if not args.target_hull:
+        return ""
+    import setups
+    if not args.scenario or not setups.FIELD_NAME.match(args.scenario.strip()):
+        return "--target-hull needs a field case (--scenario easy_1 ... hard_5): its sheet says where the target starts"
+    return "" if min(args.pillar_side, args.static_pillar_side) > 0 and min(args.hull_hold_s, args.square_side) >= 0 else \
+        "--pillar-side and --static-pillar-side must be positive, --hull-hold-s and --square-side not negative"
+
+
 def setup(args, *, make_shadow=None):
     """Everything but the socket and the window.  `make_shadow` replaces the shadow layer's process."""
     pb.RUDDER_SIGN = float(args.rudder_sign)
@@ -1365,6 +1459,12 @@ def setup(args, *, make_shadow=None):
         raise SystemExit(f"[P3] run {run_id} exists already ({run_dir}): give another --run-id")
     os.makedirs(run_dir)
     built, seed, geometry = scenario_from_args(args)
+    hull, sheet = None, None
+    if args.target_hull:
+        import field_test_cases as ftc
+        sheet = ftc.TestCase().target(args.scenario.strip())
+        hull = TargetHull(sheet, built.flags.get("fixed_obstacles", ()), pillar_m=args.pillar_side, hold_s=args.hull_hold_s,
+                          static_pillar_m=args.static_pillar_side, square_m=args.square_side)
     policy = pb.Policy(args.model_path)
     bridge = pb.Bridge(built, policy, seed=seed,
                        layer=pb.SafetyLayer("active") if args.safety == "active" else None)
@@ -1385,7 +1485,9 @@ def setup(args, *, make_shadow=None):
               "git_head": pb.git_head(), "source_sha256": pb.source_hashes(),
               "pose_match_s": POSE_MATCH_S, "pose_map": args.pose_map, "rudder_sign": pb.RUDDER_SIGN, "compact": compact,
               "stopping_table": table}
-    handler = FrameHandler(bridge=bridge, policy=policy, run_id=run_id, run_dir=run_dir,
+    if hull is not None:
+        config["target_sheet"] = sheet
+    handler = FrameHandler(bridge=bridge, policy=policy, run_id=run_id, run_dir=run_dir, target_hull=hull,
                            start_xy=path_start(built), transform=transform, map_rotation=args.map_rotation,
                            lidar_index0_deg=args.lidar_index0_deg, latch=make_latch(args),
                            safety_mode=args.safety, compact=compact, config=config, shadow=shadow,
@@ -1417,6 +1519,8 @@ def finish(handler: FrameHandler, run_dir: str, *, args, geometry: str, stats: D
                                                            "first_change": layer.first_change,
                                                            "committed": layer.filter.estop_committed_decision},
                "operator_stops": [dataclasses.asdict(e) for e in handler.latch.events]}
+    if handler.target_hull is not None:
+        summary["target_hull"] = dict(handler.target_hull.counts, scans_between=handler.line_kinds["scan between"])
     handler.close()
     with open(os.path.join(run_dir, "summary.json"), "w", encoding="utf-8") as fh:
         json.dump(pb.jsonable(summary), fh, indent=1)
@@ -1474,6 +1578,8 @@ def main() -> int:
         ap.error("--origin map takes the frame's rotation from --map-rotation: it needs --heading received")
     if args.origin == "map" and args.pose_source == "odom":
         ap.error("--origin map needs the map pose source: the odometry's zero is wherever it was last reset")
+    if target_hull_problem(args):
+        ap.error(target_hull_problem(args))
     if args.record_video is None:                # the default: record whenever there is a window
         args.record_video = not args.headless
     if args.record_video and args.video_fps <= 0:
@@ -1493,6 +1599,8 @@ def main() -> int:
         warm_up(handler)
 
     sock = bind_udp(args.bind_ip, args.local_port)
+    if handler.target_hull is not None:             # five times the scans may wait while a decision is made
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20)
     server = (args.server_ip, args.server_port)
     link = Server(sock, *server)
     link.greet(time.perf_counter())
@@ -1592,6 +1700,8 @@ def main() -> int:
                                   send=send) is not None:
                     watchdog.decided(time.perf_counter())
             watchdog.check(time.perf_counter(), send)
+            if handler.target_hull is not None and not key.waiting:     # now, so that the next command need not wait for it
+                handler.look_between(math.inf if pose_sync._pending is None else pose_sync._pending.t_sec)
             if handler.shadow is not None:
                 handler.shadow.poll()
             if display is not None:
@@ -1600,7 +1710,8 @@ def main() -> int:
                 display.draw(status_lines(handler, run_id=handler.run_id, geometry=geometry, safety=args.safety,
                                           send=not args.no_send, stats=stats, pose_sync=pose_sync) + key.lines(now),
                              handler.map_env if key.waiting else handler.bridge.env if handler.frames else None,
-                             handler.trail, banner, key.waiting, key.preview())
+                             handler.trail, banner, key.waiting, key.preview(),
+                             shapes(handler.target_hull.report) if handler.target_hull is not None else ())
             if args.max_frames and handler.frames >= args.max_frames:
                 handler.ending = True
             if args.idle_exit_s and last_line is not None and time.perf_counter() - last_line > args.idle_exit_s:

@@ -258,10 +258,7 @@ def offline_from_log(run_dir: str, built) -> Dict:
     runner = pb.ShadowRunner(built)
     first, compared = None, 0
     for r in decisions:
-        s = r["sensor"]
-        sensor = pb.SensorFrame(t=r["t_frame"], ranges=np.asarray(s["ranges"], dtype=np.float64),
-                                pose=tuple(s["pose"]), ego=tuple(s["ego"]), pose_stale=bool(s["pose_stale"]),
-                                missed_cycles=int(s["missed_cycles"]))
+        sensor = pb.logged_sensor(r)
         obs = {k: np.asarray(v, dtype=np.float32) for k, v in r["observation"].items()}
         decision, same, _ = runner.process(sensor, np.asarray(r["executed_prev"], dtype=np.float32),
                                            np.asarray(r["action"], dtype=np.float32),

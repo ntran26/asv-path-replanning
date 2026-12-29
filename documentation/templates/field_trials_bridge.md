@@ -6,6 +6,7 @@ Code reference for the program that runs the deployed policy on the vessel:
 - `udp_live_p3.py`, the live program built on it;
 - `p3_link.py`, the two parts of the July 2026 bridge it keeps, copied unchanged from
   `../STATIC/udp_live_rl.py`;
+- `target_hull.py`, the target's hull and the static obstacles' squares drawn into the scan around their pillars (`--target-hull`);
 - `field_common.py`, how the field programs end and take their UDP port;
 - the operator's stop latch (`static_dynamic_obstacles/src/emergency_stop.py`).
 
@@ -54,7 +55,8 @@ layer in `safety_layer.md`.
    - 7.7 Automatic stops and the watchdog
    - 7.8 Start, pause and continue: `StartKey`
    - 7.9 The heading from the pool walls: `pool_walls.py`
-   - 7.10 Options, set-up and the main loop
+   - 7.10 The target's hull and the static squares: `target_hull.py`
+   - 7.11 Options, set-up and the main loop
 8. Output files
 9. Glossary
 
@@ -566,6 +568,12 @@ One line of `decisions.jsonl`:
 
 The perception and safety parts are filled in by the caller.
 
+With `--target-hull` the line also has `target_hull`: the target's state and the hull's pose, every static square's state and place, and the
+beams changed by the drawing. The ranges of the sensor input stay the measured ones. `logged_sensor` gives the drawn scan back, and
+`target_hull.shapes` the drawn shapes.
+
+@code field_deployment/DYNAMIC/p3_bridge.py::logged_sensor
+
 @code field_deployment/DYNAMIC/p3_bridge.py::source_hashes
 
 @code field_deployment/DYNAMIC/p3_bridge.py::git_head
@@ -921,6 +929,19 @@ are kept for the decision record.
    shift the window.
 3. A decoder exception is caught, counted and kept, never raised: an unexpected line type cannot
    stop a session.
+4. A scan between two decisions (`SCAN`, from a relay with `--all-scans`) is logged and counted first of all, and leaves here. It never
+   reaches the pose sync or the ego window: ten plain LiDAR lines a second would make the decisions uneven, and
+   a frame that waits for its pose would be replaced by the next one, so that a lost pose no longer shows. With `--target-hull` it is kept
+   for `look_between`.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler._keep_between
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler.look_between
+
+- They are looked at in the order of time, before the decision scan that follows them is drawn, also after a backlog.
+- The live loop calls it as soon as nothing else waits, so that the next command need not wait for them. When they are looked at does not
+  change what is found.
+- An error in one of them is noted and costs that scan only. It sends no command.
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler.handle
 
@@ -938,6 +959,9 @@ Any error while handling a frame is logged, and **zero propulsion is sent**
 4. **Operator latch.** It is run with the time step since the last decision and the measured surge.
    A pending E request starts a stop. A pending release is consumed once the latch leaves HOLDING.
    State changes are printed. While the latch is active, its S2 becomes the override.
+
+With `--target-hull`, the scans between are looked at after step 3, then the target's hull and the static squares are drawn into the
+sensor frame (section 7.10).
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler._handle | decision | t_shadow
 
@@ -1156,7 +1180,82 @@ scan. With `--heading received`, the default, this is a check: `walls_say` gives
   turned by more than 55° looks like one turned the other way and is not noticed: the operator sees it on the panel.
 - An angle between the LiDAR's zero and the bow would go straight into the heading.
 
-### 7.10 Options, set-up and the main loop
+### 7.10 The target's hull and the static squares: `target_hull.py`
+
+The target's hull lies below the LiDAR's plane. The scan meets only the square pillar in its middle, much
+smaller than the hulls the policy was trained with. With `--target-hull` (off by default) the pillar is looked for in each scan, and a
+hull of 1.48 m x 0.65 m is drawn around it before the sensor model and perception. The static obstacles are pillars too, thinner
+than the 1 m squares of training, so a 1 m square is drawn around each. The measured scan is kept and logged beside it.
+
+@code field_deployment/DYNAMIC/target_hull.py::TargetHull
+
+@code field_deployment/DYNAMIC/target_hull.py::TargetHull.look
+
+Every scan is looked at, and only a decision's scan is drawn into. The scans between two decisions add sightings; their returns
+are not merged into the policy's scan. What counts scans or goes in steps does so once per decision, whatever the number of scans:
+
+| | Per decision |
+| --- | --- |
+| `turns`, the median of the walls' heading | the decision's scan only |
+| `Still.learn` | all scans up to a decision count as one |
+| `Square.move` | one step, to the mean of the findings since the last |
+| `Track.moves_along` | the largest step left out is the largest within `STEP_S`, one decision interval |
+
+A scan between two decisions is left out while the received heading differs from the walls' by more than `MOVED_DEG`. When the frame's
+heading drifts, a pillar at rest seems to move; two sightings a second lose it, ten would follow it.
+
+@code field_deployment/DYNAMIC/target_hull.py::TargetHull.draw
+
+1. The pool walls are read from the scan. They show by how much the received heading is late or early in this scan
+   (`_heading_error`), and which returns lie on a wall (`_in_pool`).
+2. The rest of the scan is searched for pillars, and the target chosen among them (`_look`). A frame without a fresh pose is
+   not searched.
+3. The state follows: `found` in this scan; `kept`, unseen for up to `--hull-hold-s`, with the hull carried on along its track;
+   `lost` after that; before the first sighting `waiting`, a pillar at rest near the start mark, or `not found`.
+4. The simulator's own raycast gives the range of the hull (while found or kept) and of the squares on every beam, and the
+   nearest of these and the measurement is taken.
+
+@code field_deployment/DYNAMIC/target_hull.py::TargetHull.pillars
+
+A group is too wide or too deep for a pillar when it exceeds the diagonal, or the side, by 0.15 m. The returns lie on the near faces, so
+the middle is set behind them, by an amount that follows from the known side.
+
+@code field_deployment/DYNAMIC/target_hull.py::TargetHull._look
+
+- Every pillar near the field case's line is followed. The nearest pairs of track and pillar are joined first, so an obstacle beside the
+  target keeps its own returns.
+- A followed pillar becomes the target when it moves along the case's line, at half the case's speed or more, inside the box
+  where the case's target runs. **At rest it gets no hull, not even on the start mark:** one scan
+  cannot tell it from an obstacle.
+- Something else that moves along the line at about that speed is taken for the target.
+
+@code field_deployment/DYNAMIC/target_hull.py::Track
+
+@code field_deployment/DYNAMIC/target_hull.py::Track.moves_along
+
+@code field_deployment/DYNAMIC/target_hull.py::Still
+
+Every place that has given returns for 4 s holds something static, and its returns are left out of the search. The slowest target leaves a
+place within 3 s.
+
+@code field_deployment/DYNAMIC/target_hull.py::Square
+
+@code field_deployment/DYNAMIC/target_hull.py::Square.look
+
+1. Before it is found, only pillars within 0.8 m of the layout mark count, and not those nearer to the target than to the mark
+   (`_is_target`). The pillar must stand still for as long as the target would need for 0.3 m, and 1 s at least. The square then appears at the
+   pillar, not at the mark.
+2. After that it stays to the end of the run. The new findings move it once per decision (`Square.move`), by a share of the difference, 0.2 m at most.
+
+If the target is later found on the track that a square was given to, the square is withdrawn.
+
+@code field_deployment/DYNAMIC/target_hull.py::shapes
+
+@code field_deployment/DYNAMIC/target_hull.py::TargetHull._turn
+
+@code field_deployment/DYNAMIC/target_hull.py::TargetHull.say
+
+### 7.11 Options, set-up and the main loop
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::build_parser
 
@@ -1167,6 +1266,8 @@ option that this bridge lacks fails instead of silently matching another. `--hea
 astern the vessel then coasts. The stop limits of section 7.7 and
 `--ego-jump-m` were added on 2026-12-23. `--start-now` (bench only) starts the policy at the first LiDAR
 scan without the start key.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::target_hull_problem
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::setup
 

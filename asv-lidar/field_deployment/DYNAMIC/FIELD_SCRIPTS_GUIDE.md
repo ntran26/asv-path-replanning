@@ -174,7 +174,7 @@ logger, the manoeuvre sender and the bridge run unchanged apart from
 | | The vessel's UDP stream | The relay |
 | --- | --- | --- |
 | Pose lines | 2/s | every message of the pose topic (`/map_odom` or `/odometry/filtered`), 50-86/s |
-| LiDAR lines | 2/s, 15-30 % lost on Wi-Fi | 2/s by default (`--lidar-hz 0`: every scan, 10/s) |
+| LiDAR lines | 2/s, 15-30 % lost on Wi-Fi | 2/s by default (`--all-scans`: the eight scans between them as well, under another name) |
 | IMU lines | none | `/imu/data_raw` at 10/s (`--imu-hz 0`: 100/s) |
 | Servo lines (`SRVO`) | none | none (no ROS topic carries them) |
 | `hey` | about 2/s | 2/s, and in reply to each START |
@@ -189,6 +189,11 @@ logger, the manoeuvre sender and the bridge run unchanged apart from
 - **LiDAR at 2/s by default.** The bridge decides on every LiDAR line and skips one less than
   0.4 s after the last decision's, so the relay passes one scan per 0.5 s on average, never two
   closer than 0.425 s: from scans 0.098 s apart, intervals of 0.49 or 0.59 s.
+- **All ten scans, for `--target-hull` (added 2026-12-29).** `--all-scans` leaves the 2/s LiDAR lines as they are and sends the scans
+  between them as `[ts]SCAN[r0,...,r719]`. Only the bridge's `--target-hull` reads those (section 5.10); every other tool counts them
+  as a stamped line it does not know. They make every log of that relay about 80 MB an hour larger.
+- **Never `--lidar-hz 0` for a run of the bridge.** With ten plain LiDAR lines a second about four in ten decisions come after 0.4 s
+  instead of 0.5 s, and a lost pose no longer stops the run ("pose lost"): both seen on recordings of 2026-11-26. The option is for logs.
 - **Pose source (added 2026-12-03).** `--pose-source map` (default) relays `/map_odom`, the pose in
   the SLAM map of the pool: tied to the walls, with jumps (13.6 per minute over 10 cm, up to 2.5 m,
   on 2026-11-26). `--pose-source odom` relays `/odometry/filtered`, the EKF's pose in the odom
@@ -875,6 +880,50 @@ python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5003
   (odom); on a leg that the carried vessel crossed, the goal stop at decision 250, every later
   message zero, every earlier decision equal to the run without the option. The July replay
   (`p3_shadow_replay.py`, 2026-07-03/1.log) is unchanged: 49 decisions, PASS.
+
+### 5.10 The target's hull and the static squares drawn from their pillars: `--target-hull`
+
+Added 2026-12-28 (B-4). The LiDAR sees only the square pillar in the middle of the target. With this option the bridge finds
+the pillar in each scan and draws the hull (1.48 x 0.65 m) around it, before the policy's perception. The static obstacles are
+pillars as well, thinner than the 1 m squares of training; the same option draws a 1 m square around each (2026-12-28).
+
+```bash
+python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --scenario easy_1 --target-hull --pillar-side 0.4 --static-pillar-side 0.4 --stop-at-goal --rudder-sign -1 --run-id T1-easy_1-r1
+```
+
+- **Off by default.** It needs a field case by name (`--scenario easy_1` ... `hard_5`): the case gives the target's start mark,
+  line and speed.
+- **When the hull appears:** once the pillar has moved along the case's line, by 0.3 m or more. A pillar at rest gets no hull, not even on
+  the start mark, because a scan cannot tell it from an obstacle. The search starts with the first decision, at SPACE.
+- **Scans (2026-12-29).** The policy decides on two scans a second, as in training. The search for the pillars uses all ten if the relay
+  runs with `--all-scans`:
+
+  ```bash
+  python ros2_relay.py --pose-source odom --pose-decimals 3 --all-scans --log relay-odom.log
+  ```
+
+  The eight scans between change where the shapes are drawn and nothing else: not the time or number of the decisions, the measured scan
+  the policy gets, or a stop. A pillar seen in one of them counts as seen, so the hull is less often lost. Each takes the last pose, if
+  that is 0.1 s old at most. Those from before SPACE are not used, nor those taken while the heading is off by more than 2 deg against the
+  pool walls. In simulation the hull is drawn more often with ten scans a second, but the runs do not reach the goal more often.
+- **Before SPACE the panel says** `hull and squares from 10 scans/s`. With a relay without `--all-scans` it warns instead, `READY, BUT FEW
+  SCANS FOR THE HULL`; SPACE still starts the run, with two scans a second. During the run the panel's hull line ends with the rate, `[10 scans/s]`.
+- **On the panel:** `NOT FOUND`; `WAITING` (a pillar at rest near the start mark); `found`; `kept` (not in this scan, the hull carried on
+  along its track, for `--hull-hold-s`, 2 s); `LOST` (no hull drawn). The light blue outline is the hull as drawn.
+- **To look at on the water:** the outline lies on the target. Anything else that moves along the case's line at about the target's
+  speed would get the hull, a person walking beside the pool for example.
+- **Static squares:** each layout mark (L1, L2, L3) gets one square, along the pool's axes, around the pillar found within 0.8 m of the
+  mark. The mark only selects the pillar; the square's place comes from the LiDAR. It appears once the pillar has been seen
+  standing still, 1 to 1.5 s after its first sighting (0.3 m of the target's way, 1 s at least), and stays to the end of the run. Easy cases have
+  no marks and get no squares.
+- **Square on the panel:** each mark reads `found at (x, y)`, `kept` (not in this scan) or `NOT FOUND`; purple outlines on the
+  map. **A pillar more than 0.8 m from its mark in the pose frame gets no square**, and the policy then sees it as thin as it is. Within a
+  few seconds of SPACE the marks ahead have to read `found`; one hidden behind another pillar follows when it comes into view.
+- **Sizes:** `--static-pillar-side` as measured. 0.25 to 0.5 m give the same 1 m square; a wrong setting moves it by up to about 0.1 m.
+  `--square-side 0` leaves the squares out.
+- **In the log:** `telemetry.log` holds the scans between as well, so a run can be replayed to the same decisions. `target_hull` in each decision holds the state, the hull's pose, the squares and the beams changed. `sensor.ranges` stays
+  the measured scan; `p3_bridge.logged_sensor(record).drawn` is the scan as drawn, `target_hull.shapes(record["target_hull"])` the shapes.
+- **Bench study:** `python p3_target_hull_study.py logs` and `episodes`; results in `README_P3_BRIDGE.md`.
 
 ## 6. Mock vessel: testing the UDP connection without the vessel
 
