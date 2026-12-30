@@ -7,10 +7,12 @@ The bridge's own path (`udp_live_p3.FrameHandler`) decides on two scans a second
 afterwards from the whole log: the walls in every scan smoothed over 3 s along the gyro, and the gyro alone (/imu/data_raw),
 its bias fitted to the walls.  Errors are counted as the change over 60 s, as in ../heading_check_20261126, and as they are.  The vessel's own
 logs hold another gyro, whose scale is off by tens of degrees in their turns: it is left out there.  Position: the distances to the pool walls
-where both walls of a pair are seen, as far apart as the pool is wide or long.
+where both walls of a pair are seen, as far apart as the pool is wide or long.  On a whole bag these lines hold the frame's whole turn since
+its start, not that of a one-minute run: ../ubuntu_heading_correction_20261230/position_single_walls.py starts each window afresh.
 """
 import argparse, contextlib, io, json, math, os, re, sys, tempfile
 import numpy as np
+from scipy.ndimage import median_filter
 HERE = os.path.dirname(os.path.abspath(__file__)); BRIDGE = os.path.join(HERE, "..", ".."); sys.path.insert(0, BRIDGE)
 import udp_live_p3 as live, position_check
 import p3_bridge as pb, pool_walls, constants as cfg
@@ -48,7 +50,6 @@ def lines_of(path, as_odom=False):
 
 def reference(lines, scans, after):
     """t, the heading by the walls (continuous, up to a multiple of 90 deg), the same by the gyro alone."""
-    from scipy.ndimage import median_filter
     g = np.array(sorted((_ts_to_seconds(m[1]), -float(m[2])) for m in map(GYRO.match, lines) if m))
     t = np.array([s[0] for s in scans]); walls = [pool_walls.scan_walls(s[1])[0] for s in scans]
     G = np.interp(t, g[:, 0], np.r_[0, np.cumsum(0.5 * (g[1:, 1] + g[:-1, 1]) * np.clip(np.diff(g[:, 0]), 0, 0.5))])
@@ -91,7 +92,7 @@ def bridge(lines, source, on, rotation):
             if f is not None: h.handle(f, fresh=sync.last_fresh, pose_age_s=0.0, pose_wait_s=0.0, t_release=0.0, send=lambda m: False)
         h.close()
     rows = [r for r in map(json.loads, open(os.path.join(folder, "decisions.jsonl"), encoding="utf-8")) if r["type"] == "decision"]
-    return h, np.array([[r["t_frame"], *r["sensor"]["pose"], *r["sensor"]["ego"]] for r in rows]), rows
+    return h, np.array([[_ts_to_seconds(r["telemetry"]["ts"]), *r["sensor"]["pose"], *r["sensor"]["ego"]] for r in rows]), rows
 
 
 three = lambda e: "%.2f / %.2f / %.2f" % (np.percentile(np.abs(e), 50), np.percentile(np.abs(e), 95), np.abs(e).max())
@@ -106,7 +107,7 @@ def study(name, path, source, as_odom=False, after=0.0, own_gyro=False):
     print(f"\n{name}: {path}, {t[-1] - t[0]:.0f} s, {len(scans)} scans, {none} without walls")
     runs = {}
     for on in (0, 1):
-        h, R, rows = bridge(lines, source, on, rotation); runs[on] = R; k = R[:, 0] + (t[0] - R[0, 0] if R[0, 0] < t[0] - 1 else 0.0)
+        h, R, rows = bridge(lines, source, on, rotation); runs[on] = R; k = R[:, 0]           # each decision at the stamp of its own scan
         heading = np.degrees(np.unwrap(np.radians(R[:, 3]))); q = k >= after
         for what, ref in (("the walls", T), ("the gyro", gyro))[:2 - own_gyro]:
             e = heading - np.interp(k, t, ref); e = np.array([wrap(v, 90.0) if on else v for v in e]); e = e[q]; tq = k[q]
@@ -120,7 +121,7 @@ def study(name, path, source, as_odom=False, after=0.0, own_gyro=False):
     a, b = runs[0], runs[1]; m = min(len(a), len(b)); steps = [np.hypot(*np.diff(r[:m, 1:3], axis=0).T) for r in (a, b)]
     print("  largest difference on - off: length of a position step %.4f m, surge %.4f, sway %.4f m/s, yaw rate %.4f deg/s; largest step of position %.2f m off, %.2f m on" % (
         np.abs(steps[0] - steps[1]).max(), *np.abs(a[:m, 4:] - b[:m, 4:]).max(axis=0), steps[0].max(), steps[1].max()))
-    k = a[:m, 0] + (t[0] - a[0, 0] if a[0, 0] < t[0] - 1 else 0.0); place = walls_position(scans, t, T, k); found = []
+    k = a[:m, 0]; place = walls_position(scans, t, T, k); found = []
     turn = math.radians(wrap(b[0, 3] - np.interp(k[0], t, T)))         # the bridge's axes against those of T
     for R in (a, b):
         x, y = R[:m, 1] * math.cos(turn) - R[:m, 2] * math.sin(turn), R[:m, 1] * math.sin(turn) + R[:m, 2] * math.cos(turn)

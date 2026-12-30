@@ -22,6 +22,8 @@ import constants as cfg
 import corridor as corr
 import emergency_stop as es
 import ship
+import stopping
+import tracking as trk
 from colregs.context import ENGAGED, EncounterContext, compliant_turn_sense
 from env import ASVLidarEnv
 
@@ -268,9 +270,6 @@ def test_the_supervisor_fires_only_when_8e_is_the_only_lawful_response():
 def test_the_supervisor_stops_only_when_stopping_clears():
     """A reciprocal head-on runs onto a stopped ship; a crossing target
     passing ahead of it does not."""
-    import math
-    import pytest
-    import constants as cfg
     reciprocal = _ctx("head_on", rng=4.0, alpha=0.0, ct=180.0, speed_ts=0.5)
     assert reciprocal.dcpa_if_stopped == pytest.approx(0.0, abs=1e-9)
     assert not reciprocal.stop_clears
@@ -379,7 +378,6 @@ def test_stale_frames_do_not_feed_the_tracker():
 def test_the_stop_test_reads_the_close_range_hull_fit_view():
     """Inside STOP_TEST_FIT_RANGE_M the stop test uses the fitted
     centre and axis; the track's own values otherwise."""
-    import pytest
     # Centroid track: a reciprocal head-on dead ahead -- a stop cannot clear it.
     ctx = _ctx("head_on", rng=3.0, alpha=0.0, ct=180.0, speed_ts=0.5)
     assert not ctx.stop_clears
@@ -391,8 +389,6 @@ def test_the_stop_test_reads_the_close_range_hull_fit_view():
 
 def test_tracks_carry_their_latest_hull_fit():
     """The tracker records a fit on every matched update, in either mode."""
-    import tracking as trk
-    import constants as cfg
     tracker = trk.Tracker(measurement="centroid")
     a = np.radians(180.0)
     pts = np.array([[5.0 + t * np.cos(a), 9.0 - 0.865] for t in np.linspace(-0.25, 0.25, 12)])
@@ -410,8 +406,6 @@ def test_tracks_carry_their_latest_hull_fit():
 def test_the_braking_profile_stops_and_grows_with_speed():
     """The latch's full astern brings the nominal hull below the stop speed,
     and a faster vessel travels further doing it."""
-    import constants as cfg
-    import stopping
     t0, s0 = stopping.braking_profile(0.0)
     assert len(t0) == 1 and s0[-1] == 0.0
     t1, s1 = stopping.braking_profile(cfg.U_REF)
@@ -424,10 +418,6 @@ def test_the_braking_profile_stops_and_grows_with_speed():
 def test_the_stop_test_follows_the_braking_path():
     """A crossing target that clears a stationary own ship by more than the
     hull clearance can still meet one that slides forward while stopping."""
-    import math
-    import pytest
-    import constants as cfg
-    import stopping
     ahead = 1.9
     rng, alpha = math.hypot(3.0, ahead), math.degrees(math.atan2(3.0, ahead))
     stationary = stopping.dcpa_over_stop(rng, alpha, 270.0, 0.5, 0.0)
@@ -444,9 +434,6 @@ def test_the_policy_slowdown_is_a_coast_not_the_latch():
     """R-2 and the Rule 8 credit ask whether the agent's own slowdown
     clears -- a coast at the propulsion floor -- which carries the vessel much
     further than the supervisor's full astern."""
-    import math
-    import constants as cfg
-    import stopping
     _, latch = stopping.braking_profile(cfg.U_REF, "latch")
     _, coast = stopping.braking_profile(cfg.U_REF, "coast")
     assert coast[-1] > 3.0 * latch[-1]
@@ -460,8 +447,6 @@ def test_the_policy_slowdown_is_a_coast_not_the_latch():
 def test_a_fraction_of_episodes_can_start_slow():
     """Off by default; with a fraction set, some generated episodes start
     at rest or below half cruise, on their own random stream."""
-    import constants as cfg
-    from env import ASVLidarEnv
     default = ASVLidarEnv(render_mode=None, scenario_stage=5)
     default.reset(seed=3)
     assert default.start_speed == pytest.approx(cfg.U_NOM)

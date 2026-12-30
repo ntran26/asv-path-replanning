@@ -36,7 +36,9 @@ O-9).
 import collections
 import math
 import os
+import queue
 import re
+import threading
 import time
 
 RE_POSE = re.compile(
@@ -81,11 +83,9 @@ class VideoRecorder:
     MAX_REPEAT_S = 600.0                      # one late redraw never fills more than this
 
     def __init__(self, path, fps, size):
-        import queue
-        import threading
-        import cv2
+        import cv2                            # inside, with numpy: optional, the window also runs unrecorded
         import numpy
-        self.cv2, self.np, self.queue_mod = cv2, numpy, queue
+        self.cv2, self.np = cv2, numpy
         self.path, self.fps = path, float(fps)
         self.period = 1.0 / self.fps
         folder = os.path.dirname(os.path.abspath(path))
@@ -113,7 +113,7 @@ class VideoRecorder:
         self.t_next = now + self.period
         try:
             self.queue.put_nowait((self.tobytes(surface, "RGB"), now))    # a copy, rows of RGB, ~5 ms
-        except self.queue_mod.Full:
+        except queue.Full:
             self.dropped += 1
 
     def _write(self):
@@ -145,7 +145,7 @@ class VideoRecorder:
         try:
             self.queue.put((None, time.monotonic()), timeout=5.0)
             self.queue.put(None, timeout=5.0)
-        except self.queue_mod.Full:
+        except queue.Full:
             pass
         self.thread.join(timeout=60.0)
         self.writer.release()
@@ -185,7 +185,7 @@ class TelemetryView:
     def open(cls, title, fps=10.0, fence=None, fence_margin_m=0.0, size=(1180, 720), pose_map="nov2026"):
         try:
             os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
-            import pygame
+            import pygame                     # inside: optional, the tool goes on without a window
             pygame.display.init()
             pygame.font.init()
             screen = pygame.display.set_mode(size)

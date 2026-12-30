@@ -56,14 +56,16 @@ HERE = Path(__file__).resolve().parent
 BLUEFIN = HERE.parent
 sys.path.insert(0, str(BLUEFIN))
 
-import dynamics as dyn  # noqa: E402
-from build_dataset import Run, classify, load_all  # noqa: E402
-from fit_final import BOUNDS as V3_BOUNDS, PHYSICS_ANCHOR  # noqa: E402
-from fit_model import differential_evolution, polish  # noqa: E402
-from scipy import stats  # noqa: E402
-from simulate import (make_batch, objective_multi, residuals, rms,  # noqa: E402
+import acceptance as acc
+import dynamics as dyn
+from build_dataset import Run, classify, load_all
+from fit_final import BOUNDS as V3_BOUNDS, PHYSICS_ANCHOR
+from fit_model import differential_evolution, polish
+from scipy import stats
+from simulate import (make_batch, objective_multi, residuals, rms,
                       simulate, _smooth_derivative)
-import ship_model_v3 as v3  # noqa: E402
+import ship_model_v3 as v3
+from vessel_sim import VesselSim, turning_circle
 
 DATA_DIR = BLUEFIN.parent.parent / "field_deployment" / "STATIC"
 OUT = HERE / ("out" if os.environ.get("REFIT_VARIANT", "a") == "a" else "out_b")
@@ -278,9 +280,6 @@ def sample_from(bootstrap: np.ndarray, rng, scale=1.0, jitter=0.05) -> Dict[str,
 
 
 def cmd_report():
-    import acceptance as acc
-    from vessel_sim import VesselSim, turning_circle
-
     fit = json.load(open(OUT / "params_v4.json"))
     p4, p3 = fit["params"], dict(v3.IDENTIFIED)
     train_raw, train, test_raw, test_trim, trims = datasets()

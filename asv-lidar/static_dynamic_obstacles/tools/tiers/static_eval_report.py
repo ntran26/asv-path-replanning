@@ -13,12 +13,14 @@ import math
 import sys
 from pathlib import Path
 
+import matplotlib
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
-from metrics import iqm  # noqa: E402
+from metrics import iqm
 
 OUT = ROOT / "results" / "static_eval"
 RUNS = [("sacs0_bl3", "Deployed policy (SAC seed 0)"), ("los_dwa_v2", "LOS-PID + DWA"),
@@ -109,9 +111,7 @@ def md_table(t: pd.DataFrame) -> list:
 
 
 def figure(frames) -> pd.DataFrame:
-    import matplotlib
     matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
     pairs = [("sacs0_bl3", "Deployed policy", BLUE), ("los_dwa_v2", "LOS-PID + DWA", ORANGE)]
     data = []
     for tag, label, _ in pairs:

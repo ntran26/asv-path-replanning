@@ -44,6 +44,8 @@ SAFETY_ESTOP_PROTOCOL.md) on top; a braking-fallback plan counts as checked ther
 from __future__ import annotations
 
 import copy
+import math
+import time
 
 import numpy as np
 
@@ -53,6 +55,10 @@ import safety_v2 as v2
 import safety_v3 as v3
 import safety_v4 as v4
 import safety_v16 as v16
+import safety_v20_contingency as sc
+from reference_controller import hull_separation
+from safety_v21_boundary import ScoredBoundaryPerception
+from safety_v21_trail import TrailExclusionPerception
 
 BRAKING_FALLBACK = True
 GRADED_BUFFERS = False
@@ -75,10 +81,8 @@ class SafetyFilterV21(v16.SafetyFilterV16):
         self.track_trail = TRACK_TRAIL if track_trail is None else bool(track_trail)
         # Outermost wrappers: every V16 decision, and the fallback, read the corrected snapshot.
         if self.scored_boundary:
-            from safety_v21_boundary import ScoredBoundaryPerception
             self.perception = ScoredBoundaryPerception(self.perception)
         if self.track_trail:
-            from safety_v21_trail import TrailExclusionPerception
             self.perception = TrailExclusionPerception(self.perception)
         branches = FALLBACK_BRANCHES if fallback_branches is None else tuple(fallback_branches)
         if not set(branches) <= {"no escape", "last certificate"}:
@@ -249,8 +253,6 @@ def _rect_point_clearance(positions, headings, points, half_l, half_w):
 
 def collision_contact_times(snap, ro, use_static_points: bool) -> np.ndarray:
     """First predicted scored-collision time per column (inflated own hull); inf if none."""
-    import safety_v20_contingency as sc
-    from reference_controller import hull_separation
     half_l, half_w = estop.TRUE_HALF_L + cc.HULL_MARGIN, estop.TRUE_HALF_W + cc.HULL_MARGIN
     points = snap.points if use_static_points else np.empty((0, 2))
     contact = _rect_point_clearance(ro.positions, ro.headings, points, half_l, half_w) < 0.0
@@ -268,8 +270,6 @@ def collision_contact_times(snap, ro, use_static_points: bool) -> np.ndarray:
 
 def collision_escape_time(snap, actuators, first_commands, window_s, use_static_points):
     """safety_estop.escape_time with the scored collision geometry."""
-    import math
-    import safety_v20_contingency as sc
     decisions = int(math.ceil(window_s / 0.5))
     seqs = estop.sequences(first_commands, decisions)
     braking = np.isnan(seqs[:, :, 1]).any(axis=1)
@@ -297,7 +297,6 @@ class SafetyFilterV21EC(SafetyFilterV21E):
     contact geometry differs."""
 
     def _filter(self, env, action):
-        import time
         self._estop_decisions += 1
         before = copy.deepcopy(self.actuators)
         if self.estop_committed_decision is not None:

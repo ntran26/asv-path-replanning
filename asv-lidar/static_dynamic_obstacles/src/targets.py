@@ -23,7 +23,11 @@ from typing import List, Optional, Sequence, Tuple
 
 import numpy as np
 
+import boundary_raycast as br
+import constant_temp as ct
 import constants as cfg
+import cpa_cri as cc
+from classical import colregs_vo as kvo
 
 # Behaviour identifiers
 T_CV = "T-CV"
@@ -133,7 +137,6 @@ class Target:
             self._react_vo(dt, own)
             return
 
-        import cpa_cri as cc
         p_os = (float(own["x"]), float(own["y"]))
         p_ts = (self.x, self.y)
         dcpa, tcpa = cc.cpa(p_os, own["velocity"], p_ts, self.velocity)
@@ -167,8 +170,6 @@ class Target:
         until the vessels stop closing, and the clearance is `TARGET_RE_HARD_GAP_M`.  It ignores
         static panels, and stops manoeuvring at the channel's edge.
         """
-        import constant_temp as ct
-        from classical import colregs_vo as kvo
         if self._course0 is None:
             self._course0 = float(self.heading)
         if self._plan_course is None or self._t + 1e-9 >= self._next_plan:
@@ -219,7 +220,6 @@ def confinement_violation(target: Target, corridor,
     """How far a confined target is outside its channel [m]; None if inside or unconfined."""
     if not target.confined or corridor is None:
         return None
-    import boundary_raycast as br
     # Pass the polygon when available.  `Corridor.polygon()` rebuilds the
     # outline from 500 stations on every call, and testing the 11 hull vertices
     # one call at a time multiplied that: together they were 40 % of every

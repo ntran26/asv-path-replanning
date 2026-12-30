@@ -146,18 +146,38 @@ python p3_bridge.py --build-stopping-table
 
 ## Running it
 
-Live, on the shore laptop (one bridge process per run; the run identifier is the run sheet's):
+Live, on the shore laptop (one bridge process per run), a case by its name, or a layout without a target:
 
 ```bash
-python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --layout L1 --stop-at-goal --rudder-sign -1 --run-id T2-L1-r1
+python udp_live_p3.py hard_3
 ```
+
+```bash
+python udp_live_p3.py --layout L1
+```
+
+### The settings: CONFIG (2026-12-30)
+
+The section after the imports of `udp_live_p3.py` holds the settings of a run, each with its allowed values. Rules:
+
+- The command line wins over CONFIG. A setting that is on is turned off for one run by `--no-target-hull`, `--no-correct-heading`,
+  `--no-stop-at-goal`, `--no-record-video` or `--no-send`; `--send` sends although CONFIG says `SEND = False`.
+- `--start`/`--goal`, `--layout`, `--case` and `--test-case` replace the case, and the hull is then off (it needs a field case).
+  `--server-ip` or `--server-port` replace the pose source, and the local port is 5000 again unless given. `--origin map` takes the map
+  source and the received heading.
+- CONFIG holds for runs started by hand. `--start-now`, the tests, the replays, the parity check and the closed loop do not read it.
+- A wrong value ends the start at once, with the name in CONFIG and the allowed values.
+- Without `--run-id` the run is named after the case, with the number after the highest one in the output folder: `hard_3-r1`, `open-r1`
+  (a leg by `--start` and `--goal`), `L1-r1`; `RUN_PREFIX` stands in front, `-L` at the end with the safety layer in control.
+- The settings in use are printed at the start, `*` marking those from the command line, and kept in `summary.json` (`settings`,
+  `from_command_line`). The panel shows the main ones until SPACE.
 
 The procedure on the water is in `POOL_SESSION_S1.md` and `FIELD_TRIALS_SESSIONS.md`. `--pose-source`
 reads the relay of that source on this laptop (`ros2_relay.py`), and refuses a relay that sends another
 topic. The bridge listens to that relay only, whatever else still streams to its port, and tells it
 every 2 s that it is still there.
 
-Without `--pose-source` the link is the July one: the bridge listens on 5000 and sends to 5050 on the
+With `--server-ip` or `--server-port` the link is the July one: the bridge listens on 5000 and sends to 5050 on the
 laptop that controls the vessel (`--server-ip`). When the server turns out to be the relay of `/map_odom`, the
 bridge warns in the terminal and on the panel that the heading is that topic's (2026-12-30). The command line keeps the July
 bridge's (`../STATIC/udp_live_rl.py`) names and defaults for the options both share: `--bind-ip`
@@ -452,7 +472,7 @@ that chance could explain).
 
 ### All ten scans a second for the hull and the squares (2026-12-29)
 
-The LiDAR gives ten scans a second and the policy decides on two. With `ros2_relay.py --all-scans` the eight between go to the search for the
+The LiDAR gives ten scans a second and the policy decides on two. With `ros2_relay.py --all-scans` (the CONFIG of the relay) the eight between go to the search for the
 pillars and nowhere else (guide, section 5.10). The decisions keep their times, number and measured scans.
 
 **The hull is in view more often; the runs do not succeed more often.** The 15 field cases in closed loop, target and obstacles as 0.4 m
@@ -502,14 +522,14 @@ Not run yet, for lack of ROS and of a usable UDP port on the UTAS laptop. On the
 3. The relay live, vessel on its stand. Its report has to show about `LiDAR 2.0/s, scan between 8.0/s`.
 
    ```bash
-   python ros2_relay.py --pose-source odom --pose-decimals 3 --all-scans --log relay-odom.log
+   python ros2_relay.py --pose-source odom --log relay-odom.log
    ```
 
-4. The bridge on it without sending. Before SPACE the panel has to say `hull and squares from 10 scans/s`; with the relay restarted without
-   `--all-scans` it has to warn. The time to the command is `release_to_sent` in `decisions.jsonl`, that of the scans between `seconds_between`.
+4. The bridge on it without sending. Before SPACE the panel has to say `hull and squares from 10 scans/s`; with the relay restarted with
+   `--no-all-scans` it has to warn. The time to the command is `release_to_sent` in `decisions.jsonl`, that of the scans between `seconds_between`.
 
    ```bash
-   python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --scenario medium_1 --target-hull --pillar-side 0.4 --static-pillar-side 0.4 --stop-at-goal --rudder-sign -1 --no-send --run-id lab-all-scans
+   python udp_live_p3.py medium_1 --no-send --run-id lab-all-scans
    ```
 
 ## The heading corrected by the pool walls (`--correct-heading`, 2026-12-30)
@@ -538,8 +558,17 @@ a square is drawn, by the median of the last six decisions.
 | 10.7 deg in 60 s | 243 | 262 (p = 0.007; boundary contacts 15 to 1) |
 | 10.7 deg in 60 s, x and y from the map | 251 | 271 (p = 0.002; target contacts 34 to 19) |
 
-It helps against the large drifts, not against the typical one. It costs 9 ms per decision. Not shown yet on real data: that the odometry's x and y lie
-nearer to the truth with it (whole bag, on Ubuntu).
+It helps against the large drifts, not against the typical one. It costs 9 ms per decision on the UTAS laptop and about 12 ms on the Ubuntu laptop.
+
+On the whole recording of 2026-11-26 (`p3_bench/ubuntu_heading_correction_20261230/RESULTS.md`), change over 60 s:
+
+| Against the pool walls | Off | On |
+| --- | --- | --- |
+| Heading, median / 95 % / largest | 3.28 / 11.18 / 21.02 deg | 0.33 / 1.28 / 5.11 deg |
+| Position across the pool, x and y from the odometry, median | 0.34 m | 0.14 m |
+
+Along the pool the recording does not decide it, because few scans see both ends.
+
 ## Open items
 
 | Item | Finding | Consequence |

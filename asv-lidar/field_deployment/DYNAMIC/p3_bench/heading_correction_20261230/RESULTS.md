@@ -30,7 +30,7 @@ Two independent checks of the second row:
   median) and better in one (D0-4 0.34 to 0.24 m).
 
 For the odometry's x and y the wall distances decide nothing on the 65 and 72 s kept here: too few scans show both walls of a pair.
-This is left for the whole bag (below).
+The whole bag shows it across the pool (section f).
 
 ### The limits
 
@@ -61,13 +61,19 @@ walls scan by scan; its bias is fitted to them.
 | | gyro | 4.0 / 4.3 / 4.3 | 0.2 / 0.6 / 0.8 |
 | odometry, 72 s | walls | 2.0 / 2.8 / 2.8 | 0.2 / 0.6 / 0.9 |
 | | gyro | 1.5 / 2.3 / 2.4 | 0.7 / 1.3 / 1.5 |
-| whole bag, the method tried on Ubuntu | walls | 3.3 / 10.7 / 20.0 | 0.6 / 2.0 / 3.6 |
+| whole bag from D0-4 on, 1,982 windows | walls | 3.28 / 11.18 / 21.02 | 0.33 / 1.28 / 5.11 |
+| | gyro | 3.57 / 11.37 / 21.14 | 0.62 / 2.08 / 5.75 |
+| the same, the method tried before the option was written | walls | 3.3 / 10.7 / 20.0 | 0.6 / 2.0 / 3.6 |
 
+- **Time of a decision.** Each decision is compared at the stamp of its own scan. The first version of `check_logs.py` laid the first decision
+  on the first scan instead, which is 1.0 s too early on the whole bag, where the first pose comes after the first scan. In the logs of this
+  table the first decision does fall on the first scan: all figures came out the same after the correction. With the poses of the first second
+  taken out of the 72 s log, the first version gives 6.8 / 12.3 / 12.5 deg (walls, off), the present one 2.0 / 2.8 / 2.8 as with all poses.
 - Largest change of the correction in one decision: 0.43 and 0.50 deg.
 - Position: the length of every step is the same with and without, so no jump is added.
 - Surge, sway and yaw rate, odometry: identical to the last digit. x and y from the map: yaw rate identical, surge and sway differ by
   up to 0.006 and 0.023 m/s, as intended.
-- Only 137 s of real odometry are on this computer, with a smaller drift than the bag's typical one. The whole bag is the check that counts.
+- Only 137 s of real odometry are on this computer, with a smaller drift than the bag's typical one. The whole bag is the check that counts; it was run on the Ubuntu laptop (section f).
 - The vessel's own logs hold `/map_odom` only, whose heading jumps. As a hard case, change over 60 s against the walls: D0-4 1.1 / 4.3 / 5.7 to
   0.6 / 3.5 / 5.6, D0-5 1.1 / 6.1 / 11.5 to 0.4 / 1.8 / 4.3, D0-6 1.2 / 3.1 / 4.6 to 0.3 / 1.9 / 3.9. After a jump the correction needs
   four to six decisions; it moved by up to 4.9 deg in one decision. These logs' gyro has a scale error and gives no reference.
@@ -119,17 +125,16 @@ On the UTAS laptop, the live program on a recorded simulated run in real time (i
 The correction itself takes 9 ms per decision (median; 99 % 17 ms, largest 34 ms, November scans). Nothing is computed for the scans between.
 No frame waited behind another.
 
-## Left for the Ubuntu laptop
+## f) On the Ubuntu laptop: the whole bag, and live
 
-1. **The whole bag.** The two relay logs with 3 decimals and all scans, then:
+Run on 2026-12-30 with the code of commit 3470fe4fb; all five checks passed. Report: `../ubuntu_heading_correction_20261230/RESULTS.md`.
 
-   ```bash
-   python p3_bench/heading_correction_20261230/check_logs.py --odom ~/bag_check/scans/odom.log --map ~/bag_check/scans/map.log
-   ```
-
-   Expected with the option: about 0.6 / 2.0 / 3.6 deg in 60 s. The lines "position against the wall distances" then show whether turning the
-   odometry's steps brings x and y nearer to the walls: this has not been shown on real data yet.
-2. **Real sockets:** `python p3_stop_tests.py` and `python field_script_tests.py`.
-3. **Real time:** the bridge on the bag with `--target-hull --correct-heading --no-send`: `release_to_sent` in `decisions.jsonl`, and the line
-   `heading correction by the walls` on the panel.
-4. **The warning:** the map relay read with `--server-port 5051` and no `--pose-source` has to give it in the terminal and on the panel.
+- **Heading:** the whole-bag rows of table b).
+- **Position, x and y from the odometry**, each 60 s window started as a run of its own, against the wall distances, median (`position_single_walls.txt`):
+  - *Across the pool* 0.34 m without the option, 0.14 m with it. Of the 17 windows that do not overlap, 13 are nearer with it (p = 0.02).
+  - *Along the pool* not decided: few scans see both ends.
+- **The position lines that `check_logs.py` itself prints for a whole bag are not to be quoted:** they hold the frame's whole turn since the start of the bag, not
+  that of a one-minute run.
+- **Live** (window, video, shadow layer, hull, ten scans a second, on mains): `release_to_sent`, median / 99 % / largest, 32 / 59 / 67 ms without and
+  43 / 75 / 78 ms with the option (odometry); 34 / 83 / 248 and 46 / 71 / 275 ms (map).
+- **Real sockets** and **the warning** of the map relay: passed.

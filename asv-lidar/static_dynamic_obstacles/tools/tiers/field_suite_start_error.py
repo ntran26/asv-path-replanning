@@ -29,9 +29,13 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import field_suite as fs  # noqa: E402
-import field_suite_repick as fr  # noqa: E402
-from field_suite_repick import cfg, ftc, run_episode  # noqa: E402
+import field_suite as fs
+import field_suite_repick as fr
+from field_suite_repick import cfg, ftc, run_episode
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+DRAWS = 40     # runs per case and error
+PROCESSES = 6  # worker processes
 
 OUT = fr.OUT_ROOT / "start_error"
 OFFSETS = json.loads((fr.OUT_ROOT / "both_from_rest" / "summary.json").read_text(encoding="utf-8"))
@@ -87,8 +91,8 @@ def jobs(draws: int):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--processes", type=int, default=6)
-    ap.add_argument("--draws", type=int, default=40)
+    ap.add_argument("--processes", type=int, default=PROCESSES)
+    ap.add_argument("--draws", type=int, default=DRAWS)
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     t0 = time.time()

@@ -8,6 +8,7 @@ import constants as cfg
 import feasibility as feas
 import scenario as scn
 import suite as ste
+import targets as tgt
 from env import ASVLidarEnv
 
 
@@ -76,7 +77,6 @@ def test_suite_34_holds_only_what_training_draws():
     and class x geometry only where training draws it (every class in the basin,
     `CHANNEL_CLASSES` in a channel), channels 7.5-10 m, 8 balanced cells of 100.
     Pinned because the counts feed every headline table."""
-    import suite as ste
     assert ste.SUITE_REVISION == "3.4" and ste.TIER_B_EPISODES == 100
     assert ste.width_strata() == {"channel": (7.5, 10.0)}
     cells = ste.tier_b_cells()
@@ -90,8 +90,6 @@ def test_suite_34_holds_only_what_training_draws():
 def test_robustness_variants_change_only_the_target_model():
     """The robustness set reruns headline scenarios: reactive for every encounter
     class, non-compliant only in head-on (T-NC1 would duplicate the headline)."""
-    import suite as ste
-    import targets as tgt
     built, short = ste.build_tier_b(cells=[0, 3, 4])      # basin head-on, being overtaken, null
     assert not short
     variants = ste.robustness_variants(built)
@@ -111,7 +109,6 @@ def test_every_tier_b_test_has_a_unique_id_that_resolves_back():
     distinct, and the ID, the case id and the index must all resolve to the
     same (cell, episode), or a replay would run a different test from the one
     asked for."""
-    import suite as ste
     cells = ste.tier_b_cells()
     ids, index = set(), 0
     for c_index, cell in enumerate(cells):

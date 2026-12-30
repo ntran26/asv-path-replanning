@@ -103,7 +103,7 @@ positive with COLREGs consequences, and can trigger an emergency stop.
 Process-wide counters give tracks and scans unique identifiers. `_MAX_LATERAL_BEAMS` caps a check
 in section 2.4.
 
-<sub>Source: [`static_dynamic_obstacles/src/tracking.py`](../asv-lidar/static_dynamic_obstacles/src/tracking.py#L34), lines 34–38</sub>
+<sub>Source: [`static_dynamic_obstacles/src/tracking.py`](../asv-lidar/static_dynamic_obstacles/src/tracking.py#L35), lines 35–39</sub>
 
 ```python
 _next_track_id = itertools.count(1)
@@ -150,7 +150,7 @@ position (x, y), gives $(x + r\sin(\psi + b),\ y + r\cos(\psi + b))$. No-returns
 **Used by** `safety_track_persistence.TrackPersistencePerception._scan`, [`segment_scan`](#tracking.segment_scan), [`ScanFrame.from_scan`](#tracking.ScanFrame.from_scan), [`target_hull.TargetHull._look`](field_trials_bridge.md#target_hull.TargetHull._look)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/tracking.py#L42"><code>static_dynamic_obstacles/src/tracking.py</code></a>, lines 42–56 (15 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/tracking.py#L43"><code>static_dynamic_obstacles/src/tracking.py</code></a>, lines 43–57 (15 lines)</summary>
 
 ```python
 def scan_to_points(ranges, bearings_deg, x: float, y: float,
@@ -199,14 +199,13 @@ instead would make every static object appear to move by 0.86 m per radian of he
 
 **Used by** [`env.ASVLidarEnv._perceive`](rl_policy_env.md#env.ASVLidarEnv._perceive), `safety_hull_perception.HullSafetyPerception.snapshot`, `safety_perception.SafetyPerception.snapshot`, `safety_track_persistence.TrackPersistencePerception._scan`, [`target_hull.TargetHull._look`](field_trials_bridge.md#target_hull.TargetHull._look) and 1 more
 
-<sub>Source: [`static_dynamic_obstacles/src/tracking.py`](../asv-lidar/static_dynamic_obstacles/src/tracking.py#L59), lines 59–66</sub>
+<sub>Source: [`static_dynamic_obstacles/src/tracking.py`](../asv-lidar/static_dynamic_obstacles/src/tracking.py#L60), lines 60–66</sub>
 
 ```python
 def sensor_origin(x: float, y: float, heading_deg: float,
                   offset: float = None) -> Tuple[float, float]:
     """Position of the LiDAR for a given vessel position and heading."""
     if offset is None:
-        from ship import LIDAR_OFFSET_M
         offset = LIDAR_OFFSET_M
     a = np.radians(float(heading_deg))
     return float(x) + float(offset) * float(np.sin(a)), float(y) + float(offset) * float(np.cos(a))
@@ -2034,7 +2033,7 @@ The thresholds follow Waltz & Okhrin (2023), with three changes:
   ends, for the hysteresis.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/encounter.py#L26"><code>static_dynamic_obstacles/src/encounter.py</code></a>, lines 26–49 (24 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/encounter.py#L28"><code>static_dynamic_obstacles/src/encounter.py</code></a>, lines 28–51 (24 lines)</summary>
 
 ```python
 # Public class names, in the frozen one-hot order used by the observation.
@@ -2122,7 +2121,7 @@ own boundary.
 **Used by** `EncounterClassifier.update`, [`scenario.ScenarioGenerator._classify`](rl_policy_world.md#scenario.ScenarioGenerator._classify), [`context.ContextManager._attach_truth`](#context.ContextManager._attach_truth), [`trial_metrics.perception`](field_trial_analysis.md#trial_metrics.perception)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/encounter.py#L53"><code>static_dynamic_obstacles/src/encounter.py</code></a>, lines 53–103 (51 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/encounter.py#L55"><code>static_dynamic_obstacles/src/encounter.py</code></a>, lines 55–105 (51 lines)</summary>
 
 ```python
 def classify(p_os, heading_os_deg: float, speed_os: float,
@@ -2204,7 +2203,7 @@ _crossing_starboard(alpha, ct, bearing_half, ct_head_half, widen) -> bool
 
 **Used by** [`classify`](#encounter.classify), [`crossing_side`](#encounter.crossing_side)
 
-<sub>Source: [`static_dynamic_obstacles/src/encounter.py`](../asv-lidar/static_dynamic_obstacles/src/encounter.py#L106), lines 106–109</sub>
+<sub>Source: [`static_dynamic_obstacles/src/encounter.py`](../asv-lidar/static_dynamic_obstacles/src/encounter.py#L108), lines 108–111</sub>
 
 ```python
 def _crossing_starboard(alpha, ct, bearing_half, ct_head_half, widen) -> bool:
@@ -2237,7 +2236,7 @@ _crossing_port(alpha, ct, bearing_half, ct_head_half, widen) -> bool
 
 **Used by** [`classify`](#encounter.classify), [`crossing_side`](#encounter.crossing_side)
 
-<sub>Source: [`static_dynamic_obstacles/src/encounter.py`](../asv-lidar/static_dynamic_obstacles/src/encounter.py#L112), lines 112–115</sub>
+<sub>Source: [`static_dynamic_obstacles/src/encounter.py`](../asv-lidar/static_dynamic_obstacles/src/encounter.py#L114), lines 114–117</sub>
 
 ```python
 def _crossing_port(alpha, ct, bearing_half, ct_head_half, widen) -> bool:
@@ -2269,7 +2268,7 @@ crossing_side(p_os, heading_os_deg, p_ts, heading_ts_deg) -> str
 
 **Used by** [`context.ContextManager._build`](#context.ContextManager._build)
 
-<sub>Source: [`static_dynamic_obstacles/src/encounter.py`](../asv-lidar/static_dynamic_obstacles/src/encounter.py#L118), lines 118–129</sub>
+<sub>Source: [`static_dynamic_obstacles/src/encounter.py`](../asv-lidar/static_dynamic_obstacles/src/encounter.py#L120), lines 120–131</sub>
 
 ```python
 def crossing_side(p_os, heading_os_deg: float, p_ts, heading_ts_deg: float) -> str:
@@ -2306,12 +2305,11 @@ one_hot(name)
 
 **Used by** [`observation.slot_features`](#observation.slot_features)
 
-<sub>Source: [`static_dynamic_obstacles/src/encounter.py`](../asv-lidar/static_dynamic_obstacles/src/encounter.py#L132), lines 132–137</sub>
+<sub>Source: [`static_dynamic_obstacles/src/encounter.py`](../asv-lidar/static_dynamic_obstacles/src/encounter.py#L134), lines 134–138</sub>
 
 ```python
 def one_hot(name: str):
     """Five-element one-hot in the frozen `cfg.ENCOUNTER_CLASSES` order."""
-    import numpy as np
     vec = np.zeros(cfg.N_ENCOUNTER_CLASSES, dtype=np.float32)
     vec[CLASS_INDEX[name]] = 1.0
     return vec
@@ -2359,7 +2357,7 @@ other than none.
 **Used by** [`context.ContextManager.__init__`](#context.ContextManager.__init__)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/encounter.py#L141"><code>static_dynamic_obstacles/src/encounter.py</code></a>, lines 141–216 (76 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/encounter.py#L142"><code>static_dynamic_obstacles/src/encounter.py</code></a>, lines 142–217 (76 lines)</summary>
 
 ```python
 class EncounterClassifier:
@@ -2905,7 +2903,7 @@ There is no global rule that "port turns are penalised" anywhere in the code, be
 requires one.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L27"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 27–54 (28 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L28"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 28–55 (28 lines)</summary>
 
 ```python
 # Engagement states
@@ -3037,7 +3035,7 @@ Derived properties:
 **Used by** [`ContextManager._build`](#context.ContextManager._build)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L57"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 57–164 (108 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L58"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 58–163 (106 lines)</summary>
 
 ```python
 @dataclass
@@ -3124,7 +3122,6 @@ class EncounterContext:
     @property
     def dcpa_if_stopped(self) -> float:
         """Perceived DCPA if the own ship made an emergency stop now, along its braking path."""
-        import stopping
         use_fit = self.stop_rng is not None
         return stopping.dcpa_over_stop(
             self.stop_rng if use_fit else self.rng,
@@ -3135,7 +3132,6 @@ class EncounterContext:
     @property
     def dcpa_if_slowed(self) -> float:
         """Perceived DCPA if the policy itself slowed down now, coasting without reverse."""
-        import stopping
         return stopping.dcpa_over_stop(self.rng, self.alpha, self.ct,
                                        self.speed_ts, self.u_own, mode="coast")
 
@@ -3189,7 +3185,7 @@ ContextManager.__init__(
 | `admissibility_band` | `float` | `0.15` | margin by which the room must change before the answer does [m] |
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L175"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 175–191 (17 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L174"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 174–190 (17 lines)</summary>
 
 ```python
 def __init__(self, *, hold_steps: int = cfg.ENCOUNTER_HOLD_STEPS,
@@ -3248,7 +3244,7 @@ ContextManager.update(
 **Returns** `Dict[int, EncounterContext]` – the contexts by track id
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L205"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 205–243 (39 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L204"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 204–242 (39 lines)</summary>
 
 ```python
 def update(self, *, tracks: Sequence, p_os, v_os, heading_os_deg: float,
@@ -3326,7 +3322,7 @@ ContextManager.attach_truth(
 **Used by** [`env.ASVLidarEnv._build_observation`](rl_policy_env.md#env.ASVLidarEnv._build_observation)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L245"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 245–262 (18 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L244"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 244–261 (18 lines)</summary>
 
 ```python
 def attach_truth(self, *, tracks: Sequence, p_os, v_os,
@@ -3373,7 +3369,7 @@ ContextManager._path_heading(path, s_along, heading_os_deg) -> float
 
 **Used by** [`ContextManager.update`](#context.ContextManager.update), [`ContextManager.attach_truth`](#context.ContextManager.attach_truth)
 
-<sub>Source: [`static_dynamic_obstacles/src/colregs/context.py`](../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L264), lines 264–271</sub>
+<sub>Source: [`static_dynamic_obstacles/src/colregs/context.py`](../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L263), lines 263–270</sub>
 
 ```python
 @staticmethod
@@ -3418,7 +3414,7 @@ ContextManager._build(
 **Used by** [`ContextManager.update`](#context.ContextManager.update)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L273"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 273–311 (39 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L272"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 272–310 (39 lines)</summary>
 
 ```python
 def _build(self, track, p_os, v_os, heading_os_deg, speed_os, u_os,
@@ -3492,7 +3488,7 @@ ContextManager._attach_stop_view(ctx, track, p_os, heading_os_deg) -> None
 **Used by** [`ContextManager._build`](#context.ContextManager._build)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L313"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 313–327 (15 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L312"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 312–326 (15 lines)</summary>
 
 ```python
 @staticmethod
@@ -3540,7 +3536,7 @@ ContextManager._attach_truth(
 **Used by** [`ContextManager.attach_truth`](#context.ContextManager.attach_truth), [`ContextManager._build`](#context.ContextManager._build)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L329"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 329–353 (25 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L328"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 328–352 (25 lines)</summary>
 
 ```python
 def _attach_truth(self, ctx, p_ts, p_os, v_os, heading_os_deg, speed_os,
@@ -3607,7 +3603,7 @@ ContextManager._attach_admissibility(
 **Used by** [`ContextManager.update`](#context.ContextManager.update)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L355"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 355–384 (30 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L354"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 354–383 (30 lines)</summary>
 
 ```python
 def _attach_admissibility(self, ctx, path, polygon, s_along, cross_track,
@@ -3672,7 +3668,7 @@ would flip the answer every step.
 
 **Used by** [`ContextManager._attach_admissibility`](#context.ContextManager._attach_admissibility)
 
-<sub>Source: [`static_dynamic_obstacles/src/colregs/context.py`](../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L386), lines 386–397</sub>
+<sub>Source: [`static_dynamic_obstacles/src/colregs/context.py`](../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L385), lines 385–396</sub>
 
 ```python
 def _hysteretic(self, track_id: int, side: str, margin: float) -> bool:
@@ -3727,7 +3723,7 @@ into a crossing and flip the turn sense. While latched, the context reports the 
 **Used by** [`ContextManager.update`](#context.ContextManager.update)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L399"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 399–449 (51 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L398"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 398–448 (51 lines)</summary>
 
 ```python
 def _advance_state(self, ctx, heading_os_deg, u_os, d_required) -> None:
@@ -3816,7 +3812,7 @@ ContextManager._engage(ctx, heading_os_deg, u_os) -> dict
 **Used by** [`ContextManager._advance_state`](#context.ContextManager._advance_state)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L451"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 451–464 (14 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L450"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 450–463 (14 lines)</summary>
 
 ```python
 def _engage(self, ctx, heading_os_deg, u_os) -> dict:
@@ -3857,7 +3853,7 @@ ContextManager._attach_gates(ctx, d_required) -> None
 **Used by** [`ContextManager.update`](#context.ContextManager.update)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L466"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 466–479 (14 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/colregs/context.py#L465"><code>static_dynamic_obstacles/src/colregs/context.py</code></a>, lines 465–478 (14 lines)</summary>
 
 ```python
 def _attach_gates(self, ctx, d_required) -> None:

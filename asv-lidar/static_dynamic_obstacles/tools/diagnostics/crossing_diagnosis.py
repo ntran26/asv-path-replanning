@@ -28,16 +28,23 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools" / "tiers"))
+
+import curriculum
+import train_formulation as tf
+from common import load_model
+from env import ASVLidarEnv
+from reference_controller import ReferenceController
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+TAG = "run6"    # name of the output
+PROCESSES = 10  # worker processes
+
 OUT = ROOT / "results" / "crossing_diagnosis"
 _W = {}
 
 
 def _init(model_path):
-    import curriculum
-    import train_formulation as tf
-    from common import load_model
     curriculum.apply_stage(tf.PROPULSION_STAGE)
-    from env import ASVLidarEnv
     _W["env"] = ASVLidarEnv(render_mode=None, emergency_stop=False)
     dev = tf.development_set(20)
     _W["cases"] = [(i, b) for i, b in enumerate(dev) if b.encounter_class == "crossing"]
@@ -49,13 +56,11 @@ def _wrap(a):
 
 
 def _episode(job):
-    from reference_controller import ReferenceController
     k, policy = job
     i, built = _W["cases"][k]
     env = _W["env"]
     obs, _ = env.reset(seed=900_000 + i, options={"generated": built})
     ref = ReferenceController() if policy == "reference" else None
-    import train_formulation as tf
     actor = tf.EpisodeActor(_W["model"]) if ref is None else None
     h0 = float(env.asv_h)
     rows = []
@@ -105,8 +110,8 @@ def _episode(job):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", type=Path, required=True)
-    ap.add_argument("--tag", default="run6")
-    ap.add_argument("--processes", type=int, default=10)
+    ap.add_argument("--tag", default=TAG)
+    ap.add_argument("--processes", type=int, default=PROCESSES)
     args = ap.parse_args()
     model = args.model if args.model.is_absolute() else ROOT / args.model
     OUT.mkdir(parents=True, exist_ok=True)

@@ -41,17 +41,18 @@ from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import baseline_config  # noqa: E402
-import constants as cfg  # noqa: E402
-import curriculum  # noqa: E402
-import training_options  # noqa: E402
-from curriculum import PROPULSION_STAGE  # noqa: E402
-from features_extractor import ASVFeaturesExtractor  # noqa: E402
-from observation import observation_space  # noqa: E402
-from training_support import (EpisodeActor, ReplayBufferCheckpoint, RetryingVecMonitor,  # noqa: E402,F401
+import baseline_config
+import constants as cfg
+import curriculum
+import formulation_v3
+import training_options
+from curriculum import PROPULSION_STAGE
+from features_extractor import ASVFeaturesExtractor
+from observation import observation_space
+from training_support import (EpisodeActor, ReplayBufferCheckpoint, RetryingVecMonitor,  # noqa: F401
                               ScenarioStageCallback, clean_replay_buffers, disable_efficiency_mode,
                               find_replay_buffer, make_env, platform_record, stage_at, write_json)
-from validation import (EVAL_CLASSES, FieldEvalCallback, FormulationEvalCallback,  # noqa: E402,F401
+from validation import (EVAL_CLASSES, FieldEvalCallback, FormulationEvalCallback,  # noqa: F401
                         development_set, run_eval_episode)
 
 # ---------------------------------------------------------------------------
@@ -257,7 +258,6 @@ def make_callbacks(run) -> CallbackList:
 
     modes = ("off", "on") if args.eval_supervisor == "both" else (args.eval_supervisor,)
     if run.baseline and "overlay" in run.baseline["formulation"]:
-        import formulation_v3
         evaluation = FieldEvalCallback(run.run_dir, args.eval_freq, args.eval_freq, modes, args.algo,
                                        args.eval_per_class, coupled_set=formulation_v3.field_development_set,
                                        resume_from=resume_steps)

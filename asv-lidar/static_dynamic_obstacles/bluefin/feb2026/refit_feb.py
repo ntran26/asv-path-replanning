@@ -45,12 +45,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BLUEFIN = os.path.dirname(HERE)
 sys.path[:0] = [HERE, BLUEFIN, os.path.join(BLUEFIN, "refit_v4"), os.path.join(BLUEFIN, "..", "src")]
 
-import dynamics as dyn  # noqa: E402
-import feb_analysis as fa  # noqa: E402
-import feb_logs as fl  # noqa: E402
-from fit_final import BOUNDS as V3_BOUNDS  # noqa: E402
-from fit_model import differential_evolution, polish  # noqa: E402
-from simulate import make_batch, objective_multi, simulate, residuals, rms, steady_turn  # noqa: E402
+import dynamics as dyn
+import feb_analysis as fa
+import feb_logs as fl
+from fit_final import BOUNDS as V3_BOUNDS
+from fit_model import differential_evolution, polish
+from refit_v4 import datasets as july
+from simulate import make_batch, objective_multi, simulate, residuals, rms, steady_turn
 
 OUT = os.path.join(HERE, "out")
 FREE = ("X_vv", "X_rr", "X_delta", "Y_v", "Y_vv", "k_R", "k_race", "N_r", "N_uv")
@@ -79,7 +80,6 @@ def tie(theta):
 
 
 def datasets():
-    from refit_v4 import datasets as july
     train_raw, train, test_raw, _, trims = july()
     logs, kin = fa.load_all()
     _, _, _, throttle, _ = fa.throttle_points(logs, kin)

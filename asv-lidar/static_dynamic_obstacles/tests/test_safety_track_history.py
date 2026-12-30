@@ -5,7 +5,11 @@ import numpy as np
 import pytest
 
 import constants as cfg
+import safety_v4 as v4
+import safety_v6 as v6
 from classical import common as cc
+from safety_hull_perception import HullSafetyPerception
+from safety_provisional_tracks import ProvisionalTrackPerception
 from safety_track_history import TrackHistoryPerception
 
 
@@ -145,10 +149,6 @@ def test_invalid_admitted_velocity_is_rejected_without_modifying_current_view():
 
 @pytest.mark.parametrize("fitted_hulls", [False, True])
 def test_v6_history_wraps_after_provisional_without_replacing_observer(monkeypatch, fitted_hulls):
-    import safety_v4 as v4
-    import safety_v6 as v6
-    from safety_hull_perception import HullSafetyPerception
-    from safety_provisional_tracks import ProvisionalTrackPerception
     monkeypatch.setattr(v4, "FREE_SPACE_MEMORY", False)
     monkeypatch.setattr(v4, "MODEL_EGO_OBSERVER", True)
     monkeypatch.setattr(v6, "CALIBRATED_BRAKING", False)

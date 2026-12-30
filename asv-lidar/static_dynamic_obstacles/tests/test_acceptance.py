@@ -15,10 +15,12 @@ import pytest
 import boundary_raycast as br
 import constants as cfg
 import corridor as corr
+import emergency_stop as es
 import scenario as scn
 import suite as ste
 import targets as tgt
 from env import ASVLidarEnv
+from ship import ShipModel
 
 
 # ---------------------------------------------------------------------------
@@ -206,9 +208,6 @@ def _stop_from_cruise(efficiency: float, decision_dt: float = cfg.UPDATE_RATE) -
     so the reaction latency is part of the measured distance rather than an
     afterthought added to it.
     """
-    import emergency_stop as es
-    from ship import ShipModel
-
     model = ShipModel(reverse_efficiency=efficiency)
     for _ in range(int(60.0 / cfg.UPDATE_RATE)):
         model.update(cfg.CRUISE_RPM, 0.0, cfg.UPDATE_RATE)
@@ -251,8 +250,6 @@ def test_t9_coasting_alone_still_misses_the_criterion():
     right.  Pinned as a failing measurement: if basin S1-C's coast-downs move
     the drag enough to flip it, this test says so.
     """
-    from ship import ShipModel
-
     model = ShipModel()
     for _ in range(int(60.0 / cfg.UPDATE_RATE)):
         model.update(cfg.CRUISE_RPM, 0.0, cfg.UPDATE_RATE)

@@ -51,6 +51,8 @@ decision log, which has the scan before drawing, the drawn beams and the drawn s
 `target_hull.shapes`).
 Output: p3_bench/closed_loop/<tag>.json
 """
+import p3_bridge as pb  # first: puts the simulator's modules ahead of this directory's
+
 import argparse
 import collections
 import contextlib
@@ -68,6 +70,17 @@ import time
 from multiprocessing import get_context
 
 import numpy as np
+import torch
+
+import constants as cfg
+import targets
+import udp_live_p3 as live
+from env import ASVLidarEnv
+from log_parser import BluefinStreamDecoder
+from p3_link import PoseSync
+from p3_parity_replay import _ts, telemetry_lines
+from paper2_set import polygon_distance
+from target_hull import OUTLINE
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GYRO_SD, GYRO_BIAS = 0.27, -0.37   # deg/s; GYRO is counter-clockwise positive
@@ -85,12 +98,6 @@ class Vessel:
 
     def __init__(self, built, seed, repeat, offset, heading_error, frame_turn=0.0, pillar=0.0, losses="none", beside=0.0,
                  static=0.0, scans=2, in_runs=False, drift=0.0, source=None):
-        import constants as cfg
-        from env import ASVLidarEnv
-        from p3_parity_replay import _ts, telemetry_lines
-        import targets
-        from target_hull import OUTLINE
-        self.cfg, self._ts, self._telemetry = cfg, _ts, telemetry_lines
         self.pillar, self.losses, self.missing = pillar, losses, np.random.default_rng(5000 + repeat)
         self.scans, self.in_runs, self.more = scans, in_runs, np.random.default_rng(6000 + repeat)      # more: draws that --scans 2 lacks
         self.slow = self.luck = None
@@ -136,21 +143,21 @@ class Vessel:
         dx, dy = env.asv_x - self.x0, env.asv_y - self.y0
         ahead, left = dx * math.sin(a0) + dy * math.cos(a0), -dx * math.cos(a0) + dy * math.sin(a0)
         yaw = -((math.degrees(a0) * -1 + env.asv_h + 180.0) % 360.0 - 180.0)
-        out = ["[%s]%+08.3f,%+08.3f,%+08.3f" % (self._ts(STAMP0 + t), ahead, left, yaw)]
+        out = ["[%s]%+08.3f,%+08.3f,%+08.3f" % (_ts(STAMP0 + t), ahead, left, yaw)]
         if self.drift or self.source:
             off = self.drift * (t - self.own_release)
             a, dx, dy = a0 - math.radians(off), env.asv_x - self.was[0], env.asv_y - self.was[1]
             self.odom = [self.odom[0] + dx * math.sin(a) + dy * math.cos(a), self.odom[1] - dx * math.cos(a) + dy * math.sin(a)]
             self.was = (env.asv_x, env.asv_y)
             text = "%+08.3f,%+08.3f,%+08.3f" % (*self.odom, (yaw - off + 180.0) % 360.0 - 180.0)
-            out = ["[%s]%s" % (self._ts(STAMP0 + t), text)] if self.source != "map" else ["[%s]ODOM,%s" % (self._ts(STAMP0 + t), text)] + out
+            out = ["[%s]%s" % (_ts(STAMP0 + t), text)] if self.source != "map" else ["[%s]ODOM,%s" % (_ts(STAMP0 + t), text)] + out
         self.draw_luck(scan)
         if scan or self.scans > 2:
             scene = [q for i, q in enumerate(env.obstacles) if not (self.static and self.lost(i, *np.mean(q, axis=0)))]
             scene += [self.seen_of(q) for q in env.targets]
             scene += [env.wall_polygon] if env.facility_walls else []
             env.lidar.scan((env.asv_x, env.asv_y), env.asv_h, obstacles=scene)
-            line = self._telemetry(STAMP0 + t, (0, 0, 0), env.lidar.ranges, decimals=3)[1]
+            line = telemetry_lines(STAMP0 + t, (0, 0, 0), env.lidar.ranges, decimals=3)[1]
             out.append(line if scan else line.replace("]", "]SCAN", 1))
         return out
 
@@ -199,7 +206,6 @@ class Vessel:
 
     def clearances(self):
         """From the own hull to the nearest obstacle, and to the nearest 1 m square in an obstacle's place, m."""
-        from paper2_set import polygon_distance
         hull = self.env.hull_polygon()
         return [min((polygon_distance(hull, q if side is None else self.square(*np.mean(q, axis=0), 0.0, side)) for q in self.env.obstacles),
                     default=99.0) for side in (None, 1.0)]
@@ -252,14 +258,7 @@ def run(job):
     target_seen, extra = dict((job[7:] or ({},))[0]), (job[7:] or (0, []))[1]     # how the pillars are seen, more options of the bridge
     keep = target_seen.pop("keep", None)
     gc.collect()                    # the run before: its policy holds 0.5 GB until the cycles are collected
-    import torch
     torch.set_num_threads(1)
-    import udp_live_p3 as live
-    import p3_bridge as pb
-    import constants as cfg
-    import targets
-    from log_parser import BluefinStreamDecoder
-    from p3_link import PoseSync
     targets.hull_polygon.__defaults__ = (targets.HULL_OFFSETS,)     # the case before in this process may have changed it
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
@@ -378,13 +377,11 @@ def run(job):
 def run_live(job):
     """`udp_live_p3.py` as its own program, steering the simulated vessel in real time."""
     name, offset, heading_error, link_down, silence, heading, frame_turn = job
-    import udp_live_p3 as live
-    import p3_bridge as pb
     folder = tempfile.mkdtemp(prefix="p3_closed_loop_live_")
     with contextlib.redirect_stdout(io.StringIO()):
         built, seed, _ = live.scenario_from_args(live.build_parser().parse_args(geometry(name)))
         ship = Vessel(built, seed, 0, offset, heading_error, frame_turn)
-    env, cfg = ship.env, ship.cfg
+    env = ship.env
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.bind(("127.0.0.1", 0))
     sock.settimeout(240.0)                      # the bridge loads its model first: a minute on a busy laptop

@@ -22,6 +22,7 @@ import numpy as np
 import constants as cfg
 import cpa_cri as cc
 import encounter as enc
+import stopping
 from colregs import geometry as geo
 
 # Engagement states
@@ -138,7 +139,6 @@ class EncounterContext:
     @property
     def dcpa_if_stopped(self) -> float:
         """Perceived DCPA if the own ship made an emergency stop now, along its braking path."""
-        import stopping
         use_fit = self.stop_rng is not None
         return stopping.dcpa_over_stop(
             self.stop_rng if use_fit else self.rng,
@@ -149,7 +149,6 @@ class EncounterContext:
     @property
     def dcpa_if_slowed(self) -> float:
         """Perceived DCPA if the policy itself slowed down now, coasting without reverse."""
-        import stopping
         return stopping.dcpa_over_stop(self.rng, self.alpha, self.ct,
                                        self.speed_ts, self.u_own, mode="coast")
 

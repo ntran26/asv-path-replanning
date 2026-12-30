@@ -34,6 +34,16 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools" / "tiers"))
+
+import curriculum
+import scenario as scn
+import train_formulation as tf
+from common import follower_action
+from env import ASVLidarEnv
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+PROCESSES = 3  # worker processes
+
 OUT = ROOT / "results" / "port_crossing_responses"
 RESPONSES = ("stand_on", "a17_30", "a17_60", "other_30", "other_60", "slow",
              "a17_60_slow", "other_60_slow")
@@ -41,8 +51,6 @@ _W = {}
 
 
 def _cases():
-    import scenario as scn
-    import train_formulation as tf
     cases = [("dev", i, b) for i, b in enumerate(tf.development_set(20))
              if b.encounter_class == "crossing"]
     generator = scn.ScenarioGenerator(stage=5, seed_namespace="training")
@@ -59,16 +67,12 @@ def _cases():
 
 
 def _init():
-    import curriculum
-    import train_formulation as tf
     curriculum.apply_stage(tf.PROPULSION_STAGE)
-    from env import ASVLidarEnv
     _W["env"] = ASVLidarEnv(render_mode=None, emergency_stop=False)
     _W["cases"] = _cases()
 
 
 def _episode(job):
-    from common import follower_action
     k, response = job
     src, seed, built = _W["cases"][k]
     env = _W["env"]
@@ -113,7 +117,7 @@ def _episode(job):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--processes", type=int, default=3)
+    ap.add_argument("--processes", type=int, default=PROCESSES)
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     started = time.time()

@@ -10,7 +10,7 @@ from typing import List, Optional
 def pin_to_cpus(training, learner_cpus: List[int], worker_cpus: List[int], torch_threads: int) -> None:
     """When `training` (the `train_formulation` module) starts its workers, pin them to
     `worker_cpus`, and this process to `learner_cpus` at AboveNormal priority."""
-    import psutil
+    import psutil                               # here and below: optional, only this and running_trainings use it
 
     class PinnedSubprocVecEnv(training.SubprocVecEnv):
         def __init__(self, *args, **kwargs):

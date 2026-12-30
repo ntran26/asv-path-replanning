@@ -1,6 +1,7 @@
-"""What the field programs share: how they end, how they take their UDP port, and whom they listen to.
+"""What the field programs share: how they end, how they read CONFIG, how they take their UDP port, and whom they listen to.
 Standard library only."""
 
+import argparse
 import contextlib
 import json
 import os
@@ -60,6 +61,29 @@ def uninterrupted():
         for name, handler in held.items():
             if handler is not None:                                 # None: not set from Python
                 signal.signal(getattr(signal, name), handler)
+
+
+def options_given(parser, argv=None) -> set:
+    """The names of the options that stand in the command.  The parser is spent afterwards: it has no defaults left."""
+    for action in parser._actions:
+        action.default = argparse.SUPPRESS
+    return set(vars(parser.parse_args(argv)))
+
+
+def relay_link(parser, args, pose_source: str, local_port: int) -> None:
+    """The relay of --pose-source, or of CONFIG, and CONFIG's own port.  A command with --server-ip or --server-port
+    keeps the defaults of the parser: the link to the vessel itself."""
+    given = options_given(parser)
+    if given & {"server_ip", "server_port"}:
+        if args.pose_source:
+            parser.error("give --pose-source, or --server-ip and --server-port, not both")
+        return
+    args.pose_source = args.pose_source or pose_source
+    if args.pose_source not in RELAY_PORTS:
+        parser.error("CONFIG: POSE_SOURCE = %r; allowed: %s" % (args.pose_source, ", ".join(map(repr, RELAY_PORTS))))
+    args.server_ip, args.server_port = "127.0.0.1", RELAY_PORTS[args.pose_source]
+    if "local_port" not in given:
+        args.local_port = local_port
 
 
 def bind_udp(ip: str, port: int) -> socket.socket:

@@ -34,7 +34,7 @@ Expected: `58 passed`.
 ## 3. Watch the trained policy
 
 ```bash
-python src/test_asv.py --algo sac --seed 0 --scenario easy_1
+python src/test_asv.py easy_1
 ```
 
 A window shows one head-on encounter. With `--headless` only the result is printed:
@@ -46,7 +46,8 @@ easy_1                 head_on          goal                   49 steps (24.5 s)
 Loading the policy prints the warning `Could not deserialize object lr_schedule`. It concerns training
 only and can be ignored.
 
-Other scenarios: `medium_1` … `hard_5`, or any episode of the test set, such as `BAS-CR-CV-003`.
+The learner, seed and other choices are set in the CONFIG section at the top of the script; an option in the
+command (`--algo ppo`) replaces one for that run. Other scenarios: `medium_1` … `hard_5`, or any episode of the test set, such as `BAS-CR-CV-003`.
 
 ## 4. Drive the vessel by hand
 

@@ -1,4 +1,4 @@
-import numpy as np, time, calendar, matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
+import json, time, calendar, numpy as np, matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
 z=np.load("pool.npz"); d=np.load("pool_res.npz"); m,o=z["/map_odom"],z["/odometry/filtered"]; ts,T,r,q=d["ts"],d["T"],d["r"],d["q"]; W=d["O"]-r
 ep=lambda s: calendar.timegm(time.strptime("2026-11-26 "+s,"%Y-%m-%d %H:%M:%S"))
 c=lambda v:np.degrees(np.angle(np.mean(np.exp(1j*v))))
@@ -7,7 +7,7 @@ for a in range(0,120,20):
     t=ep("00:13:11")+a; s=(m[:,0]>=t)&(m[:,0]<t+20); so=(o[:,0]>=t)&(o[:,0]<t+20); w=(ts>=t)&(ts<t+20)
     print("  +%3d s map %7.1f odom %7.1f | wall-based yaw change since start %6.1f | map pos %.2f %.2f"%(a,c(m[s,4]),c(o[so,4]),np.median(W[w])-W[np.searchsorted(ts,ep("00:13:11"))],m[s,2].mean(),m[s,3].mean()))
 # pool outline in the settled map frame
-s=z["/scan"]; R=z["ranges"]; import json; am,ai,_,_,_,ti,n=json.load(open("pool.json"))["scan_meta"]; ang=am+ai*np.arange(R.shape[1])+3.1415
+s=z["/scan"]; R=z["ranges"]; am,ai,_,_,_,ti,n=json.load(open("pool.json"))["scan_meta"]; ang=am+ai*np.arange(R.shape[1])+3.1415
 P=[]; my=np.unwrap(m[:,4])
 for i in range(0,len(s),25):
     if not 1080<s[i,0]-s[0,0]<1680: continue

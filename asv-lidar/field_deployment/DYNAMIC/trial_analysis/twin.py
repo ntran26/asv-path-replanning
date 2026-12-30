@@ -33,10 +33,13 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
+import pandas as pd
+import torch
 
 import trial_io as tio
 
 import p3_bridge as pb  # noqa: E402  (puts the simulator's modules first; applies the propulsion stage)
+import setups  # noqa: E402
 import ship as shipmod  # noqa: E402
 import targets as tgtmod  # noqa: E402
 from env import ASVLidarEnv  # noqa: E402
@@ -108,7 +111,6 @@ def bridge_scenario(header: Dict):
     args = header.get("args") or {}
     geo = header["geometry"]
     if args.get("scenario"):
-        import setups
         built = setups.load(args["scenario"])["built"]
     elif args.get("case"):
         built, _ = pb.load_test_case(args["case"])
@@ -117,7 +119,7 @@ def bridge_scenario(header: Dict):
     elif args.get("test_case") is not None:
         sys.path.insert(0, os.path.join(pb.HERE, "..", "STATIC"))   # the July bridge's test cases
         try:
-            from test_run import TestCase  # pyright: ignore[reportMissingImports] (../STATIC/, on the path above)
+            from test_run import TestCase  # inside: ../STATIC/ also has a log_parser and is on the path here only.  pyright: ignore[reportMissingImports]
         finally:
             sys.path.pop(0)
         case = TestCase()
@@ -148,7 +150,6 @@ _W: Dict = {}
 
 
 def _init(model_path: str) -> None:
-    import torch
     torch.set_num_threads(1)
     _W["model"] = tiers.load_model(model_path)
     run_cfg = Path(model_path).parent / "config.json"
@@ -201,7 +202,6 @@ def run_twins(specs: List[Dict], *, models: Dict[str, Optional[Dict]], seeds: Li
 
 
 def save(rows: List[Dict], out_dir: Path) -> None:
-    import pandas as pd
     by: Dict[Tuple[str, str], List[Dict]] = {}
     for r in rows:
         by.setdefault((r["run_id"], r["twin_model"]), []).append(r)

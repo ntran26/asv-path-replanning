@@ -18,6 +18,9 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+import sb3_contrib
+import stable_baselines3
+import torch
 from sb3_contrib import RecurrentPPO
 from stable_baselines3.common.callbacks import BaseCallback
 from stable_baselines3.common.vec_env import VecMonitor
@@ -53,7 +56,6 @@ def make_env(rank: int, seed: int, stage: int, randomisation, torch_threads: int
         if overlay:
             importlib.import_module("formulation_v3" if overlay is True else str(overlay)).apply(cfg)
         if torch_threads:
-            import torch
             torch.set_num_threads(torch_threads)
         if r2_slowdown_test:
             cfg.R2_SLOWDOWN_TEST = r2_slowdown_test
@@ -253,9 +255,6 @@ def _retry_locked(action: Callable[[], None], attempts: int = 30, wait_s: float 
 # ---------------------------------------------------------------------------
 def platform_record() -> Dict:
     """Software versions, machine and source commit, for the run's `config.json`."""
-    import sb3_contrib
-    import stable_baselines3
-    import torch
     return {"python": platform.python_version(), "torch": torch.__version__,
             "stable_baselines3": stable_baselines3.__version__,
             "sb3_contrib": sb3_contrib.__version__, "numpy": np.__version__,

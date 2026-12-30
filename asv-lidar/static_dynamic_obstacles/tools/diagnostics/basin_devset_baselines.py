@@ -27,23 +27,25 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools" / "tiers"))
+
+import curriculum
+import feasibility as feas
+import train_formulation as tf
+from common import follower_action
+from env import ASVLidarEnv
+from reference_controller import ReferenceController
+
 OUT = ROOT / "results" / "basin_devset_baselines"
 _W = {}
 
 
 def _init():
-    import curriculum
-    import train_formulation as tf
     curriculum.apply_stage(tf.PROPULSION_STAGE)
-    from env import ASVLidarEnv
     _W["env"] = ASVLidarEnv(render_mode=None, emergency_stop=False)
     _W["dev"] = tf.development_set(20)
 
 
 def _episode(job):
-    import feasibility as feas
-    from common import follower_action
-    from reference_controller import ReferenceController
     i, policy = job
     env, built = _W["env"], _W["dev"][i]
     started = time.time()

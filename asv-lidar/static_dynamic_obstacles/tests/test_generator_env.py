@@ -5,8 +5,10 @@ import numpy as np
 import pytest
 
 import constants as cfg
+import corridor as corr
 import emergency_stop as es
 import scenario as scn
+import targets as tgt
 from env import ASVLidarEnv
 from reward import RewardConfig
 from reward import terms as T
@@ -128,7 +130,6 @@ def test_contact_free_dcpa_matches_the_hull_geometry():
 def test_confined_targets_keep_the_channel_until_cpa():
     """No confined target breaches the corridor before its CPA, so the
     clamp never re-draws a generated encounter."""
-    import targets as tgt
     env = ASVLidarEnv(render_mode=None)
     generator = scn.ScenarioGenerator(stage=5, seed_namespace="development")
     checked = 0
@@ -153,8 +154,6 @@ def test_confined_targets_keep_the_channel_until_cpa():
 def test_the_clamp_nudges_rather_than_teleports():
     """A target breaching the wall moves inward by about the breach, not
     to the centreline."""
-    import corridor as corr
-    import targets as tgt
     channel = corr.rectangle(8.0)
     centre_x = float(channel.centre[len(channel.centre) // 2][0])
     target = tgt.Target(centre_x + 3.9, 12.0, 20.0, 0.8, confined=True)
@@ -241,7 +240,6 @@ def test_a_stop_costs_once_and_never_as_much_as_a_collision():
 def test_a27_training_crossings_favour_port_and_other_namespaces_do_not(monkeypatch):
     """The port share applies to training draws only, so the
     development and frozen sets -- and every comparison on them -- are unchanged."""
-    import constants as cfg
     train = scn.ScenarioGenerator(stage=5, seed_namespace="training")
     sides = [b.ct_deg < 180.0 for b in
              (train.sample(scn.seed_for("training", 61_000 + i), encounter_class="crossing")
@@ -257,13 +255,11 @@ def test_a27_training_crossings_favour_port_and_other_namespaces_do_not(monkeypa
 
 
 def test_a27_stage_3_teaches_crossings():
-    import constants as cfg
     assert "crossing" in cfg.CURRICULUM_STAGES[3]["classes"]
 
 
 def test_a31_stage_3_draws_crossings_as_often_as_head_ons():
     """A stage's own `weights` govern its class draw (off in baseline-v1)."""
-    import constants as cfg
     generator = scn.ScenarioGenerator(stage=3, seed_namespace="training")
     stage = dict(cfg.CURRICULUM_STAGES[3], weights=cfg.STAGE3_CROSSING_WEIGHTS)
     classes = [generator._sample_class(np.random.default_rng(s), stage)

@@ -32,7 +32,7 @@ the panel's source (`_panel_view`) in `rl_policy_env.md`.
 | **Purpose** | Measure a trained policy on scenarios it has not seen, and watch it. |
 | **Input** | a model file and a test set |
 | **Output** | one row per episode (`episodes.csv`) and summary tables |
-| **Run** | `python src/test_asv.py --algo sac --seed 0 --scenario easy_1` shows one episode; `python tools/tiers/test_set.py` runs the test set (from `static_dynamic_obstacles/`) |
+| **Run** | `python src/test_asv.py easy_1` shows one episode; `python tools/tiers/test_set.py` runs the test set (from `static_dynamic_obstacles/`) |
 | **Read first** | [rl_policy_env.md](rl_policy_env.md) |
 | **Read next** | [safety_layer.md](safety_layer.md) |
 
@@ -115,7 +115,7 @@ version its own seed blocks, unused by any other set, so no test episode can coi
 validation or other test episode.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set_builder.py#L45"><code>static_dynamic_obstacles/tools/tiers/test_set_builder.py</code></a>, lines 45–78 (34 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set_builder.py#L46"><code>static_dynamic_obstacles/tools/tiers/test_set_builder.py</code></a>, lines 46–79 (34 lines)</summary>
 
 ```python
 OUT = ROOT / "results" / "test_set"
@@ -182,7 +182,7 @@ Dispatches to the build of the selected version.
 
 **Used by** [`test_set.main`](#test_set.main), `p3_target_hull_study.episodes`
 
-<sub>Source: [`static_dynamic_obstacles/tools/tiers/test_set_builder.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set_builder.py#L81), lines 81–84</sub>
+<sub>Source: [`static_dynamic_obstacles/tools/tiers/test_set_builder.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set_builder.py#L82), lines 82–85</sub>
 
 ```python
 def build(version: str):
@@ -217,7 +217,7 @@ _load(version)
 
 **Used by** `build_v1`, `build_v2`, `build_v3`, [`build_v4`](#test_set_builder.build_v4)
 
-<sub>Source: [`static_dynamic_obstacles/tools/tiers/test_set_builder.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set_builder.py#L94), lines 94–103</sub>
+<sub>Source: [`static_dynamic_obstacles/tools/tiers/test_set_builder.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set_builder.py#L95), lines 95–104</sub>
 
 ```python
 def _load(version: str):
@@ -254,7 +254,7 @@ _save(version, kept, report)
 
 **Used by** `build_v1`, `build_v2`, `build_v3`, [`build_v4`](#test_set_builder.build_v4)
 
-<sub>Source: [`static_dynamic_obstacles/tools/tiers/test_set_builder.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set_builder.py#L106), lines 106–110</sub>
+<sub>Source: [`static_dynamic_obstacles/tools/tiers/test_set_builder.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set_builder.py#L107), lines 107–111</sub>
 
 ```python
 def _save(version: str, kept, report):
@@ -284,7 +284,7 @@ _manifest_digest(kept) -> str
 
 **Used by** `build_v1`, `build_v2`, `build_v3`, [`build_v4`](#test_set_builder.build_v4)
 
-<sub>Source: [`static_dynamic_obstacles/tools/tiers/test_set_builder.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set_builder.py#L118), lines 118–120</sub>
+<sub>Source: [`static_dynamic_obstacles/tools/tiers/test_set_builder.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set_builder.py#L119), lines 119–121</sub>
 
 ```python
 def _manifest_digest(kept) -> str:
@@ -320,7 +320,7 @@ _start_clear(env, built, seed, gap=START_GAP_M)
 
 **Used by** `_paper2_cell`, `build_v2`, `_fs_episode`, `_frozen_straight`, `_frozen_episode` and 1 more
 
-<sub>Source: [`static_dynamic_obstacles/tools/tiers/test_set_builder.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set_builder.py#L127), lines 127–133</sub>
+<sub>Source: [`static_dynamic_obstacles/tools/tiers/test_set_builder.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set_builder.py#L128), lines 128–134</sub>
 
 ```python
 def _start_clear(env, built, seed, gap=START_GAP_M):
@@ -353,7 +353,7 @@ _features(b) -> np.ndarray
 **Used by** [`_trim`](#test_set_builder._trim)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set_builder.py#L152"><code>static_dynamic_obstacles/tools/tiers/test_set_builder.py</code></a>, lines 152–173 (22 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set_builder.py#L153"><code>static_dynamic_obstacles/tools/tiers/test_set_builder.py</code></a>, lines 153–174 (22 lines)</summary>
 
 ```python
 def _features(b) -> np.ndarray:
@@ -405,7 +405,7 @@ _trim(items, target=TARGET_EPISODES, max_cut=MAX_CELL_CUT)
 **Used by** `build_v1`, `build_v2`
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set_builder.py#L214"><code>static_dynamic_obstacles/tools/tiers/test_set_builder.py</code></a>, lines 214–244 (31 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set_builder.py#L215"><code>static_dynamic_obstacles/tools/tiers/test_set_builder.py</code></a>, lines 215–245 (31 lines)</summary>
 
 ```python
 def _trim(items, target=TARGET_EPISODES, max_cut=MAX_CELL_CUT):
@@ -455,12 +455,11 @@ Each process of the oracle pool holds one environment (safety layer off).
 
 Prepare one process of the oracle pool.
 
-<sub>Source: [`static_dynamic_obstacles/tools/tiers/test_set_builder.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set_builder.py#L519), lines 519–523</sub>
+<sub>Source: [`static_dynamic_obstacles/tools/tiers/test_set_builder.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set_builder.py#L520), lines 520–523</sub>
 
 ```python
 def _oracle_init():
     global _WORKER_ENV
-    import torch
     torch.set_num_threads(1)
     _WORKER_ENV = _environment()
 ```
@@ -752,7 +751,7 @@ count, leg type, scenario digest); `definition.json` holds the build report and 
 
 **Used by** [`main`](#test_set.main)
 
-<sub>Source: [`static_dynamic_obstacles/tools/tiers/test_set.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set.py#L69), lines 69–78</sub>
+<sub>Source: [`static_dynamic_obstacles/tools/tiers/test_set.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set.py#L76), lines 76–85</sub>
 
 ```python
 def write_definition(version, kept, report):
@@ -814,22 +813,22 @@ The default is version 4, the current set (`--version` selects an earlier one). 
 with `--policy` one or more classical comparators, with neither it only writes the definition.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set.py#L31"><code>static_dynamic_obstacles/tools/tiers/test_set.py</code></a>, lines 31–66 (36 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set.py#L38"><code>static_dynamic_obstacles/tools/tiers/test_set.py</code></a>, lines 38–73 (36 lines)</summary>
 
 ```python
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--build", action="store_true", help="write the set definition only")
-    ap.add_argument("--version", choices=("1", "2", "3", "4"), default="4", help="of the test set")
+    ap.add_argument("--version", choices=("1", "2", "3", "4"), default=VERSION, help="of the test set")
     ap.add_argument("--model", type=Path)
     ap.add_argument("--policy", help="classical comparator(s) instead of a model, comma-separated: "
                                      "los_dwa, colregs_vo, encounter_vo, reference")
     ap.add_argument("--tag")
-    ap.add_argument("--safety", choices=("off", "on", "both"), default="off")
-    ap.add_argument("--safety-version", type=int, default=1)
-    ap.add_argument("--processes", type=int, default=3,
+    ap.add_argument("--safety", choices=("off", "on", "both"), default=SAFETY)
+    ap.add_argument("--safety-version", type=int, default=SAFETY_VERSION)
+    ap.add_argument("--processes", type=int, default=PROCESSES,
                     help="evaluation processes (default 3: a training run shares the CPU)")
-    args = ap.parse_args()
+    args = command_line.parse_args(ap)
     version = args.version + ".0"
     t0 = time.time()
     kept, report = build(version)
@@ -886,7 +885,7 @@ and scenario digest are unchanged; only new episodes are run.
 **Used by** [`evaluate`](#test_set.evaluate)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set.py#L124"><code>static_dynamic_obstacles/tools/tiers/test_set.py</code></a>, lines 124–140 (17 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set.py#L131"><code>static_dynamic_obstacles/tools/tiers/test_set.py</code></a>, lines 131–147 (17 lines)</summary>
 
 ```python
 def _reusable(version, tag, mode, kept):
@@ -943,7 +942,7 @@ variant) to `results/test_set/v4/<tag>/`.
 **Used by** [`main`](#test_set.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set.py#L81"><code>static_dynamic_obstacles/tools/tiers/test_set.py</code></a>, lines 81–121 (41 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/tools/tiers/test_set.py#L88"><code>static_dynamic_obstacles/tools/tiers/test_set.py</code></a>, lines 88–128 (41 lines)</summary>
 
 ```python
 def evaluate(version, kept, report, *, tag, args, t0, model=None, policy="model"):
@@ -1005,7 +1004,7 @@ Three **scripted** policies serve checks of the reward: a path follower, and the
 compliant way or the wrong way when it gives way. `make_policy` turns any of them, or a trained model,
 into one function from the observation to the action.
 
-<sub>Source: [`static_dynamic_obstacles/tools/tiers/common.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L102), lines 102–108</sub>
+<sub>Source: [`static_dynamic_obstacles/tools/tiers/common.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L104), lines 104–110</sub>
 
 ```python
 CONTROLLERS = {"los_dwa": ("classical.los_dwa", "LosDwaController"),
@@ -1037,7 +1036,7 @@ make_controller(policy)
 
 **Used by** [`make_policy`](#common.make_policy)
 
-<sub>Source: [`static_dynamic_obstacles/tools/tiers/common.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L111), lines 111–116</sub>
+<sub>Source: [`static_dynamic_obstacles/tools/tiers/common.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L113), lines 113–118</sub>
 
 ```python
 def make_controller(policy: str):
@@ -1072,7 +1071,7 @@ make_policy(policy, env, model=None)
 
 **Used by** [`run_episode`](#common.run_episode)
 
-<sub>Source: [`static_dynamic_obstacles/tools/tiers/common.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L119), lines 119–128</sub>
+<sub>Source: [`static_dynamic_obstacles/tools/tiers/common.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L121), lines 121–130</sub>
 
 ```python
 def make_policy(policy: str, env, model=None):
@@ -1122,7 +1121,7 @@ computed offline.
 **Used by** `_job`
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L141"><code>static_dynamic_obstacles/tools/tiers/common.py</code></a>, lines 141–158 (18 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L143"><code>static_dynamic_obstacles/tools/tiers/common.py</code></a>, lines 143–160 (18 lines)</summary>
 
 ```python
 def run_episode(env, built, seed: int, policy: str, model=None, obstacles: Optional[int] = None,
@@ -1510,17 +1509,15 @@ set `constants` values in every worker, for A/B switches such as the safety laye
 run-time switches is evaluated with them.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L167"><code>static_dynamic_obstacles/tools/tiers/common.py</code></a>, lines 167–186 (20 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L169"><code>static_dynamic_obstacles/tools/tiers/common.py</code></a>, lines 169–186 (18 lines)</summary>
 
 ```python
 def _init_worker(model_path: Optional[str], overrides: Optional[Dict] = None) -> None:
-    import torch
     torch.set_num_threads(1)
     overrides = overrides or {}
     for name, value in overrides.items():
         setattr(cfg, name, value)
     curriculum.apply_stage(tf.PROPULSION_STAGE)
-    from env import ASVLidarEnv
     env = ASVLidarEnv(render_mode=None)
     # These two are defaults of the constructor, bound when the module was imported.
     if "EMERGENCY_STOP_ENABLED" in overrides:
@@ -1561,7 +1558,7 @@ Loads a model with the learner its run recorded.
 
 **Used by** [`_init_worker`](#common._init_worker)
 
-<sub>Source: [`static_dynamic_obstacles/tools/tiers/common.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L131), lines 131–135</sub>
+<sub>Source: [`static_dynamic_obstacles/tools/tiers/common.py`](../asv-lidar/static_dynamic_obstacles/tools/tiers/common.py#L133), lines 133–137</sub>
 
 ```python
 def load_model(model_path):
@@ -1918,7 +1915,7 @@ The three layouts of the published field trials, measured from the published fig
 `ENCOUNTERS` maps the five codes (HO, CRP, CRS, OT, BO) to the generator's class and crossing side.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/paper2_set.py#L34"><code>static_dynamic_obstacles/src/paper2_set.py</code></a>, lines 34–62 (29 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/paper2_set.py#L35"><code>static_dynamic_obstacles/src/paper2_set.py</code></a>, lines 35–63 (29 lines)</summary>
 
 ```python
 LAYOUTS: Dict[str, dict] = {
@@ -1984,7 +1981,7 @@ panel_polygons(layout) -> List[List[Tuple[float, float]]]
 
 **Used by** `field_test_cases.panels`, `_flags`, [`p3_bridge.layout_scenario`](field_trials_bridge.md#p3_bridge.layout_scenario)
 
-<sub>Source: [`static_dynamic_obstacles/src/paper2_set.py`](../asv-lidar/static_dynamic_obstacles/src/paper2_set.py#L65), lines 65–68</sub>
+<sub>Source: [`static_dynamic_obstacles/src/paper2_set.py`](../asv-lidar/static_dynamic_obstacles/src/paper2_set.py#L66), lines 66–69</sub>
 
 ```python
 def panel_polygons(layout: str) -> List[List[Tuple[float, float]]]:
@@ -2007,12 +2004,11 @@ stop_box() -> List[float]
 
 **Used by** [`field_test_cases.flags_for`](#field_test_cases.flags_for), [`field_training._straight_clearance`](rl_policy_training.md#field_training._straight_clearance), [`field_training._inside_box`](rl_policy_training.md#field_training._inside_box), [`field_training.sample`](rl_policy_training.md#field_training.sample), `build` and 1 more
 
-<sub>Source: [`static_dynamic_obstacles/src/paper2_set.py`](../asv-lidar/static_dynamic_obstacles/src/paper2_set.py#L108), lines 108–112</sub>
+<sub>Source: [`static_dynamic_obstacles/src/paper2_set.py`](../asv-lidar/static_dynamic_obstacles/src/paper2_set.py#L109), lines 109–112</sub>
 
 ```python
 def stop_box() -> List[float]:
     """The box the target's hull must stay inside: the basin less the wall margin."""
-    import constants as cfg
     m = ct.FIELD_WALL_MARGIN_M
     return [m, cfg.MAP_WIDTH - m, m, cfg.MAP_HEIGHT - m]
 ```
@@ -2227,7 +2223,7 @@ So `easy_1` is the open-basin head-on, and `hard_3` the crossing from port on L2
 The modes, encounter numbering, layouts per mode, the open leg, the L1 being-overtaken start fix (the
 default start would place the own ship on the (5, 8) panel), and the generator stage and seed namespace.
 
-<sub>Source: [`static_dynamic_obstacles/src/field_test_cases.py`](../asv-lidar/static_dynamic_obstacles/src/field_test_cases.py#L51), lines 51–62</sub>
+<sub>Source: [`static_dynamic_obstacles/src/field_test_cases.py`](../asv-lidar/static_dynamic_obstacles/src/field_test_cases.py#L57), lines 57–68</sub>
 
 ```python
 MODES = ("easy", "medium", "hard")
@@ -2270,7 +2266,7 @@ start fix where it applies, and the crossing side.
 
 **Used by** [`build`](#field_test_cases.build)
 
-<sub>Source: [`static_dynamic_obstacles/src/field_test_cases.py`](../asv-lidar/static_dynamic_obstacles/src/field_test_cases.py#L81), lines 81–91</sub>
+<sub>Source: [`static_dynamic_obstacles/src/field_test_cases.py`](../asv-lidar/static_dynamic_obstacles/src/field_test_cases.py#L87), lines 87–97</sub>
 
 ```python
 def flags_for(layout: str, code: str) -> Dict:
@@ -2314,7 +2310,7 @@ the candidates during the search and the cases here, so a case is rebuilt exactl
 
 **Used by** `TestCase.scenario`, `field_suite.search_cell`, `field_suite.write`, `field_suite_repick.evaluate`, `field_suite_repick.write`
 
-<sub>Source: [`static_dynamic_obstacles/src/field_test_cases.py`](../asv-lidar/static_dynamic_obstacles/src/field_test_cases.py#L94), lines 94–105</sub>
+<sub>Source: [`static_dynamic_obstacles/src/field_test_cases.py`](../asv-lidar/static_dynamic_obstacles/src/field_test_cases.py#L100), lines 100–111</sub>
 
 ```python
 def build(name: str, layout: str, code: str, generator_seed: int) -> Optional[scn.Scenario]:
@@ -2346,7 +2342,7 @@ Each record holds:
 The records are written by `field_suite.py --write` between the `BEGIN CASES` and `END CASES` markers.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_test_cases.py#L108"><code>static_dynamic_obstacles/src/field_test_cases.py</code></a>, lines 108–134 (27 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_test_cases.py#L114"><code>static_dynamic_obstacles/src/field_test_cases.py</code></a>, lines 114–140 (27 lines)</summary>
 
 ```python
 # --- The cases (written by tools/tiers/field_suite.py --write; do not edit by hand) ----------
@@ -2415,10 +2411,10 @@ recorded digest, so a changed generator or constant is detected), and the **fiel
 crew sets up for the run (leg, panel centres, own ship and target starts, target heading and speed, the
 wall margin at which the target stops, and the closest-approach time).
 
-**Used by** [`simulate`](#field_test_cases.simulate), `main`, `setups._field_setup`, [`setups.suite`](#setups.suite), `p3_target_hull_study.logs` and 2 more
+**Used by** [`simulate`](#field_test_cases.simulate), `main`, `setups._field_setup`, [`setups.suite`](#setups.suite), `p3_target_hull_study.logs` and 4 more
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_test_cases.py#L405"><code>static_dynamic_obstacles/src/field_test_cases.py</code></a>, lines 405–450 (46 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_test_cases.py#L411"><code>static_dynamic_obstacles/src/field_test_cases.py</code></a>, lines 411–456 (46 lines)</summary>
 
 ```python
 class TestCase:
@@ -2499,12 +2495,13 @@ simulate(
 
 One episode of a case with the deployed policy, as the suite was verified: identified plant (unless
 `randomised`), the environment's emergency stop off, the start at cruise. `main()` lists the cases,
-prints a field sheet, or simulates cases over several seeds (exit status 1 if any fails).
+prints a field sheet, or simulates cases over several seeds (exit status 1 if any fails); without a case
+name it simulates the case of its CONFIG section.
 
 **Used by** `main`
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_test_cases.py#L458"><code>static_dynamic_obstacles/src/field_test_cases.py</code></a>, lines 458–500 (43 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_test_cases.py#L471"><code>static_dynamic_obstacles/src/field_test_cases.py</code></a>, lines 471–509 (39 lines)</summary>
 
 ```python
 def simulate(name: str, *, seed: Optional[int] = None, randomised: bool = False, render: bool = False,
@@ -2512,17 +2509,13 @@ def simulate(name: str, *, seed: Optional[int] = None, randomised: bool = False,
     """One episode of a case with the deployed policy (deterministic actions), as the suite was
     verified: the identified plant unless `randomised`, the emergency stop of the environment
     off, the start at cruise.  Returns the outcome and a few metrics."""
-    import numpy as np
-    import curriculum
-    import train_formulation as tf
+    import train_formulation as tf              # here: they load PyTorch; the field scripts read the cases without it
     from env import ASVLidarEnv
     curriculum.apply_stage(tf.PROPULSION_STAGE)
     if model is None:
-        import json
         config = Path(model_path).parent / "config.json"
         algo = json.loads(config.read_text()).get("algo", "sac") if config.exists() else "sac"
         model = tf.ALGORITHMS[algo].load(str(model_path), device="cpu")
-    import constants as cfg
     built, episode_seed = TestCase().scenario(name)
     env = ASVLidarEnv(render_mode="human" if render else None, emergency_stop=False, low_speed_start_frac=0.0,
                       vessel_randomisation=cfg.VESSEL_RANDOMISATION_SCALE if randomised else None)
@@ -2564,7 +2557,7 @@ the same format, so the simulator viewer (`test_asv.py`) and the field bridge
 (`field_deployment/DYNAMIC/udp_live_p3.py --scenario`) read them the same way.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/setups.py#L1"><code>static_dynamic_obstacles/src/setups.py</code></a>, lines 1–32 (32 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/setups.py#L1"><code>static_dynamic_obstacles/src/setups.py</code></a>, lines 1–35 (35 lines)</summary>
 
 ```python
 """Scenarios by name: one format for the test set and the field test cases.
@@ -2594,6 +2587,9 @@ import pickle
 import re
 from pathlib import Path
 from typing import Dict, List, Optional
+
+import constants as cfg
+import field_test_cases as ftc
 
 ROOT = Path(__file__).resolve().parents[1]
 TEST_SET_DIR = ROOT / "results" / "test_set" / "v4"
@@ -2625,7 +2621,9 @@ which(ref) -> Optional[str]
 
 **Returns** `Optional[str]`
 
-<sub>Source: [`static_dynamic_obstacles/src/setups.py`](../asv-lidar/static_dynamic_obstacles/src/setups.py#L38), lines 38–43</sub>
+**Used by** `udp_live_p3.main`
+
+<sub>Source: [`static_dynamic_obstacles/src/setups.py`](../asv-lidar/static_dynamic_obstacles/src/setups.py#L41), lines 41–46</sub>
 
 ```python
 def which(ref: str) -> Optional[str]:
@@ -2652,7 +2650,7 @@ _test_set() -> Dict[str, Dict]
 
 **Used by** [`which`](#setups.which), [`load`](#setups.load), [`suite`](#setups.suite)
 
-<sub>Source: [`static_dynamic_obstacles/src/setups.py`](../asv-lidar/static_dynamic_obstacles/src/setups.py#L46), lines 46–56</sub>
+<sub>Source: [`static_dynamic_obstacles/src/setups.py`](../asv-lidar/static_dynamic_obstacles/src/setups.py#L49), lines 49–59</sub>
 
 ```python
 def _test_set() -> Dict[str, Dict]:
@@ -2696,7 +2694,7 @@ refused.
 
 **Used by** [`udp_live_p3.scenario_from_args`](field_trials_bridge.md#udp_live_p3.scenario_from_args), [`twin.bridge_scenario`](field_trial_analysis.md#twin.bridge_scenario)
 
-<sub>Source: [`static_dynamic_obstacles/src/setups.py`](../asv-lidar/static_dynamic_obstacles/src/setups.py#L82), lines 82–93</sub>
+<sub>Source: [`static_dynamic_obstacles/src/setups.py`](../asv-lidar/static_dynamic_obstacles/src/setups.py#L84), lines 84–95</sub>
 
 ```python
 def load(ref: str) -> Dict:
@@ -2740,13 +2738,12 @@ suite(name) -> List[Dict]
 
 **Used by** [`test_asv.choose_episodes`](#test_asv.choose_episodes)
 
-<sub>Source: [`static_dynamic_obstacles/src/setups.py`](../asv-lidar/static_dynamic_obstacles/src/setups.py#L96), lines 96–103</sub>
+<sub>Source: [`static_dynamic_obstacles/src/setups.py`](../asv-lidar/static_dynamic_obstacles/src/setups.py#L98), lines 98–104</sub>
 
 ```python
 def suite(name: str) -> List[Dict]:
     """Every set-up of a set, in its own order."""
     if name == "field":
-        import field_test_cases as ftc
         return [_field_setup(n) for n in ftc.TestCase().names()]
     if name == "test":
         return [_test_setup(it) for it in _test_set().values()]
@@ -2776,13 +2773,12 @@ env_kwargs(setup, plant=None) -> Dict
 
 **Used by** [`test_asv.vessel_model`](#test_asv.vessel_model)
 
-<sub>Source: [`static_dynamic_obstacles/src/setups.py`](../asv-lidar/static_dynamic_obstacles/src/setups.py#L106), lines 106–115</sub>
+<sub>Source: [`static_dynamic_obstacles/src/setups.py`](../asv-lidar/static_dynamic_obstacles/src/setups.py#L107), lines 107–115</sub>
 
 ```python
 def env_kwargs(setup: Dict, plant: Optional[str] = None) -> Dict:
     """`ASVLidarEnv` arguments for the set-up's plant ("identified" or "randomised"; `plant`
     overrides it)."""
-    import constants as cfg
     plant = plant or setup["plant"]
     if plant == "identified":
         return {"vessel_randomisation": None}
@@ -2799,16 +2795,91 @@ def env_kwargs(setup: Dict, plant: Optional[str] = None) -> Dict:
 changes nothing on disk except the videos and the validation-set cache.
 
 ```bash
-python src/test_asv.py --algo sac --seed 0 --scenario easy_1 medium_2 hard_5
-python src/test_asv.py --algo sac --set test --encounter crossing --episodes 3
-python src/test_asv.py --algo sac --scenario BAS-CR-CV-003 --save-mp4 --headless
+python src/test_asv.py                                  # the case and the choices of CONFIG
+python src/test_asv.py easy_1 medium_2 hard_5
+python src/test_asv.py --set test --encounter crossing --episodes 3
+python src/test_asv.py BAS-CR-CV-003 --save-mp4 --headless
 ```
 
-The sets: `test` (test set v4, the default), `field` (the 15 cases, every case in order unless
+The usual choices are set once in the **CONFIG** section at the top of the script, with the allowed values
+beside each name. They are the defaults of the options, so an option in the command replaces them for that
+run only. The other scripts with options have the same section.
+
+<details>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/test_asv.py#L63"><code>static_dynamic_obstacles/src/test_asv.py</code></a>, lines 63–86 (24 lines)</summary>
+
+```python
+# CONFIG: the choices of a run.  An option in the command replaces them for that run only.
+
+# What to run
+SCENARIO = "easy_1"     # field cases:  "easy_1" to "easy_5", "medium_1" to "medium_5", "hard_1" to "hard_5"
+                        # test set:     "BAS-HO-CV-001", ... (results/test_set/v4/definition.csv)
+                        # validation:   "DEV-HO-01", "DV3-CRP-CV-01", ...
+                        # several:      ["easy_1", "hard_3"]
+SCENARIO_SET = None     # None: run SCENARIO; or a whole set instead: "test", "field", "validation", "training"
+ENCOUNTER = None        # with a set, only: "head_on", "crossing", "overtaking", "being_overtaken", "null", "no_target"
+EPISODES = None         # with a set, how many at random: a number; None: 1 (the field set: all 15)
+
+# Which policy
+ALGO = "sac"            # "sac", "ppo", "recurrent_ppo", "tqc"
+SEED = 0                # 0, 1, 2 (deployed policy: "sac", 0)
+MODEL = None            # None: the run of ALGO and SEED; or a run folder or .zip, used instead of them
+
+# How to run it
+SAFETY = "off"          # safety layer: "off", "on"
+PLANT = "set"           # vessel model: "set" (the scenario set's own), "identified", "randomised"
+
+# Window and video
+HEADLESS = False        # True: no window
+SAVE_MP4 = False        # True: results/videos/<run>_<case>.mp4; or a path ending in ".mp4"
+FPS = None              # pictures per second: None (2, real time) or a number, e.g. 8: four times faster
+```
+
+</details>
+
+**`parse_args` and `parse_args`**
+
+The sets: `test` (test set v4), `field` (the 15 cases, every case in order unless
 `--episodes` is given), `validation` (the 270 episodes as training evaluates them) and `training`
 (fresh stage-7 scenarios). `--plant` overrides the set's plant; `--safety on` adds the safety layer.
 
-<sub>Source: [`static_dynamic_obstacles/src/test_asv.py`](../asv-lidar/static_dynamic_obstacles/src/test_asv.py#L47), lines 47–50</sub>
+<a id="command_line.parse_args"></a>
+
+### `parse_args()`
+
+`parser.parse_args(argv)` that also refuses a default outside its option's choices, which argparse lets through: a misspelt name in CONFIG stops the script with a message.
+
+```python
+parse_args(parser, argv=None) -> argparse.Namespace
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `parser` | `argparse.ArgumentParser` |  | the parser, with its options added |
+| `argv` | `Optional[List[str]]` | `None` | the words of the command; None reads the command line |
+
+**Returns** `argparse.Namespace` – the options, each default checked against its choices
+
+**Used by** `play.parse_args`, [`test_asv.parse_args`](#test_asv.parse_args), `frozen_suite.main`, `paper2_suite.main`, `run_test.main` and 4 more
+
+<sub>Source: [`static_dynamic_obstacles/src/command_line.py`](../asv-lidar/static_dynamic_obstacles/src/command_line.py#L8), lines 8–17</sub>
+
+```python
+def parse_args(parser: argparse.ArgumentParser, argv: Optional[List[str]] = None) -> argparse.Namespace:
+    """`parser.parse_args(argv)` that also refuses a default outside its option's choices, which
+    argparse lets through: a misspelt name in CONFIG stops the script with a message."""
+    args = parser.parse_args(argv)
+    for option in parser._actions:
+        value = getattr(args, option.dest, None)
+        if option.choices and value is not None and value not in option.choices:
+            parser.error(f"CONFIG: {value!r} is not a choice of {option.option_strings[0]}: "
+                         f"{', '.join(map(str, option.choices))}")
+    return args
+```
+
+<sub>Source: [`static_dynamic_obstacles/src/test_asv.py`](../asv-lidar/static_dynamic_obstacles/src/test_asv.py#L88), lines 88–91</sub>
 
 ```python
 SETS = ("test", "field", "validation", "training")
@@ -2821,11 +2892,17 @@ TRAINING_STAGE = 7
 
 ### `parse_args()`
 
-The command-line options, checked by `argparse`.
+The command-line options, with the names of CONFIG as their defaults.
 
 ```python
-parse_args() -> argparse.Namespace
+parse_args(argv=None) -> argparse.Namespace
 ```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `argv` | `Optional[List[str]]` | `None` | the words of the command; None reads the command line |
 
 **Returns** `argparse.Namespace`
 
@@ -2834,35 +2911,48 @@ parse_args() -> argparse.Namespace
 **Used by** [`main`](#test_asv.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/test_asv.py#L53"><code>static_dynamic_obstacles/src/test_asv.py</code></a>, lines 53–79 (27 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/test_asv.py#L94"><code>static_dynamic_obstacles/src/test_asv.py</code></a>, lines 94–133 (40 lines)</summary>
 
 ```python
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0], epilog=__doc__.split("\n\n")[1],
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--algo", choices=trained_runs.LEARNERS[:4], help="learner of the run to load (with --seed)")
-    ap.add_argument("--seed", type=int, default=0, help="training seed of the run (default 0)")
-    ap.add_argument("--model", help="a run directory (its best_model.zip) or a model .zip instead")
-    ap.add_argument("--set", choices=SETS, default=None,
-                    help="scenario set (default test; implied by --scenario IDs)")
-    ap.add_argument("--scenario", nargs="+", metavar="ID", help="episode IDs to run, in order")
-    ap.add_argument("--encounter", choices=tuple(CLASS_CODES), help="only episodes of this encounter type")
-    ap.add_argument("--episodes", type=int, default=None,
-                    help="episodes picked at random (default 1; --set field without --episodes runs every case)")
-    ap.add_argument("--plant", choices=("set", "identified", "randomised"), default="set",
-                    help="vessel model: the set's own (default; test: randomised per episode seed, "
-                         "field: identified), or this one")
-    ap.add_argument("--safety", choices=("off", "on"), default="off", help="safety layer (default off)")
-    ap.add_argument("--save-mp4", nargs="?", const="auto", default=None, metavar="PATH",
-                    help="save each episode as MP4 (default results/videos/<run>_<scenario>.mp4)")
-    ap.add_argument("--headless", action="store_true", help="no window (with --save-mp4: record only)")
-    ap.add_argument("--fps", type=float, default=None, help="playback and video rate (default 2, real time)")
+    ap.add_argument("cases", nargs="*", metavar="CASE", help="episode IDs to run, in order; before any option")
+    ap.add_argument("--scenario", nargs="+", metavar="CASE", default=SCENARIO, help="the same, as an option")
+    ap.add_argument("--set", choices=SETS, default=SCENARIO_SET, help="scenario set (implied by the case names)")
+    ap.add_argument("--encounter", choices=tuple(CLASS_CODES), default=ENCOUNTER, help="only episodes of this encounter type")
+    ap.add_argument("--episodes", type=int, default=EPISODES, help="episodes picked at random (one; --set field: every case)")
+    ap.add_argument("--algo", choices=trained_runs.LEARNERS[:4], default=ALGO, help="learner of the run to load (with --seed)")
+    ap.add_argument("--seed", type=int, default=SEED, help="training seed of the run")
+    ap.add_argument("--model", default=MODEL, help="a run directory (its best_model.zip) or a model .zip instead")
+    ap.add_argument("--plant", choices=("set", "identified", "randomised"), default=PLANT,
+                    help="vessel model: the set's own (test: randomised per episode seed, field: identified), or this one")
+    ap.add_argument("--safety", choices=("off", "on"), default=SAFETY, help="safety layer")
+    ap.add_argument("--save-mp4", nargs="?", const=True, default=SAVE_MP4, metavar="PATH.mp4",
+                    help="save each episode as MP4 (results/videos/<run>_<scenario>.mp4, or this path)")
+    ap.add_argument("--no-save-mp4", dest="save_mp4", action="store_false", help="no video")
+    ap.add_argument("--headless", action=argparse.BooleanOptionalAction, default=HEADLESS,
+                    help="no window (with --save-mp4: record only)")
+    ap.add_argument("--fps", type=float, default=FPS, help="playback and video rate (2: real time)")
     ap.add_argument("--tag", default="bl3", help=argparse.SUPPRESS)
-    args = ap.parse_args()
+    args = command_line.parse_args(ap, argv)
+    if isinstance(args.save_mp4, str) and not args.save_mp4.endswith(".mp4"):
+        ap.error(f"--save-mp4 {args.save_mp4}: the path must end in .mp4 (a case is named before the options)")
+
+    named = args.cases or (args.scenario if args.scenario is not SCENARIO else None)
+    if named:                                               # cases in the command: a set in CONFIG does not count
+        args.scenario = named
+        args.set = args.set if args.set != SCENARIO_SET else None
+    elif args.set or args.encounter or args.episodes:       # a set, not the case of CONFIG
+        args.scenario = None
+    if isinstance(args.scenario, str):
+        args.scenario = [args.scenario]
     if args.set is None:
         args.set = _set_of(args.scenario) if args.scenario else "test"
     if args.set == "training" and (args.scenario or args.encounter):
         raise SystemExit("the training set is generated at random: no --scenario or --encounter")
+    print("scenario " + " ".join(args.scenario or [f"from the {args.set} set"])
+          + f"; policy {args.model or f'{args.algo} seed {args.seed}'}; safety {args.safety}", flush=True)
     return args
 ```
 
@@ -2900,7 +2990,7 @@ The run's `best_model.zip` from `--algo` and `--seed`, or a named run folder or 
 **Used by** [`test_asv.main`](#test_asv.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/trained_runs.py#L13"><code>static_dynamic_obstacles/src/trained_runs.py</code></a>, lines 13–29 (17 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/trained_runs.py#L15"><code>static_dynamic_obstacles/src/trained_runs.py</code></a>, lines 15–31 (17 lines)</summary>
 
 ```python
 def find_model(model: Optional[str], algo: Optional[str], seed: int, tag: str) -> Path:
@@ -2949,7 +3039,7 @@ run_config(model_path) -> Dict
 
 **Used by** [`test_asv.main`](#test_asv.main)
 
-<sub>Source: [`static_dynamic_obstacles/src/trained_runs.py`](../asv-lidar/static_dynamic_obstacles/src/trained_runs.py#L32), lines 32–35</sub>
+<sub>Source: [`static_dynamic_obstacles/src/trained_runs.py`](../asv-lidar/static_dynamic_obstacles/src/trained_runs.py#L34), lines 34–37</sub>
 
 ```python
 def run_config(model_path: Path) -> Dict:
@@ -2962,7 +3052,7 @@ def run_config(model_path: Path) -> Dict:
 
 #### `learner_of()`
 
-From the run's record, else `algo`, else the start of the file name.
+From the run's record, else the start of the file name, else `algo`.
 
 ```python
 learner_of(model_path, config, algo) -> str
@@ -2982,16 +3072,18 @@ learner_of(model_path, config, algo) -> str
 
 **Used by** [`test_asv.main`](#test_asv.main)
 
-<sub>Source: [`static_dynamic_obstacles/src/trained_runs.py`](../asv-lidar/static_dynamic_obstacles/src/trained_runs.py#L38), lines 38–45</sub>
+<sub>Source: [`static_dynamic_obstacles/src/trained_runs.py`](../asv-lidar/static_dynamic_obstacles/src/trained_runs.py#L40), lines 40–49</sub>
 
 ```python
 def learner_of(model_path: Path, config: Dict, algo: Optional[str]) -> str:
-    """From the run's record, else `algo`, else the start of the file name."""
-    if config.get("algo") or algo:
-        return config.get("algo") or algo
+    """From the run's record, else the start of the file name, else `algo`."""
+    if config.get("algo"):
+        return config["algo"]
     for name in sorted(LEARNERS, key=len, reverse=True):          # recurrent_ppo before ppo
         if model_path.stem.startswith(name):
             return name
+    if algo:
+        return algo
     raise SystemExit(f"cannot tell the learner of {model_path.name}: give --algo")
 ```
 
@@ -3015,7 +3107,7 @@ run_label(model_path) -> str
 
 **Used by** [`test_asv.main`](#test_asv.main)
 
-<sub>Source: [`static_dynamic_obstacles/src/trained_runs.py`](../asv-lidar/static_dynamic_obstacles/src/trained_runs.py#L48), lines 48–52</sub>
+<sub>Source: [`static_dynamic_obstacles/src/trained_runs.py`](../asv-lidar/static_dynamic_obstacles/src/trained_runs.py#L52), lines 52–56</sub>
 
 ```python
 def run_label(model_path: Path) -> str:
@@ -3045,7 +3137,7 @@ frozen_baseline(config) -> Dict
 
 **Used by** [`test_asv.main`](#test_asv.main)
 
-<sub>Source: [`static_dynamic_obstacles/src/trained_runs.py`](../asv-lidar/static_dynamic_obstacles/src/trained_runs.py#L55), lines 55–58</sub>
+<sub>Source: [`static_dynamic_obstacles/src/trained_runs.py`](../asv-lidar/static_dynamic_obstacles/src/trained_runs.py#L59), lines 59–62</sub>
 
 ```python
 def frozen_baseline(config: Dict) -> Dict:
@@ -3074,12 +3166,11 @@ install_overlay(baseline, constants, training) -> None
 
 **Used by** [`test_asv.main`](#test_asv.main)
 
-<sub>Source: [`static_dynamic_obstacles/src/trained_runs.py`](../asv-lidar/static_dynamic_obstacles/src/trained_runs.py#L61), lines 61–67</sub>
+<sub>Source: [`static_dynamic_obstacles/src/trained_runs.py`](../asv-lidar/static_dynamic_obstacles/src/trained_runs.py#L65), lines 65–70</sub>
 
 ```python
 def install_overlay(baseline: Dict, constants, training) -> None:
     """Install the baseline's formulation overlay, if it has one, with its stage schedule."""
-    import baseline_config
     module = baseline_config.overlay_module(baseline)
     if module:
         importlib.import_module(module).apply(constants)
@@ -3119,7 +3210,7 @@ replayed by name).
 **Used by** [`main`](#test_asv.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/test_asv.py#L175"><code>static_dynamic_obstacles/src/test_asv.py</code></a>, lines 175–201 (27 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/test_asv.py#L224"><code>static_dynamic_obstacles/src/test_asv.py</code></a>, lines 224–249 (26 lines)</summary>
 
 ```python
 def choose_episodes(args, config: Dict, baseline: Dict, training) -> List[Dict]:
@@ -3131,7 +3222,6 @@ def choose_episodes(args, config: Dict, baseline: Dict, training) -> List[Dict]:
     if args.set == "validation":
         episodes = validation_set(training, int(config.get("eval_per_class") or 20), baseline)
     else:
-        import setups
         episodes = setups.suite(args.set)
 
     if args.scenario:
@@ -3140,7 +3230,7 @@ def choose_episodes(args, config: Dict, baseline: Dict, training) -> List[Dict]:
         missing = [name for name in ids if name not in by_id]
         if missing:
             raise SystemExit(f"not in the {args.set} set: {', '.join(missing)} "
-                             f"(e.g. {', '.join(list(by_id)[:3])})")
+                             f"(e.g. {', '.join(list(by_id)[:3])}; field cases are easy_1 to hard_5)")
         return [by_id[name] for name in ids]
     episodes = [episode for episode in episodes if args.encounter in (None, episode["class"])]
     if not episodes:
@@ -3182,7 +3272,7 @@ takes several minutes, so it is cached per formulation digest.
 **Used by** [`choose_episodes`](#test_asv.choose_episodes)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/test_asv.py#L214"><code>static_dynamic_obstacles/src/test_asv.py</code></a>, lines 214–240 (27 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/test_asv.py#L261"><code>static_dynamic_obstacles/src/test_asv.py</code></a>, lines 261–285 (25 lines)</summary>
 
 ```python
 def validation_set(training, per_class: int, baseline: Dict) -> List[Dict]:
@@ -3195,8 +3285,6 @@ def validation_set(training, per_class: int, baseline: Dict) -> List[Dict]:
             return pickle.load(fh)
     print("building the validation set (several minutes, once; cached in results/validation_set/) ...",
           flush=True)
-    import formulation_v3
-    from validation import EVAL_SEED
     episodes, counts = [], dict.fromkeys(CLASS_CODES, 0)
     for built in training.development_set(per_class):
         encounter = built.encounter_class
@@ -3237,12 +3325,11 @@ vessel_model(args, episodes) -> Dict
 
 **Used by** [`main`](#test_asv.main)
 
-<sub>Source: [`static_dynamic_obstacles/src/test_asv.py`](../asv-lidar/static_dynamic_obstacles/src/test_asv.py#L243), lines 243–247</sub>
+<sub>Source: [`static_dynamic_obstacles/src/test_asv.py`](../asv-lidar/static_dynamic_obstacles/src/test_asv.py#L288), lines 288–291</sub>
 
 ```python
 def vessel_model(args, episodes: List[Dict]) -> Dict:
     """`ASVLidarEnv` arguments for the vessel model asked for, or the set's own."""
-    import setups
     own = episodes[0].get("plant", "randomised")
     return setups.env_kwargs({"plant": own if args.plant == "set" else args.plant})
 ```
@@ -3268,7 +3355,7 @@ plant, and builds the environment (window only when shown or recorded). One line
 outcome, steps, duration and return.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/test_asv.py#L82"><code>static_dynamic_obstacles/src/test_asv.py</code></a>, lines 82–136 (55 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/test_asv.py#L136"><code>static_dynamic_obstacles/src/test_asv.py</code></a>, lines 136–185 (50 lines)</summary>
 
 ```python
 def main() -> int:
@@ -3281,11 +3368,6 @@ def main() -> int:
     label = trained_runs.run_label(model_path)
     os.chdir(ROOT)
 
-    import constants as cfg
-    import curriculum
-    import train_formulation as training
-    from env import ASVLidarEnv
-    from episode_viewer import EpisodeViewer
     baseline = trained_runs.frozen_baseline(config)
     if args.set in ("validation", "training"):
         # These run under the training formulation.  The test and field sets run without the
@@ -3299,7 +3381,7 @@ def main() -> int:
     print(f"{label}: {algo}, {_from_root(model_path)}; safety {args.safety}; plant "
           f"{'identified' if plant['vessel_randomisation'] is None else 'randomised'}", flush=True)
 
-    show = not args.headless or args.save_mp4 is not None
+    show = not args.headless or bool(args.save_mp4)
     slow_starts = float(config.get("low_speed_start_frac") or 0.0) if args.set == "training" else 0.0
     env = ASVLidarEnv(render_mode="human" if show else None, emergency_stop=args.safety == "on",
                       low_speed_start_frac=slow_starts, **plant)
@@ -3361,7 +3443,7 @@ each frame to the video.
 **Used by** [`main`](#test_asv.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/test_asv.py#L139"><code>static_dynamic_obstacles/src/test_asv.py</code></a>, lines 139–163 (25 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/test_asv.py#L188"><code>static_dynamic_obstacles/src/test_asv.py</code></a>, lines 188–212 (25 lines)</summary>
 
 ```python
 def run_episode(env, actor, episode: Dict, viewer, video: Optional[Path], caption: List[str]) -> Dict:
@@ -3447,7 +3529,7 @@ class EpisodeViewer:
         """Call after `env.reset`: put the caption on the frame and open the video."""
         self.paused = False
         if video_path is not None:
-            import imageio.v2 as imageio
+            import imageio.v2 as imageio         # here: needed only to save a video
             video_path.parent.mkdir(parents=True, exist_ok=True)
             self.video = imageio.get_writer(video_path, fps=self.fps, codec="libx264", pixelformat="yuv420p",
                                             macro_block_size=8, ffmpeg_params=["-crf", "18"])
@@ -3978,7 +4060,7 @@ it holds its value, so a zero can be told apart from a stuck gate.
 **Used by** `run`
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/play.py#L151"><code>static_dynamic_obstacles/src/play.py</code></a>, lines 151–173 (23 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/play.py#L166"><code>static_dynamic_obstacles/src/play.py</code></a>, lines 166–188 (23 lines)</summary>
 
 ```python
 def check_observation(env: ASVLidarEnv, obs, step: int) -> List[str]:
@@ -4013,7 +4095,7 @@ clearance); COLREGs and reward are open by default. Colour has four meanings onl
 mismatch or a clip rate above 10 %, amber for an engaged encounter or a COLREGs sub-term above 0.5. The
 last 200 steps are kept for scrubbing back and forward.
 
-<sub>Source: [`static_dynamic_obstacles/src/render.py`](../asv-lidar/static_dynamic_obstacles/src/render.py#L53), lines 53–58</sub>
+<sub>Source: [`static_dynamic_obstacles/src/render.py`](../asv-lidar/static_dynamic_obstacles/src/render.py#L54), lines 54–59</sub>
 
 ```python
 CLIP_WARN = 0.10            # a branch above this is losing gradient
@@ -4047,7 +4129,7 @@ the path, the path-target, look-ahead and goal markers, the own ship with its co
 telemetry panel; then waits for the frame rate and, when recording, writes the frame.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/render.py#L133"><code>static_dynamic_obstacles/src/render.py</code></a>, lines 133–189 (57 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/render.py#L134"><code>static_dynamic_obstacles/src/render.py</code></a>, lines 134–190 (57 lines)</summary>
 
 ```python
 def draw(self, env) -> None:
@@ -4228,11 +4310,17 @@ Every class and function explained above, by file.
 | [`suite()`](#setups.suite) | Every set-up of a set, in its own order. |
 | [`env_kwargs()`](#setups.env_kwargs) | `ASVLidarEnv` arguments for the set-up's plant ("identified" or "randomised"; `plant` overrides it). |
 
+**`static_dynamic_obstacles/src/command_line.py`**
+
+| Name | Purpose |
+| --- | --- |
+| [`parse_args()`](#command_line.parse_args) | `parser.parse_args(argv)` that also refuses a default outside its option's choices, which argparse lets through: a misspelt name in CONFIG stops the script with a message. |
+
 **`static_dynamic_obstacles/src/test_asv.py`**
 
 | Name | Purpose |
 | --- | --- |
-| [`parse_args()`](#test_asv.parse_args) | The command-line options, checked by `argparse`. |
+| [`parse_args()`](#test_asv.parse_args) | The command-line options, with the names of CONFIG as their defaults. |
 | [`choose_episodes()`](#test_asv.choose_episodes) | Episodes as {"id", "built" (the scenario), "seed", "class", "about"}. |
 | [`validation_set()`](#test_asv.validation_set) | The validation episodes with their training-evaluation seeds, from `results/validation_set/` once built. |
 | [`vessel_model()`](#test_asv.vessel_model) | `ASVLidarEnv` arguments for the vessel model asked for, or the set's own. |
@@ -4245,7 +4333,7 @@ Every class and function explained above, by file.
 | --- | --- |
 | [`find_model()`](#trained_runs.find_model) | A `.zip` or a run directory (its `best_model.zip`), named by `model` or by the learner and seed. |
 | [`run_config()`](#trained_runs.run_config) | The run's `config.json`; empty when there is none. |
-| [`learner_of()`](#trained_runs.learner_of) | From the run's record, else `algo`, else the start of the file name. |
+| [`learner_of()`](#trained_runs.learner_of) | From the run's record, else the start of the file name, else `algo`. |
 | [`run_label()`](#trained_runs.run_label) | `sacs1_bl3` for runs/sac_formulation_seed1_bl3/best_model.zip; another checkpoint adds its own name. |
 | [`frozen_baseline()`](#trained_runs.frozen_baseline) | The frozen configuration the run trained on (baseline-v3 when it does not say). |
 | [`install_overlay()`](#trained_runs.install_overlay) | Install the baseline's formulation overlay, if it has one, with its stage schedule. |

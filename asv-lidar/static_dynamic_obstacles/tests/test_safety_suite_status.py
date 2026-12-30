@@ -1,4 +1,5 @@
 """Journal-based monitoring remains read-only and rejects misleading progress."""
+import ctypes
 import importlib.util
 import json
 import os
@@ -84,8 +85,6 @@ def test_manifest_without_journal_has_zero_committed_episodes(tmp_path):
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows sharing semantics")
 def test_windows_reader_permits_simultaneous_write_and_delete_access(tmp_path, monkeypatch):
-    import ctypes
-
     path = tmp_path / "shared.txt"
     path.write_bytes(b"committed content\n")
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)

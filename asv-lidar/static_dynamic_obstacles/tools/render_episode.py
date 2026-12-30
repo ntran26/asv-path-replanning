@@ -49,11 +49,23 @@ if _rate is not None:
 
 import imageio.v2 as imageio
 import numpy as np
+import pandas as pd
 import pygame
 
 import constants as cfg
 import curriculum
+import render
 import train_formulation as tf
+from common import load_model
+from env import ASVLidarEnv
+from polygon_geometry import polygon_gap
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+CASE = "field_dev:DV3-CRP-CV-01"  # "<set>:<episode ID>"
+# a model .zip
+MODEL = ROOT / "runs" / "sac_formulation_seed0_bl3" / "kept_best_3M" / "best_model.zip"
+TAG = "sac3M"                     # ending of the video's name
+HOLD = 4                          # extra copies of the last picture
 
 
 class _NoWait:
@@ -65,11 +77,11 @@ class _NoWait:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--case", default="field_dev:DV3-CRP-CV-01")
-    ap.add_argument("--model", type=Path, default=ROOT / "runs" / "sac_formulation_seed0_bl3" / "kept_best_3M" / "best_model.zip")
-    ap.add_argument("--tag", default="sac3M")
+    ap.add_argument("--case", default=CASE)
+    ap.add_argument("--model", type=Path, default=MODEL)
+    ap.add_argument("--tag", default=TAG)
     ap.add_argument("--fps", type=float, default=1.0 / cfg.UPDATE_RATE, help="default: real time")
-    ap.add_argument("--hold", type=int, default=4, help="extra copies of the last frame")
+    ap.add_argument("--hold", type=int, default=HOLD, help="extra copies of the last frame")
     ap.add_argument("--update-rate", type=float, default=None, help="decision rate in Hz (default: the formulation's 2 Hz)")
     a = ap.parse_args()
     print(f"decision rate {1.0 / cfg.UPDATE_RATE:g} Hz, physics substeps {max(1, round(cfg.UPDATE_RATE / cfg.PHYSICS_DT))}, "
@@ -79,9 +91,6 @@ def main() -> int:
     with open(ROOT / "results" / "feasibility" / "dev_sets.pkl", "rb") as fh:
         items = {key: (built, seed) for key, built, seed, _ in pickle.load(fh)}
     built, seed = items[a.case]
-    from common import load_model
-    from env import ASVLidarEnv
-    import render
     model = load_model(a.model if a.model.is_absolute() else ROOT / a.model)
     env = ASVLidarEnv(render_mode="human", emergency_stop=False)
     frames = []
@@ -101,7 +110,6 @@ def main() -> int:
         env.render()
     grab()
     actor = tf.EpisodeActor(model)
-    from polygon_geometry import polygon_gap
     trace = []
     while True:
         act = actor(obs)
@@ -121,7 +129,6 @@ def main() -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     imageio.mimwrite(out, frames, fps=a.fps, codec="libx264", pixelformat="yuv420p", macro_block_size=8,
                      ffmpeg_params=["-crf", "18"])
-    import pandas as pd
     pd.DataFrame(trace).to_csv(out.with_suffix(".csv"), index=False)       # the per-step trace beside the video
     env.close()
     print(f"{outcome} in {len(frames) - 1 - a.hold} steps; {len(frames)} frames "

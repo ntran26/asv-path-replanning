@@ -20,15 +20,18 @@ import io
 import json
 import math
 import os
+import queue
 import signal
 import socket
 import sys
 import tempfile
 import threading
 import time
+from types import SimpleNamespace
 
 os.environ["SDL_VIDEODRIVER"] = "dummy"      # the window of these tests is not shown
 
+import pygame
 import udp_live_p3 as live
 import p3_closed_loop as closed_loop
 import p3_shadow_replay
@@ -882,12 +885,12 @@ class Vessel(threading.Thread):
 
 
 def live_run(name, mute, frames, down=None, kill_at=None, source=None, extra=(), relay=None, other=False,
-             keys=()):
+             keys=(), by_hand=False):
     """`udp_live_p3.main` against the stand-in vessel; `down(t)`: the network is unreachable then;
     `kill_at`: SIGTERM arrives this many seconds after the first command; `source`: the link is
     chosen with --pose-source, its relay port moved to the stand-in's; `relay`: the stand-in's #RELAY
     description; `other`: a second relay streams to the same port; `keys`: with the window, and these
-    keys pressed so many seconds after the first command."""
+    keys pressed so many seconds after the first command; `by_hand`: a leg started as on the water, with CONFIG."""
     vessel = Vessel(mute, relay, other, source)
     vessel.start()
     if kill_at is not None:
@@ -898,7 +901,6 @@ def live_run(name, mute, frames, down=None, kill_at=None, source=None, extra=(),
         threading.Thread(target=kill, daemon=True).start()
     if keys:
         def press_keys():
-            import pygame
             for at, key in keys:
                 while not vessel.got or time.monotonic() - vessel.t0 < at:
                     time.sleep(0.01)
@@ -919,26 +921,177 @@ def live_run(name, mute, frames, down=None, kill_at=None, source=None, extra=(),
     relays = dict(live.RELAY_PORTS)
     if source:
         live.RELAY_PORTS[source] = vessel.port
+    leg = [*LEG[:4], "--safety", "off"] if by_hand else [q for q in LEG if not keys or q not in ("--headless", "--start-now")]
     argv, sys.argv = sys.argv, ["udp_live_p3.py", *link, "--local-port", "0",
                                 "--bind-ip", "127.0.0.1", "--run-id", name, "--out-dir", OUT,
-                                "--max-frames", str(frames)] + [q for q in LEG if not keys or q not in ("--headless", "--start-now")] + list(extra)
+                                "--max-frames", str(frames)] + leg + list(extra)
     out = io.StringIO()
     live.socket.socket = Flaky
+    vars(live).update(PLAN)
     try:
         with contextlib.redirect_stdout(out):
-            live.main()
+            live.main(by_hand)
         failed = ""
     except BaseException as exc:
         failed = repr(exc)
     finally:
         live.socket.socket, sys.argv = real, argv
         live.RELAY_PORTS.update(relays)
+        vars(live).update(CONFIG_AS_WRITTEN)
     time.sleep(0.3)
     vessel.over.set()
     vessel.join(2.0)
     path = os.path.join(OUT, name, "summary.json")
     summary = json.load(open(path)) if os.path.exists(path) else {}
     return vessel.got, summary, failed
+
+
+def queue_tests():
+    """After Esc: the shadow layer finishes what it has not looked at, and the terminal says how much that is."""
+    print("The shadow layer's queue at the end of a run")
+    for left in (3, 0):
+        sink = live.WorkerShadow.__new__(live.WorkerShadow)
+        sink.inbox, sink.outbox, sink.last, sink.done, sink.mismatches, sink.waiting = queue.Queue(), queue.Queue(), {}, None, 0, 0
+        late = [{"type": "shadow"}] * left + [{"type": "done", "decisions": 5}]
+
+        def alive():
+            while late:
+                sink.outbox.put(late.pop(0))
+            return True
+
+        sink.process = SimpleNamespace(is_alive=alive, join=lambda timeout: None)
+        item, pb.shadow_item, said = pb.shadow_item, lambda decision: decision, io.StringIO()
+        try:
+            for k in range(5):
+                sink(k)
+        finally:
+            pb.shadow_item = item
+        for _ in range(5 - left):
+            sink.outbox.put({"type": "shadow"})
+        with contextlib.redirect_stdout(said):
+            totals = sink.close()
+        check(f"{left} of 5 decisions left: " + ("said once, then waited for" if left else "nothing is said"),
+              said.getvalue().count("still has 3 decisions") == int(left > 0) and bool(said.getvalue()) == bool(left) and sink.waiting == 0
+              and totals["decisions"] == 5, (said.getvalue(), sink.waiting, totals))
+
+
+def config_tests():
+    print("CONFIG: a run started by hand needs the case only")
+
+    class Known(Exception):
+        """The options are settled; nothing is opened yet."""
+
+    def port(*_):
+        raise Known
+
+    def started(*argv, by_hand=True, **config):
+        """(options, terminal) of a start with these words and values in CONFIG; options None: refused."""
+        old, real, say, line, seen = {k: getattr(live, k) for k in config}, live.bind_udp, live.say_settings, sys.argv, []
+        vars(live).update(config)
+        live.bind_udp, live.say_settings = port, lambda args, given: (seen.append(args), say(args, given))
+        sys.argv, out = ["udp_live_p3.py", *argv], io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                live.main(by_hand)
+        except Known:
+            return seen[0], out.getvalue()
+        except SystemExit as exc:
+            return None, f"{out.getvalue()}{exc}"
+        finally:
+            vars(live).update(old, bind_udp=real, say_settings=say)
+            sys.argv = line
+
+    plan = dict(PLAN, OUT_DIR=tempfile.mkdtemp(prefix="p3_config_"))
+    other = dict(plan, CASE="hard_4", POSE_SOURCE="map", HEADING="walls", CORRECT_HEADING=True, SAFETY="active", SEND=False, TARGET_HULL=False,
+                 PILLAR_SIDE=0.3, STATIC_PILLAR_SIDE=0.5, SQUARE_SIDE=0, STOP_AT_GOAL=False, RECORD_VIDEO=False, RUDDER_SIGN=1, LOCAL_PORT=5004,
+                 POSE_MAP="july", WATCHDOG_S=3, MAX_STALE_FRAMES=5, HULL_HOLD_S=1, ESTOP_MAX_BRAKE_S=4)
+    table = live.config_table()
+    check("the tests know every name of CONFIG", set(plan) == set(table), set(plan) ^ set(table))
+
+    def runs(want, *argv, config=plan, **changed):
+        args, said = started(*argv, **dict(config, **changed))
+        got = {k: getattr(args, k) for k in want} if args else said
+        return got == want, got
+
+    first = dict(scenario="easy_1", pose_source="odom", server_ip="127.0.0.1", server_port=5052, heading="received", correct_heading=False,
+                 safety="shadow", no_send=False, target_hull=True, pillar_side=0.4, static_pillar_side=0.4, square_side=1.0, stop_at_goal=True,
+                 record_video=True, rudder_sign=-1, local_port=5003, pose_map="nov2026", run_id="easy_1-r1", start_now=False)
+    check("no word: the case and every setting of CONFIG", *runs(first))
+    check("one word: another case", *runs(dict(first, scenario="hard_3", run_id="hard_3-r1"), "hard_3"))
+    check("  the same by --scenario", *runs(dict(first, scenario="hard_3", run_id="hard_3-r1"), "--scenario", "hard_3"))
+    check("  and one setting changed", *runs(dict(first, scenario="hard_3", run_id="hard_3-r1", correct_heading=True), "hard_3", "--correct-heading"))
+    changed = {option: (not other[k]) if k == "SEND" else other[k] for k, (option, _) in table.items() if k not in ("OUT_DIR", "RUN_PREFIX")}
+    check("every other value of CONFIG arrives", *runs(dict(changed, scenario="hard_4", server_port=5051), config=other))
+    words = ["easy_1", "--pose-source", "odom", "--heading", "received", "--no-correct-heading", "--safety", "shadow", "--send", "--target-hull",
+             "--pillar-side", "0.4", "--static-pillar-side", "0.4", "--square-side", "1", "--stop-at-goal", "--record-video", "--rudder-sign", "-1",
+             "--local-port", "5003", "--pose-map", "nov2026", "--watchdog-s", "1.5", "--max-stale-frames", "3", "--hull-hold-s", "2",
+             "--estop-max-brake-s", "8"]
+    check("the command line wins over every one of them", *runs(dict(first, watchdog_s=1.5, max_stale_frames=3, hull_hold_s=2.0, estop_max_brake_s=8.0),
+                                                                *words, config=other))
+    check("the off switches", *runs(dict(first, target_hull=False, stop_at_goal=False, record_video=False, no_send=True), "--no-target-hull",
+                                    "--no-stop-at-goal", "--no-record-video", "--no-send"))
+    check("  --shadow is --no-send still", *runs(dict(first, no_send=True), "--shadow"))
+    check("  and --no-correct-heading", *runs(dict(first, correct_heading=False), "--no-correct-heading", CORRECT_HEADING=True))
+
+    for what, argv, want in (("--start and --goal", ["--start", "5,2", "--goal", "5,22"], dict(start="5,2", run_id="open-r1")),
+                             ("--layout", ["--layout", "L1"], dict(layout="L1", run_id="L1-r1")),
+                             ("--case", ["--case", "P2-L1-HO-FIX-03"], dict(case="P2-L1-HO-FIX-03", run_id="P2-L1-HO-FIX-03-r1")),
+                             ("--test-case", ["--test-case", "1"], dict(test_case=1, run_id="july-1-r1"))):
+        check(f"{what} in place of the case, without the hull", *runs(dict(first, scenario=None, target_hull=False, **want), *argv))
+    check("a test set case by name: without the hull", *runs(dict(first, scenario="P2-L1-HO-FIX-03", target_hull=False, run_id="P2-L1-HO-FIX-03-r1"),
+                                                            "P2-L1-HO-FIX-03"))
+    args, said = started("--layout", "L1", "--target-hull", **plan)
+    check("  the hull asked for without a field case: refused as before", args is None and "needs a field case" in said, said)
+    check("an own server in place of the pose source, and the port of before", *runs(
+        dict(first, pose_source=None, server_ip="192.168.8.198", server_port=5050, local_port=5000), "--server-ip", "192.168.8.198"))
+    check("  the same by --server-port", *runs(dict(first, pose_source=None, server_port=5051, local_port=5002), "--server-port", "5051", "--local-port", "5002"))
+    check("--origin map: the map source and the received heading", *runs(dict(first, pose_source="map", server_port=5051, origin="map"), "--origin", "map",
+                                                                       HEADING="walls", CORRECT_HEADING=True))
+
+    bench = dict(pose_source=None, local_port=5000, server_port=5050, target_hull=False, stop_at_goal=False, run_id=None, scenario="hard_3", rudder_sign=-1)
+    check("--start-now: without CONFIG", *runs(bench, "hard_3", "--start-now", config=other))
+    before = vars(live.build_parser().parse_args([]))
+    args, _ = started("hard_3", by_hand=False, **other)
+    vars(live).update(other), (after := vars(live.build_parser().parse_args([]))), vars(live).update(CONFIG_AS_WRITTEN)
+    check("the tests and replays do not see it: main() and build_parser()", before == after and {k: getattr(args, k) for k in bench} == bench, (before, after, args))
+
+    names = list(live.config_table()["CASE"][1])
+    check("the 15 field cases", names == [f"{level}_{n}" for level in ("easy", "medium", "hard") for n in range(1, 6)], names)
+    for name, value, says in (("CASE", "easy1", "'hard_5'"), ("CASE", "easy_6", "'easy_5'"), ("POSE_SOURCE", "odometry", "'map', 'odom'"),
+                              ("HEADING", "wall", "'received', 'walls'"), ("CORRECT_HEADING", "yes", "True, False"), ("SAFETY", "on", "'shadow', 'active', 'off'"),
+                              ("SEND", 0, "True, False"), ("PILLAR_SIDE", 0, "above 0"), ("SQUARE_SIDE", -1, "0 or more"), ("WATCHDOG_S", "1.5", "0 or more"),
+                              ("OUT_DIR", "", "folder"), ("RUN_PREFIX", "T1/", "without /"), ("RUDDER_SIGN", 0, "-1, 1"), ("LOCAL_PORT", 5003.0, "whole number"),
+                              ("POSE_MAP", "nov", "'july', 'nov2026'"), ("MAX_STALE_FRAMES", 2.5, "whole number"), ("ESTOP_MAX_BRAKE_S", float("nan"), "above 0")):
+        args, said = started(**dict(plan, **{name: value}))
+        check(f"wrong in CONFIG: {name} = {value!r}", args is None and "CONFIG" in said and f"{name} = {value!r}" in said and says in said, said)
+    for argv in (["easy1"], ["hard_6"], ["--scenario", "hard_6"], ["hard_3", "--scenario", "easy_1"], ["hard_3", "--layout", "L1"]):
+        args, said = started(*argv, **plan)
+        check(f"wrong on the command line: {' '.join(argv)}", args is None and ("hard_5" in said or "give one" in said), said)
+
+    for name in ("easy_1-r1", "easy_1-r3", "easy_1-r7-not-started-101500", "T1-easy_1-r4", "easy_11-r9", "easy_1-r2-L"):
+        os.makedirs(os.path.join(plan["OUT_DIR"], name))
+    check("the run's number follows the highest in the folder", *runs(dict(run_id="easy_1-r4")))
+    check("  with a prefix", *runs(dict(run_id="T1-easy_1-r5"), RUN_PREFIX="T1-"))
+    check("  with the safety layer in control: -L", *runs(dict(run_id="easy_1-r4-L"), "--safety", "active"))
+    check("  and --run-id as given", *runs(dict(run_id="my-run"), "--run-id", "my-run", RUN_PREFIX="T1-"))
+
+    _, said = started("hard_3", "--safety", "active", "--ego-jump-m", "0.5", **plan)
+    marked = [line.split("]", 1)[1][3:20].strip() for line in said.splitlines() if line.startswith("[P3] * ") and "also" not in line]
+    check("all settings in the terminal, those of the command line marked", marked == ["case", "safety layer"] and "--ego-jump-m 0.5" in said
+          and all(q in said for q in ("odom, relay 127.0.0.1:5052", "wall correction  off", "commands         sent", "hard_3-r1-L")), said)
+    c = waiting_case("config-panel")
+    args, _ = started("hard_3", "--no-send", "--correct-heading", **plan)
+    c.h.settings, c.h.last = live.settings_lines(args), None
+    panel = live.status_lines(c.h, run_id="r", geometry="g", safety="shadow", send=False, stats={"lines": 0, "backlog_frames": 0}, pose_sync=c.sync)
+    check("  and on the panel until the start", panel[:2] == ["CASE hard_3 | x, y ODOM | heading WALLS, wall correction ON",
+                                                                "safety SHADOW | hull ON | commands NOT SENT"], panel)
+
+
+# The tests' own CONFIG, whatever the file says
+PLAN = dict(CASE="easy_1", POSE_SOURCE="odom", HEADING="received", CORRECT_HEADING=False, SAFETY="shadow", SEND=True, TARGET_HULL=True,
+            PILLAR_SIDE=0.4, STATIC_PILLAR_SIDE=0.4, SQUARE_SIDE=1.0, STOP_AT_GOAL=True, RECORD_VIDEO=True, OUT_DIR="p3_runs", RUN_PREFIX="",
+            RUDDER_SIGN=-1, LOCAL_PORT=5003, POSE_MAP="nov2026", WATCHDOG_S=1.5, MAX_STALE_FRAMES=3, HULL_HOLD_S=2.0, ESTOP_MAX_BRAKE_S=8.0)
+CONFIG_AS_WRITTEN = {name: getattr(live, name) for name in live.config_table()}
 
 
 def map_position_tests():
@@ -1214,6 +1367,13 @@ def live_tests():
     check("Esc before the start: zeros only, and the run identifier stays free", not failed and {m for _, m in got} == {ZERO}
           and not os.path.exists(os.path.join(OUT, "key-esc")) and any(d.startswith("key-esc-not-started") for d in os.listdir(OUT)),
           (failed, got, os.listdir(OUT)))
+    if not STREAMING[0]:
+        got, summary, failed = live_run("by-hand", lambda t: set(), 0, source="odom", relay=dict(header, pose_source="odom"), keys=((4.5, "K_SPACE"), (8.0, "K_ESCAPE")), by_hand=True)
+        said = summary.get("settings") or {}
+        check("started by hand: zeros, SPACE, the policy, and the settings in the summary", not failed and {m for _, m in got[:2]} == {ZERO}
+              and any(m != ZERO for _, m in got) and said.get("stop_at_goal") is True and said.get("target_hull") is False
+              and {"start", "goal", "safety", "pose_source"} <= set(summary["from_command_line"]) and "stop_at_goal" not in summary["from_command_line"],
+              (failed, got, summary))
     got, summary, failed = live_run("layer-active", lambda t: set(), 4, extra=("--safety", "active"))
     layer = summary.get("active_layer") or {}
     check("--safety active: the layer decides on every command", not failed and len(got) >= 4
@@ -1272,6 +1432,8 @@ if __name__ == "__main__":
     walls_tests()
     map_position_tests()
     correction_tests()
+    config_tests()
+    queue_tests()
     layer_brake_tests()
     hull_tests()
     between_tests()

@@ -18,7 +18,9 @@ import pytest
 
 import constants as cfg
 import feasibility_st as fs
+import field_training as ft
 import formulation_v3 as fv
+import paper2_set as p2
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -119,8 +121,6 @@ print({k: counts.count(k) / 4000 for k in (0, 1, 2, 3)})
 
 
 def test_near_deployment_layouts_are_close_but_never_the_tested_layout():
-    import field_training as ft
-    import paper2_set as p2
     rng = np.random.default_rng(11)
     got = [l for l in (ft.sample_near_layout(rng) for _ in range(300)) if l is not None]
     assert len(got) > 150

@@ -15,17 +15,23 @@ from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.patches import Polygon, Rectangle  # noqa: E402
+import matplotlib.pyplot as plt
+from matplotlib.patches import Polygon, Rectangle
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tools" / "tiers")]
-import constants as cfg  # noqa: E402
-import curriculum  # noqa: E402
-import paper2_set as p2  # noqa: E402
-import train_formulation as tf  # noqa: E402
-from env import ASVLidarEnv  # noqa: E402
-from common import load_model  # noqa: E402
+import constants as cfg
+import curriculum
+import paper2_set as p2
+import train_formulation as tf
+from env import ASVLidarEnv
+from common import load_model
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+# a model .zip
+MODEL = ROOT / "runs/sac_formulation_seed0_bl3/kept_best_3M/best_model.zip"
+CASE = "01"           # case number, e.g. "01"
+TAG = "sacs0_bl3_3M"  # name of the output
 
 ROWS = (("NT", "No target"), ("HO", "Head-on"), ("CRP", "Crossing from port"),
         ("CRS", "Crossing from starboard"), ("OT", "Overtaking"), ("BO", "Being overtaken"))
@@ -85,9 +91,9 @@ def draw(ax, layout, own, tgt, outcome, hull, title):
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", type=Path,
-                    default=ROOT / "runs/sac_formulation_seed0_bl3/kept_best_3M/best_model.zip")
-    ap.add_argument("--case", default="01")
-    ap.add_argument("--tag", default="sacs0_bl3_3M")
+                    default=MODEL)
+    ap.add_argument("--case", default=CASE)
+    ap.add_argument("--tag", default=TAG)
     args = ap.parse_args()
     curriculum.apply_stage(tf.PROPULSION_STAGE)
     env = ASVLidarEnv(render_mode=None, emergency_stop=False)

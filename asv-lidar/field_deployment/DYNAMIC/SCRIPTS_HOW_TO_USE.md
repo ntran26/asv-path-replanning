@@ -62,10 +62,15 @@ ss -lunp | grep -E ":(5000|5001|5002|5003|5050|5051|5052)\b"
 ### Typical session
 
 ```
-tab 1  ros2_relay.py      --pose-source map|odom  --listen-port 5051|5052  --log <folder>/relay.log
-tab 2  udp_raw_logger.py  --server-ip 127.0.0.1 --server-port 5051|5052 --local-port 5001
-tab 3  udp_manoeuvre.py   (calibration)  or  udp_live_p3.py  (policy runs), --local-port 5003
+tab 1  ros2_relay.py      --pose-source map|odom  --log <folder>/relay.log
+tab 2  udp_raw_logger.py  --out <folder>/session.log
+tab 3  udp_manoeuvre.py   (calibration)  or  udp_live_p3.py  (policy runs)
 ```
+
+What stands in no command comes from the CONFIG section at the top of each of these four scripts: plain names with the allowed values
+beside them. An option in the command replaces CONFIG for that run only. The logger and the manoeuvre sender use CONFIG's relay and
+port unless `--server-ip` or `--server-port` is given; then they go to the vessel's own link, port 5050 and local port 5000, as before.
+CONFIG is part of a tracked file: a change on the field laptop has to be committed or put back before the next `git pull`.
 
 The plans: `POOL_SESSION_S1.md` (next pool session), `FIELD_TRIALS_SESSIONS.md` (trials).
 
@@ -91,17 +96,17 @@ export ROS_DOMAIN_ID=0
 Live:
 
 ```bash
-python ros2_relay.py --pose-source odom --pose-decimals 3 --listen-port 5052 --log pool/relay-odom.log
+python ros2_relay.py --pose-source odom --log pool/relay-odom.log
 ```
 
 | Option | Meaning |
 | --- | --- |
 | `--pose-source map` / `odom` | `/map_odom` (SLAM map of the pool; jumps) or `/odometry/filtered` (smooth; zero at the odometry's last reset). The other pose goes along as a second line (`ODOM,` or `MAP,`) |
 | `--pose-topic` | any other `nav_msgs/Odometry` topic (overrides `--pose-source`) |
-| `--pose-decimals 3` | finer positions than the vessel's 0.1 m (recommended for the bridge) |
-| `--listen-port` | where tools send `START` (5051 by default; 5000 and 5050 refused) |
+| `--pose-decimals` | decimals of the poses (CONFIG: 3, finer than the vessel's 0.1 m; 1 for a bag or a bench port) |
+| `--listen-port` | where tools send `START` (by default 5051 for map, 5052 for odom; 5000 and 5050 refused) |
 | `--vessel IP:PORT` | where `$CMD` goes (192.168.8.198:5050; `""`, and by default a `--listen-port` of 15000 and up: nowhere) |
-| `--all-scans` | also the scans between the LiDAR lines, under a name of their own (`SCAN`): for a run with the bridge's `--target-hull` |
+| `--all-scans`, `--no-all-scans` | (CONFIG: on; off for a bag or a bench port) also the scans between the LiDAR lines, under a name of their own (`SCAN`): for a run with the bridge's `--target-hull` |
 | `--lidar-hz` | LiDAR lines per second (2; 0 for every scan, 10 Hz: for logs only, never for a run of the bridge) |
 | `--imu-hz` | IMU samples per second (10; 0 for all, -1 for none) |
 | `--log FILE` | every line also written here (appended), after a `#RELAY,{...}` line naming the source |
@@ -110,11 +115,7 @@ Prints its pose source, then every 10 s the rates (`pose 50/s, second pose 50/s,
 number of listening tools and the commands forwarded. With no pose it names `ROS_DOMAIN_ID` to
 check. Ctrl+C stops it.
 
-For a run with the target's hull and the static squares, the relay sends every scan:
-
-```bash
-python ros2_relay.py --pose-source odom --pose-decimals 3 --all-scans --listen-port 5052 --log pool/relay-odom.log
-```
+A run with the target's hull and the static squares needs every scan, which is what CONFIG sends.
 
 Offline, a recorded bag to a raw log (no network):
 
@@ -134,10 +135,10 @@ Sends the handshake and writes every datagram unchanged; never decodes on the wa
 never sends a command, so an unknown line cannot stop it. Shows a window (track, heading, LiDAR)
 and records it.
 
-On a relay:
+On the odom relay (CONFIG), or with `--pose-source map` on the other:
 
 ```bash
-python udp_raw_logger.py --server-ip 127.0.0.1 --server-port 5051 --local-port 5001 --out pool/R1.log
+python udp_raw_logger.py --out pool/R1.log
 ```
 
 On the direct link to the vessel:
@@ -149,6 +150,8 @@ python udp_raw_logger.py --server-ip 192.168.8.198 --out pool/D1.log --duration-
 | Option | Meaning |
 | --- | --- |
 | `--out FILE` | the log (an existing name gets `_2`, `_3`, ...) |
+| `--pose-source map` / `odom` | the relay to record |
+| `--local-port` | this logger's port (CONFIG: 5001); a second logger at the same time takes 5002 |
 | `--duration-s N` | stop after N s (0: until Ctrl+C) |
 | `--no-render` | no window |
 | `--no-record-video` | no `<out>.mp4` |
@@ -175,15 +178,16 @@ same clock. Enter in the terminal starts the manoeuvre once telemetry flows; Ctr
 (1.5 s without telemetry), the time limit and the fence all end it with the zero command.
 
 ```bash
-python udp_manoeuvre.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5003 --rudder-sign -1 --fence=-5,5,-2,23 --out pool/S1-D-01.log turn --rpm 12 --rudder 100 --heading-change 720
+python udp_manoeuvre.py --fence=-5,5,-2,23 --out pool/S1-D-01.log turn --rpm 12 --rudder 100 --heading-change 720
 ```
 
 Common options (before the manoeuvre name):
 
 | Option | Meaning |
 | --- | --- |
-| `--server-ip`, `--server-port`, `--local-port` | the relay (or the vessel at 5050 with local 5000) |
-| `--rudder-sign -1` | vessel rudder = sign x rudder (confirmed -1) |
+| `--pose-source map` / `odom`, `--local-port` | the relay and this tool's port (CONFIG: odom, 5003) |
+| `--server-ip`, `--server-port` | the direct link instead: the vessel at 5050 with local port 5000 |
+| `--rudder-sign` | vessel rudder = sign x rudder (CONFIG: -1, confirmed) |
 | `--fence=XMIN,XMAX,YMIN,YMAX` | the basin in the pose frame; written with `=`; stops 1.5 m from an edge |
 | `--out FILE` | the log |
 | `--dry-run` | log the commands, send none |
@@ -225,27 +229,37 @@ simulator's observation, the policy acts, and `$CMD` goes out; the safety layer 
 The bridge first sends zeros and shows its checks; **SPACE** starts the policy once the panel reads `READY`. Esc or Ctrl+C ends a run
 with the zero command three times.
 
-A path-following run:
+A trial case (`easy_1` ... `hard_5`; without a name, the case in CONFIG):
 
 ```bash
-python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --start 5,2 --goal 5,22 --stop-at-goal --rudder-sign -1 --run-id S1-PF-odom-r1
+python udp_live_p3.py hard_3
 ```
 
-A trial case:
+One setting changed for this run only, and a path-following run without a target:
 
 ```bash
-python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --scenario easy_1 --stop-at-goal --rudder-sign -1 --out-dir trials_2027-01-15/runs --run-id T1-easy_1-r1
+python udp_live_p3.py easy_1 --no-target-hull
 ```
+
+```bash
+python udp_live_p3.py --start 5,2 --goal 5,22 --run-id S1-PF-odom-r1
+```
+
+**The settings are in the CONFIG section at the top of the script**, each with its allowed values: case, pose source, heading, wall
+correction, safety layer, sending, target hull and pillar sides, stop at the goal, video, output folder and the prefix of the run's name. An option on the
+command line always wins. All settings in use are printed at the start (`*`: from the command line) and kept in `summary.json`; the panel
+shows the main ones until SPACE. A misspelt value stops the start with the allowed ones. Bench runs (`--start-now`) do not read CONFIG.
+The "default" of an option below is that of a bench run where CONFIG says something else.
 
 | Option | Meaning |
 | --- | --- |
-| geometry, one of | `--scenario easy_1` (a field case by name), `--layout L1`, `--start x,y --goal x,y`, `--case <test set ID>`, `--test-case N` (July) |
+| geometry, one of | `easy_1` or `--scenario easy_1` (a field case by name), `--layout L1`, `--start x,y --goal x,y`, `--case <test set ID>`, `--test-case N` (July) |
 | `--pose-source map` / `odom` | where x and y come from: the relay to read, in place of `--server-ip` and `--server-port`; a relay with another topic is refused. The heading comes from the odometry in both |
 | `--heading received` (default) | the pose topic's heading as it is: the odometry reset, bow up the pool, sets the path's direction. The panel checks it against the pool walls and warns above 3 deg. The vessel may start up to 10 deg off the path |
 | `--heading walls` | fallback: the heading measured on the pool walls. The pose topic's zero has to point up the pool within 35 deg |
 | `--correct-heading` | the heading follows the pool walls during the run too, which takes the odometry's drift out. Off by default. Starts as `--heading walls` does; the panel shows the present correction, or `KEPT` with the reason |
 | `--map-rotation 40` | with `--heading walls`, otherwise: how the pose frame is turned against the pool, roughly (deg, clockwise, pose to pool) |
-| `--target-hull` | draw the target's hull (1.48 x 0.65 m) into the scan, around the pillar it carries, and a 1 m square around each static pillar found near a layout mark; field cases only (`--scenario easy_1` ... `hard_5`). The hull appears once the target moves. The relay runs with `--all-scans`, so that the pillars are looked for in ten scans a second. Off by default |
+| `--target-hull` | draw the target's hull (1.48 x 0.65 m) into the scan, around the pillar it carries, and a 1 m square around each static pillar found near a layout mark; field cases only (`--scenario easy_1` ... `hard_5`). The hull appears once the target moves. The relay runs with `--all-scans`, so that the pillars are looked for in ten scans a second. On in CONFIG |
 | `--pillar-side 0.4`, `--hull-hold-s 2` | with it: the side of the target's pillar (m), and how long the hull is drawn after the pillar was last seen (s) |
 | `--static-pillar-side 0.4`, `--square-side 1` | with it: the side of the static pillars, and of the square drawn around them (m; 0 for no squares) |
 | `--stop-at-goal` | zero commands once the goal is reached, or once the vessel is past the end of the path |
@@ -254,8 +268,8 @@ python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --
 | `--safety shadow` / `off` / `active` | the safety layer: records only, left out, or in control (only once a crash stop has worked on the water, and on a layout whose target-free runs show no stop by the layer) |
 | `--rudder-sign -1` | as confirmed |
 | `--pose-map` | `nov2026` (default; the relay's and the vessel's) or `july` (July and February logs) |
-| `--run-id`, `--out-dir` | the run folder (`p3_runs/<run-id>/` by default; a run ID is never reused) |
-| `--no-record-video` | no `display.mp4` |
+| `--run-id`, `--out-dir` | the run folder (by default `p3_runs/` and the case with the next number: `hard_3-r1`, `hard_3-r2`; `-L` at the end with the safety layer in control; a run ID is never reused) |
+| `--no-target-hull`, `--no-correct-heading`, `--no-stop-at-goal`, `--no-record-video`, `--send` | off, or sending again, for one run, where CONFIG says otherwise |
 | `--start-now`, `--headless`, `--max-frames`, `--idle-exit-s` | bench only: start at the first scan without SPACE; no window (needs `--start-now`); end after so many decisions, or so many seconds without a line |
 
 Keys in the window: SPACE starts, pauses (zero commands; the vessel coasts, it is not a brake) and

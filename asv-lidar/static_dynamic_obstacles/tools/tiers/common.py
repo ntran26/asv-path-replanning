@@ -22,6 +22,7 @@ from typing import Dict, List, Optional
 
 import numpy as np
 import pandas as pd
+import torch
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT / "src") not in sys.path:
@@ -29,11 +30,12 @@ if str(ROOT / "src") not in sys.path:
 if str(Path(__file__).parent) not in sys.path:      # also when this file is loaded from another folder
     sys.path.append(str(Path(__file__).parent))
 
-import constants as cfg  # noqa: E402
-import curriculum  # noqa: E402
-import scenario as scn  # noqa: E402
-import train_formulation as tf  # noqa: E402
-from episode_record import EpisodeRecord  # noqa: E402
+import constants as cfg
+import curriculum
+import scenario as scn
+import train_formulation as tf
+from env import ASVLidarEnv
+from episode_record import EpisodeRecord
 
 RESULTS = ROOT / "results" / "tiers"
 HEAD_ON_WIDTHS = (5.0, 6.0, 7.0, 8.0, 10.0)
@@ -165,13 +167,11 @@ _WORKER = {}
 
 
 def _init_worker(model_path: Optional[str], overrides: Optional[Dict] = None) -> None:
-    import torch
     torch.set_num_threads(1)
     overrides = overrides or {}
     for name, value in overrides.items():
         setattr(cfg, name, value)
     curriculum.apply_stage(tf.PROPULSION_STAGE)
-    from env import ASVLidarEnv
     env = ASVLidarEnv(render_mode=None)
     # These two are defaults of the constructor, bound when the module was imported.
     if "EMERGENCY_STOP_ENABLED" in overrides:

@@ -131,7 +131,7 @@ python src/field_test_cases.py list
 python src/field_test_cases.py sheet medium_2
 python src/field_test_cases.py run all --seeds 10
 python src/field_test_cases.py run hard_3 --render
-python src/test_asv.py --algo sac --scenario hard_3            # the same, through setups.py
+python src/test_asv.py hard_3                                  # the same, through setups.py
 python ../field_deployment/udp_live_p3.py --scenario easy_1 --server-ip 10.201.205.110 --run-id T1-easy_1-r1
 ```
 

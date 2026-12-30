@@ -37,6 +37,7 @@ to try. Both must be listed, because the modules bind their parameters at
 import: the worker sets both so a swept value actually takes effect.
 """
 import argparse
+import importlib
 import json
 import sys
 import time
@@ -44,10 +45,26 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import pandas as pd
+import torch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools" / "tiers"))
+
+import command_line
+import constant_temp as ct
+import constants as cfg
+import curriculum
+import formulation_v3
+import train_formulation as tf
+from common import development_set, run_episode
+from env import ASVLidarEnv
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+PER_CLASS = 10         # validation episodes per class
+PASSES = 1             # passes over the parameters
+VALIDATION_SET = "v3"  # "v3" (the paper's), "v2"
+PROCESSES = 10         # worker processes
 
 OUT = ROOT / "results" / "classical_tuning"
 
@@ -89,29 +106,19 @@ _W = {}
 
 
 def _init(controller: str, settings: dict, overlay: bool = False) -> None:
-    import importlib
-
-    import torch
     torch.set_num_threads(1)
-    import constant_temp as ct
-    import curriculum
-    import train_formulation as tf
     if overlay:
-        import constants as cfg
-        import formulation_v3
         formulation_v3.apply(cfg)          # the env draws stage-5 panels from it at reset
     for (module_name, attr, const_name), value in settings.items():
         setattr(ct, const_name, value)
         module = importlib.import_module(module_name)
         setattr(module, attr, value)
     curriculum.apply_stage(tf.PROPULSION_STAGE)
-    from env import ASVLidarEnv
     _W["env"] = ASVLidarEnv(render_mode=None)
     _W["controller"] = controller
 
 
 def _episode(job):
-    from common import run_episode
     built, seed = job
     return run_episode(_W["env"], built, seed, _W["controller"])
 
@@ -132,22 +139,18 @@ def evaluate(controller: str, settings: dict, scenarios, processes: int,
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--controller", choices=sorted(GRIDS), required=True)
-    ap.add_argument("--per-class", type=int, default=10, help="development episodes per class")
-    ap.add_argument("--processes", type=int, default=10)
-    ap.add_argument("--passes", type=int, default=1, help="coordinate-descent passes")
-    ap.add_argument("--validation-set", choices=("v3", "v2"), default="v3",
+    ap.add_argument("--per-class", type=int, default=PER_CLASS, help="development episodes per class")
+    ap.add_argument("--processes", type=int, default=PROCESSES)
+    ap.add_argument("--passes", type=int, default=PASSES, help="coordinate-descent passes")
+    ap.add_argument("--validation-set", choices=("v3", "v2"), default=VALIDATION_SET,
                     help="v3: the baseline-v3 build (formulation_v3 overlay); v2: comparators v1's")
     ap.add_argument("--validate", action="store_true",
                     help="score the defaults and the tuned values from best.json on the "
                          "full development set, instead of searching")
-    args = ap.parse_args()
+    args = command_line.parse_args(ap)
 
-    import constant_temp as ct
-    from common import development_set
     overlay = args.validation_set == "v3"
     if overlay:
-        import constants as cfg
-        import formulation_v3
         formulation_v3.apply(cfg)
     out = OUT / args.controller
     out.mkdir(parents=True, exist_ok=True)

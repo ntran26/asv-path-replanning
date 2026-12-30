@@ -8,6 +8,8 @@ tests are what stops that coupling reappearing silently.
 The tests of `rollout.py` and `train.py` moved with those modules to `archive/`.
 """
 
+import pathlib
+
 import numpy as np
 import pytest
 
@@ -53,7 +55,6 @@ def test_module_imports(module):
 
 def test_no_module_reaches_into_the_paper_2_tree():
     """A later edit in Paper 3 must not be able to change Paper 2."""
-    import pathlib
     root = pathlib.Path(__file__).resolve().parent.parent / "src"
     for path in root.glob("*.py"):
         text = path.read_text(encoding="utf-8")

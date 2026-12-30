@@ -65,7 +65,8 @@ python field_script_tests.py
 python p3_stop_tests.py
 ```
 
-The first prints `PASSED` three times (relay, manoeuvre sender, logger), the second once. Batteries charged (two sets), tape, marks for S (5, 2): on the centreline,
+The first prints `PASSED` five times (relay, change of relay, manoeuvre sender, logger, CONFIG), the second once. Batteries charged (two sets), the shore laptop charged and its
+charger packed, tape, marks for S (5, 2): on the centreline,
 2 m from the near-end wall; a mark on both side walls at y = 21 (block D's goal line).
 
 Questions for the operator, answered before the booking:
@@ -90,8 +91,11 @@ Every tab:
 cd ~/asv-path-replanning/asv-lidar/field_deployment/DYNAMIC
 ```
 
+**The shore laptop runs on mains, or stays well above 20 % charge.** At 20 % Ubuntu's power saver slowed it to about 0.8 GHz (2026-12-30): the
+commands then left 256 to 443 ms after their scan (median) and up to 4.6 s.
+
 ```bash
-S=pool_$(date +%F); mkdir -p $S; SIGN=-1
+S=pool_$(date +%F); mkdir -p $S
 ```
 
 ROS tabs (1 and 2):
@@ -124,13 +128,13 @@ Four tabs stay up for the whole session:
 Tab 1:
 
 ```bash
-python ros2_relay.py --pose-source map --pose-decimals 3 --listen-port 5051 --log $S/relay-map.log
+python ros2_relay.py --pose-source map --no-all-scans --log $S/relay-map.log
 ```
 
 Tab 2:
 
 ```bash
-python ros2_relay.py --pose-source odom --pose-decimals 3 --listen-port 5052 --log $S/relay-odom.log
+python ros2_relay.py --pose-source odom --no-all-scans --log $S/relay-odom.log
 ```
 
 Each forwards the tools' `$CMD` to the vessel (192.168.8.198:5050 by default) and prints its pose
@@ -138,14 +142,17 @@ source first. A tool reads its own relay only, so tab 5 keeps local port 5003 fo
 relay it has left goes on counting it as listening for 10 s. Tab 3:
 
 ```bash
-python udp_raw_logger.py --server-ip 127.0.0.1 --server-port 5051 --local-port 5001 --out $S/session-map.log
+python udp_raw_logger.py --pose-source map --out $S/session-map.log
 ```
 
 Tab 4:
 
 ```bash
-python udp_raw_logger.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5002 --out $S/session-odom.log
+python udp_raw_logger.py --local-port 5002 --out $S/session-odom.log
 ```
+
+The rest comes from the CONFIG section at the top of each script: 3 decimals in the relays, port 5001 for the logger, and for the manoeuvre sender
+the odom relay, port 5003 and rudder sign -1. Each program prints what it uses at its start.
 
 The two loggers record both sources for every minute of the session, with their windows as video
 (`<out>.mp4`).
@@ -160,7 +167,7 @@ The two loggers record both sources for every minute of the session, with their 
    safety person takes over by radio during the hold:
 
 ```bash
-python udp_manoeuvre.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5003 --rudder-sign $SIGN --out $S/A-override.log hold --rpm 0 --rudder 50 --duration-s 20
+python udp_manoeuvre.py --out $S/A-override.log hold --rpm 0 --rudder 50 --duration-s 20
 ```
 
 Enter starts it. Pass: the rudder goes to 50 %, then follows the transmitter while it is
@@ -186,11 +193,11 @@ give the drift of both sources since the last reset).
 **Command check in the water** (S1a's first check), from S:
 
 ```bash
-python udp_manoeuvre.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5003 --rudder-sign $SIGN --fence=-5,5,-2,23 --out $S/S1-check-01.log hold --rpm 6 --duration-s 10
+python udp_manoeuvre.py --fence=-5,5,-2,23 --out $S/S1-check-01.log hold --rpm 6 --duration-s 10
 ```
 
 ```bash
-python udp_manoeuvre.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5003 --rudder-sign $SIGN --fence=-5,5,-2,23 --out $S/S1-check-02.log turn --rpm 6 --rudder 50 --duration-s 5
+python udp_manoeuvre.py --fence=-5,5,-2,23 --out $S/S1-check-02.log turn --rpm 6 --rudder 50 --duration-s 5
 ```
 
 Pass: the hold runs straight up the basin; the turn reports turning to **starboard** (positive
@@ -206,7 +213,7 @@ since a held vessel sits inside the margin. A phone films the rudder for its tim
 time to settle); its angle cannot be measured, and full rudder stays the estimated +/-40 deg:
 
 ```bash
-python udp_manoeuvre.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5003 --rudder-sign $SIGN --out $S/S1-B-01.log steps --rpm 0 --rudder 25 50 100 --repeats 2 --hold-s 4
+python udp_manoeuvre.py --out $S/S1-B-01.log steps --rpm 0 --rudder 25 50 100 --repeats 2 --hold-s 4
 ```
 
 **S1-D full-rudder circles** (18 min, two full turns each). The run-up along the side opposite the
@@ -223,7 +230,7 @@ the vessel driven there by radio after the reset at S.
 For example:
 
 ```bash
-python udp_manoeuvre.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5003 --rudder-sign $SIGN --fence=-5,5,-2,23 --out $S/S1-D-01.log turn --rpm 12 --rudder 100 --heading-change 720
+python udp_manoeuvre.py --fence=-5,5,-2,23 --out $S/S1-D-01.log turn --rpm 12 --rudder 100 --heading-change 720
 ```
 
 A circle that the fence ends is kept as the largest settled arc. **If time is left** (3 min), a
@@ -239,7 +246,8 @@ quarter of the path length ahead, and on a 12 m leg a third of the simulated run
 safety person stops the vessel by radio control with reverse** (section 0). No obstacle and no
 target; the safety layer runs in shadow (it logs what it would do and changes nothing).
 
-Two options of the bridge for this block:
+Two settings of the bridge for this block, both on in the CONFIG section at the top of `udp_live_p3.py`; the settings in use are listed in
+the terminal at the start (pose source, heading, stop at the goal, rudder sign -1, target hull off, commands sent):
 
 - `--heading received` (the default): the pose at the press of SPACE is placed at the path start, and the
   heading is the odometry's as received, zeroed at the reset with the bow up the pool. The path is straight
@@ -271,14 +279,14 @@ drawing and the wall check on the panel compared with the vessel, the safety per
 Odom run (tab 5): x, y and heading from `/odometry/filtered`.
 
 ```bash
-python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --start 5,2 --goal 5,22 --stop-at-goal --rudder-sign $SIGN --run-id S1-PF-odom-r1
+python udp_live_p3.py --start 5,2 --goal 5,22 --run-id S1-PF-odom-r1
 ```
 
 Map run: x and y from `/map_odom`, the heading from `/odometry/filtered`. The bridge turns the map's displacement by the
 difference of the two headings at SPACE, and refuses `READY` in words without a fresh odometry heading or while `/map_odom` has not settled.
 
 ```bash
-python udp_live_p3.py --pose-source map --heading received --local-port 5003 --start 5,2 --goal 5,22 --stop-at-goal --rudder-sign $SIGN --run-id S1-PF-map-r1
+python udp_live_p3.py --pose-source map --start 5,2 --goal 5,22 --run-id S1-PF-map-r1
 ```
 
 | Run | x and y | Port |
@@ -303,7 +311,8 @@ count: Esc, the vessel back at S, a new run with a new run id.
 During the run: the operator watches the panel (track against the green path, the command line)
 and calls `goal reached` aloud; the safety person takes over at any sign of the vessel heading for
 a wall, **at the call, and when the bow passes the y = 21 marks without it**, and stops the vessel
-with reverse. After 3 s at rest **Esc** ends the bridge, the tape is taken, and the safety person brings the vessel back to S. Each run
+with reverse. After 3 s at rest **Esc** ends the run: the zero commands go out at once, and the program stays open for another
+14 to 28 s while the shadow layer works off its queue (it says so, with the decisions left). It is not closed by hand. The tape is taken, and the safety person brings the vessel back to S. Each run
 records `p3_runs/<run-id>/display.mp4`.
 
 Pass, per run: the bridge logs decisions 0.49 to 0.60 s apart with every pose fresh; the policy
@@ -404,7 +413,9 @@ and the session logs:
   mount; the tape shows whether S and the goal lie parallel to the side walls. The pool's own size is
   measured too: the July scans give 14.3 m between the side walls and 26.7 m along.
 - **Heading with and without the wall correction** (`--correct-heading`, off in the runs of this session). No extra run is needed:
-  the recorded runs are replayed with the option on. Same scans, same poses; only the heading, and x and y with it, differ.
+  the recorded runs are replayed with the option on. Same scans, same poses; only the heading, and x and y with it, differ. On the recording of
+  26 November the position across the pool gained from it (median error over 60 s 0.34 to 0.14 m, x and y from the odometry); **along the pool that
+  recording decides nothing, so these runs and their tape have to.**
 
   ```bash
   python p3_shadow_replay.py --logs "p3_runs/S1-PF-*/telemetry.log" --udp-logs "" --tag S1-PF-as-run

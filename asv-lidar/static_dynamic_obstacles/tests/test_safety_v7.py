@@ -7,11 +7,13 @@ import numpy as np
 import pytest
 
 import constants as cfg
+import safety_prediction
 import safety_v2 as v2
 import safety_v3 as v3
 import safety_v4 as v4
 import safety_v6 as v6
 import safety_v7 as v7
+from env import ASVLidarEnv
 
 
 POLICY = np.array([.35, -.25], dtype=np.float32)
@@ -162,7 +164,6 @@ def test_shadow_recommendation_never_bypasses_failed_check(case, monkeypatch, re
 
 
 def test_dual_brake_envelope_remains_required(case, monkeypatch):
-    import safety_prediction
     monkeypatch.setattr(v4, "DUAL_BRAKE_PREDICTION", True)
     monkeypatch.setattr(safety_prediction, "evaluate_sequences", lambda *a: SimpleNamespace(
         first=np.array([.5]), clear=np.array([-.1])))
@@ -172,7 +173,6 @@ def test_dual_brake_envelope_remains_required(case, monkeypatch):
 
 @pytest.mark.parametrize("version", [2, 3, 4, 5, 6, 7])
 def test_native_dispatch_without_constructor_reset_or_plant(monkeypatch, version):
-    from env import ASVLidarEnv
     factories = []
 
     class BeforePlant(Exception):

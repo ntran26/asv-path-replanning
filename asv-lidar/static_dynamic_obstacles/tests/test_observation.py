@@ -16,6 +16,7 @@ import torch
 import constants as cfg
 import encounter as enc
 import observation as obs
+from colregs.context import ENGAGED, EncounterContext
 from features_extractor import ASVFeaturesExtractor
 from tracking import Track
 
@@ -396,7 +397,6 @@ def test_encounter_memory_and_previous_action_are_observable():
 
 
 def test_context_inputs_do_not_depend_on_target_truth():
-    from colregs.context import ENGAGED, EncounterContext
     context = EncounterContext(track_id=1, state=ENGAGED, cls=enc.HEAD_ON,
                                rng=5.0, ct=180.0, speed_ts=0.4, t_engage=1)
     first = obs.context_features(context, 10.0, 0.4, 2)

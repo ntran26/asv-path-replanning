@@ -6,13 +6,13 @@ Shadow session against the fake vessel (bench):
   python fake_vessel_replay.py --log 2026-07-03/1.log --port 15050
   python udp_live_p3.py --server-port 15050 --local-port 15000 --test-case 1 --run-id bench-0703-1 --no-send
 
-Live (calibration session 2, field trials), on the relay of either pose source:
-  python udp_live_p3.py --pose-source odom --local-port 5003 --layout L1 --stop-at-goal --run-id T2-L1-r1
+Live (field trials): the settings are in CONFIG, below the imports, and only the case is named:
+  python udp_live_p3.py hard_3
 
 The run listens to its own relay (or the vessel) only, whatever else still streams to its port; the
 relay names its pose topic, and a run whose --pose-source does not match it is refused.
 
-Geometry (one of): --case <test set v4 ID> (a simulated twin's map and path), --layout L1|L2|L3
+Geometry (one of): a field case by name (easy_1 ... hard_5), --case <test set v4 ID> (a simulated twin's map and path), --layout L1|L2|L3
 (Paper 2's basin layouts), --start x,y --goal x,y (a basin leg), --test-case N (the July
 bridge's `test_run.TestCase`, read from ../STATIC/, for replaying the July logs).
 
@@ -93,21 +93,69 @@ import shutil
 import socket
 import sys
 import textwrap
+import threading
 import time
 from typing import Callable, Deque, Dict, List, Optional, Tuple
 
 import numpy as np
+import pygame
 
 import constants as cfg
 import emergency_stop as estop_mod
+import field_test_cases as ftc
 import log_parser
 import pool_walls
 import scenario as scn
+import setups
 import tracking
-from field_common import BETWEEN_LINE, RELAY_PORTS, SECOND_POSE_LINE, Server, bind_udp, stop_on_signals, uninterrupted
+from field_common import BETWEEN_LINE, RELAY_PORTS, SECOND_POSE_LINE, Server, bind_udp, options_given, stop_on_signals, uninterrupted
 from log_parser import BluefinStreamDecoder
 from p3_link import POSE_MATCH_S, POSE_WAIT_S, PoseSync, apply_emergency_stop
 from target_hull import TargetHull, shapes
+
+
+# CONFIG: the choices of a run started by hand.  An option in the command replaces them for that run only:
+#   python udp_live_p3.py                             the case below
+#   python udp_live_p3.py hard_3                      another case
+#   python udp_live_p3.py hard_3 --correct-heading    one choice changed; --no-correct-heading: off
+# Bench runs (--start-now), the tests and the replays do not read CONFIG.
+
+# What to run
+CASE = "easy_1"             # "easy_1" to "easy_5" (open pool), "medium_1" to "medium_5" (layout L1),
+                            # "hard_1" to "hard_3" (L3), "hard_4", "hard_5" (L2); in each group the target is
+                            # 1 head-on, 2 from starboard, 3 from port, 4 overtaken, 5 overtaking
+                            # without a target, in the command: --start 5,2 --goal 5,22, or --layout L1
+
+# Position and heading
+POSE_SOURCE = "odom"        # x and y from: "odom" (smooth, drifts slowly), "map" (tied to the pool, jumps)
+HEADING = "received"        # "received" (the odometry, reset with the bow up the pool), "walls" (the pool walls at SPACE)
+CORRECT_HEADING = False     # True: follow the heading along the pool walls during the run; False
+
+# Commands
+SAFETY = "shadow"           # safety layer: "shadow" (records only), "off",
+                            # "active" (in control; only after a crash stop has worked on the water)
+SEND = True                 # True: the policy drives after SPACE; False: decide and record only
+STOP_AT_GOAL = True         # True: zero commands at the goal or past the end of the path; False
+
+# Target and obstacles, drawn into the scan around their pillars (relay with all scans)
+TARGET_HULL = True          # True: hull and squares drawn; False: the policy sees the thin pillars only
+PILLAR_SIDE = 0.4           # m, the target's pillar as measured
+STATIC_PILLAR_SIDE = 0.4    # m, the obstacles' pillars as measured
+SQUARE_SIDE = 1.0           # m, the squares drawn around the obstacles' pillars; 0: none
+
+# Output
+RECORD_VIDEO = True         # True: display.mp4 of the window; False
+OUT_DIR = "p3_runs"         # a folder, counted from the folder of this script, e.g. "trials_2027-01-15/runs"
+RUN_PREFIX = ""             # in front of the run's name: "T1-" gives T1-easy_1-r1, T1-easy_1-r2, ...
+
+# Rarely changed.  NOT ON THE WATER WITHOUT A CHECK: RUDDER_SIGN, LOCAL_PORT, POSE_MAP
+RUDDER_SIGN = -1            # -1 (confirmed on the vessel), 1
+LOCAL_PORT = 5003           # this program's port; the loggers have 5001 and 5002
+POSE_MAP = "nov2026"        # pose lines: "nov2026" (vessel and relays since November 2026), "july" (older logs)
+WATCHDOG_S = 1.5            # s without a decision before zero commands for the rest of the run; 0: off
+MAX_STALE_FRAMES = 3        # decisions without a new pose before the same; 0: off
+HULL_HOLD_S = 2.0           # s, the hull is drawn on after its pillar was last seen
+ESTOP_MAX_BRAKE_S = 8.0     # s, full astern at most (E key and safety layer)
 
 
 # The July 2026 bridge's test cases (`test_run.TestCase`), read from the July folder when a July
@@ -152,10 +200,8 @@ def _xy(text: str) -> Tuple[float, float]:
 
 def scenario_from_args(args) -> Tuple[object, Optional[int], str]:
     if getattr(args, "scenario", None):
-        import setups                       # the one set-up format, shared with src/test_asv.py
         setup = setups.load(args.scenario)
         if setup["set"] == "field":
-            import field_test_cases as ftc
             s = ftc.TestCase().field_sheet(setup["id"])
             print(f"[P3] field case {setup['id']}: {s['encounter']}, {s['layout']}; own ship passes "
                   f"{s['own_at_t0']} at cruise, heading {s['own_heading_deg']} deg, at t = 0; target from "
@@ -177,7 +223,7 @@ def test_case_scenario(number: int):
     """The July bridge's start, goal and panels (`field_deployment/STATIC/test_run.py`)."""
     sys.path.insert(0, JULY_DIR)
     try:
-        from test_run import TestCase  # pyright: ignore[reportMissingImports] (../STATIC/, on the path above)
+        from test_run import TestCase  # inside: ../STATIC/ also has a log_parser and is on the path here only.  pyright: ignore[reportMissingImports]
     finally:
         sys.path.pop(0)
     case = TestCase()
@@ -274,7 +320,7 @@ class WorkerShadow:
         self.process.start()
         self.last: Dict = {}
         self.done: Optional[Dict] = None
-        self.mismatches = 0
+        self.mismatches = self.waiting = 0          # waiting: decisions the layer has not looked at yet
         try:
             ready = self.outbox.get(timeout=timeout_s)
         except queue.Empty:
@@ -284,10 +330,12 @@ class WorkerShadow:
 
     def __call__(self, decision: pb.Decision) -> None:
         self.inbox.put(pb.shadow_item(decision))
+        self.waiting += 1
 
     def _take(self, msg: Dict) -> None:
         if msg.get("type") == "shadow":
             self.last = msg
+            self.waiting -= 1
             self.mismatches += int(not msg.get("obs_matches_bridge", True))
         elif msg.get("type") == "done":
             self.done = msg
@@ -301,6 +349,9 @@ class WorkerShadow:
 
     def close(self, drain_s: float = 900.0) -> Dict:
         self.inbox.put(None)
+        self.poll()
+        if self.waiting:
+            print(f"[P3] the run has ended; the shadow layer still has {self.waiting} decisions to look at, then the program closes", flush=True)
         deadline = time.monotonic() + drain_s
         while self.done is None and self.process.is_alive() and time.monotonic() < deadline:
             try:
@@ -520,6 +571,7 @@ class FrameHandler:
         self.anchor_rotation: Optional[float] = None
         self.correct_heading = correct_heading      # --correct-heading: the rotation of the start is followed along the walls
         self.correction: Optional[pool_walls.WallCorrection] = None     # from the start on
+        self.settings: List[str] = []               # the settings in words, on the panel until the start
         self.warning = ""                           # stays on the panel for the whole run
         self.stop_at_goal = stop_at_goal            # --stop-at-goal: zero commands once the goal is reached
         self.goal_k: Optional[int] = None
@@ -862,10 +914,8 @@ class VideoRecorder:
     """
 
     def __init__(self, path: str, fps: float, size) -> None:
-        import queue
-        import threading
-        import cv2
-        self.cv2, self.queue_mod = cv2, queue
+        import cv2                      # inside: optional, only a recorded window needs it
+        self.cv2 = cv2
         self.path, self.fps = path, float(fps)
         self.period = 1.0 / self.fps
         self.writer = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"mp4v"), self.fps, (int(size[0]), int(size[1])))
@@ -892,7 +942,7 @@ class VideoRecorder:
             self.tobytes = getattr(pg.image, "tobytes", None) or pg.image.tostring
         try:
             self.queue.put_nowait(self.tobytes(surface, "RGB"))      # a copy, rows of RGB
-        except self.queue_mod.Full:
+        except queue.Full:
             self.dropped += 1
 
     def _write(self) -> None:
@@ -922,7 +972,6 @@ class Display:
     """A plain operator panel: map, scan, tracks, command, stop and shadow state."""
 
     def __init__(self, title: str) -> None:
-        import pygame
         self.pg = pygame
         pygame.init()
         pygame.display.set_caption(title)
@@ -1011,7 +1060,7 @@ def status_lines(handler: FrameHandler, *, run_id, geometry, safety, send, stats
     lines += [f"WARNING: {handler.warning}"] if handler.warning else []
     if d is None:
         k = handler.line_kinds
-        return lines + [f"lines so far: pose {k['pose']}, LiDAR {k['lidar']}, other {k['other']}, "
+        return handler.settings + lines + [f"lines so far: pose {k['pose']}, LiDAR {k['lidar']}, other {k['other']}, "
                         f"not decoded {handler.not_decoded + handler.decode_errors}"]
     env, c, s = handler.bridge.env, d.command, d.sensor
     x, y, h = env.estimated_pose()
@@ -1374,9 +1423,11 @@ def build_parser() -> argparse.ArgumentParser:
                     help="read the relay of this pose source on this computer (map: port 5051, odom: 5052), in "
                          "place of --server-ip and --server-port; both relays run, so the next run can use the other. "
                          "It is the source of x and y; the heading comes from the odometry in both")
-    ap.add_argument("--run-id", default=None, help="run identifier from the run sheet (default: time stamp)")
+    ap.add_argument("--run-id", default=None, help="run identifier (default: the case and the next free number, e.g. "
+                                                   "easy_1-r2, with RUN_PREFIX of CONFIG in front; --start-now: a time stamp)")
     ap.add_argument("--out-dir", default=os.path.join(pb.HERE, "p3_runs"))
     g = ap.add_argument_group("geometry")
+    g.add_argument("case_name", nargs="?", default=None, metavar="CASE", help="the test case, e.g. hard_3: the same as --scenario hard_3")
     g.add_argument("--scenario", default=None,
                    help="a set-up by name (static_dynamic_obstacles/src/setups.py): a field test case, e.g. "
                         "easy_1, medium_5, hard_3, or a test set v4 ID, e.g. P2-L1-HO-FIX-03")
@@ -1389,7 +1440,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="start: the first pose is placed at the path start (the July rule); "
                         "map (map pose source only): telemetry is in the map frame up to --map-rotation and --map-offset")
     g.add_argument("--map-rotation", type=float, default=0.0, help="deg, clockwise, telemetry -> map; with --heading walls the rough value, to tell the walls apart")
-    g.add_argument("--stop-at-goal", action="store_true",
+    g.add_argument("--stop-at-goal", action=argparse.BooleanOptionalAction, default=False,
                    help="once the simulator's goal test passes (within 0.5 m of the goal, or at its end of the path), "
                         "or the vessel passes the end of the path without it, send $CMD,0.00,0.00 for every "
                         "later decision (rudder centred, propulsion off)")
@@ -1400,10 +1451,10 @@ def build_parser() -> argparse.ArgumentParser:
                         "the last scans before the start, the frame turned by its difference from the received heading; the "
                         "path is straight up the pool whichever way the vessel points, if the pose's zero points up the pool "
                         "within 35 deg, or --map-rotation says how it is turned (the fallback)")
-    g.add_argument("--correct-heading", action="store_true",
+    g.add_argument("--correct-heading", action=argparse.BooleanOptionalAction, default=False,
                    help="follow the heading along the pool walls during the run too, which takes the drift out; starts as "
                         "--heading walls does, whichever --heading is given; needs --origin start")
-    g.add_argument("--target-hull", action="store_true",
+    g.add_argument("--target-hull", action=argparse.BooleanOptionalAction, default=False,
                    help="draw the target's hull (1.48 x 0.65 m) into the scan around the pillar it carries, and a square "
                         "around each static pillar found near a layout mark, before perception; needs a field case "
                         "(--scenario), whose start mark, heading and speed select the target.  Without it the policy sees "
@@ -1439,6 +1490,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--full-filter-trace", action="store_true", help="keep the layer's bulky diagnostics")
     ap.add_argument("--no-send", "--shadow", dest="no_send", action="store_true",
                     help="compute and log, but send no $CMD (--shadow: the July bridge's name)")
+    ap.add_argument("--send", dest="no_send", action="store_false", default=False, help="send the commands, although CONFIG says SEND = False")
     ap.add_argument("--rudder-sign", type=float, default=pb.RUDDER_SIGN)
     ap.add_argument("--ego-jump-m", type=float, default=0.0,
                     help="take position steps above this size (m) out of the speed estimate; 0: only count them "
@@ -1472,13 +1524,122 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
+YES_NO = (True, False)
+AT_LEAST_0, ABOVE_0 = "a number, 0 or more", "a number above 0"
+GEOMETRY = ("scenario", "case", "layout", "test_case", "start", "goal")
+
+
+def config_table() -> Dict[str, Tuple[str, object]]:
+    """{name in CONFIG: (option, allowed values)}."""
+    return {"CASE": ("scenario", tuple(ftc.TestCase().names())), "POSE_SOURCE": ("pose_source", tuple(RELAY_PORTS)),
+            "HEADING": ("heading", ("received", "walls")), "CORRECT_HEADING": ("correct_heading", YES_NO),
+            "SAFETY": ("safety", ("shadow", "active", "off")), "SEND": ("no_send", YES_NO), "TARGET_HULL": ("target_hull", YES_NO),
+            "PILLAR_SIDE": ("pillar_side", ABOVE_0), "STATIC_PILLAR_SIDE": ("static_pillar_side", ABOVE_0),
+            "SQUARE_SIDE": ("square_side", AT_LEAST_0), "STOP_AT_GOAL": ("stop_at_goal", YES_NO), "RECORD_VIDEO": ("record_video", YES_NO),
+            "OUT_DIR": ("out_dir", "a folder name"), "RUN_PREFIX": ("", "text without / and \\"), "RUDDER_SIGN": ("rudder_sign", (-1, 1)),
+            "LOCAL_PORT": ("local_port", "a whole number from 1 to 65535"), "POSE_MAP": ("pose_map", tuple(sorted(log_parser.POSE_MAPS))),
+            "WATCHDOG_S": ("watchdog_s", AT_LEAST_0), "MAX_STALE_FRAMES": ("max_stale_frames", "a whole number, 0 or more"),
+            "HULL_HOLD_S": ("hull_hold_s", AT_LEAST_0), "ESTOP_MAX_BRAKE_S": ("estop_max_brake_s", ABOVE_0)}
+
+
+def read_config() -> Dict[str, object]:
+    """CONFIG as {option: value}; a value that is not allowed ends the program in words."""
+    def fits(value, allowed) -> bool:
+        if isinstance(allowed, tuple):
+            return type(value) in {type(v) for v in allowed} | ({float} if allowed == (-1, 1) else set()) and value in allowed
+        if allowed == "a folder name" or allowed.startswith("text"):
+            return isinstance(value, str) and (bool(value.strip()) if allowed == "a folder name" else not re.search(r"[/\\]", value))
+        if type(value) not in ((int,) if "whole" in allowed else (int, float)) or not math.isfinite(value):
+            return False
+        return value > 0 if allowed == ABOVE_0 else 1 <= value <= 65535 if "65535" in allowed else value >= 0
+
+    table = config_table()
+    wrong = [f"  {name} = {globals()[name]!r}; allowed: " + (", ".join(map(str if allowed in (YES_NO, (-1, 1)) else repr, allowed))
+                                                              if isinstance(allowed, tuple) else allowed)
+             for name, (_, allowed) in table.items() if not fits(globals()[name], allowed)]
+    if wrong:
+        raise SystemExit("[P3] wrong value in CONFIG, at the top of udp_live_p3.py; nothing was started:\n" + "\n".join(wrong))
+    values = {option: globals()[name] for name, (option, _) in table.items() if option}
+    return dict(values, no_send=not SEND, record_video=None if RECORD_VIDEO else False, out_dir=os.path.join(pb.HERE, OUT_DIR))
+
+
+def apply_config(args, given: set) -> None:
+    """CONFIG's value for every option that is not on the command line.  What the command line replaces takes the settings
+    that belong to it along: another geometry the case, and the hull if that is no field case; an own server the pose source and its port;
+    --origin map the heading, and the source that has no fixed frame."""
+    values = read_config()
+    if given & set(GEOMETRY):
+        del values["scenario"]
+        if not setups.FIELD_NAME.match((args.scenario or "").strip()):
+            values["target_hull"] = False
+    if given & {"server_ip", "server_port"}:
+        del values["pose_source"], values["local_port"]
+    if args.origin == "map":
+        del values["heading"], values["correct_heading"]
+        if "pose_source" in values:
+            values["pose_source"] = "map"
+    for option, value in values.items():
+        if option not in given:
+            setattr(args, option, value)
+
+
+def geometry_name(args) -> str:
+    """The case in the run's name: hard_3, L1, open (a leg by --start and --goal), july-1."""
+    return re.sub(r"[^\w.-]", "-", (args.scenario or args.case or "").strip()) or (args.layout or "").upper() or (
+        f"july-{args.test_case}" if args.test_case is not None else "open")
+
+
+def next_run_id(args) -> str:
+    """The case and the number after the highest one in the output folder; -L with the safety layer in control, as on the run sheet.
+    A run ended before SPACE was renamed, so its number is free again."""
+    name = RUN_PREFIX + geometry_name(args)
+    runs = [re.fullmatch(re.escape(name) + r"-r(\d+)(-L)?", d) for d in (os.listdir(args.out_dir) if os.path.isdir(args.out_dir) else ())]
+    return f"{name}-r{1 + max((int(m[1]) for m in runs if m), default=0)}" + ("-L" if args.safety == "active" else "")
+
+
+def settings_table(args) -> List[Tuple[str, str, Tuple[str, ...]]]:
+    """The settings in use: (what, value, options it depends on)."""
+    yes = lambda on: "yes" if on else "no"
+    link = f"{args.server_ip}:{args.server_port}"
+    return [("case", geometry_name(args) + (f" ({args.start} to {args.goal})" if geometry_name(args) == "open" else ""), GEOMETRY),
+            ("x and y from", f"{args.pose_source}, relay {link}" if args.pose_source else f"the server {link}", ("pose_source", "server_ip", "server_port")),
+            ("heading", "walls, for the wall correction" if args.correct_heading else args.heading, ("heading",)), ("wall correction", "on" if args.correct_heading else "off", ("correct_heading",)),
+            ("safety layer", args.safety, ("safety",)), ("commands", "NOT SENT" if args.no_send else "sent", ("no_send",)),
+            ("target hull", f"on, pillar {args.pillar_side:g} m, obstacles' pillars {args.static_pillar_side:g} m, squares {args.square_side:g} m, "
+             f"kept {args.hull_hold_s:g} s" if args.target_hull else "off", ("target_hull", "pillar_side", "static_pillar_side", "square_side", "hull_hold_s")),
+            ("stop at the goal", yes(args.stop_at_goal), ("stop_at_goal",)), ("video", yes(args.record_video), ("record_video",)),
+            ("rudder sign", f"{args.rudder_sign:g}", ("rudder_sign",)), ("own port", str(args.local_port), ("local_port",)),
+            ("pose layout", args.pose_map, ("pose_map",)),
+            ("stops", f"{args.watchdog_s:g} s without a decision, {args.max_stale_frames} without a pose, astern {args.estop_max_brake_s:g} s at most",
+             ("watchdog_s", "max_stale_frames", "estop_max_brake_s")),
+            ("run", args.run_id or "a time stamp", ("run_id",)), ("folder", os.path.abspath(args.out_dir), ("out_dir",))]
+
+
+def say_settings(args, given: set) -> None:
+    """All settings in use, before anything starts; * marks what the command line changed."""
+    table = settings_table(args)
+    print("[P3] SETTINGS OF THIS RUN    (* from the command line)" + ("; --start-now: CONFIG is not used" if args.start_now else ""))
+    for what, value, options in table:
+        print(f"[P3] {'*' if given & set(options) else ' '} {what:<17s}{value}")
+    rest = given - {option for _, _, options in table for option in options} - {"case_name"}
+    if rest:
+        print("[P3] * also: " + ", ".join(f"--{option.replace('_', '-')} {getattr(args, option)}" for option in sorted(rest)))
+
+
+def settings_lines(args) -> List[str]:
+    """The settings that decide a run, for the panel until the start."""
+    said = {what: value for what, value, _ in settings_table(args)}
+    return [f"CASE {said['case']} | x, y {(args.pose_source or 'server').upper()} | heading {'WALLS' if args.correct_heading else args.heading.upper()}, wall correction "
+            f"{said['wall correction'].upper()}",
+            f"safety {args.safety.upper()} | hull {'ON' if args.target_hull else 'OFF'} | commands {said['commands'].upper()}"]
+
+
 def target_hull_problem(args) -> str:
     """Why --target-hull cannot be used with these arguments; empty when it can."""
     if not args.target_hull:
         return ""
-    import setups
     if not args.scenario or not setups.FIELD_NAME.match(args.scenario.strip()):
-        return "--target-hull needs a field case (--scenario easy_1 ... hard_5): its sheet says where the target starts"
+        return "--target-hull needs a field case (easy_1 ... hard_5): its sheet says where the target starts"
     return "" if min(args.pillar_side, args.static_pillar_side) > 0 and min(args.hull_hold_s, args.square_side) >= 0 else \
         "--pillar-side and --static-pillar-side must be positive, --hull-hold-s and --square-side not negative"
 
@@ -1498,7 +1659,6 @@ def setup(args, *, make_shadow=None):
     built, seed, geometry = scenario_from_args(args)
     hull, sheet = None, None
     if args.target_hull:
-        import field_test_cases as ftc
         sheet = ftc.TestCase().target(args.scenario.strip())
         hull = TargetHull(sheet, built.flags.get("fixed_obstacles", ()), pillar_m=args.pillar_side, hold_s=args.hull_hold_s,
                           static_pillar_m=args.static_pillar_side, square_m=args.square_side)
@@ -1542,7 +1702,8 @@ def finish(handler: FrameHandler, run_dir: str, *, args, geometry: str, stats: D
     shadow = handler.shadow.close() if handler.shadow is not None else None
     layer = handler.bridge.layer
     summary = {"run_id": handler.run_id, "geometry": geometry, "safety": args.safety,
-               "pose_source": args.pose_source, "pose_map": args.pose_map, "anchor_rotation_deg": handler.anchor_rotation,
+               "pose_source": args.pose_source, "pose_map": args.pose_map, "settings": vars(args),
+               "from_command_line": handler.config.get("from_command_line"), "anchor_rotation_deg": handler.anchor_rotation,
                "pose_jumps": handler.ego.jumps, "pose_jump_max_m": round(handler.ego.jump_max_m, 3),
                "start_press": handler.start_press, "paused": bool(handler.pauses), "pauses": handler.pauses,
                "goal_stop_at_decision": handler.goal_k, "auto_stop": handler.stopped, **stats,
@@ -1604,10 +1765,22 @@ def note_relay(relay: Dict, handler: FrameHandler, pose_source: Optional[str]) -
     print(f"[UDP] relay: pose topic {relay.get('pose_topic')}, commands to {relay.get('vessel') or 'nobody (dropped)'}")
 
 
-def main() -> int:
+def main(by_hand: bool = False) -> int:
+    """`by_hand`: started as a program, so CONFIG fills in what the command line leaves open."""
     stop_on_signals()
     ap = build_parser()
-    args = ap.parse_args()
+    args, given = ap.parse_args(), options_given(build_parser())
+    if args.case_name:
+        if given & set(GEOMETRY):
+            ap.error(f"the case {args.case_name} and a second one, or another geometry, on the command line: give one")
+        args.scenario = args.case_name
+        given.add("scenario")
+    if args.scenario:
+        names, kind = ftc.TestCase().names(), setups.which(args.scenario)
+        if kind is None or kind == "field" and args.scenario.strip() not in names:
+            ap.error(f"no case {args.scenario!r}: one of {', '.join(names)}, or a test set v4 ID")
+    if by_hand and not args.start_now:
+        apply_config(args, given)
     if args.pose_source:
         if args.server_ip is not None or args.server_port is not None:
             ap.error("give --pose-source, or --server-ip and --server-port, not both")
@@ -1628,12 +1801,16 @@ def main() -> int:
         args.record_video = not args.headless
     if args.record_video and args.video_fps <= 0:
         ap.error("--video-fps must be positive")
+    if by_hand and not args.start_now and not args.run_id:
+        args.run_id = next_run_id(args)
+    say_settings(args, given)
     try:
         bind_udp(args.bind_ip, args.local_port).close()     # known before the long start-up, not after it
     except OSError as exc:
         raise SystemExit(f"[UDP] cannot listen on {args.bind_ip}:{args.local_port} ({exc}): "
                          "another program holds the port; close it or give --local-port")
     handler, run_dir, geometry = setup(args)
+    handler.settings, handler.config["from_command_line"] = settings_lines(args), sorted(given - {"case_name"})
     print(f"[P3] run {handler.run_id}: {geometry}, safety={args.safety}, send={'no' if args.no_send else 'yes'}")
     if args.safety == "active":
         print("[P3] WARNING: E1 is in the command path; its stop commands full astern.")
@@ -1788,4 +1965,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(by_hand=True))

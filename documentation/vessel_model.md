@@ -4384,7 +4384,7 @@ The data folder, the output folder per variant, the trim rule's constants (a ste
 "b", added **after** variant "a" failed, with `N_rr` fixed at zero as `fit_final.py` documents.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L68"><code>static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py</code></a>, lines 68–92 (25 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L70"><code>static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py</code></a>, lines 70–94 (25 lines)</summary>
 
 ```python
 DATA_DIR = BLUEFIN.parent.parent / "field_deployment" / "STATIC"
@@ -4442,7 +4442,7 @@ against_heading_start(run) -> int
 **Returns** `int`
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L98"><code>static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py</code></a>, lines 98–111 (14 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L100"><code>static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py</code></a>, lines 100–113 (14 lines)</summary>
 
 ```python
 def against_heading_start(run: Run) -> int:
@@ -4482,7 +4482,7 @@ trim(run) -> Tuple[Run, Dict]
 **Returns** `Tuple[Run, Dict]` – the run, and what was cut (empty when nothing was)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L114"><code>static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py</code></a>, lines 114–126 (13 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L116"><code>static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py</code></a>, lines 116–128 (13 lines)</summary>
 
 ```python
 def trim(run: Run) -> Tuple[Run, Dict]:
@@ -4517,7 +4517,7 @@ The July runs, split into training and test, before and after `trim()`.
 **Returns** training runs untrimmed and trimmed, test runs untrimmed and trimmed, and the cuts
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L129"><code>static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py</code></a>, lines 129–145 (17 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L131"><code>static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py</code></a>, lines 131–147 (17 lines)</summary>
 
 ```python
 def datasets():
@@ -4563,7 +4563,7 @@ fit_once(batch, seed, iters, popsize, x0)
 
 **Returns** the best vector and its objective value
 
-<sub>Source: [`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`](../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L151), lines 151–155</sub>
+<sub>Source: [`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`](../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L153), lines 153–157</sub>
 
 ```python
 def fit_once(batch, seed, iters, popsize, x0):
@@ -4579,7 +4579,7 @@ def fit_once(batch, seed, iters, popsize, x0):
 
 Report the cuts and time one evaluation of the objective.
 
-<sub>Source: [`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`](../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L158), lines 158–169</sub>
+<sub>Source: [`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`](../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L160), lines 160–171</sub>
 
 ```python
 def cmd_dry():
@@ -4603,7 +4603,7 @@ def cmd_dry():
 Fit from three starts and save the best.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L172"><code>static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py</code></a>, lines 172–214 (43 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L174"><code>static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py</code></a>, lines 174–216 (43 lines)</summary>
 
 ```python
 def cmd_fit():
@@ -4689,7 +4689,7 @@ naive_rms(runs, H, mode) -> float
 
 **Returns** `float`
 
-<sub>Source: [`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`](../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L220), lines 220–230</sub>
+<sub>Source: [`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`](../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L222), lines 222–232</sub>
 
 ```python
 def naive_rms(runs: List[Run], H: float, mode: str) -> float:
@@ -4725,7 +4725,7 @@ metrics(runs, params) -> Dict
 **Returns** `Dict`
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L233"><code>static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py</code></a>, lines 233–263 (31 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L235"><code>static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py</code></a>, lines 235–265 (31 lines)</summary>
 
 ```python
 def metrics(runs: List[Run], params: Dict[str, float]) -> Dict:
@@ -4784,7 +4784,7 @@ sample_from(bootstrap, rng, scale=1.0, jitter=0.05) -> Dict[str, float]
 
 **Returns** `Dict[str, float]`
 
-<sub>Source: [`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`](../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L266), lines 266–277</sub>
+<sub>Source: [`static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py`](../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L268), lines 268–279</sub>
 
 ```python
 def sample_from(bootstrap: np.ndarray, rng, scale=1.0, jitter=0.05) -> Dict[str, float]:
@@ -4808,13 +4808,10 @@ def sample_from(bootstrap: np.ndarray, rng, scale=1.0, jitter=0.05) -> Dict[str,
 Compare the refit with the present model on the test runs.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L280"><code>static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py</code></a>, lines 280–350 (71 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py#L282"><code>static_dynamic_obstacles/bluefin/refit_v4/refit_v4.py</code></a>, lines 282–349 (68 lines)</summary>
 
 ```python
 def cmd_report():
-    import acceptance as acc
-    from vessel_sim import VesselSim, turning_circle
-
     fit = json.load(open(OUT / "params_v4.json"))
     p4, p3 = fit["params"], dict(v3.IDENTIFIED)
     train_raw, train, test_raw, test_trim, trims = datasets()
@@ -4902,7 +4899,7 @@ neutral and end values, and the line patterns. The receiver channels, establishe
 ends 1000 and 1967), the reverse of what the `log_parser.py` docstring said.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_logs.py#L36"><code>static_dynamic_obstacles/bluefin/feb2026/feb_logs.py</code></a>, lines 36–51 (16 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_logs.py#L36"><code>static_dynamic_obstacles/bluefin/feb2026/feb_logs.py</code></a>, lines 36–53 (18 lines)</summary>
 
 ```python
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -4911,6 +4908,8 @@ REPO = os.path.abspath(os.path.join(BLUEFIN, "..", ".."))
 DATA_DIR = os.path.join(REPO, "field_deployment", "STATIC", "data")
 if BLUEFIN not in sys.path:
     sys.path.insert(0, BLUEFIN)
+
+from build_dataset import Run
 
 S1_NEUTRAL = 1511.0
 S2_NEUTRAL = 1467.0
@@ -4951,7 +4950,7 @@ load(k, data_dir=DATA_DIR) -> Dict
 **Returns** `Dict`
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_logs.py#L58"><code>static_dynamic_obstacles/bluefin/feb2026/feb_logs.py</code></a>, lines 58–96 (39 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_logs.py#L60"><code>static_dynamic_obstacles/bluefin/feb2026/feb_logs.py</code></a>, lines 60–98 (39 lines)</summary>
 
 ```python
 def load(k: int, data_dir: str = DATA_DIR) -> Dict:
@@ -5018,7 +5017,7 @@ kinematics(d, dt=0.1, win=11) -> Dict
 **Returns** `Dict`
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_logs.py#L99"><code>static_dynamic_obstacles/bluefin/feb2026/feb_logs.py</code></a>, lines 99–120 (22 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_logs.py#L101"><code>static_dynamic_obstacles/bluefin/feb2026/feb_logs.py</code></a>, lines 101–122 (22 lines)</summary>
 
 ```python
 def kinematics(d: Dict, dt: float = 0.1, win: int = 11) -> Dict:
@@ -5080,7 +5079,7 @@ zoh(t_src, val, t) -> np.ndarray
 array([nan,  5.,  7.])
 ```
 
-<sub>Source: [`static_dynamic_obstacles/bluefin/feb2026/feb_logs.py`](../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_logs.py#L123), lines 123–130</sub>
+<sub>Source: [`static_dynamic_obstacles/bluefin/feb2026/feb_logs.py`](../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_logs.py#L125), lines 125–132</sub>
 
 ```python
 def zoh(t_src: np.ndarray, val: np.ndarray, t: np.ndarray) -> np.ndarray:
@@ -5111,7 +5110,7 @@ rudder_cmd_from_s2(s2) -> np.ndarray
 
 **Returns** `np.ndarray`
 
-<sub>Source: [`static_dynamic_obstacles/bluefin/feb2026/feb_logs.py`](../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_logs.py#L133), lines 133–138</sub>
+<sub>Source: [`static_dynamic_obstacles/bluefin/feb2026/feb_logs.py`](../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_logs.py#L135), lines 135–140</sub>
 
 ```python
 def rudder_cmd_from_s2(s2) -> np.ndarray:
@@ -5145,7 +5144,7 @@ S1 to an equivalent rpm unit through the measured straight-line speed and the id
 balance (0.0930 m/s per rpm unit); well below neutral, −24 (full reverse).
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_logs.py#L141"><code>static_dynamic_obstacles/bluefin/feb2026/feb_logs.py</code></a>, lines 141–161 (21 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_logs.py#L143"><code>static_dynamic_obstacles/bluefin/feb2026/feb_logs.py</code></a>, lines 143–163 (21 lines)</summary>
 
 ```python
 class ThrottleMap:
@@ -5201,7 +5200,7 @@ as_run(d, t_start, t_end, throttle, rate=2.0, name=None)
 A segment as a July-style `Run` at 2 Hz, so the July replay machinery applies.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_logs.py#L164"><code>static_dynamic_obstacles/bluefin/feb2026/feb_logs.py</code></a>, lines 164–181 (18 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_logs.py#L166"><code>static_dynamic_obstacles/bluefin/feb2026/feb_logs.py</code></a>, lines 166–182 (17 lines)</summary>
 
 ```python
 def as_run(d: Dict, t_start: float, t_end: float, throttle: ThrottleMap, rate: float = 2.0,
@@ -5211,7 +5210,6 @@ def as_run(d: Dict, t_start: float, t_end: float, throttle: ThrottleMap, rate: f
     Commands: S2 through `rudder_cmd_from_s2`, S1 through `throttle`, both as the 1 Hz samples
     (the transmitter's position between samples is unknown).
     """
-    from build_dataset import Run
     m = (d["t"] >= t_start) & (d["t"] <= t_end)
     t = d["t"][m]
     keep = np.r_[0, np.where(np.diff(np.floor((t - t[0]) * rate + 1e-6)) > 0)[0] + 1]
@@ -5255,7 +5253,7 @@ kasa(x, y)
 
 An algebraic least-squares circle fit through the track: the turning radius.
 
-<sub>Source: [`static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py`](../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py#L48), lines 48–53</sub>
+<sub>Source: [`static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py`](../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py#L49), lines 49–54</sub>
 
 ```python
 def kasa(x, y):
@@ -5292,7 +5290,7 @@ Segments with S2 held at an end point, the first 2 s dropped, at speed: mean spe
 radius (u/r and the circle fit for at least half a turn) and drift.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py#L151"><code>static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py</code></a>, lines 151–181 (31 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py#L152"><code>static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py</code></a>, lines 152–182 (31 lines)</summary>
 
 ```python
 def measure_turns(logs, kin, bias) -> List[Dict]:
@@ -5360,7 +5358,7 @@ then the time to stop, the head reach (distance along the initial heading) and t
 change.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py#L184"><code>static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py</code></a>, lines 184–225 (42 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py#L185"><code>static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py</code></a>, lines 185–226 (42 lines)</summary>
 
 ```python
 def measure_stops(logs, kin) -> List[Dict]:
@@ -5436,7 +5434,7 @@ The same stop on the model: settled at the measured speed (in a full-helm turn i
 in one), then the rudder centred and a reverse force F.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py#L228"><code>static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py</code></a>, lines 228–250 (23 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py#L229"><code>static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py</code></a>, lines 229–251 (23 lines)</summary>
 
 ```python
 def model_stop(stop: Dict, F: float, onset: float = 0.0, params=None):
@@ -5499,14 +5497,13 @@ reverse, 0.26 of v3's forward T(24), the weak end of the safety layer's braking 
 behaves as a point near the bow.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py#L307"><code>static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py</code></a>, lines 307–335 (29 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py#L307"><code>static_dynamic_obstacles/bluefin/feb2026/feb_analysis.py</code></a>, lines 307–334 (28 lines)</summary>
 
 ```python
 def replay_pop(batch, theta, reset_every=None):
     """`simulate.simulate_pop`, except that every run starts from its measured state (position,
     heading, surge and yaw rate at t = 0; sway zero). The July runs start from rest at the origin,
     which `simulate_pop` assumes; the February segments start under way."""
-    from simulate import _tile_params
     theta = np.atleast_2d(theta)
     Pn, R, F, dt = theta.shape[0], batch.R, batch.F, batch.dt
     p = _tile_params(theta, R)
@@ -5545,7 +5542,7 @@ that does not vanish with speed. `W_FEB` makes the two data sets weigh the same 
 solution.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/refit_feb.py#L55"><code>static_dynamic_obstacles/bluefin/feb2026/refit_feb.py</code></a>, lines 55–72 (18 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/refit_feb.py#L56"><code>static_dynamic_obstacles/bluefin/feb2026/refit_feb.py</code></a>, lines 56–73 (18 lines)</summary>
 
 ```python
 OUT = os.path.join(HERE, "out")
@@ -5599,7 +5596,7 @@ tie(theta)
 
 **Returns** the parameter vectors with the tie applied
 
-<sub>Source: [`static_dynamic_obstacles/bluefin/feb2026/refit_feb.py`](../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/refit_feb.py#L75), lines 75–78</sub>
+<sub>Source: [`static_dynamic_obstacles/bluefin/feb2026/refit_feb.py`](../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/refit_feb.py#L76), lines 76–79</sub>
 
 ```python
 def tie(theta):
@@ -5616,11 +5613,10 @@ The July runs and the February segments.
 
 **Returns** July training runs, July test runs, February segments, and the cuts
 
-<sub>Source: [`static_dynamic_obstacles/bluefin/feb2026/refit_feb.py`](../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/refit_feb.py#L81), lines 81–87</sub>
+<sub>Source: [`static_dynamic_obstacles/bluefin/feb2026/refit_feb.py`](../asv-lidar/static_dynamic_obstacles/bluefin/feb2026/refit_feb.py#L82), lines 82–87</sub>
 
 ```python
 def datasets():
-    from refit_v4 import datasets as july
     train_raw, train, test_raw, _, trims = july()
     logs, kin = fa.load_all()
     _, _, _, throttle, _ = fa.throttle_points(logs, kin)

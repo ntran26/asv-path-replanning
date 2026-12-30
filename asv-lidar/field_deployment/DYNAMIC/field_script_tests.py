@@ -1,9 +1,9 @@
 """
 Tests of the field scripts, kept apart from them: the relay, the switch between two relays, the
-manoeuvre sender and the raw logger.
+manoeuvre sender and the raw logger, and the reading of their CONFIG.
 
-    python field_script_tests.py                      (all four, about a minute)
-    python field_script_tests.py relay                (or: switch, manoeuvre, logger)
+    python field_script_tests.py                      (all, about a minute)
+    python field_script_tests.py relay                (or: switch, manoeuvre, logger, config)
 
 On this machine only: stand-in vessels on free loopback ports, no ROS, no vessel, no field port.
 The bridge has its own tests: p3_stop_tests.py (stops), p3_parity_replay.py and
@@ -24,6 +24,7 @@ import sys
 import tempfile
 import threading
 import time
+from types import SimpleNamespace as NS
 
 import numpy as np
 
@@ -121,7 +122,6 @@ def test_relay() -> int:
     if len(passed) != 12 or max(np.diff(passed)) > 0.6 or min(np.diff(passed)) < 0.425:
         problems.append("LiDAR gate %s" % passed)
     # The other pose topic goes along as a named line, which no reader takes for the pose
-    from types import SimpleNamespace as NS
     message = NS(pose=NS(pose=NS(position=NS(x=1.0, y=2.0), orientation=NS(x=0.0, y=0.0, z=math.sin(math.radians(15.0)), w=math.cos(math.radians(15.0))))))
     for source, name in (("map", "ODOM"), ("odom", "MAP")):
         fmt = relay.Formatter(NS(lidar_hz=2.0, all_scans=False, imu_hz=10.0, stamp="receive", pose_layout="vessel", pose_decimals=3, pose_source=source))
@@ -579,15 +579,89 @@ def test_logger() -> int:
 
 
 # ---------------------------------------------------------------------------
-TESTS = {"relay": test_relay, "switch": test_switch, "manoeuvre": test_manoeuvre, "logger": test_logger}
+
+
+# ---------------------------------------------------------------------------
+# CONFIG of the relay, the logger and the manoeuvre sender
+# ---------------------------------------------------------------------------
+def test_config() -> int:
+    """What a command means with CONFIG, and that a command with a server of its own means what it did before."""
+    seen, problems, argv = [], [], sys.argv
+
+    class Kept:
+        def __init__(self, args):
+            seen.append(args)
+
+        def run(self):
+            return None
+
+    kept = [(relay, "run_live", seen.append), (relay, "run_bag", seen.append), (logger, "record", seen.append), (man, "Runner", Kept),
+            (relay, "POSE_DECIMALS", 3), (relay, "ALL_SCANS", True), (logger, "POSE_SOURCE", "odom"), (logger, "LOCAL_PORT", 5001),
+            (man, "POSE_SOURCE", "odom"), (man, "LOCAL_PORT", 5003), (man, "RUDDER_SIGN", -1)]
+    before = [(module, name, getattr(module, name)) for module, name, _ in kept]
+
+    def started(tool, words, **config):
+        for module, name, value in kept:
+            setattr(module, name, value)
+        for name, value in config.items():
+            setattr(tool, name, value)
+        sys.argv, out = [tool.__name__ + ".py", *words.split()], io.StringIO()
+        seen.clear()
+        try:
+            with contextlib.redirect_stderr(out):
+                tool.main()
+        except SystemExit:
+            return out.getvalue().strip().split("\n")[-1]
+        return seen[0]
+
+    link, hold = ("server_ip", "server_port", "local_port"), " hold --rpm 0 --duration-s 1"
+    lines = ("listen_port", "pose_decimals", "all_scans")
+    try:
+        for tool, words, config, names, want in (
+                (logger, "", {}, link, ("127.0.0.1", 5052, 5001)),
+                (logger, "--pose-source map", {}, link, ("127.0.0.1", 5051, 5001)),
+                (logger, "--local-port 5002", {"POSE_SOURCE": "map"}, link, ("127.0.0.1", 5051, 5002)),
+                (logger, "--server-ip 192.168.8.198", {}, link, ("192.168.8.198", 5050, 5000)),
+                (logger, "--server-ip 127.0.0.1 --server-port 5051", {}, link, ("127.0.0.1", 5051, 5000)),
+                (man, hold, {}, link + ("rudder_sign",), ("127.0.0.1", 5052, 5003, -1.0)),
+                (man, "--local-port 5004 --rudder-sign -1" + hold, {"RUDDER_SIGN": 1}, link + ("rudder_sign",), ("127.0.0.1", 5052, 5004, -1.0)),
+                (man, hold + " --pose-source map --rudder-sign 1", {}, link + ("rudder_sign",), ("127.0.0.1", 5051, 5003, 1.0)),
+                (man, "--server-ip 192.168.8.198" + hold, {}, link + ("rudder_sign",), ("192.168.8.198", 5050, 5000, -1.0)),
+                (relay, "--pose-source odom", {}, lines, (5052, 3, True)),
+                (relay, "--no-all-scans --pose-decimals 2", {}, lines, (5051, 2, False)),
+                (relay, "", {"POSE_DECIMALS": 1, "ALL_SCANS": False}, lines, (5051, 1, False)),
+                (relay, "--listen-port 15051", {}, lines, (15051, 1, False)),
+                (relay, "--bag b --log l", {}, lines, (5051, 1, False)),
+                (relay, "--bag b --log l --pose-decimals 3 --all-scans", {}, lines, (5051, 3, True))):
+            args = started(tool, words, **config)
+            got = args if isinstance(args, str) else tuple(getattr(args, name) for name in names)
+            if got != want:
+                problems.append("%s %s with %s: %s, not %s" % (tool.__name__, words, config, got, want))
+        for tool, words, config, says in ((logger, "", {"POSE_SOURCE": "odometry"}, "CONFIG: POSE_SOURCE = 'odometry'; allowed: 'map', 'odom'"),
+                                          (man, hold, {"RUDDER_SIGN": 0}, "CONFIG: RUDDER_SIGN = 0; allowed: -1, 1"),
+                                          (man, "--pose-source map --server-port 5052" + hold, {}, "not both"),
+                                          (relay, "", {"POSE_DECIMALS": 0}, "in CONFIG"), (relay, "", {"ALL_SCANS": "no"}, "in CONFIG")):
+            got = started(tool, words, **config)
+            if not isinstance(got, str) or says not in got:
+                problems.append("%s %s with %s: %s" % (tool.__name__, words, config, got))
+    finally:
+        sys.argv = argv
+        for module, name, value in before:
+            setattr(module, name, value)
+    print("[TEST] FAILED:\n  " + "\n  ".join(problems) if problems else "[TEST] PASSED: CONFIG of the relay, the logger and the manoeuvre "
+          "sender, the command over it, and the former link with --server-ip")
+    return int(bool(problems))
+
+
+TESTS = {"relay": test_relay, "switch": test_switch, "manoeuvre": test_manoeuvre, "logger": test_logger, "config": test_config}
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("which", nargs="*", metavar="{relay,switch,manoeuvre,logger}", help="default: all four")
+    ap.add_argument("which", nargs="*", metavar="{relay,switch,manoeuvre,logger,config}", help="default: all")
     which = ap.parse_args().which or list(TESTS)
     if set(which) - set(TESTS):
-        ap.error("choose from relay, switch, manoeuvre, logger")
+        ap.error("choose from relay, switch, manoeuvre, logger, config")
     failed = 0
     for name in which:
         print("== %s" % name, flush=True)

@@ -14,6 +14,7 @@ import safety_v4 as v4
 import safety_v10 as v10
 import safety_v11 as v11
 import safety_policy_prefix as prefix
+import safety_prediction
 
 
 POLICY = np.array([.3, -.2], dtype=np.float32)
@@ -184,7 +185,6 @@ def test_no_escape_can_find_backup_without_changing_current_action(case, monkeyp
 
 
 def test_dual_braking_wraps_every_prefix_batch_and_cannot_use_weak_check_alone(case, monkeypatch):
-    import safety_prediction
     monkeypatch.setattr(v4, "DUAL_BRAKE_PREDICTION", True)
     dual_calls = []
 

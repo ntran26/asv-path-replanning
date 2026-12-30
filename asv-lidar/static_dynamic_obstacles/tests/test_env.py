@@ -6,10 +6,13 @@ parameter, Study 2 degradation axes as constructor arguments.
 
 import numpy as np
 import pytest
+from stable_baselines3 import SAC
 
 import constants as cfg
 import observation as obs
 from env import ASVLidarEnv, TargetShip
+from features_extractor import policy_kwargs
+from reward.terms import TERM_RANGE
 
 
 def make_env(**kwargs):
@@ -242,7 +245,6 @@ def test_every_term_stays_inside_its_declared_range():
     The exhaustive random-state version lives in `test_reward.py`; this one
     catches a term that only leaves its range once it is fed real geometry.
     """
-    from reward.terms import TERM_RANGE
     env = make_env()
     for seed in range(4):
         env.reset(seed=seed)
@@ -356,9 +358,6 @@ def test_pose_noise_can_be_switched_off_entirely():
 # ---------------------------------------------------------------------------
 def test_sb3_can_build_a_policy_over_this_space():
     """The custom extractor is required: MlpPolicy cannot mask."""
-    from stable_baselines3 import SAC
-    from features_extractor import policy_kwargs
-
     env = make_env()
     model = SAC("MultiInputPolicy", env, policy_kwargs=policy_kwargs(),
                 buffer_size=1000, learning_starts=10, verbose=0)
@@ -369,9 +368,6 @@ def test_sb3_can_build_a_policy_over_this_space():
 
 
 def test_sb3_learns_a_few_steps_without_error():
-    from stable_baselines3 import SAC
-    from features_extractor import policy_kwargs
-
     env = make_env()
     model = SAC("MultiInputPolicy", env, policy_kwargs=policy_kwargs(),
                 buffer_size=1000, learning_starts=20, batch_size=8, verbose=0)

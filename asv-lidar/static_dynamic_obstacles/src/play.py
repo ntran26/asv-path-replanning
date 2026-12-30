@@ -34,9 +34,24 @@ from typing import List, Optional
 
 import numpy as np
 
+import command_line
 import constants as cfg
 from env import ASVLidarEnv, TargetShip
 from observation import split_target  # noqa: F401  (handy at the REPL)
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+MODE = "manual"                 # "manual" (keyboard), "random"
+EPISODES = 0                    # 0: until quit
+SEED = None                     # None: a new one each time; or a number
+NO_RENDER = False               # True: no window, random actions
+CORRIDOR_WIDTH = cfg.MAP_WIDTH  # m
+OBSTACLES = None                # None: as generated; or a number of static obstacles
+TARGET = "sampled"              # "sampled", or one placed encounter (names in TARGET_KINDS)
+POSE_NOISE = 0.0                # m, 1-sigma, of the own position
+DETECTION_DROPOUT = 0.0         # 0 to 1: share of target detections missed
+VELOCITY_NOISE = 0.0            # m/s, 1-sigma, of the target's speed
+LIDAR_DROPOUT = 0.0             # 0 to 1: share of beams lost
+AFT_MASK = 0.0                  # deg, half-width of the blind sector astern
 
 # How fast the keys move the helm, per decision
 RUDDER_RATE = 1.0 * cfg.UPDATE_RATE      # full deflection in ~1.0 s of held key
@@ -199,7 +214,7 @@ class Helm:
         self.throttle = 0.0
 
     def update(self, keys) -> np.ndarray:
-        import pygame
+        import pygame                           # here and in run(): not needed without a window
         if keys[pygame.K_LEFT]:
             self.rudder -= RUDDER_RATE
         if keys[pygame.K_RIGHT]:
@@ -338,31 +353,31 @@ def run(args) -> int:
 def parse_args(argv=None):
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--mode", choices=("manual", "random"), default="manual")
-    p.add_argument("--episodes", type=int, default=0,
+    p.add_argument("--mode", choices=("manual", "random"), default=MODE)
+    p.add_argument("--episodes", type=int, default=EPISODES,
                    help="0 = run until quit (default)")
-    p.add_argument("--seed", type=int, default=None)
-    p.add_argument("--no-render", action="store_true",
+    p.add_argument("--seed", type=int, default=SEED)
+    p.add_argument("--no-render", action="store_true", default=NO_RENDER,
                    help="headless; forces random actions")
 
-    p.add_argument("--corridor-width", type=float, default=cfg.MAP_WIDTH,
+    p.add_argument("--corridor-width", type=float, default=CORRIDOR_WIDTH,
                    help=f"metres; Study 1 sweeps {cfg.CORRIDOR_WIDTHS_M}")
-    p.add_argument("--obstacles", type=int, default=None,
+    p.add_argument("--obstacles", type=int, default=OBSTACLES,
                    help="force the static obstacle count")
-    p.add_argument("--target", choices=TARGET_KINDS, default="sampled",
+    p.add_argument("--target", choices=TARGET_KINDS, default=TARGET,
                    help="place one target in a named encounter geometry")
 
-    p.add_argument("--pose-noise", type=float, default=0.0,
+    p.add_argument("--pose-noise", type=float, default=POSE_NOISE,
                    help="localisation 1-sigma, m (Study 2)")
-    p.add_argument("--detection-dropout", type=float, default=0.0,
+    p.add_argument("--detection-dropout", type=float, default=DETECTION_DROPOUT,
                    help="per-detection miss probability (Study 2)")
-    p.add_argument("--velocity-noise", type=float, default=0.0,
+    p.add_argument("--velocity-noise", type=float, default=VELOCITY_NOISE,
                    help="track velocity 1-sigma, m/s (Study 2)")
-    p.add_argument("--lidar-dropout", type=float, default=0.0,
+    p.add_argument("--lidar-dropout", type=float, default=LIDAR_DROPOUT,
                    help="per-beam dropout probability (Study 2)")
-    p.add_argument("--aft-mask", type=float, default=0.0,
+    p.add_argument("--aft-mask", type=float, default=AFT_MASK,
                    help="aft occlusion half-width, deg (Study 2)")
-    return p.parse_args(argv)
+    return command_line.parse_args(p, argv)
 
 
 def main(argv=None) -> int:

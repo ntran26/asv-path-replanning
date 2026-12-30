@@ -7,11 +7,14 @@ each model moves the way its row of 03a section 5.3 says, and a manoeuvring targ
 stopped by the fairway edge holds its heading instead of saw-toothing.
 """
 
+import math
+
 import numpy as np
 import pytest
 
 import suite
 import targets as tgt
+from classical import colregs_vo as kvo
 
 U = 0.558
 
@@ -81,8 +84,6 @@ def test_non_compliant_head_on_alters_to_port():
 def test_side_rule_judged_on_the_encounter_forbids_the_port_escape():
     """Per candidate, a port turn that opens the pass past the side-free
     distance counts as compliant; judged on the encounter it does not."""
-    import math
-    from classical import colregs_vo as kvo
     p, h = np.array([0.3, 14.0]), math.radians(180.0)
     other = kvo.Target(np.array([0.0, 0.0]), np.array([0.0, U]), 0.0, kvo.HEAD_ON)
     per_candidate = kvo.select_velocity(p, h, U, h, U, [other], speed_fractions=(1.0,))

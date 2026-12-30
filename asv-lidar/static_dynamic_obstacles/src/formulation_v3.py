@@ -24,6 +24,11 @@ from __future__ import annotations
 import copy
 from typing import Dict, List
 
+import numpy as np
+
+import field_training as ft
+import scenario as scn
+
 ID = "baseline-v3"
 REVISION = "3.1"                        # 3.1: near-deployment layouts (training and dev)
 
@@ -78,7 +83,6 @@ def apply(cfg) -> None:
 
 def snapshot() -> dict:
     """What the frozen config records for the overlay (digest-bearing)."""
-    import field_training as ft
     return {"id": ID, "revision": REVISION, "timesteps": TIMESTEPS,
             "stage_fractions": [list(x) for x in STAGE_FRACTIONS],
             "stage_overrides": {str(k): {kk: (list(v) if isinstance(v, tuple) else v)
@@ -93,9 +97,6 @@ def snapshot() -> dict:
 
 def field_development_set() -> List:
     """The v3 field development set (150 episodes; see the module docstring)."""
-    import numpy as np
-    import field_training as ft
-    import scenario as scn
     out = []
     plan = [("NT", DEV_NO_TARGET, False)]
     for code in ft.ENCOUNTER_CODES:

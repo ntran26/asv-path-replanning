@@ -41,8 +41,8 @@ One-off studies are in `tools/diagnostics/`. They are kept as they were run.
 | Classical controllers | `classical/` |
 
 `field_deployment/DYNAMIC` imports `src/`. Its stopping table (`p3_stopping_profiles.pkl`) is refused
-when `stopping.py`, `ship.py`, `emergency_stop.py`, `constants.py` or `bluefin/` change, even in a
-comment; `python p3_bridge.py --build-stopping-table` rebuilds it.
+when `stopping.py`, `ship.py`, `emergency_stop.py`, `constants.py` or a file directly in `bluefin/`
+changes, even in a comment; `python p3_bridge.py --build-stopping-table` rebuilds it.
 
 ## 3. Names
 
@@ -108,6 +108,37 @@ Papers: Meyer et al. 2020 (arXiv 2006.09540), Waltz and Okhrin 2022 (arXiv 2211.
 al. 2021 (arXiv 2112.00115). Repositories: EivMeyer/gym-auv, MarWaltz/TUD_RL,
 cybergalactic/PythonVehicleSimulator. Read on 2026-12-24; only names read directly in the source are
 listed.
+
+### 3.4 Layout of a script
+
+**Imports** stand at the top: standard library, other packages, then project modules (after the lines
+that extend `sys.path`, where a script needs them). An import stays inside a function only for one of
+these reasons, given in a comment beside it:
+
+- it loads PyTorch, pygame or a video library that the usual use of the file does without;
+- two modules import each other;
+- a setting must be made first (the number of threads, a constant that is read at import);
+- the package is optional.
+
+The earlier safety layers `safety_v4.py` to `safety_v7.py`, `safety_v9.py` and `safety_v11.py` import some
+functions late without a comment. Their tests and studies replace these functions in their own modules,
+which an import at the top would miss, so they stay as they are.
+
+**CONFIG** follows the imports in a script with options: plain names in upper case, one choice each, with
+the allowed values beside it.
+
+```python
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+SAFETY = "off"      # safety layer: "off", "on", "both"
+PROCESSES = 3       # worker processes
+...
+    ap.add_argument("--safety", choices=("off", "on", "both"), default=SAFETY)
+    args = command_line.parse_args(ap)
+```
+
+`command_line.parse_args` stops the script when a name in CONFIG is not one of the allowed values, which
+`argparse` does not check. Options that select an action (`--build`, `--write`), and those a run must state
+(the learner to train, the model to evaluate), are not in CONFIG.
 
 ## 4. After a change
 

@@ -201,18 +201,26 @@ started in its own window and continued with `--resume` after any stop. The
 evaluations and test set v4 are not part of it: the commands are printed at the end
 (`bash results/train_seed.sh <algo> <seed>`, then `tools/tiers/test_set.py --version 4`).
 
+**CONFIG section.** Scripts with options have a CONFIG section after the imports: one name per
+choice, with the allowed values beside it. These are the defaults, so the command only needs what
+differs from them, and an option in the command replaces CONFIG for that run only. On/off options
+can be switched off with `--no-...` (`--no-render`). What a run must state each time stays
+required in the command: the learner in `train_asv.py`, the model and tag of an evaluation.
+`train_formulation.py` has no such section; its settings come from the frozen configuration.
+
 **Watching a policy: `src/test_asv.py`.** Loads any of the four learners (a run's
 `best_model.zip` by default) and runs episodes in the renderer window, with the
 telemetry panel (SPACE pause, N next episode, 1-7 panel blocks, ESC quit):
 
 ```bash
-python src/test_asv.py --algo sac --seed 1                               # a random test set v4 episode
-python src/test_asv.py --algo sac --seed 1 --scenario BAS-HO-CV-001      # a chosen one
-python src/test_asv.py --algo sac --scenario easy_1 medium_2 hard_5      # field test suite cases
-python src/test_asv.py --algo sac --set field                            # the whole field suite
+python src/test_asv.py                                    # the case and the choices of CONFIG
+python src/test_asv.py easy_1 medium_2 hard_5             # field test suite cases
+python src/test_asv.py BAS-HO-CV-001 --seed 1             # a test set v4 episode, seed 1 of the learner
+python src/test_asv.py --set test                         # a random test set v4 episode
+python src/test_asv.py --set field                        # the whole field suite
 python src/test_asv.py --algo ppo --seed 2 --set validation --encounter crossing --episodes 3
-python src/test_asv.py --algo tqc --set training --episodes 2             # stage-7 training scenarios
-python src/test_asv.py --algo sac --seed 1 --scenario BAS-CR-CV-003 --save-mp4 --headless
+python src/test_asv.py --algo tqc --set training --episodes 2     # stage-7 training scenarios
+python src/test_asv.py BAS-CR-CV-003 --save-mp4 --headless
 ```
 
 The test set and the field test suite load through `src/setups.py`, one format for both

@@ -14,6 +14,7 @@ difference per axis; the vessel's SRVO lines have no counterpart.  Standard libr
 import argparse
 import bisect
 import json
+import os
 import re
 import sys
 
@@ -140,7 +141,6 @@ def main():
                 s["z"]["slope_vessel_on_relay"] or 0, s["z"]["rms_diff"]))
     print("vessel SRVO lines (no ROS source): %d" % len(V["SRVO"]))
     if args.out:
-        import os
         os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
         json.dump(summary, open(args.out, "w"), indent=1)
         print("written", args.out)

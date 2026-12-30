@@ -37,6 +37,12 @@ import time
 from multiprocessing import get_context
 from pathlib import Path
 
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+CASES_RUN = "all"  # "all", or names, comma-separated
+SWEEP_SEEDS = 3    # runs per launch time in the search
+FINAL_SEEDS = 10   # runs per case at the chosen launch time
+PROCESSES = 4      # worker processes
+
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src"
 OUT = ROOT / "results" / "field_suite" / "both_from_rest"
@@ -47,7 +53,7 @@ OFFSETS = [float(d) for d in range(-20, 11)]
 def _init():
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     sys.path.insert(0, str(SRC))
-    import torch
+    import torch                    # here and in the functions below: after the thread limit
     torch.set_num_threads(1)
 
 
@@ -142,10 +148,10 @@ def episode(job):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--processes", type=int, default=4)
-    ap.add_argument("--sweep-seeds", type=int, default=3)
-    ap.add_argument("--final-seeds", type=int, default=10)
-    ap.add_argument("--cases", default="all")
+    ap.add_argument("--processes", type=int, default=PROCESSES)
+    ap.add_argument("--sweep-seeds", type=int, default=SWEEP_SEEDS)
+    ap.add_argument("--final-seeds", type=int, default=FINAL_SEEDS)
+    ap.add_argument("--cases", default=CASES_RUN)
     ap.add_argument("--merge", action="store_true",
                     help="replace only these cases' rows in the existing outputs (after a case is re-picked)")
     args = ap.parse_args()

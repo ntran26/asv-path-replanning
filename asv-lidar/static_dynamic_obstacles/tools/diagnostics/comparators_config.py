@@ -27,13 +27,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
+
+import constant_temp as ct
+
 TUNING = ROOT / "results" / "classical_tuning" / "encounter_vo"
 V1 = ROOT / "configs" / "comparators_v1.json"
 V2 = ROOT / "configs" / "comparators_v2.json"
 
 
 def values() -> dict:
-    import constant_temp as ct
     raw = {k: getattr(ct, k) for k in dir(ct) if k.startswith("CLASSICAL_")}
     return json.loads(json.dumps(raw, default=str, sort_keys=True))
 

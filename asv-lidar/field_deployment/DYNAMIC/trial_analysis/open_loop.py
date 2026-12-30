@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 import numpy as np
+import pandas as pd
 
 import trial_io as tio
 
@@ -169,7 +170,6 @@ def main() -> int:
     models = load_models(args.calibrated)
     table = horizon_table(runs, models)
     verdict = c18_open_loop_verdict(table)
-    import pandas as pd
     out.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(table).to_csv(out / "horizon_table.csv", index=False)
     pd.DataFrame(per_run_table(runs, models)).to_csv(out / "per_run_3s.csv", index=False)

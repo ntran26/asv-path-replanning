@@ -7,6 +7,7 @@ than one that is missing, so the test exists and fails rather than being omitted
 """
 
 import math
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -15,12 +16,13 @@ import boundary_raycast as br
 import constants as cfg
 import encounter as enc
 from colregs import geometry as geo
-from colregs.context import ContextManager, EncounterContext
+from colregs.context import compliant_turn_sense, ContextManager, EncounterContext, ENGAGED
 from env import ASVLidarEnv
 from path import ReferencePath, straight_points
 from reward import RewardConfig, RewardFunction
 from reward import terms as T
-from reward.audit import TermAudit
+from reward.audit import PREDICTED_NOMINAL, TermAudit
+from reward.reward import RewardBreakdown
 
 CFG = RewardConfig()
 D_REQ = CFG.d_req
@@ -50,7 +52,6 @@ def ctx_for(cls, **kwargs) -> EncounterContext:
     `rho` defaults to 1 so a term's own severity is what is being measured
     rather than the proximity gate multiplying it away.
     """
-    from colregs.context import ENGAGED, compliant_turn_sense
     base = dict(track_id=1, cls=cls, state=ENGAGED, engaged=True, rho=1.0,
                 dcpa=0.5 * D_REQ, tcpa=10.0,
                 compliant_turn_sense=compliant_turn_sense(cls),
@@ -302,7 +303,6 @@ def test_5b_a_crossing_from_port_requires_a_port_turn():
     """Giving way to a target crossing from port means passing astern of
     it, which is a port turn; from starboard it stays a starboard turn.  The
     latch must take the side at engagement."""
-    from colregs.context import ContextManager, compliant_turn_sense
     assert compliant_turn_sense(enc.CROSSING) == +1
     assert compliant_turn_sense(enc.CROSSING, enc.SIDE_STARBOARD) == +1
     assert compliant_turn_sense(enc.CROSSING, enc.SIDE_PORT) == -1
@@ -368,7 +368,6 @@ def test_5d_a_slowdown_that_cannot_clear_is_not_the_paid_8e_answer():
 def test_r2_reads_the_configured_slowing_test(monkeypatch):
     """R-2 reads the policy's coast or the braking-path stop,
     per `R2_SLOWDOWN_TEST`; the two disagree for most crossings at cruise."""
-    from types import SimpleNamespace
     ctx = SimpleNamespace(engaged=True, cls=enc.CROSSING, a_port=True, gives_way=True,
                           turn_admissible=False, slowdown_clears=False, stop_clears=True)
     monkeypatch.setattr(cfg, "R2_SLOWDOWN_TEST", "coast")
@@ -875,7 +874,6 @@ def test_the_audit_does_not_flag_a_term_that_varies():
 
 
 def _fake_breakdown(term):
-    from reward.reward import RewardBreakdown
     return RewardBreakdown(term=dict(term),
                            weighted={k: v * 0.6 for k, v in term.items()})
 
@@ -893,8 +891,6 @@ def test_the_pre_committed_episode_orderings_hold():
     remain *predictions*: T6 replaces them with the measured Table R7, and a
     mismatch there is diagnostic rather than a reason to edit this test.
     """
-    from reward.audit import PREDICTED_NOMINAL
-
     nominal = sum(PREDICTED_NOMINAL.values()) + cfg.R_GOAL
     collided = (0.5 * sum(PREDICTED_NOMINAL.values())) + cfg.R_COLLISION
     violating = (PREDICTED_NOMINAL["prog"] - 40.0 - 26.0 - 17.0 - 4.0

@@ -46,7 +46,13 @@ import numpy as np
 import pandas as pd
 
 import curriculum
+import oracle_feasibility as of
+import oracle_sets
 import train_formulation as tf
+from common import _WORKER, _init_worker
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+PROCESSES = 6  # worker processes
 
 MODEL = ROOT / "runs" / "sac_formulation_seed0_bl3" / "kept_best_3M" / "best_model.zip"
 OUT = ROOT / "results" / "crossing_trace"
@@ -91,8 +97,6 @@ def _roll_env(env, plan, obs=None, actor=None):
 
 
 def _job(args):
-    import oracle_feasibility as of
-    from common import _WORKER
     key, built, seed, k_track, goal = args
     env, model = _WORKER["env"], _WORKER["model"]
     obs, _ = env.reset(seed=seed, options={"generated": built})
@@ -150,8 +154,6 @@ def _job(args):
 
 
 def run(processes: int):
-    from common import _init_worker
-    import oracle_sets
     ep = pd.read_csv(OUT / "episodes.csv")
     items = {k: b for k, b, s, m in oracle_sets.dev_items()}
     jobs = []
@@ -234,7 +236,7 @@ def report():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("what", choices=("run", "report"), nargs="?", default="run")
-    ap.add_argument("--processes", type=int, default=6)
+    ap.add_argument("--processes", type=int, default=PROCESSES)
     a = ap.parse_args()
     if a.what == "run":
         run(a.processes)

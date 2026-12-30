@@ -18,23 +18,23 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+from stable_baselines3 import PPO
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools" / "tiers"))
 
-import constants as cfg  # noqa: E402
-import curriculum  # noqa: E402
-import train_formulation as tf  # noqa: E402
-from common import development_set  # noqa: E402
+import constants as cfg
+import curriculum
+import train_formulation as tf
+from common import development_set
+from env import ASVLidarEnv
 
 OUT = ROOT / "results" / "f70_low_speed_start"
 MODEL = ROOT / "runs" / "ppo_formulation_seed0_v5" / "final_model.zip"
 
 
 def main() -> None:
-    from stable_baselines3 import PPO
-    from env import ASVLidarEnv
     curriculum.apply_stage(tf.PROPULSION_STAGE)
     env = ASVLidarEnv(render_mode=None)
     env.estop_enabled = False

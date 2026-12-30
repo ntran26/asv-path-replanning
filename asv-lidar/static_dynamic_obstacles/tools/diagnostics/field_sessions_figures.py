@@ -22,12 +22,21 @@ from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt                      # noqa: E402
-from matplotlib.patches import Circle, Polygon, Rectangle, FancyArrowPatch  # noqa: E402
+import matplotlib.pyplot as plt                    
+import numpy as np
+from matplotlib.patches import Circle, Polygon, Rectangle, FancyArrowPatch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "bluefin")]
-import ship                                          # noqa: E402
+import command_line
+import curriculum
+import field_test_cases as ftc
+import ship                                        
+import train_formulation as tf
+from env import ASVLidarEnv
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+ONLY = None  # None: all figures; or "cal", "trials"
 
 OUT = ROOT / "planning" / "field_sessions_figures"
 TRAJ = ROOT / "results" / "field_suite" / "both_from_rest" / "trajectories.json"
@@ -454,10 +463,6 @@ def fig_rc_backup():
 # Trial figures and the dress rehearsal (simulated with the deployed policy)
 # ---------------------------------------------------------------------------
 def case_geometry(name):
-    import field_test_cases as ftc
-    import curriculum
-    import train_formulation as tf
-    from env import ASVLidarEnv
     curriculum.apply_stage(tf.PROPULSION_STAGE)
     built, seed = ftc.TestCase().scenario(name)
     env = ASVLidarEnv(render_mode=None, emergency_stop=False, low_speed_start_frac=0.0, vessel_randomisation=None)
@@ -510,7 +515,6 @@ def draw_case(ax, name, geo, traj, sheet):
 
 
 def fig_trials():
-    import field_test_cases as ftc
     if not TRAJ.exists():
         print("trajectories.json missing: run field_suite_both_from_rest.py first")
         return
@@ -535,11 +539,6 @@ def fig_trials():
 
 
 def fig_dress_rehearsal():
-    import field_test_cases as ftc
-    import curriculum
-    import numpy as np
-    import train_formulation as tf
-    from env import ASVLidarEnv
     curriculum.apply_stage(tf.PROPULSION_STAGE)
     algo = json.loads((ftc.DEFAULT_MODEL.parent / "config.json").read_text()).get("algo", "sac")
     model = tf.ALGORITHMS[algo].load(str(ftc.DEFAULT_MODEL), device="cpu")
@@ -580,8 +579,8 @@ def fig_dress_rehearsal():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--only", choices=("cal", "trials"), default=None)
-    args = ap.parse_args()
+    ap.add_argument("--only", choices=("cal", "trials"), default=ONLY)
+    args = command_line.parse_args(ap)
     if args.only in (None, "cal"):
         fig_rest_positions()
         fig_surge()

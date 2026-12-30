@@ -32,9 +32,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BLUEFIN = os.path.dirname(HERE)
 sys.path[:0] = [HERE, BLUEFIN, os.path.join(BLUEFIN, "..", "src")]
 
-import feb_logs as fl  # noqa: E402
-import dynamics as dyn  # noqa: E402
-import ship  # noqa: E402
+import feb_logs as fl
+import dynamics as dyn
+import ship
+from simulate import _smooth_derivative, _tile_params, make_batch
 
 LOGS = (1, 2, 3, 4)
 P = dict(ship.IDENTIFIED)
@@ -290,7 +291,6 @@ def model_centring(ev: Dict, params=None):
 
 def naive_rms(runs, H, mode):
     """As `validate.naive_heading`: freeze the heading, or extrapolate the yaw rate, per window."""
-    from simulate import _smooth_derivative
     errs = []
     for run in runs:
         psi, t = run.yaw, run.t
@@ -308,7 +308,6 @@ def replay_pop(batch, theta, reset_every=None):
     """`simulate.simulate_pop`, except that every run starts from its measured state (position,
     heading, surge and yaw rate at t = 0; sway zero). The July runs start from rest at the origin,
     which `simulate_pop` assumes; the February segments start under way."""
-    from simulate import _tile_params
     theta = np.atleast_2d(theta)
     Pn, R, F, dt = theta.shape[0], batch.R, batch.F, batch.dt
     p = _tile_params(theta, R)
@@ -350,7 +349,6 @@ def replay_errors(batch, params, H):
 
 
 def replay_table(runs, params, horizons=(1.0, 2.0, 3.0, 5.0, 10.0, None)):
-    from simulate import make_batch
     batch = make_batch(runs)
     return [(H,) + replay_errors(batch, params, H) for H in horizons]
 

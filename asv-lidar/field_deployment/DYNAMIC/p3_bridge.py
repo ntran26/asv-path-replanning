@@ -42,7 +42,9 @@ import os
 # set before numpy loads.  An environment that already sets them keeps its values.
 for _name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
     os.environ.setdefault(_name, "1")
+os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")        # no greeting in the terminal
 
+import argparse
 import copy
 import csv
 import dataclasses
@@ -59,6 +61,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+import torch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SIM_ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "static_dynamic_obstacles"))
@@ -80,11 +83,14 @@ import corridor as corr  # noqa: E402
 import curriculum  # noqa: E402
 import emergency_stop as estop_mod  # noqa: E402
 import observation as obsmod  # noqa: E402
+import paper2_set  # noqa: E402
 import safety_estop  # noqa: E402
 import safety_v21  # noqa: E402
 import scenario as scn  # noqa: E402
+import stopping  # noqa: E402
 import train_formulation as tf  # noqa: E402
 from env import ASVLidarEnv  # noqa: E402
+from ship import LIDAR_OFFSET_M  # noqa: E402
 
 # The deployed policy's propulsion stage (0-12 rpm-units about CRUISE_RPM = 6), as every
 # evaluation of it applies.
@@ -269,7 +275,6 @@ class _TabledProfile:
 
 
 def _native_profile():
-    import stopping
     f = stopping._profile
     return f.native if isinstance(f, _TabledProfile) else f
 
@@ -289,7 +294,6 @@ def build_stopping_table(path: str = STOPPING_TABLE, max_cmps: int = STOPPING_TA
 
 def use_stopping_table(path: str = STOPPING_TABLE, *, spot_checks: int = 3) -> Dict:
     """Serve `stopping._profile` from the table; spot-check some entries against the function."""
-    import stopping
     if isinstance(stopping._profile, _TabledProfile):
         return {"installed": True, "path": path, "already": True}
     if not os.path.exists(path):
@@ -314,13 +318,11 @@ class _NativeStopping:
     saved: Any = None
 
     def __enter__(self):
-        import stopping
         self.saved = stopping._profile
         stopping._profile = _native_profile()
         return self
 
     def __exit__(self, *exc):
-        import stopping
         stopping._profile = self.saved
         return False
 
@@ -350,7 +352,6 @@ def field_scenario(start, goal, *, panels: Sequence = (), case_id: str = "field"
 
 def layout_scenario(name: str) -> scn.Scenario:
     """Paper 2's basin layouts L1-L3 (`paper2_set.LAYOUTS`), the field trials' layouts."""
-    import paper2_set
     layout = paper2_set.LAYOUTS[name.upper()]
     return field_scenario(layout["start"], layout["goal"], panels=paper2_set.panel_polygons(name.upper()),
                           case_id=f"layout-{name.upper()}")
@@ -428,7 +429,6 @@ def frame_to_sensor(frame, transform: PoseTransform, *, lidar_index0_deg: float 
     x, y, h = transform.apply(frame.x_m, frame.y_m, frame.yaw_deg)
     u, v, r = float(frame.u_body_mps), -float(frame.v_body_mps), float(frame.yaw_rate)
     if pose_point == "sensor":
-        from ship import LIDAR_OFFSET_M
         a = math.radians(h)
         x, y = x - LIDAR_OFFSET_M * math.sin(a), y - LIDAR_OFFSET_M * math.cos(a)
         v -= math.radians(r) * LIDAR_OFFSET_M
@@ -459,7 +459,6 @@ class Policy:
     """The deployed checkpoint, refused unless it is the one Paper 3 reports."""
 
     def __init__(self, path: str = DEFAULT_MODEL, *, expected_sha256: str = EXPECTED_MODEL_SHA256) -> None:
-        import torch
         torch.set_num_threads(1)
         self.path = os.path.abspath(path)
         self.sha256 = sha256_file(self.path)
@@ -907,7 +906,6 @@ def run_header(*, run_id: str, policy: Policy, env: LiveEnv, safety: str, extra:
 
 
 if __name__ == "__main__":
-    import argparse
     ap = argparse.ArgumentParser(description="p3_bridge utilities")
     ap.add_argument("--build-stopping-table", action="store_true",
                     help=f"precompute stopping._profile for 0..{STOPPING_TABLE_MAX_CMPS} cm/s (a few minutes)")

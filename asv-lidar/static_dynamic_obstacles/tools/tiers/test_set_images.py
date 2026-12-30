@@ -19,8 +19,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tools" / "tiers")]
 
+import matplotlib
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.backends.backend_pdf import PdfPages
+from matplotlib.patches import Polygon
+
+import command_line
+import curriculum
+import train_formulation as tf
+from env import ASVLidarEnv
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+VERSION = "3"  # test set: "2", "3"
+PROCESSES = 2  # worker processes
 
 V2 = ROOT / "results" / "test_set" / "v3"          # set by --version
 OUT = V2 / "images"
@@ -50,10 +63,7 @@ def _init(out=None):
     global OUT
     if out is not None:
         OUT = Path(out)                 # spawned workers re-import the module: take the version's folder
-    import curriculum
-    import train_formulation as tf
     curriculum.apply_stage(tf.PROPULSION_STAGE)
-    from env import ASVLidarEnv
     _W["env"] = ASVLidarEnv(render_mode=None, emergency_stop=False)
 
 
@@ -79,7 +89,6 @@ def _short(outcome):
 
 
 def draw(ax, g, sac, v8, small=False):
-    from matplotlib.patches import Polygon
     b = np.asarray(g["boundary"] + [g["boundary"][0]])
     ax.plot(b[:, 0], b[:, 1], color="black", lw=0.8 if small else 1.2)
     for poly in g["obstacles"]:
@@ -112,9 +121,7 @@ def draw(ax, g, sac, v8, small=False):
 
 
 def _render_one(args):
-    import matplotlib
     matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
     g, sac, v8 = args
     b = np.asarray(g["boundary"])
     w, h = np.ptp(b[:, 0]) + 0.6, np.ptp(b[:, 1]) + 0.6
@@ -137,16 +144,13 @@ def _job_geometry_and_png(job):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--processes", type=int, default=2)
-    ap.add_argument("--version", choices=("2", "3"), default="3")
-    a = ap.parse_args()
+    ap.add_argument("--processes", type=int, default=PROCESSES)
+    ap.add_argument("--version", choices=("2", "3"), default=VERSION)
+    a = command_line.parse_args(ap)
     global V2, OUT
     V2 = ROOT / "results" / "test_set" / f"v{a.version}"
     OUT = V2 / "images"
-    import matplotlib
     matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    from matplotlib.backends.backend_pdf import PdfPages
     with open(V2 / f"set_v{a.version}.0.pkl", "rb") as fh:
         kept, report = pickle.load(fh)
     sac, v8 = _outcomes(with_v8=(a.version == "2"))

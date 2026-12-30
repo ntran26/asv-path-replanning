@@ -30,20 +30,24 @@ from pathlib import Path
 from typing import Dict, List
 
 import numpy as np
+import torch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools" / "tiers"))
 sys.path.insert(0, str(ROOT / "tools" / "diagnostics"))
 
-import colregs_compliance as cc  # noqa: E402
-import constants as cfg  # noqa: E402
-import curriculum  # noqa: E402
-import field_test_cases as ftc  # noqa: E402
-import oracle_feasibility as of  # noqa: E402
-import train_formulation as tf  # noqa: E402
-from common import load_model, run_episode  # noqa: E402
-from env import ASVLidarEnv  # noqa: E402
+import colregs_compliance as cc
+import constants as cfg
+import curriculum
+import field_test_cases as ftc
+import oracle_feasibility as of
+import train_formulation as tf
+from common import load_model, run_episode
+from env import ASVLidarEnv
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+PROCESSES = 3  # worker processes
 
 OUT = ROOT / "results" / "field_suite" / "rule_feasibility.json"
 MODEL = ROOT / "runs" / "sac_formulation_seed0_bl3" / "best_model.zip"
@@ -97,7 +101,6 @@ def family(dpsi: float, tau: float) -> str:
 
 
 def assess_case(name: str) -> Dict:
-    import torch
     torch.set_num_threads(1)
     curriculum.apply_stage(tf.PROPULSION_STAGE)
     name, _, variant = name.partition(":")
@@ -156,7 +159,7 @@ def assess_case(name: str) -> Dict:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("cases", nargs="+")
-    ap.add_argument("--processes", type=int, default=3)
+    ap.add_argument("--processes", type=int, default=PROCESSES)
     args = ap.parse_args()
     with Pool(min(args.processes, len(args.cases))) as pool:
         out = pool.map(assess_case, args.cases)

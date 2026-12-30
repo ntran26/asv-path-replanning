@@ -5,6 +5,7 @@ evaluation.  Run 3 predates A18-A20, so its head-on results do not test them.
 
     python tools/diagnostics/run3_vs_run2.py
 """
+import json
 import re
 import sys
 from pathlib import Path
@@ -21,9 +22,10 @@ LATE = 1_600_000
 
 sys.path.insert(0, str(ROOT / "src"))
 
+import train_formulation as tf
+
 
 def eval_table(run):
-    import json
     rows = json.loads((RUN[run] / "eval_summary.json").read_text())
     out = []
     for r in rows:
@@ -47,7 +49,6 @@ def geometry_for_run2(e):
     scenarios; `PROJECT_STATE.md` F52 has the valid run 2 split (0.69 / 0.39 /
     0.50).  Every other class draws exactly as it did.
     """
-    import train_formulation as tf
     scen = tf.development_set(20)
     e = e.copy()
     e["idx"] = e.groupby("timesteps").cumcount()

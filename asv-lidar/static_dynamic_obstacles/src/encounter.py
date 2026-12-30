@@ -20,6 +20,8 @@ from __future__ import annotations
 
 from typing import Dict, Optional
 
+import numpy as np
+
 import constants as cfg
 from cpa_cri import heading_intersection_deg, relative_bearing_deg
 
@@ -131,7 +133,6 @@ def crossing_side(p_os, heading_os_deg: float, p_ts, heading_ts_deg: float) -> s
 
 def one_hot(name: str):
     """Five-element one-hot in the frozen `cfg.ENCOUNTER_CLASSES` order."""
-    import numpy as np
     vec = np.zeros(cfg.N_ENCOUNTER_CLASSES, dtype=np.float32)
     vec[CLASS_INDEX[name]] = 1.0
     return vec

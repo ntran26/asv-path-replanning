@@ -31,7 +31,7 @@ the panel's source (`_panel_view`) in `rl_policy_env.md`.
 | **Purpose** | Measure a trained policy on scenarios it has not seen, and watch it. |
 | **Input** | a model file and a test set |
 | **Output** | one row per episode (`episodes.csv`) and summary tables |
-| **Run** | `python src/test_asv.py --algo sac --seed 0 --scenario easy_1` shows one episode; `python tools/tiers/test_set.py` runs the test set (from `static_dynamic_obstacles/`) |
+| **Run** | `python src/test_asv.py easy_1` shows one episode; `python tools/tiers/test_set.py` runs the test set (from `static_dynamic_obstacles/`) |
 | **Read first** | [rl_policy_env.md](rl_policy_env.md) |
 | **Read next** | [safety_layer.md](safety_layer.md) |
 
@@ -452,7 +452,8 @@ wall margin at which the target stops, and the closest-approach time).
 
 One episode of a case with the deployed policy, as the suite was verified: identified plant (unless
 `randomised`), the environment's emergency stop off, the start at cruise. `main()` lists the cases,
-prints a field sheet, or simulates cases over several seeds (exit status 1 if any fails).
+prints a field sheet, or simulates cases over several seeds (exit status 1 if any fails); without a case
+name it simulates the case of its CONFIG section.
 
 ---
 
@@ -492,16 +493,25 @@ scale).
 changes nothing on disk except the videos and the validation-set cache.
 
 ```bash
-python src/test_asv.py --algo sac --seed 0 --scenario easy_1 medium_2 hard_5
-python src/test_asv.py --algo sac --set test --encounter crossing --episodes 3
-python src/test_asv.py --algo sac --scenario BAS-CR-CV-003 --save-mp4 --headless
+python src/test_asv.py                                  # the case and the choices of CONFIG
+python src/test_asv.py easy_1 medium_2 hard_5
+python src/test_asv.py --set test --encounter crossing --episodes 3
+python src/test_asv.py BAS-CR-CV-003 --save-mp4 --headless
 ```
+
+@code static_dynamic_obstacles/src/test_asv.py | # CONFIG | FPS =
+
+The usual choices are set once in the **CONFIG** section at the top of the script, with the allowed values
+beside each name. They are the defaults of the options, so an option in the command replaces them for that
+run only. The other scripts with options have the same section.
+
+@code static_dynamic_obstacles/src/command_line.py::parse_args
 
 @code static_dynamic_obstacles/src/test_asv.py | SETS = | TRAINING_STAGE
 
 @code static_dynamic_obstacles/src/test_asv.py::parse_args
 
-The sets: `test` (test set v4, the default), `field` (the 15 cases, every case in order unless
+The sets: `test` (test set v4), `field` (the 15 cases, every case in order unless
 `--episodes` is given), `validation` (the 270 episodes as training evaluates them) and `training`
 (fresh stage-7 scenarios). `--plant` overrides the set's plant; `--safety on` adds the safety layer.
 

@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 import constants as cfg
+import safety_course_backup
 from classical import common as cc
 import safety_feedback
 import safety_recovery
@@ -257,7 +258,6 @@ def test_v5_rejects_unsupported_dual_response_ablation(monkeypatch):
 
 @pytest.mark.parametrize("only_infeasible", [False, True])
 def test_hard_brake_reports_the_selected_feedback_template(filter_factory, monkeypatch, only_infeasible):
-    import safety_course_backup
     filter_, env = filter_factory(traffic=True)
     monkeypatch.setattr(v5, "FEEDBACK_BACKUPS", True)
     monkeypatch.setattr(v5, "FEEDBACK_ONLY_INFEASIBLE", only_infeasible)
@@ -296,7 +296,6 @@ def test_hard_brake_reports_the_selected_feedback_template(filter_factory, monke
 @pytest.mark.parametrize("safe_option", ["nominal", "turn", "continue", "brake"])
 def test_infeasible_only_feedback_preserves_original_safe_choices(
         filter_factory, monkeypatch, initial_mode, safe_option):
-    import safety_course_backup
     stored, traffic = safe_option == "continue", safe_option == "brake"
     reference, reference_env = filter_factory(traffic=traffic, stored=stored)
     filter_, env = filter_factory(traffic=traffic, stored=stored)
@@ -374,7 +373,6 @@ def test_original_feedback_gate_still_runs_with_a_safe_alternative(filter_factor
 @pytest.mark.parametrize("legacy_feedback", [False, True])
 def test_sideslip_rescue_admits_only_a_hard_safe_complete_plan(
         filter_factory, monkeypatch, traffic, legacy_feedback):
-    import safety_course_backup
     filter_, env = filter_factory(traffic=traffic, stored=True)
     monkeypatch.setattr(v5, "SIDESLIP_RESCUE", True)
     monkeypatch.setattr(v5, "FEEDBACK_BACKUPS", legacy_feedback)
@@ -417,7 +415,6 @@ def test_sideslip_rescue_admits_only_a_hard_safe_complete_plan(
 
 @pytest.mark.parametrize("mode", ["no escape", "hold back", "last certificate"])
 def test_rejected_sideslip_bank_cannot_change_existing_fallback(filter_factory, monkeypatch, mode):
-    import safety_course_backup
     stored = mode == "last certificate"
     reference, reference_env = filter_factory(stored=stored)
     filter_, env = filter_factory(stored=stored)

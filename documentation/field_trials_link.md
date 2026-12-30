@@ -17,7 +17,7 @@ The bridge that runs the policy on this data (`p3_bridge.py`, `udp_live_p3.py`) 
 | **Purpose** | Bring the vessel's data to the shore laptop, record it and show it. |
 | **Input** | text lines over UDP, ROS 2 topics or a recorded bag |
 | **Output** | a raw log, and `BluefinFrame` objects: one LiDAR scan with pose and motion |
-| **Run** | `python udp_raw_logger.py --server-ip <vessel> --out <log>` records; `python log_replay_view.py <log>` replays |
+| **Run** | `python udp_raw_logger.py --out <log>` records the odom relay; `python log_replay_view.py <log>` replays |
 | **Read first** | nothing; this is the first document of the field trials |
 | **Read next** | [field_trials_bridge.md](field_trials_bridge.md) |
 
@@ -167,14 +167,13 @@ Two behaviours are available:
 - `dataclass` generates the constructor and printing for the frame container.
 - `time` is used only by the demonstration at the end of the file.
 
-<sub>Source: [`field_deployment/DYNAMIC/log_parser.py`](../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L33), lines 33–38</sub>
+<sub>Source: [`field_deployment/DYNAMIC/log_parser.py`](../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L33), lines 33–37</sub>
 
 ```python
 from __future__ import annotations
+import os
 import re
-import numpy as np
-from dataclasses import dataclass
-from typing import Iterator, Optional, Tuple, Dict, Any
+import sys
 import time
 ```
 
@@ -242,7 +241,7 @@ A `@dataclass` is a class whose fields are declared with type hints; Python writ
 **Used by** `BluefinStreamDecoder.feed`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L41"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 41–92 (52 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L44"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 44–95 (52 lines)</summary>
 
 ```python
 @dataclass
@@ -336,7 +335,7 @@ $$t = 3600\,h + 60\,m + s + \frac{\mu s}{10^6}$$
 
 **Used by** [`BluefinStreamDecoder._real_time`](#log_parser.BluefinStreamDecoder._real_time), `BluefinStreamDecoder.feed`, [`position_check.read`](field_bench_tools.md#position_check.read), [`position_check.check`](field_bench_tools.md#position_check.check), `udp_live_p3.EgoWindow._time` and 1 more
 
-<sub>Source: [`field_deployment/DYNAMIC/log_parser.py`](../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L96), lines 96–105</sub>
+<sub>Source: [`field_deployment/DYNAMIC/log_parser.py`](../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L99), lines 99–108</sub>
 
 ```python
 def _ts_to_seconds(ts_str: str) -> float:
@@ -385,7 +384,7 @@ _wrap_360(deg) -> float
 
 **Used by** [`frame_to_gym_obs`](#log_parser.frame_to_gym_obs)
 
-<sub>Source: [`field_deployment/DYNAMIC/log_parser.py`](../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L107), lines 107–111</sub>
+<sub>Source: [`field_deployment/DYNAMIC/log_parser.py`](../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L110), lines 110–114</sub>
 
 ```python
 def _wrap_360(deg: float) -> float:
@@ -422,7 +421,7 @@ _wrap_180(deg) -> float
 
 **Used by** `BluefinStreamDecoder.feed`, `udp_live_p3.EgoWindow._jump`, `udp_live_p3.EgoWindow._update`
 
-<sub>Source: [`field_deployment/DYNAMIC/log_parser.py`](../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L113), lines 113–118</sub>
+<sub>Source: [`field_deployment/DYNAMIC/log_parser.py`](../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L116), lines 116–121</sub>
 
 ```python
 def _wrap_180(deg: float) -> float:
@@ -458,7 +457,7 @@ and builds an `int32` array with `np.fromiter`, without an intermediate Python l
 
 **Used by** `BluefinStreamDecoder.feed`
 
-<sub>Source: [`field_deployment/DYNAMIC/log_parser.py`](../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L120), lines 120–127</sub>
+<sub>Source: [`field_deployment/DYNAMIC/log_parser.py`](../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L123), lines 123–130</sub>
 
 ```python
 def _parse_int_list_csv(text: str) -> np.ndarray:
@@ -499,7 +498,7 @@ between the real sensor and the simulator (`lidar_angle_offset_deg`, 0 by defaul
 **Used by** `BluefinStreamDecoder.feed`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L129"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 129–141 (13 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L132"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 132–144 (13 lines)</summary>
 
 ```python
 def _rotate_lidar_by_degrees(lidar_m: np.ndarray, degrees: float) -> np.ndarray:
@@ -548,7 +547,7 @@ Keeps `out_n` evenly spaced beams: indices ⌊k·n/out_n⌋ for k = 0 … out_n�
 **Used by** `BluefinStreamDecoder.feed`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L143"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 143–155 (13 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L146"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 146–158 (13 lines)</summary>
 
 ```python
 def _downsample_stride(arr: np.ndarray, out_n: int) -> np.ndarray:
@@ -574,7 +573,7 @@ def _downsample_stride(arr: np.ndarray, out_n: int) -> np.ndarray:
 (A, B, C) and returns (x, y, heading). `lambda a, b, c: (b, -a, -c)` is an unnamed function, the
 same as a three-line `def`.
 
-<sub>Source: [`field_deployment/DYNAMIC/log_parser.py`](../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L157), lines 157–165</sub>
+<sub>Source: [`field_deployment/DYNAMIC/log_parser.py`](../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L160), lines 160–168</sub>
 
 ```python
 # Streaming Decoder
@@ -607,7 +606,7 @@ code passes them on in the order they appear, as A, B, C, and the layout functio
 they mean.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L194"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 194–217 (24 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L197"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 197–220 (24 lines)</summary>
 
 ```python
 _re_hdg = re.compile(
@@ -689,7 +688,7 @@ The rest of the constructor creates the state that persists between lines:
 - the last pose and its time, the last velocity tuple, and the highest speed seen so far.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L219"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 219–279 (61 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L222"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 222–282 (61 lines)</summary>
 
 ```python
 def __init__(
@@ -783,7 +782,7 @@ builds the decoder.
 
 **Used by** `field_script_tests.test_relay`
 
-<sub>Source: [`field_deployment/DYNAMIC/log_parser.py`](../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L281), lines 281–287</sub>
+<sub>Source: [`field_deployment/DYNAMIC/log_parser.py`](../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L284), lines 284–290</sub>
 
 ```python
 @classmethod
@@ -820,7 +819,7 @@ later time is relative to it.
 
 **Used by** `BluefinStreamDecoder.feed`
 
-<sub>Source: [`field_deployment/DYNAMIC/log_parser.py`](../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L290), lines 290–297</sub>
+<sub>Source: [`field_deployment/DYNAMIC/log_parser.py`](../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L293), lines 293–300</sub>
 
 ```python
 def _real_time(self, ts_str: str) -> float:
@@ -848,7 +847,7 @@ state and returns `None`; a LiDAR line returns a frame.
   every earlier result unchanged.
 
 <details>
-<summary>Source: <code>BluefinStreamDecoder.feed</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L299"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 299–333 (35 lines)</summary>
+<summary>Source: <code>BluefinStreamDecoder.feed</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L302"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 302–336 (35 lines)</summary>
 
 ```python
 def feed(self, line: str) -> Optional[BluefinFrame]:
@@ -893,7 +892,7 @@ def feed(self, line: str) -> Optional[BluefinFrame]:
 RC and HDG lines (July) latch their sequence number and values.
 
 <details>
-<summary>Source: <code>BluefinStreamDecoder.feed</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L335"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 335–348 (14 lines)</summary>
+<summary>Source: <code>BluefinStreamDecoder.feed</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L338"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 338–351 (14 lines)</summary>
 
 ```python
 # 0. RC line
@@ -938,7 +937,7 @@ $$u = v_x \sin\psi + v_y \cos\psi,\qquad v = -v_x\cos\psi + v_y\sin\psi$$
    latest.
 
 <details>
-<summary>Source: <code>BluefinStreamDecoder.feed</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L350"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 350–383 (34 lines)</summary>
+<summary>Source: <code>BluefinStreamDecoder.feed</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L353"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 353–386 (34 lines)</summary>
 
 ```python
 # 2. Pose line (updates pose + velocity)
@@ -984,7 +983,7 @@ pose line. The time step must exceed 1 µs, which guards against duplicate stamp
 change goes through `_wrap_180` because the July path does not unwrap.
 
 <details>
-<summary>Source: <code>BluefinStreamDecoder.feed</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L385"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 385–409 (25 lines)</summary>
+<summary>Source: <code>BluefinStreamDecoder.feed</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L388"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 388–412 (25 lines)</summary>
 
 ```python
 # Velocity and heading rate
@@ -1033,7 +1032,7 @@ The LiDAR time stamp is the frame's time. The pose inside the frame is the lates
 scans and poses more carefully (`field_trials_bridge.md`).
 
 <details>
-<summary>Source: <code>BluefinStreamDecoder.feed</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L411"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 411–458 (48 lines)</summary>
+<summary>Source: <code>BluefinStreamDecoder.feed</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L414"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 414–461 (48 lines)</summary>
 
 ```python
 # 3. LiDAR line
@@ -1115,7 +1114,7 @@ A *generator*: `yield` hands back one frame at a time while the file is read lin
 long log never has to fit in memory. `errors="ignore"` drops bytes that are not valid text
 instead of stopping.
 
-<sub>Source: [`field_deployment/DYNAMIC/log_parser.py`](../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L461), lines 461–469</sub>
+<sub>Source: [`field_deployment/DYNAMIC/log_parser.py`](../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L464), lines 464–472</sub>
 
 ```python
 def frames_from_file(filepath: str, decoder: Optional[BluefinStreamDecoder] = None):
@@ -1158,7 +1157,7 @@ July bridge fills them itself. The Paper 3 policy does not use this function: it
 observation is built by the simulator's own code (`field_trials_bridge.md`).
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L472"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 472–502 (31 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L475"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 475–505 (31 lines)</summary>
 
 ```python
 def frame_to_gym_obs(
@@ -1202,13 +1201,10 @@ def frame_to_gym_obs(
 and LiDAR extremes, at about ten frames per second.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L504"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 504–532 (29 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L507"><code>field_deployment/DYNAMIC/log_parser.py</code></a>, lines 507–532 (26 lines)</summary>
 
 ```python
 if __name__ == "__main__":
-    import sys
-    import os
-
     if len(sys.argv) < 2:
         print("Usage: python log_parser.py test_1.log")
         raise SystemExit(1)
@@ -1386,7 +1382,7 @@ vessel's own text format. Several tools can listen at once.
 | `/map_odom` (`--pose-source map`, default) or `/odometry/filtered` (`--pose-source odom`) | `nav_msgs/Odometry` | pose | every message (86 Hz on 2026-11-26, 50 Hz on 2026-12-03) |
 | the other of the two | `nav_msgs/Odometry` | second pose: `ODOM,` or `MAP,` before the values | every message |
 | `/scan` | `sensor_msgs/LaserScan` | LiDAR | `--lidar-hz` (default 2; 0: every scan, 10 Hz) |
-| `/scan`, with `--all-scans` | `sensor_msgs/LaserScan` | `SCAN` before the values | the scans between the LiDAR lines, 8 Hz |
+| `/scan`, with all scans (CONFIG) | `sensor_msgs/LaserScan` | `SCAN` before the values | the scans between the LiDAR lines, 8 Hz |
 | `/imu/data_raw` | `sensor_msgs/Imu` | GYRO, ACCEL, QUAT | `--imu-hz` (default 10; 0: every message; −1: none) |
 
 Two modes:
@@ -1425,11 +1421,12 @@ are reproduced character for character.
 - `IMU_COUNTER_MOD` keeps the millisecond counter at nine digits, as the vessel prints it.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L72"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 72–89 (18 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L72"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 72–95 (24 lines)</summary>
 
 ```python
 import argparse
 import datetime
+import json
 import math
 import os
 import socket
@@ -1439,6 +1436,11 @@ import time
 import numpy as np
 
 from field_common import CLIENT_SILENT_S, RELAY_HEADER, RELAY_PORTS, SECOND_POSE, STILL_HERE, stop_on_signals, uninterrupted
+
+# CONFIG: the lines of a relay during a session.  An option in the command replaces them for that run only.
+# Not used with --bag and on a bench port (15000 and up): there 1 decimal and no scans between.
+POSE_DECIMALS = 3       # decimals of the pose lines: 1 (as the vessel), 2, 3, ...
+ALL_SCANS = True        # True: also the scans between, which the bridge's target hull needs; False: two scans a second
 
 SESSION = "lab_2026-12-03"
 POSE_SOURCES = {"map": "/map_odom", "odom": "/odometry/filtered"}
@@ -1477,7 +1479,7 @@ which is how the vessel stamps its own log.
 
 **Used by** [`pose_line`](#ros2_relay.pose_line), [`lidar_line`](#ros2_relay.lidar_line), [`imu_lines`](#ros2_relay.imu_lines)
 
-<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L93), lines 93–95</sub>
+<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L99), lines 99–101</sub>
 
 ```python
 def stamp_text(t: float) -> str:
@@ -1521,7 +1523,7 @@ The result is in degrees, counter-clockwise from the map +x axis.
 
 **Used by** `Formatter.pose`
 
-<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L98), lines 98–99</sub>
+<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L104), lines 104–105</sub>
 
 ```python
 def yaw_deg(qx: float, qy: float, qz: float, qw: float) -> float:
@@ -1564,7 +1566,7 @@ pose_line(t, x, y, yaw, layout='vessel', decimals=1) -> str
 
 **Used by** `field_script_tests.test_relay`, `field_script_tests.Streaming.run`, `Formatter.pose`
 
-<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L102), lines 102–107</sub>
+<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L108), lines 108–113</sub>
 
 ```python
 def pose_line(t: float, x: float, y: float, yaw: float, layout: str = "vessel", decimals: int = 1) -> str:
@@ -1614,7 +1616,7 @@ element.
 
 **Used by** `field_script_tests.test_relay`, [`lidar_line`](#ros2_relay.lidar_line)
 
-<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L110), lines 110–114</sub>
+<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L116), lines 116–120</sub>
 
 ```python
 def lidar_values(ranges) -> np.ndarray:
@@ -1649,7 +1651,7 @@ Joins the integers, each printed three characters wide (`%3d`), inside brackets 
 
 **Used by** `field_script_tests.test_relay`, `Formatter.scan`
 
-<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L117), lines 117–118</sub>
+<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L123), lines 123–124</sub>
 
 ```python
 def lidar_line(t: float, ranges) -> str:
@@ -1687,7 +1689,7 @@ characters wide, six decimals.
 
 **Used by** `field_script_tests.test_relay`, `Formatter.imu`
 
-<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L121), lines 121–128</sub>
+<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L127), lines 127–134</sub>
 
 ```python
 def imu_lines(t: float, stamp_s: float, gyro_rad_s, accel_m_s2, quat_xyzw):
@@ -1743,7 +1745,7 @@ message. The times are the messages' own stamps, so the gate behaves the same li
 **Used by** `field_script_tests.test_relay`, `Formatter.__init__`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L131"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 131–154 (24 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L137"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 137–160 (24 lines)</summary>
 
 ```python
 class RateGate:
@@ -1813,7 +1815,7 @@ UdpLink.__init__(
 - `counts` holds the totals shown in the reports.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L161"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 161–177 (17 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L167"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 167–183 (17 lines)</summary>
 
 ```python
 def __init__(self, listen_ip: str, listen_port: int, vessel=None, hey_hz: float = 2.0, log_path=None,
@@ -1865,7 +1867,7 @@ Called every 10 ms by a ROS timer:
 5. Every `1/hey_hz` seconds each client gets another `hey`, as the vessel sends them.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L179"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 179–223 (45 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L185"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 185–229 (45 lines)</summary>
 
 ```python
 def poll(self) -> None:
@@ -1941,7 +1943,7 @@ lost client cannot stop the relay.
 
 **Used by** [`UdpLink.poll`](#ros2_relay.UdpLink.poll), [`UdpLink.emit`](#ros2_relay.UdpLink.emit)
 
-<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L225), lines 225–230</sub>
+<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L231), lines 231–236</sub>
 
 ```python
 def _send(self, line: str, addr) -> None:
@@ -1976,7 +1978,7 @@ takes a copy, so the list may change while it is being walked.
 
 **Used by** `field_script_tests.test_relay`, `field_script_tests.Streaming.run`, `run_live`
 
-<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L232), lines 232–237</sub>
+<sub>Source: [`field_deployment/DYNAMIC/ros2_relay.py`](../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L238), lines 238–243</sub>
 
 ```python
 def emit(self, kind: str, line: str) -> None:
@@ -2004,7 +2006,7 @@ to the vessel three times first: once the relay has ended, the tools' own zero c
 reach it.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L239"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 239–253 (15 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L245"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 245–259 (15 lines)</summary>
 
 ```python
 def close(self) -> None:
@@ -2064,7 +2066,7 @@ Each method returns a list of `(kind, line)` pairs, so the caller treats every t
 **Used by** `field_script_tests.test_relay`, `run_live`, [`run_bag`](#ros2_relay.run_bag)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L257"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 257–294 (38 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L263"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 263–300 (38 lines)</summary>
 
 ```python
 class Formatter:
@@ -2140,12 +2142,11 @@ source it carries. The line starts with `#`, so every tool that reads logs skips
 **Used by** `run_live`, [`run_bag`](#ros2_relay.run_bag)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L298"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 298–311 (14 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L304"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 304–316 (13 lines)</summary>
 
 ```python
 def header_line(args, *, mode: str) -> str:
     """The `#RELAY,{...}` line at the head of --log: which pose topic and options the lines carry."""
-    import json
     info = {"program": "ros2_relay.py", "mode": mode, "started": datetime.datetime.now().isoformat(timespec="seconds"),
             "pose_source": args.pose_source if args.pose_topic == POSE_SOURCES.get(args.pose_source) else "topic",
             "pose_topic": args.pose_topic, "second_pose_topic": args.second_topic, "pose_decimals": args.pose_decimals, "pose_layout": args.pose_layout,
@@ -2172,11 +2173,11 @@ def header_line(args, *, mode: str) -> str:
    `time.time()`, and every resulting line is emitted.
 
 <details>
-<summary>Source: <code>run_live</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L314"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 314–341 (28 lines)</summary>
+<summary>Source: <code>run_live</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L319"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 319–346 (28 lines)</summary>
 
 ```python
 def run_live(args) -> None:
-    try:
+    try:                                # inside: ROS 2 is on the Ubuntu laptop only; the tests load this file without it
         import rclpy
         from rclpy.node import Node
         from rclpy.executors import ExternalShutdownException
@@ -2219,7 +2220,7 @@ def run_live(args) -> None:
    The `finally` block prints the totals and closes everything.
 
 <details>
-<summary>Source: <code>run_live</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L343"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 343–382 (40 lines)</summary>
+<summary>Source: <code>run_live</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L348"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 348–387 (40 lines)</summary>
 
 ```python
 node.create_subscription(Odometry, args.pose_topic, cb(fmt.pose), qos)
@@ -2302,11 +2303,11 @@ Writes a recorded bag as a raw log, without a ROS network:
 **Used by** [`main`](#ros2_relay.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L386"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 386–422 (37 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L391"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 391–427 (37 lines)</summary>
 
 ```python
 def run_bag(args) -> None:
-    try:
+    try:                                # inside: as in run_live
         import rosbag2_py
         from rclpy.serialization import deserialize_message
         from rosidl_runtime_py.utilities import get_message
@@ -2358,7 +2359,7 @@ The tests are kept apart from the deployed scripts and need no ROS. This one com
   0.6 s.
 
 <details>
-<summary>Source: <code>test_relay</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/field_script_tests.py#L99"><code>field_deployment/DYNAMIC/field_script_tests.py</code></a>, lines 99–148 (50 lines)</summary>
+<summary>Source: <code>test_relay</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/field_script_tests.py#L100"><code>field_deployment/DYNAMIC/field_script_tests.py</code></a>, lines 100–148 (49 lines)</summary>
 
 ```python
 def test_relay() -> int:
@@ -2386,7 +2387,6 @@ def test_relay() -> int:
     if len(passed) != 12 or max(np.diff(passed)) > 0.6 or min(np.diff(passed)) < 0.425:
         problems.append("LiDAR gate %s" % passed)
     # The other pose topic goes along as a named line, which no reader takes for the pose
-    from types import SimpleNamespace as NS
     message = NS(pose=NS(pose=NS(position=NS(x=1.0, y=2.0), orientation=NS(x=0.0, y=0.0, z=math.sin(math.radians(15.0)), w=math.cos(math.radians(15.0))))))
     for source, name in (("map", "ODOM"), ("odom", "MAP")):
         fmt = relay.Formatter(NS(lidar_hz=2.0, all_scans=False, imu_hz=10.0, stamp="receive", pose_layout="vessel", pose_decimals=3, pose_source=source))
@@ -2625,6 +2625,99 @@ def test_switch() -> int:
 
 </details>
 
+<a id="field_script_tests.test_config"></a>
+
+#### `test_config()`
+
+Check the CONFIG of the relay, the logger and the manoeuvre sender.
+
+```python
+test_config() -> int
+```
+
+**Returns** `int` – 0 when all passed
+
+**How it works**
+
+Each program is started with one command and one CONFIG, and stopped where it would open its link. The options it arrives with must be the
+expected ones: CONFIG where the command is silent, the command where it speaks, and the former ports with a server of its own. A wrong
+value in CONFIG must end the start with its name.
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/field_script_tests.py#L587"><code>field_deployment/DYNAMIC/field_script_tests.py</code></a>, lines 587–653 (67 lines)</summary>
+
+```python
+def test_config() -> int:
+    """What a command means with CONFIG, and that a command with a server of its own means what it did before."""
+    seen, problems, argv = [], [], sys.argv
+
+    class Kept:
+        def __init__(self, args):
+            seen.append(args)
+
+        def run(self):
+            return None
+
+    kept = [(relay, "run_live", seen.append), (relay, "run_bag", seen.append), (logger, "record", seen.append), (man, "Runner", Kept),
+            (relay, "POSE_DECIMALS", 3), (relay, "ALL_SCANS", True), (logger, "POSE_SOURCE", "odom"), (logger, "LOCAL_PORT", 5001),
+            (man, "POSE_SOURCE", "odom"), (man, "LOCAL_PORT", 5003), (man, "RUDDER_SIGN", -1)]
+    before = [(module, name, getattr(module, name)) for module, name, _ in kept]
+
+    def started(tool, words, **config):
+        for module, name, value in kept:
+            setattr(module, name, value)
+        for name, value in config.items():
+            setattr(tool, name, value)
+        sys.argv, out = [tool.__name__ + ".py", *words.split()], io.StringIO()
+        seen.clear()
+        try:
+            with contextlib.redirect_stderr(out):
+                tool.main()
+        except SystemExit:
+            return out.getvalue().strip().split("\n")[-1]
+        return seen[0]
+
+    link, hold = ("server_ip", "server_port", "local_port"), " hold --rpm 0 --duration-s 1"
+    lines = ("listen_port", "pose_decimals", "all_scans")
+    try:
+        for tool, words, config, names, want in (
+                (logger, "", {}, link, ("127.0.0.1", 5052, 5001)),
+                (logger, "--pose-source map", {}, link, ("127.0.0.1", 5051, 5001)),
+                (logger, "--local-port 5002", {"POSE_SOURCE": "map"}, link, ("127.0.0.1", 5051, 5002)),
+                (logger, "--server-ip 192.168.8.198", {}, link, ("192.168.8.198", 5050, 5000)),
+                (logger, "--server-ip 127.0.0.1 --server-port 5051", {}, link, ("127.0.0.1", 5051, 5000)),
+                (man, hold, {}, link + ("rudder_sign",), ("127.0.0.1", 5052, 5003, -1.0)),
+                (man, "--local-port 5004 --rudder-sign -1" + hold, {"RUDDER_SIGN": 1}, link + ("rudder_sign",), ("127.0.0.1", 5052, 5004, -1.0)),
+                (man, hold + " --pose-source map --rudder-sign 1", {}, link + ("rudder_sign",), ("127.0.0.1", 5051, 5003, 1.0)),
+                (man, "--server-ip 192.168.8.198" + hold, {}, link + ("rudder_sign",), ("192.168.8.198", 5050, 5000, -1.0)),
+                (relay, "--pose-source odom", {}, lines, (5052, 3, True)),
+                (relay, "--no-all-scans --pose-decimals 2", {}, lines, (5051, 2, False)),
+                (relay, "", {"POSE_DECIMALS": 1, "ALL_SCANS": False}, lines, (5051, 1, False)),
+                (relay, "--listen-port 15051", {}, lines, (15051, 1, False)),
+                (relay, "--bag b --log l", {}, lines, (5051, 1, False)),
+                (relay, "--bag b --log l --pose-decimals 3 --all-scans", {}, lines, (5051, 3, True))):
+            args = started(tool, words, **config)
+            got = args if isinstance(args, str) else tuple(getattr(args, name) for name in names)
+            if got != want:
+                problems.append("%s %s with %s: %s, not %s" % (tool.__name__, words, config, got, want))
+        for tool, words, config, says in ((logger, "", {"POSE_SOURCE": "odometry"}, "CONFIG: POSE_SOURCE = 'odometry'; allowed: 'map', 'odom'"),
+                                          (man, hold, {"RUDDER_SIGN": 0}, "CONFIG: RUDDER_SIGN = 0; allowed: -1, 1"),
+                                          (man, "--pose-source map --server-port 5052" + hold, {}, "not both"),
+                                          (relay, "", {"POSE_DECIMALS": 0}, "in CONFIG"), (relay, "", {"ALL_SCANS": "no"}, "in CONFIG")):
+            got = started(tool, words, **config)
+            if not isinstance(got, str) or says not in got:
+                problems.append("%s %s with %s: %s" % (tool.__name__, words, config, got))
+    finally:
+        sys.argv = argv
+        for module, name, value in before:
+            setattr(module, name, value)
+    print("[TEST] FAILED:\n  " + "\n  ".join(problems) if problems else "[TEST] PASSED: CONFIG of the relay, the logger and the manoeuvre "
+          "sender, the command over it, and the former link with --server-ip")
+    return int(bool(problems))
+```
+
+</details>
+
 ### 6.10 Command line
 
 <a id="ros2_relay.main"></a>
@@ -2641,13 +2734,14 @@ main() -> None
 
 `allow_abbrev=False` refuses shortened option names, so a typo cannot select a different option.
 `--pose-topic`, when given, overrides `--pose-source`. Without `--vessel`, commands go to `VESSEL`, or
-nowhere on a bench port. The relay refuses ports 5000 and 5050, which belong to a field tool and to the vessel. It then
+nowhere on a bench port. The poses' decimals and the scans between come from the CONFIG section at the top of the script (3 decimals, all
+scans) unless the command says otherwise; a bag and a bench port keep 1 decimal and no scans between. The relay refuses ports 5000 and 5050, which belong to a field tool and to the vessel. It then
 runs bag mode or live mode.
 
 **Used by** `field_script_tests.test_relay`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L437"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 437–481 (45 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/ros2_relay.py#L442"><code>field_deployment/DYNAMIC/ros2_relay.py</code></a>, lines 442–491 (50 lines)</summary>
 
 ```python
 def main() -> None:
@@ -2662,11 +2756,11 @@ def main() -> None:
                          "and up); \"\": drop them" % (VESSEL, BENCH_PORT))
     ap.add_argument("--log", default=None, help="also write every line to this file (appended; with --bag: written)")
     ap.add_argument("--lidar-hz", type=float, default=2.0, help="LiDAR lines per second (0: every scan)")
-    ap.add_argument("--all-scans", action="store_true",
+    ap.add_argument("--all-scans", action=argparse.BooleanOptionalAction, default=None,
                     help="also send the scans between the LiDAR lines, as SCAN lines: for a run with the bridge's --target-hull")
     ap.add_argument("--imu-hz", type=float, default=10.0, help="IMU samples per second (0: every message, -1: none)")
     ap.add_argument("--pose-layout", choices=("vessel", "july"), default="vessel")
-    ap.add_argument("--pose-decimals", type=int, default=1, help="1: as the vessel; more for finer positions")
+    ap.add_argument("--pose-decimals", type=int, default=None, help="1: as the vessel; more for finer positions (default: CONFIG; 1 for a bag or a bench port)")
     ap.add_argument("--stamp", choices=("receive", "header"), default="receive")
     ap.add_argument("--hey-hz", type=float, default=2.0, help="'hey' lines per second to each tool (0: only in reply)")
     ap.add_argument("--reliable", action="store_true", help="reliable QoS (default: best effort, as sensor data)")
@@ -2686,8 +2780,13 @@ def main() -> None:
                  % (args.listen_port, RELAY_PORTS[args.pose_source]))
     if args.vessel is None:
         args.vessel = "" if args.listen_port >= BENCH_PORT else VESSEL
-    if args.pose_decimals < 1:
-        ap.error("--pose-decimals must be at least 1")
+    session = not args.bag and args.listen_port < BENCH_PORT
+    if args.pose_decimals is None:
+        args.pose_decimals = POSE_DECIMALS if session else 1
+    if args.all_scans is None:
+        args.all_scans = session and ALL_SCANS
+    if not isinstance(args.pose_decimals, int) or args.pose_decimals < 1 or not isinstance(args.all_scans, bool):
+        ap.error("--pose-decimals, or POSE_DECIMALS in CONFIG, must be a whole number from 1; ALL_SCANS in CONFIG True or False")
     if args.pose_topic in (None, POSE_SOURCES[args.pose_source]):
         args.second_topic = next(t for name, t in POSE_SOURCES.items() if name != args.pose_source)
     args.pose_topic = args.pose_topic or POSE_SOURCES[args.pose_source]
@@ -2711,8 +2810,8 @@ line (a new IMU format, binary data) cannot stop it. It never sends a command. A
 kinds and an optional window are computed after the data is on disk, inside guards.
 
 ```bash
-python udp_raw_logger.py --server-ip 10.201.205.110 --out 2026-11-26/D0-1.log
-python udp_raw_logger.py --server-ip 127.0.0.1 --server-port 5051 --local-port 5001 --out lab/B2.log
+python udp_raw_logger.py --out pool/session.log                              # the relay in CONFIG, odom
+python udp_raw_logger.py --server-ip 10.201.205.110 --out 2026-11-26/D0-1.log  # the vessel's own link
 python udp_raw_logger.py --check 2026-11-26/D0-1.log
 ```
 
@@ -2738,7 +2837,7 @@ opencv-python. Without any of these, one message is printed and the log is recor
 - `MAX_KINDS` caps the table at 40 kinds, so a stream of random data cannot fill the memory.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L58"><code>field_deployment/DYNAMIC/udp_raw_logger.py</code></a>, lines 58–84 (27 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L64"><code>field_deployment/DYNAMIC/udp_raw_logger.py</code></a>, lines 64–90 (27 lines)</summary>
 
 ```python
 HELLO = "START"
@@ -2806,7 +2905,7 @@ its number of digits, so both `.5` and `.500000` read as half a second.
 
 **Used by** `Kinds.add`, [`check_file`](#udp_raw_logger.check_file)
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_raw_logger.py`](../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L90), lines 90–96</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_raw_logger.py`](../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L96), lines 96–102</sub>
 
 ```python
 def vessel_seconds(line):
@@ -2857,7 +2956,7 @@ after the more specific patterns.
 **Used by** `field_script_tests.test_relay`, [`field_script_tests.test_logger`](#field_script_tests.test_logger), `Kinds.add`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L99"><code>field_deployment/DYNAMIC/udp_raw_logger.py</code></a>, lines 99–142 (44 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L105"><code>field_deployment/DYNAMIC/udp_raw_logger.py</code></a>, lines 105–148 (44 lines)</summary>
 
 ```python
 def classify(line):
@@ -2933,7 +3032,7 @@ Counts, first example and rate of each line kind.
 **Used by** `record`, [`check_file`](#udp_raw_logger.check_file)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L145"><code>field_deployment/DYNAMIC/udp_raw_logger.py</code></a>, lines 145–191 (47 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L151"><code>field_deployment/DYNAMIC/udp_raw_logger.py</code></a>, lines 151–197 (47 lines)</summary>
 
 ```python
 class Kinds:
@@ -3013,7 +3112,7 @@ Never overwrites: if the file exists, `_2`, `_3`, … is added before the extens
 
 **Used by** `record`
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_raw_logger.py`](../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L197), lines 197–205</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_raw_logger.py`](../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L203), lines 203–211</sub>
 
 ```python
 def free_name(path):
@@ -3040,7 +3139,7 @@ Set-up, in order:
    the options.
 
 <details>
-<summary>Source: <code>record</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L212"><code>field_deployment/DYNAMIC/udp_raw_logger.py</code></a>, lines 212–253 (42 lines)</summary>
+<summary>Source: <code>record</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L218"><code>field_deployment/DYNAMIC/udp_raw_logger.py</code></a>, lines 218–259 (42 lines)</summary>
 
 ```python
 def record(args, *, on_bound=None, stop_event=None, out=sys.stdout):
@@ -3099,7 +3198,7 @@ def record(args, *, on_bound=None, stop_event=None, out=sys.stdout):
    since the last datagram, whether `hey` was seen, and the seven most frequent kinds.
 
 <details>
-<summary>Source: <code>record</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L254"><code>field_deployment/DYNAMIC/udp_raw_logger.py</code></a>, lines 254–303 (50 lines)</summary>
+<summary>Source: <code>record</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L260"><code>field_deployment/DYNAMIC/udp_raw_logger.py</code></a>, lines 260–309 (50 lines)</summary>
 
 ```python
 say("[RAW] recording to %s" % os.path.abspath(out_path))
@@ -3107,7 +3206,7 @@ say("[RAW] listening on %s:%d; handshake '%s' to %s:%d; no command is ever sent;
     % (args.bind_ip, local_port, args.hello, args.server_ip, args.server_port))
 if getattr(args, "render", False):
     try:
-        import telemetry_view
+        import telemetry_view               # inside: optional, the log is written without a window too
         video = None
         if getattr(args, "record_video", False):
             video = args.out_video or out_path + ".mp4"
@@ -3176,7 +3275,7 @@ The main loop:
    kinds is printed.
 
 <details>
-<summary>Source: <code>record</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L306"><code>field_deployment/DYNAMIC/udp_raw_logger.py</code></a>, lines 306–376 (71 lines)</summary>
+<summary>Source: <code>record</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L312"><code>field_deployment/DYNAMIC/udp_raw_logger.py</code></a>, lines 312–382 (71 lines)</summary>
 
 ```python
 while True:
@@ -3260,7 +3359,7 @@ completes the meta file (end time, reason for stopping, totals, the kinds) and p
 the final table.
 
 <details>
-<summary>Source: <code>record</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L377"><code>field_deployment/DYNAMIC/udp_raw_logger.py</code></a>, lines 377–398 (22 lines)</summary>
+<summary>Source: <code>record</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L383"><code>field_deployment/DYNAMIC/udp_raw_logger.py</code></a>, lines 383–404 (22 lines)</summary>
 
 ```python
 except KeyboardInterrupt:
@@ -3318,7 +3417,7 @@ seen for unstamped lines. It prints the table and one example per kind.
 **Used by** [`main`](#udp_raw_logger.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L404"><code>field_deployment/DYNAMIC/udp_raw_logger.py</code></a>, lines 404–423 (20 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L410"><code>field_deployment/DYNAMIC/udp_raw_logger.py</code></a>, lines 410–429 (20 lines)</summary>
 
 ```python
 def check_file(path):
@@ -3487,6 +3586,9 @@ def test_logger() -> int:
 
 **`build_parser` and `main`**
 
+The link is the relay in CONFIG with local port 5001, or the server given in the command (`field_common.relay_link`, bridge document,
+section 5.3).
+
 Without `--out`, the log goes to `raw_logs/raw_<date>_<time>.log`. `--pose-map` affects only how
 the window draws poses; the recording is raw either way.
 
@@ -3501,7 +3603,7 @@ The command-line options.
 **Used by** [`field_script_tests.test_switch`](#field_script_tests.test_switch), [`main`](#udp_raw_logger.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L427"><code>field_deployment/DYNAMIC/udp_raw_logger.py</code></a>, lines 427–455 (29 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L433"><code>field_deployment/DYNAMIC/udp_raw_logger.py</code></a>, lines 433–463 (31 lines)</summary>
 
 ```python
 def build_parser():
@@ -3511,6 +3613,8 @@ def build_parser():
     ap.add_argument("--local-port", type=int, default=5000)
     ap.add_argument("--server-ip", default="192.168.8.198", help="the vessel-control computer")
     ap.add_argument("--server-port", type=int, default=5050)
+    ap.add_argument("--pose-source", choices=tuple(RELAY_PORTS), default=None,
+                    help="the relay of this pose source on this computer, in place of --server-ip and --server-port (default: CONFIG)")
     ap.add_argument("--hello", default=HELLO, help="handshake text (default START, as in July)")
     ap.add_argument("--hello-every-s", type=float, default=2.0,
                     help="send the handshake again this often until the first datagram arrives; 0: once")
@@ -3545,14 +3649,16 @@ Record the vessel's telemetry, or check a saved log.
 
 **Returns** the exit status, 0 for success
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_raw_logger.py`](../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L458), lines 458–466</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_raw_logger.py`](../asv-lidar/field_deployment/DYNAMIC/udp_raw_logger.py#L466), lines 466–476</sub>
 
 ```python
 def main():
     stop_on_signals()
-    args = build_parser().parse_args()
+    ap = build_parser()
+    args = ap.parse_args()
     if args.check:
         return check_file(args.check)
+    relay_link(ap, args, POSE_SOURCE, LOCAL_PORT)
     if args.out is None:
         args.out = os.path.join("raw_logs", time.strftime("raw_%Y%m%d_%H%M%S.log"))
     meta = record(args)
@@ -3585,7 +3691,7 @@ It only reads lines the tool has already recorded and never sends anything.
 - The colours are (red, green, blue) triples.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/telemetry_view.py#L42"><code>field_deployment/DYNAMIC/telemetry_view.py</code></a>, lines 42–66 (25 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/telemetry_view.py#L44"><code>field_deployment/DYNAMIC/telemetry_view.py</code></a>, lines 44–68 (25 lines)</summary>
 
 ```python
 RE_POSE = re.compile(
@@ -3714,7 +3820,7 @@ is imported here, so a tool without pygame still imports this module.
 def open(cls, title, fps=10.0, fence=None, fence_margin_m=0.0, size=(1180, 720), pose_map="nov2026"):
     try:
         os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
-        import pygame
+        import pygame                     # inside: optional, the tool goes on without a window
         pygame.display.init()
         pygame.font.init()
         screen = pygame.display.set_mode(size)
@@ -4156,7 +4262,7 @@ runs on the wall clock.
 **Used by** [`TelemetryView.start_video`](#telemetry_view.TelemetryView.start_video)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/telemetry_view.py#L69"><code>field_deployment/DYNAMIC/telemetry_view.py</code></a>, lines 69–156 (88 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/telemetry_view.py#L71"><code>field_deployment/DYNAMIC/telemetry_view.py</code></a>, lines 71–156 (86 lines)</summary>
 
 ```python
 class VideoRecorder:
@@ -4174,11 +4280,9 @@ class VideoRecorder:
     MAX_REPEAT_S = 600.0                      # one late redraw never fills more than this
 
     def __init__(self, path, fps, size):
-        import queue
-        import threading
-        import cv2
+        import cv2                            # inside, with numpy: optional, the window also runs unrecorded
         import numpy
-        self.cv2, self.np, self.queue_mod = cv2, numpy, queue
+        self.cv2, self.np = cv2, numpy
         self.path, self.fps = path, float(fps)
         self.period = 1.0 / self.fps
         folder = os.path.dirname(os.path.abspath(path))
@@ -4206,7 +4310,7 @@ class VideoRecorder:
         self.t_next = now + self.period
         try:
             self.queue.put_nowait((self.tobytes(surface, "RGB"), now))    # a copy, rows of RGB, ~5 ms
-        except self.queue_mod.Full:
+        except queue.Full:
             self.dropped += 1
 
     def _write(self):
@@ -4238,7 +4342,7 @@ class VideoRecorder:
         try:
             self.queue.put((None, time.monotonic()), timeout=5.0)
             self.queue.put(None, timeout=5.0)
-        except self.queue_mod.Full:
+        except queue.Full:
             pass
         self.thread.join(timeout=60.0)
         self.writer.release()
@@ -4732,6 +4836,7 @@ Every class and function explained above, by file.
 | Name | Purpose |
 | --- | --- |
 | [`test_switch()`](#field_script_tests.test_switch) | Two relays and one local port: each run reads its own relay only, and a relay forgets a tool that has gone. |
+| [`test_config()`](#field_script_tests.test_config) | Check the CONFIG of the relay, the logger and the manoeuvre sender. |
 | [`test_logger()`](#field_script_tests.test_logger) | udp_raw_logger.py: line formats, line kinds, and every datagram logged byte for byte. |
 
 **`field_deployment/DYNAMIC/udp_raw_logger.py`**

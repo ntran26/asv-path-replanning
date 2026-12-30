@@ -27,20 +27,21 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import torch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-import constants as cfg  # noqa: E402
-import curriculum  # noqa: E402
-import feasibility_st  # noqa: E402
-import field_training  # noqa: E402
-import oracle_feasibility  # noqa: E402
-import paper2_set as p2  # noqa: E402
-import scenario as scn  # noqa: E402
-import suite  # noqa: E402
-import targets as tgt  # noqa: E402
-from env import ASVLidarEnv  # noqa: E402
+import constants as cfg
+import curriculum
+import feasibility_st
+import field_training
+import oracle_feasibility
+import paper2_set as p2
+import scenario as scn
+import suite
+import targets as tgt
+from env import ASVLidarEnv
 
 OUT = ROOT / "results" / "test_set"
 
@@ -518,7 +519,6 @@ _WORKER_ENV = None
 
 def _oracle_init():
     global _WORKER_ENV
-    import torch
     torch.set_num_threads(1)
     _WORKER_ENV = _environment()
 

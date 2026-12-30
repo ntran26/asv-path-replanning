@@ -21,6 +21,11 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools" / "tiers"))
 
+import curriculum
+import train_formulation as tf
+from common import head_on_width_set, load_model, width_bin
+from env import ASVLidarEnv
+
 
 def _wrap(a):
     return (a + 180.0) % 360.0 - 180.0
@@ -30,10 +35,6 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", nargs="+", required=True, help="path=tag pairs")
     args = ap.parse_args()
-    import curriculum
-    import train_formulation as tf
-    from common import head_on_width_set, load_model, width_bin
-    from env import ASVLidarEnv
     curriculum.apply_stage(tf.PROPULSION_STAGE)
     env = ASVLidarEnv(render_mode=None, emergency_stop=False)
     cases = head_on_width_set()

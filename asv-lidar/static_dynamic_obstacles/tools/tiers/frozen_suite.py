@@ -22,8 +22,15 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools" / "tiers"))
 
-import suite  # noqa: E402
-from common import outcome_table, run_pool  # noqa: E402
+import command_line
+import suite
+from common import outcome_table, run_pool
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+SAFETY = "both"     # safety layer: "off", "on", "both"
+SAFETY_VERSION = 1  # safety layer used when it is on: 1 the emergency stop alone, 2 to 19 src/safety_v<N>.py
+TIERS = "b,r"       # "b" main set, "r" robustness, "a" extended named cases; several: "b,r"
+PROCESSES = None    # worker processes; None: cores - 2
 
 OUT = ROOT / "results" / "frozen_suite"
 TIER_A_SEED = 300_000
@@ -38,14 +45,14 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", type=Path, required=True)
     ap.add_argument("--tag", required=True)
-    ap.add_argument("--safety-version", type=int, choices=range(1, 20), metavar="N", default=1,
+    ap.add_argument("--safety-version", type=int, choices=range(1, 20), metavar="N", default=SAFETY_VERSION,
                     help="safety layer used when it is on: 1 the emergency stop alone, 2 to 19 the filters `src/safety_v<N>.py`")
-    ap.add_argument("--safety", "--supervisor", dest="supervisor", choices=("off", "on", "both"), default="both")
-    ap.add_argument("--tiers", default="b,r",
+    ap.add_argument("--safety", "--supervisor", dest="supervisor", choices=("off", "on", "both"), default=SAFETY)
+    ap.add_argument("--tiers", default=TIERS,
                     help="b the headline, r the robustness set (default b,r); a the extended "
                          "named cases, only on request")
-    ap.add_argument("--processes", type=int, default=None)
-    args = ap.parse_args()
+    ap.add_argument("--processes", type=int, default=PROCESSES)
+    args = command_line.parse_args(ap)
 
     out = OUT / args.tag
     out.mkdir(parents=True, exist_ok=True)

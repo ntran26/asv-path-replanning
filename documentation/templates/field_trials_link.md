@@ -16,7 +16,7 @@ The bridge that runs the policy on this data (`p3_bridge.py`, `udp_live_p3.py`) 
 | **Purpose** | Bring the vessel's data to the shore laptop, record it and show it. |
 | **Input** | text lines over UDP, ROS 2 topics or a recorded bag |
 | **Output** | a raw log, and `BluefinFrame` objects: one LiDAR scan with pose and motion |
-| **Run** | `python udp_raw_logger.py --server-ip <vessel> --out <log>` records; `python log_replay_view.py <log>` replays |
+| **Run** | `python udp_raw_logger.py --out <log>` records the odom relay; `python log_replay_view.py <log>` replays |
 | **Read first** | nothing; this is the first document of the field trials |
 | **Read next** | [field_trials_bridge.md](field_trials_bridge.md) |
 
@@ -432,7 +432,7 @@ vessel's own text format. Several tools can listen at once.
 | `/map_odom` (`--pose-source map`, default) or `/odometry/filtered` (`--pose-source odom`) | `nav_msgs/Odometry` | pose | every message (86 Hz on 2026-11-26, 50 Hz on 2026-12-03) |
 | the other of the two | `nav_msgs/Odometry` | second pose: `ODOM,` or `MAP,` before the values | every message |
 | `/scan` | `sensor_msgs/LaserScan` | LiDAR | `--lidar-hz` (default 2; 0: every scan, 10 Hz) |
-| `/scan`, with `--all-scans` | `sensor_msgs/LaserScan` | `SCAN` before the values | the scans between the LiDAR lines, 8 Hz |
+| `/scan`, with all scans (CONFIG) | `sensor_msgs/LaserScan` | `SCAN` before the values | the scans between the LiDAR lines, 8 Hz |
 | `/imu/data_raw` | `sensor_msgs/Imu` | GYRO, ACCEL, QUAT | `--imu-hz` (default 10; 0: every message; −1: none) |
 
 Two modes:
@@ -705,13 +705,20 @@ Two relays stream at the same time, with different positions. The logger runs fo
 two, always from one local port. Each log must hold the lines of its own relay only, and after the last
 run that relay must still know the tool while the other has forgotten it.
 
+@code field_deployment/DYNAMIC/field_script_tests.py::test_config
+
+Each program is started with one command and one CONFIG, and stopped where it would open its link. The options it arrives with must be the
+expected ones: CONFIG where the command is silent, the command where it speaks, and the former ports with a server of its own. A wrong
+value in CONFIG must end the start with its name.
+
 ### 6.10 Command line
 
 @code field_deployment/DYNAMIC/ros2_relay.py::main
 
 `allow_abbrev=False` refuses shortened option names, so a typo cannot select a different option.
 `--pose-topic`, when given, overrides `--pose-source`. Without `--vessel`, commands go to `VESSEL`, or
-nowhere on a bench port. The relay refuses ports 5000 and 5050, which belong to a field tool and to the vessel. It then
+nowhere on a bench port. The poses' decimals and the scans between come from the CONFIG section at the top of the script (3 decimals, all
+scans) unless the command says otherwise; a bag and a bench port keep 1 decimal and no scans between. The relay refuses ports 5000 and 5050, which belong to a field tool and to the vessel. It then
 runs bag mode or live mode.
 
 ---
@@ -726,8 +733,8 @@ line (a new IMU format, binary data) cannot stop it. It never sends a command. A
 kinds and an optional window are computed after the data is on disk, inside guards.
 
 ```bash
-python udp_raw_logger.py --server-ip 10.201.205.110 --out 2026-11-26/D0-1.log
-python udp_raw_logger.py --server-ip 127.0.0.1 --server-port 5051 --local-port 5001 --out lab/B2.log
+python udp_raw_logger.py --out pool/session.log                              # the relay in CONFIG, odom
+python udp_raw_logger.py --server-ip 10.201.205.110 --out 2026-11-26/D0-1.log  # the vessel's own link
 python udp_raw_logger.py --check 2026-11-26/D0-1.log
 ```
 
@@ -883,6 +890,9 @@ including IMU formats that were considered before the vessel's real one was know
 @code field_deployment/DYNAMIC/udp_raw_logger.py::build_parser
 
 @code field_deployment/DYNAMIC/udp_raw_logger.py::main
+
+The link is the relay in CONFIG with local port 5001, or the server given in the command (`field_common.relay_link`, bridge document,
+section 5.3).
 
 Without `--out`, the log goes to `raw_logs/raw_<date>_<time>.log`. `--pose-map` affects only how
 the window draws poses; the recording is raw either way.

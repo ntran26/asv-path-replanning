@@ -8,6 +8,8 @@ Frame convention throughout: +y is north, +x is east, headings are compass
 (0 = +y, clockwise positive).
 """
 
+import math
+
 import numpy as np
 import pytest
 
@@ -228,7 +230,6 @@ def test_near_parallel_is_caught_by_the_euclidean_term_not_by_cpa():
     # CPA is genuinely useless here: hundreds of seconds out.
     assert abs(tcpa) > 60.0
 
-    import math
     tcpa_scale = cfg.CRI_TCPA_SCALE_BEFORE if tcpa >= 0 else cfg.CRI_TCPA_SCALE_AFTER
     cr_cpa_only = math.exp(-max(0.0, dcpa) / cfg.CRI_DCPA_SCALE) \
         * math.exp(-abs(tcpa) / tcpa_scale)
@@ -252,7 +253,6 @@ def test_bow_crossing_inflates_risk():
 
 def test_bow_crossing_factor_is_continuous_at_the_arc_edge():
     edge = cfg.CRI_BOW_CROSSING_HALF_DEG
-    import math
     r = 5.0
     inside = cc.bow_crossing_factor(
         (5.0 + r * math.sin(math.radians(edge - 0.01)),

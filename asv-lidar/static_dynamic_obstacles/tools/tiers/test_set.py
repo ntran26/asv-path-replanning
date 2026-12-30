@@ -24,23 +24,30 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools" / "tiers"))
 
-from common import outcome_table, run_pool  # noqa: E402
-from test_set_builder import build, is_straight, out_dir, panel_count  # noqa: E402
+import command_line
+from common import outcome_table, run_pool
+from test_set_builder import build, is_straight, out_dir, panel_count
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+VERSION = "4"       # test set: "1", "2", "3", "4" (the paper's)
+SAFETY = "off"      # safety layer: "off", "on", "both"
+SAFETY_VERSION = 1  # safety layer used when it is on: 1 the emergency stop alone, 2 to 19 src/safety_v<N>.py
+PROCESSES = 3       # worker processes
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--build", action="store_true", help="write the set definition only")
-    ap.add_argument("--version", choices=("1", "2", "3", "4"), default="4", help="of the test set")
+    ap.add_argument("--version", choices=("1", "2", "3", "4"), default=VERSION, help="of the test set")
     ap.add_argument("--model", type=Path)
     ap.add_argument("--policy", help="classical comparator(s) instead of a model, comma-separated: "
                                      "los_dwa, colregs_vo, encounter_vo, reference")
     ap.add_argument("--tag")
-    ap.add_argument("--safety", choices=("off", "on", "both"), default="off")
-    ap.add_argument("--safety-version", type=int, default=1)
-    ap.add_argument("--processes", type=int, default=3,
+    ap.add_argument("--safety", choices=("off", "on", "both"), default=SAFETY)
+    ap.add_argument("--safety-version", type=int, default=SAFETY_VERSION)
+    ap.add_argument("--processes", type=int, default=PROCESSES,
                     help="evaluation processes (default 3: a training run shares the CPU)")
-    args = ap.parse_args()
+    args = command_line.parse_args(ap)
     version = args.version + ".0"
     t0 = time.time()
     kept, report = build(version)

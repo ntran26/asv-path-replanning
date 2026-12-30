@@ -8,6 +8,7 @@ import pytest
 import constants as cfg
 import encounter as enc
 import play
+from env import ASVLidarEnv
 
 
 # ---------------------------------------------------------------------------
@@ -75,7 +76,6 @@ def test_throttle_moves_and_is_clamped_to_the_rpm_authority(keys):
 
 
 def test_helm_action_is_always_in_the_action_space(keys):
-    from env import ASVLidarEnv
     env = ASVLidarEnv(render_mode=None)
     helm = play.Helm()
     rng = np.random.default_rng(0)
@@ -150,7 +150,6 @@ def test_random_mode_runs_and_reports_a_clean_contract(capsys):
 
 def test_the_contract_check_would_catch_a_bad_observation():
     """The check has to be able to fail, or it is decoration."""
-    from env import ASVLidarEnv
     env = ASVLidarEnv(render_mode=None)
     obs, _ = env.reset(seed=0)
     assert play.check_observation(env, obs, 0) == []

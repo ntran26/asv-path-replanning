@@ -34,10 +34,25 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tools" / "tiers")]
 
 import numpy as np
+import torch
 
 import constants as cfg
 import curriculum
+import field_training as ft
+import formulation_v3 as fv
+import scenario as scn
 import train_formulation as tf
+from common import load_model
+from env import ASVLidarEnv
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+# a model .zip
+MODEL = "runs/sac_formulation_seed0_bl3/kept_best_3M/best_model.zip"
+# output file
+OUT_FILE = "results/handback_starts/pool_v1.pkl"
+DEV_SEEDS = 2  # seeds per validation episode
+LIMIT = 0      # 0: all; or the first N jobs only
+PROCESSES = 8  # worker processes
 
 FIELD_SEED_BASE = 380_000            # generator seeds: a gap no namespace or set uses
 FIELD_PER_CELL = 20                  # per encounter x speed (and no-target)
@@ -47,7 +62,6 @@ _W = {}
 
 
 def field_recipes():
-    import field_training as ft
     out = [("NT", False, i) for i in range(FIELD_PER_CELL)]
     for code in ft.ENCOUNTER_CODES:
         out += [(code, False, i) for i in range(FIELD_PER_CELL)]
@@ -56,8 +70,6 @@ def field_recipes():
 
 
 def build_field(recipe):
-    import field_training as ft
-    import scenario as scn
     code, vary, i = recipe
     b = ["NT", *ft.ENCOUNTER_CODES].index(code) * 2 + int(vary)
     base = FIELD_SEED_BASE + b * 1_000 + i * 20
@@ -69,12 +81,9 @@ def build_field(recipe):
 
 
 def _init(model_path):
-    import torch
     torch.set_num_threads(1)
     cfg.SAFETY_VERSION = 2
     curriculum.apply_stage(tf.PROPULSION_STAGE)
-    from env import ASVLidarEnv
-    from common import load_model
     _W["env"] = ASVLidarEnv(render_mode=None, emergency_stop=True)
     _W["model"] = load_model(model_path)
 
@@ -121,14 +130,13 @@ def _episode(job):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", default="runs/sac_formulation_seed0_bl3/kept_best_3M/best_model.zip")
-    ap.add_argument("--out", default="results/handback_starts/pool_v1.pkl")
-    ap.add_argument("--dev-seeds", type=int, default=2)
-    ap.add_argument("--processes", type=int, default=8)
-    ap.add_argument("--limit", type=int, default=0, help="first N jobs only (a smoke run)")
+    ap.add_argument("--model", default=MODEL)
+    ap.add_argument("--out", default=OUT_FILE)
+    ap.add_argument("--dev-seeds", type=int, default=DEV_SEEDS)
+    ap.add_argument("--processes", type=int, default=PROCESSES)
+    ap.add_argument("--limit", type=int, default=LIMIT, help="first N jobs only (a smoke run)")
     args = ap.parse_args()
     os.chdir(ROOT)
-    import formulation_v3 as fv
     t0 = time.time()
     dev = fv.field_development_set()
     jobs = [("dev", b, EPISODE_SEED_BASE + 1_000 * r + i) for r in range(args.dev_seeds) for i, b in enumerate(dev)]

@@ -24,6 +24,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 import constant_temp as ct
+import constants as cfg
 import scenario as scn
 import targets as tgt
 from nominal import nominal_encounter
@@ -107,7 +108,6 @@ def polygon_distance(a, b) -> float:
 
 def stop_box() -> List[float]:
     """The box the target's hull must stay inside: the basin less the wall margin."""
-    import constants as cfg
     m = ct.FIELD_WALL_MARGIN_M
     return [m, cfg.MAP_WIDTH - m, m, cfg.MAP_HEIGHT - m]
 

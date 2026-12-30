@@ -22,16 +22,26 @@ import argparse
 import math
 import pickle
 import sys
+import warnings
 from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.lines import Line2D  # noqa: E402
-from matplotlib.patches import Patch, Polygon  # noqa: E402
+import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch, Polygon
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tools" / "tiers")]
+
+import command_line
+import constants as cfg
+import cpa_cri as cc
+import curriculum
+import paper2_set as p2
+import train_formulation as tf
+from env import ASVLidarEnv
+from field_test_cases import ENCOUNTERS, MODES, TestCase
 
 FULL_W = 7.1          # in, full text width (journal not chosen: 7.0-7.5 in covers most)
 COL_W = 3.5           # in, one column
@@ -44,15 +54,18 @@ WALL, OUTSIDE, PANEL, PATH = "#24292f", "#d8dee4", "#6e7781", "#57606a"
 # Fig. 1 episodes (test set v4): a decoupled basin head-on on a slanted leg, a channel
 # encounter, and a coupled layout with three panels.  Chosen for clarity; override with --cases.
 FIG1_CASES = ("BAS-CR-CV-005", "CH-HO-CV-001", "FS-HO-FIX-012")
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+# output folder
+OUT_DIR = ROOT / "results" / "paper_figures_draft"
+CASES = ",".join(FIG1_CASES)  # Fig. 1: three episode IDs of test set v4, comma-separated
+ONLY = None                   # None: all figures; or "fig1", "field"
+
 FIG1_TITLES = ("(a) Basin, decoupled", "(b) Channel", "(c) Basin, coupled")
 
 
 def make_env():
-    import warnings
     warnings.filterwarnings("ignore")
-    import curriculum
-    import train_formulation as tf
-    from env import ASVLidarEnv
     curriculum.apply_stage(tf.PROPULSION_STAGE)
     env = ASVLidarEnv(render_mode=None)
     env.estop_enabled = False
@@ -60,7 +73,6 @@ def make_env():
 
 
 def domain_outline(x, y, heading_deg, n=181):
-    import cpa_cri as cc
     pts = []
     for k in range(n):
         b = 360.0 * k / (n - 1)
@@ -83,7 +95,6 @@ def target_track(t, map_w, map_h, horizon_s=120.0, dt=0.5):
 
 
 def draw_scene(ax, env, title):
-    import constants as cfg
     walls = env.wall_polygon
     ax.add_patch(Polygon(walls, closed=True, fc=OUTSIDE, ec=WALL, lw=1.6, zorder=0))
     ax.add_patch(Polygon([tuple(map(float, p)) for p in env.boundary_polygon], closed=True, fc="white",
@@ -145,9 +156,6 @@ def rot(x, y, map_w):
 
 
 def fig_field(out):
-    import constants as cfg
-    import paper2_set as p2
-    from field_test_cases import ENCOUNTERS, MODES, TestCase
     tc = TestCase()
     titles = {1: "1 Head-on", 2: "2 Crossing, target\nto starboard", 3: "3 Crossing, target\nto port",
               4: "4 Overtaking", 5: "5 Being overtaken"}
@@ -209,10 +217,10 @@ def save(fig, stem, cases):
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--out", type=Path, default=ROOT / "results" / "paper_figures_draft")
-    ap.add_argument("--cases", default=",".join(FIG1_CASES), help="Fig. 1 test-set v4 episodes (three)")
-    ap.add_argument("--only", choices=("fig1", "field"), default=None)
-    args = ap.parse_args()
+    ap.add_argument("--out", type=Path, default=OUT_DIR)
+    ap.add_argument("--cases", default=CASES, help="Fig. 1 test-set v4 episodes (three)")
+    ap.add_argument("--only", choices=("fig1", "field"), default=ONLY)
+    args = command_line.parse_args(ap)
     if args.only in (None, "fig1"):
         fig1([c.strip() for c in args.cases.split(",")], args.out)
     if args.only in (None, "field"):

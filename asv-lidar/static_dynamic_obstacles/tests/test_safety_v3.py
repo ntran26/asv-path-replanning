@@ -5,6 +5,7 @@ import pytest
 import constants as cfg
 import curriculum
 import paper2_set as p2
+import safety_v3
 import train_formulation as tf
 from env import ASVLidarEnv
 
@@ -62,7 +63,6 @@ def test_filter_is_off_with_the_safety_layer_off(v3):
 
 
 def test_v3_filter_is_selected_and_hands_back_only_with_steerage(v3):
-    import safety_v3
     env = ASVLidarEnv(render_mode=None, emergency_stop=True)
     rec = _l1_no_target(env)
     env.reset(seed=rec["episode_seed"], options={"generated": rec["built"]})

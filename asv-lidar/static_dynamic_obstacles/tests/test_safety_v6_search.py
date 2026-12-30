@@ -5,6 +5,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+import safety_hull_perception as hull
+import safety_provisional_tracks as provisional
 from classical import common as cc
 import safety_trajectory_search as searcher
 import safety_v2 as v2
@@ -228,8 +230,6 @@ def test_search_uses_independent_per_filter_generator_and_no_global_rng(make_fil
 @pytest.mark.parametrize("hull_enabled", [False, True])
 @pytest.mark.parametrize("evidence_enabled", [False, True])
 def test_provisional_hook_wraps_selected_base_perception(make_filter, monkeypatch, hull_enabled, evidence_enabled):
-    import safety_provisional_tracks as provisional
-    import safety_hull_perception as hull
     created = []
     class Hull:
         def __init__(self, **kwargs):

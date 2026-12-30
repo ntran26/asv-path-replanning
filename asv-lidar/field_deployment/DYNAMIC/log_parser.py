@@ -31,11 +31,14 @@ Outputs:
 """
 
 from __future__ import annotations
+import os
 import re
-import numpy as np
-from dataclasses import dataclass
-from typing import Iterator, Optional, Tuple, Dict, Any
+import sys
 import time
+from dataclasses import dataclass
+from typing import Any, Dict, Iterator, Optional, Tuple
+
+import numpy as np
 
 # Data Container for a single timestep
 @dataclass
@@ -502,9 +505,6 @@ def frame_to_gym_obs(
     return obs
 
 if __name__ == "__main__":
-    import sys
-    import os
-
     if len(sys.argv) < 2:
         print("Usage: python log_parser.py test_1.log")
         raise SystemExit(1)

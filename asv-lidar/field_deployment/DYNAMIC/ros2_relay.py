@@ -58,7 +58,7 @@ every 2 s: one that has been silent for 10 s (ended, or moved to the other relay
     source /opt/ros/jazzy/setup.bash
     export ROS_DOMAIN_ID=<the vessel's>
     python ros2_relay.py --log 2026-12-03/relay-01.log
-    python ros2_relay.py --pose-source odom --pose-decimals 3 --log 2026-12-10/relay-odom-01.log
+    python ros2_relay.py --pose-source odom --log 2026-12-10/relay-odom-01.log
     python ros2_relay.py --listen-port 15051                     (bench: commands dropped)
     python udp_raw_logger.py --server-ip 127.0.0.1 --server-port 5051 --out 2026-12-01/S1a-01.log
 
@@ -71,6 +71,7 @@ Tests, without ROS: field_script_tests.py.
 
 import argparse
 import datetime
+import json
 import math
 import os
 import socket
@@ -80,6 +81,11 @@ import time
 import numpy as np
 
 from field_common import CLIENT_SILENT_S, RELAY_HEADER, RELAY_PORTS, SECOND_POSE, STILL_HERE, stop_on_signals, uninterrupted
+
+# CONFIG: the lines of a relay during a session.  An option in the command replaces them for that run only.
+# Not used with --bag and on a bench port (15000 and up): there 1 decimal and no scans between.
+POSE_DECIMALS = 3       # decimals of the pose lines: 1 (as the vessel), 2, 3, ...
+ALL_SCANS = True        # True: also the scans between, which the bridge's target hull needs; False: two scans a second
 
 SESSION = "lab_2026-12-03"
 POSE_SOURCES = {"map": "/map_odom", "odom": "/odometry/filtered"}
@@ -297,7 +303,6 @@ class Formatter:
 # ----------------------------------------------------------------------------- live: ROS 2 subscriptions
 def header_line(args, *, mode: str) -> str:
     """The `#RELAY,{...}` line at the head of --log: which pose topic and options the lines carry."""
-    import json
     info = {"program": "ros2_relay.py", "mode": mode, "started": datetime.datetime.now().isoformat(timespec="seconds"),
             "pose_source": args.pose_source if args.pose_topic == POSE_SOURCES.get(args.pose_source) else "topic",
             "pose_topic": args.pose_topic, "second_pose_topic": args.second_topic, "pose_decimals": args.pose_decimals, "pose_layout": args.pose_layout,
@@ -312,7 +317,7 @@ def header_line(args, *, mode: str) -> str:
 
 
 def run_live(args) -> None:
-    try:
+    try:                                # inside: ROS 2 is on the Ubuntu laptop only; the tests load this file without it
         import rclpy
         from rclpy.node import Node
         from rclpy.executors import ExternalShutdownException
@@ -384,7 +389,7 @@ def run_live(args) -> None:
 
 # ----------------------------------------------------------------------------- offline: a bag to a raw log
 def run_bag(args) -> None:
-    try:
+    try:                                # inside: as in run_live
         import rosbag2_py
         from rclpy.serialization import deserialize_message
         from rosidl_runtime_py.utilities import get_message
@@ -446,11 +451,11 @@ def main() -> None:
                          "and up); \"\": drop them" % (VESSEL, BENCH_PORT))
     ap.add_argument("--log", default=None, help="also write every line to this file (appended; with --bag: written)")
     ap.add_argument("--lidar-hz", type=float, default=2.0, help="LiDAR lines per second (0: every scan)")
-    ap.add_argument("--all-scans", action="store_true",
+    ap.add_argument("--all-scans", action=argparse.BooleanOptionalAction, default=None,
                     help="also send the scans between the LiDAR lines, as SCAN lines: for a run with the bridge's --target-hull")
     ap.add_argument("--imu-hz", type=float, default=10.0, help="IMU samples per second (0: every message, -1: none)")
     ap.add_argument("--pose-layout", choices=("vessel", "july"), default="vessel")
-    ap.add_argument("--pose-decimals", type=int, default=1, help="1: as the vessel; more for finer positions")
+    ap.add_argument("--pose-decimals", type=int, default=None, help="1: as the vessel; more for finer positions (default: CONFIG; 1 for a bag or a bench port)")
     ap.add_argument("--stamp", choices=("receive", "header"), default="receive")
     ap.add_argument("--hey-hz", type=float, default=2.0, help="'hey' lines per second to each tool (0: only in reply)")
     ap.add_argument("--reliable", action="store_true", help="reliable QoS (default: best effort, as sensor data)")
@@ -470,8 +475,13 @@ def main() -> None:
                  % (args.listen_port, RELAY_PORTS[args.pose_source]))
     if args.vessel is None:
         args.vessel = "" if args.listen_port >= BENCH_PORT else VESSEL
-    if args.pose_decimals < 1:
-        ap.error("--pose-decimals must be at least 1")
+    session = not args.bag and args.listen_port < BENCH_PORT
+    if args.pose_decimals is None:
+        args.pose_decimals = POSE_DECIMALS if session else 1
+    if args.all_scans is None:
+        args.all_scans = session and ALL_SCANS
+    if not isinstance(args.pose_decimals, int) or args.pose_decimals < 1 or not isinstance(args.all_scans, bool):
+        ap.error("--pose-decimals, or POSE_DECIMALS in CONFIG, must be a whole number from 1; ALL_SCANS in CONFIG True or False")
     if args.pose_topic in (None, POSE_SOURCES[args.pose_source]):
         args.second_topic = next(t for name, t in POSE_SOURCES.items() if name != args.pose_source)
     args.pose_topic = args.pose_topic or POSE_SOURCES[args.pose_source]

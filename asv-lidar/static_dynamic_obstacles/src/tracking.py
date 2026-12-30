@@ -30,6 +30,7 @@ from typing import Deque, List, Optional, Sequence, Tuple
 import numpy as np
 
 import constants as cfg
+from ship import LIDAR_OFFSET_M
 
 _next_track_id = itertools.count(1)
 _next_scan_serial = itertools.count(1)
@@ -60,7 +61,6 @@ def sensor_origin(x: float, y: float, heading_deg: float,
                   offset: float = None) -> Tuple[float, float]:
     """Position of the LiDAR for a given vessel position and heading."""
     if offset is None:
-        from ship import LIDAR_OFFSET_M
         offset = LIDAR_OFFSET_M
     a = np.radians(float(heading_deg))
     return float(x) + float(offset) * float(np.sin(a)), float(y) + float(offset) * float(np.cos(a))

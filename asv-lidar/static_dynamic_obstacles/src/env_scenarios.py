@@ -23,9 +23,13 @@ import boundary_raycast
 import constants as cfg
 import corridor
 import feasibility
+import feasibility_st
+import field_training
 import scenario as scenarios
 import targets
+from colregs.context import compliant_turn_sense
 from obstacles import ObstacleSampler
+from paper2_set import polygon_distance
 from path import ReferencePath, curved_points, straight_points
 
 Polygon = List[Tuple[float, float]]
@@ -102,7 +106,6 @@ class ScenarioMixin:
                                "varying_share": varying_share, "solvable_only": bool(solvable_only),
                                "near_share": float(near_share), "straight_share": straight_share}
         if prefetch and self._field_queue is None:
-            import field_training
             self._field_queue = queue.Queue(maxsize=int(prefetch))
             field_rng = np.random.default_rng(int(self._rng.integers(2**31)))
 
@@ -157,7 +160,6 @@ class ScenarioMixin:
             self._load_generated(None, redraws + 1)
 
     def _solvable_in_space_and_time(self, generated) -> bool:
-        import feasibility_st
         return feasibility_st.solvable((self.start_x, self.start_y), (self.goal_x, self.goal_y),
                                        self.obstacles, generated)["solvable"]
 
@@ -172,7 +174,6 @@ class ScenarioMixin:
             if self._field_queue is not None:
                 field_layout = self._field_queue.get()
             else:
-                import field_training
                 field_layout = field_training.sample(self._rng, **self._field_options)
             if field_layout is not None:
                 return field_layout
@@ -256,7 +257,6 @@ class ScenarioMixin:
         flags = dict(getattr(generated, "flags", {}) or {})
         if generated.encounter_class == "no_target" or not (flags.get("conflict") or flags.get("occlusion")):
             return []
-        from colregs.context import compliant_turn_sense
         start, goal = (self.start_x, self.start_y), (self.goal_x, self.goal_y)
         points = np.asarray(self.path.points, dtype=float)
         origin = points[0]
@@ -429,7 +429,6 @@ class ScenarioMixin:
         hull = self.hull_polygon()
         if self.collision_kind(hull) is not None:
             return False
-        from paper2_set import polygon_distance
         return all(polygon_distance(np.asarray(hull, dtype=float), np.asarray(polygon, dtype=float))
                    >= START_CLEARANCE_M for polygon in self.obstacles)
 

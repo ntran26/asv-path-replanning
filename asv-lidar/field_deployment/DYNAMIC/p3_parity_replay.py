@@ -63,6 +63,7 @@ import constants as cfg
 import tracking
 from env import ASVLidarEnv
 from log_parser import BluefinStreamDecoder
+from ship import LIDAR_OFFSET_M
 
 sys.path.insert(1, os.path.join(pb.SIM_ROOT, "tools", "diagnostics", "safety"))
 import estop_protocol  # noqa: E402
@@ -325,7 +326,6 @@ def telemetry_lines(t: float, pose, ranges, *, decimals: int) -> List[str]:
 
 def decode(rows: List[Dict], *, decimals: int, truth_pose: bool, pose_point: str = "origin") -> List[pb.SensorFrame]:
     """`pose_point="sensor"` sends the LiDAR's pose (the true one) and decodes it as such."""
-    from ship import LIDAR_OFFSET_M
     decoder = BluefinStreamDecoder(lidar_out_beams=cfg.LIDAR_BEAMS)
     frames = []
     for k, row in enumerate(rows):

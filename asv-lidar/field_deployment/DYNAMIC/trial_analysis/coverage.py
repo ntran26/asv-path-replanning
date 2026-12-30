@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 import numpy as np
+import pandas as pd
 
 import trial_io as tio
 
@@ -118,7 +119,6 @@ def main() -> int:
     intervals = read_params(args.intervals) if args.intervals else None
     rows = coverage(identified, intervals, draws=args.draws, envelope=args.envelope)
     verdict = c19_verdict(rows)
-    import pandas as pd
     args.out.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(rows).to_csv(args.out / "f4_coverage.csv", index=False)
     (args.out / "c19.json").write_text(json.dumps({"envelope_pct": args.envelope, "draws": args.draws, **verdict}, indent=2))

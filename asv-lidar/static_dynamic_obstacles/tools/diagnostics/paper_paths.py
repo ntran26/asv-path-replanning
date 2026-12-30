@@ -20,21 +20,29 @@ from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
-from matplotlib.collections import LineCollection  # noqa: E402
-from matplotlib.patches import Polygon as MplPolygon  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from matplotlib.collections import LineCollection
+from matplotlib.patches import Polygon as MplPolygon
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools" / "tiers"))
 
-import constants as cfg  # noqa: E402
-import curriculum  # noqa: E402
-import targets as tgt  # noqa: E402
-import train_formulation as tf  # noqa: E402
-from env import ASVLidarEnv  # noqa: E402
+import constants as cfg
+import curriculum
+import targets as tgt
+import train_formulation as tf
+from common import load_model
+from env import ASVLidarEnv
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+# a model .zip
+MODEL = ROOT / "runs" / "ppo_formulation_seed0_bl2" / "best_model.zip"
+TAG = "model"   # name of the output
+CANDIDATES = 4  # episodes replayed per class
+ALL = False     # True: a figure for every episode replayed
 
 OUT = ROOT / "results" / "paper_paths"
 COLOURS = {"nav": "#dfe9f5", "band": "#b9d3ee", "wall": "#555555", "panel": "#8c6d46",
@@ -140,13 +148,12 @@ def _caption(ep) -> str:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", type=Path, default=ROOT / "runs" / "ppo_formulation_seed0_bl2" / "best_model.zip")
-    ap.add_argument("--tag", default="model")
-    ap.add_argument("--candidates", type=int, default=4, help="episodes replayed per class")
-    ap.add_argument("--all", action="store_true", help="a figure for every episode replayed")
+    ap.add_argument("--model", type=Path, default=MODEL)
+    ap.add_argument("--tag", default=TAG)
+    ap.add_argument("--candidates", type=int, default=CANDIDATES, help="episodes replayed per class")
+    ap.add_argument("--all", action=argparse.BooleanOptionalAction, default=ALL, help="a figure for every episode replayed")
     args = ap.parse_args()
 
-    from common import load_model
     out = OUT / args.tag
     (out).mkdir(parents=True, exist_ok=True)
     curriculum.apply_stage(tf.PROPULSION_STAGE)

@@ -35,6 +35,16 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools" / "tiers"))
+
+import curriculum
+import scenario as scn
+import train_formulation as tf
+from common import follower_action
+from env import ASVLidarEnv
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+PROCESSES = 10  # worker processes
+
 OUT = ROOT / "results" / "a32_reward_gap"
 RESPONSES = ("stand_on", "compliant_30", "wrong_30", "compliant_60", "wrong_60")
 TERMS = ("pf", "prog", "exist", "smooth", "obs", "bnd", "dom", "col")
@@ -42,8 +52,6 @@ _W = {}
 
 
 def _cases():
-    import scenario as scn
-    import train_formulation as tf
     cases = [("dev", i, b) for i, b in enumerate(tf.development_set(20))
              if b.encounter_class == "crossing"]
     generator = scn.ScenarioGenerator(stage=5, seed_namespace="training")
@@ -60,17 +68,13 @@ def _cases():
 
 
 def _init():
-    import curriculum
-    import train_formulation as tf
     curriculum.apply_stage(tf.PROPULSION_STAGE)
-    from env import ASVLidarEnv
     _W["env"] = ASVLidarEnv(render_mode=None, emergency_stop=False)
     _W["cases"] = _cases()
     _W["gamma"] = float(tf.PPO_HYPERPARAMS["gamma"])
 
 
 def _episode(job):
-    from common import follower_action
     k, response = job
     src, seed, built = _W["cases"][k]
     env, gamma = _W["env"], _W["gamma"]
@@ -186,7 +190,7 @@ def analyse(d: pd.DataFrame) -> str:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--processes", type=int, default=10)
+    ap.add_argument("--processes", type=int, default=PROCESSES)
     ap.add_argument("--reanalyse", action="store_true", help="re-read episodes.csv")
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)

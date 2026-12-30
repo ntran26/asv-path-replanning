@@ -2286,7 +2286,7 @@ class EmergencyStopMixin:
 V21 adds a braking fallback, graded buffers and two perception corrections. **All four are off in E1**
 (`braking_fallback=False` is passed; the others default to off), which reproduces V16's decisions.
 
-<sub>Source: [`static_dynamic_obstacles/src/safety_v21.py`](../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L57), lines 57–65</sub>
+<sub>Source: [`static_dynamic_obstacles/src/safety_v21.py`](../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L63), lines 63–71</sub>
 
 ```python
 BRAKING_FALLBACK = True
@@ -2326,7 +2326,7 @@ SafetyFilterV21.__init__(
 **Raises** `ValueError`
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L69"><code>static_dynamic_obstacles/src/safety_v21.py</code></a>, lines 69–86 (18 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L75"><code>static_dynamic_obstacles/src/safety_v21.py</code></a>, lines 75–90 (16 lines)</summary>
 
 ```python
 def __init__(self, *, braking_fallback=None, graded_buffers=None, scored_boundary=None, track_trail=None,
@@ -2338,10 +2338,8 @@ def __init__(self, *, braking_fallback=None, graded_buffers=None, scored_boundar
     self.track_trail = TRACK_TRAIL if track_trail is None else bool(track_trail)
     # Outermost wrappers: every V16 decision, and the fallback, read the corrected snapshot.
     if self.scored_boundary:
-        from safety_v21_boundary import ScoredBoundaryPerception
         self.perception = ScoredBoundaryPerception(self.perception)
     if self.track_trail:
-        from safety_v21_trail import TrailExclusionPerception
         self.perception = TrailExclusionPerception(self.perception)
     branches = FALLBACK_BRANCHES if fallback_branches is None else tuple(fallback_branches)
     if not set(branches) <= {"no escape", "last certificate"}:
@@ -2375,7 +2373,7 @@ SafetyFilterV21._filter(env, action)
 With the fallback and graded buffers off, the fallback is never called, and the result is V16's.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L88"><code>static_dynamic_obstacles/src/safety_v21.py</code></a>, lines 88–102 (15 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L92"><code>static_dynamic_obstacles/src/safety_v21.py</code></a>, lines 92–106 (15 lines)</summary>
 
 ```python
 def _filter(self, env, action):
@@ -2425,7 +2423,7 @@ the snapshot V16 used, and a passing plan is committed with V6's selection rule.
 **Used by** [`SafetyFilterV21._filter`](#safety_v21.SafetyFilterV21._filter)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L104"><code>static_dynamic_obstacles/src/safety_v21.py</code></a>, lines 104–165 (62 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L108"><code>static_dynamic_obstacles/src/safety_v21.py</code></a>, lines 108–169 (62 lines)</summary>
 
 ```python
 def _fallback(self, env, action, v16_why):
@@ -2505,7 +2503,7 @@ original label is restored afterwards for the logs.
 
 Presents a V21 fallback plan to the stop detector as the checked `brake` branch.
 
-<sub>Source: [`static_dynamic_obstacles/src/safety_v21.py`](../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L196), lines 196–204</sub>
+<sub>Source: [`static_dynamic_obstacles/src/safety_v21.py`](../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L200), lines 200–208</sub>
 
 ```python
 class _CheckedLabel(SafetyFilterV21):
@@ -2525,7 +2523,7 @@ class _CheckedLabel(SafetyFilterV21):
 
 V21 with the permanent emergency stop; a V21 fallback plan counts as checked (a plan that passes at any level also clears the detector's uninflated-hull contact test).
 
-<sub>Source: [`static_dynamic_obstacles/src/safety_v21.py`](../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L207), lines 207–216</sub>
+<sub>Source: [`static_dynamic_obstacles/src/safety_v21.py`](../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L211), lines 211–220</sub>
 
 ```python
 class SafetyFilterV21E(estop.EmergencyStopMixin, _CheckedLabel):
@@ -2577,7 +2575,7 @@ _rect_point_clearance(positions, headings, points, half_l, half_w)
 **Used by** [`collision_contact_times`](#safety_v21.collision_contact_times)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L231"><code>static_dynamic_obstacles/src/safety_v21.py</code></a>, lines 231–247 (17 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L235"><code>static_dynamic_obstacles/src/safety_v21.py</code></a>, lines 235–251 (17 lines)</summary>
 
 ```python
 def _rect_point_clearance(positions, headings, points, half_l, half_w):
@@ -2624,13 +2622,11 @@ collision_contact_times(snap, ro, use_static_points) -> np.ndarray
 **Used by** [`collision_escape_time`](#safety_v21.collision_escape_time)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L250"><code>static_dynamic_obstacles/src/safety_v21.py</code></a>, lines 250–266 (17 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L254"><code>static_dynamic_obstacles/src/safety_v21.py</code></a>, lines 254–268 (15 lines)</summary>
 
 ```python
 def collision_contact_times(snap, ro, use_static_points: bool) -> np.ndarray:
     """First predicted scored-collision time per column (inflated own hull); inf if none."""
-    import safety_v20_contingency as sc
-    from reference_controller import hull_separation
     half_l, half_w = estop.TRUE_HALF_L + cc.HULL_MARGIN, estop.TRUE_HALF_W + cc.HULL_MARGIN
     points = snap.points if use_static_points else np.empty((0, 2))
     contact = _rect_point_clearance(ro.positions, ro.headings, points, half_l, half_w) < 0.0
@@ -2673,13 +2669,11 @@ collision_escape_time(snap, actuators, first_commands, window_s, use_static_poin
 **Used by** `SafetyFilterV21EC._filter`
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L269"><code>static_dynamic_obstacles/src/safety_v21.py</code></a>, lines 269–288 (20 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L271"><code>static_dynamic_obstacles/src/safety_v21.py</code></a>, lines 271–288 (18 lines)</summary>
 
 ```python
 def collision_escape_time(snap, actuators, first_commands, window_s, use_static_points):
     """safety_estop.escape_time with the scored collision geometry."""
-    import math
-    import safety_v20_contingency as sc
     decisions = int(math.ceil(window_s / 0.5))
     seqs = estop.sequences(first_commands, decisions)
     braking = np.isnan(seqs[:, :, 1]).any(axis=1)
@@ -2722,7 +2716,7 @@ policy's command, so the layer decides and is logged without acting; its plan me
 remain its own.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L291"><code>static_dynamic_obstacles/src/safety_v21.py</code></a>, lines 291–336 (46 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/safety_v21.py#L291"><code>static_dynamic_obstacles/src/safety_v21.py</code></a>, lines 291–335 (45 lines)</summary>
 
 ```python
 class SafetyFilterV21EC(SafetyFilterV21E):
@@ -2734,7 +2728,6 @@ class SafetyFilterV21EC(SafetyFilterV21E):
     contact geometry differs."""
 
     def _filter(self, env, action):
-        import time
         self._estop_decisions += 1
         before = copy.deepcopy(self.actuators)
         if self.estop_committed_decision is not None:

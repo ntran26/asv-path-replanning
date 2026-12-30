@@ -6,6 +6,7 @@ writes every datagram it receives, unchanged, to a log file.  Nothing is decoded
 file and no command is ever sent, so a new line type (an IMU line, a longer pose line, binary
 data) cannot stop the recording.
 
+    python udp_raw_logger.py --out session.log             (the relay in CONFIG)
     python udp_raw_logger.py --server-ip 10.201.205.110 --out imu_test_1.log
     python udp_raw_logger.py --server-ip 10.201.205.110 --out imu_test_1.log --no-summary
     python udp_raw_logger.py --check imu_test_1.log        (line kinds of a saved log; no network)
@@ -53,7 +54,12 @@ import sys
 import time
 from datetime import datetime, timezone
 
-from field_common import Server, bind_udp, stop_on_signals
+from field_common import RELAY_PORTS, Server, bind_udp, relay_link, stop_on_signals
+
+# CONFIG: the usual link, one of the relays on this computer.  An option in the command replaces it for that run only.
+# With --server-ip or --server-port the command goes to the vessel itself: ports 5050 and 5000 unless given.
+POSE_SOURCE = "odom"    # which relay: "odom" (port 5052), "map" (port 5051)
+LOCAL_PORT = 5001       # this program's port; a second logger: --local-port 5002
 
 HELLO = "START"
 LIDAR_RAW_BEAMS = 720
@@ -256,7 +262,7 @@ def record(args, *, on_bound=None, stop_event=None, out=sys.stdout):
         % (args.bind_ip, local_port, args.hello, args.server_ip, args.server_port))
     if getattr(args, "render", False):
         try:
-            import telemetry_view
+            import telemetry_view               # inside: optional, the log is written without a window too
             video = None
             if getattr(args, "record_video", False):
                 video = args.out_video or out_path + ".mp4"
@@ -431,6 +437,8 @@ def build_parser():
     ap.add_argument("--local-port", type=int, default=5000)
     ap.add_argument("--server-ip", default="192.168.8.198", help="the vessel-control computer")
     ap.add_argument("--server-port", type=int, default=5050)
+    ap.add_argument("--pose-source", choices=tuple(RELAY_PORTS), default=None,
+                    help="the relay of this pose source on this computer, in place of --server-ip and --server-port (default: CONFIG)")
     ap.add_argument("--hello", default=HELLO, help="handshake text (default START, as in July)")
     ap.add_argument("--hello-every-s", type=float, default=2.0,
                     help="send the handshake again this often until the first datagram arrives; 0: once")
@@ -457,9 +465,11 @@ def build_parser():
 
 def main():
     stop_on_signals()
-    args = build_parser().parse_args()
+    ap = build_parser()
+    args = ap.parse_args()
     if args.check:
         return check_file(args.check)
+    relay_link(ap, args, POSE_SOURCE, LOCAL_PORT)
     if args.out is None:
         args.out = os.path.join("raw_logs", time.strftime("raw_%Y%m%d_%H%M%S.log"))
     meta = record(args)

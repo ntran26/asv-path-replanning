@@ -27,14 +27,18 @@ import pandas as pd
 
 from common import RESULTS, development_set, run_pool
 
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+PER_CLASS = 12   # episodes per encounter class
+TAG = "current"  # name of the output
+
 GIVE_WAY = ("head_on", "crossing", "overtaking")
 POLICIES = ("follower", "compliant", "wrong_way")
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--per-class", type=int, default=12)
-    ap.add_argument("--tag", default="current")
+    ap.add_argument("--per-class", type=int, default=PER_CLASS)
+    ap.add_argument("--tag", default=TAG)
     args = ap.parse_args()
 
     out = RESULTS / f"tier0_{args.tag}"

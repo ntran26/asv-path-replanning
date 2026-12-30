@@ -25,12 +25,15 @@ import pandas as pd
 import oracle_sets
 from common import run_pool
 
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+PROCESSES = 3  # worker processes
+
 MODEL = ROOT / "runs" / "sac_formulation_seed0_bl3" / "kept_best_3M" / "best_model.zip"
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--processes", type=int, default=3)
+    ap.add_argument("--processes", type=int, default=PROCESSES)
     a = ap.parse_args()
     items = oracle_sets.dev_items()
     out = oracle_sets.OUT / "dev_outcomes.csv"

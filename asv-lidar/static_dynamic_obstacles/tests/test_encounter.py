@@ -11,6 +11,9 @@ Frame convention: +y north, +x east, headings compass (0 = +y, clockwise).
 The own ship sits at (5, 10) heading north at cruise speed unless stated.
 """
 
+import inspect
+import math
+
 import numpy as np
 import pytest
 
@@ -101,7 +104,6 @@ def test_head_on_band_is_wider_than_the_source_table():
 
     # A target 7 deg off the bow is head-on under the widened band and would
     # not have been under the original.
-    import math
     d = 10.0
     a = math.radians(7.0)
     target = (OS_POS[0] + d * math.sin(a), OS_POS[1] + d * math.cos(a))
@@ -171,7 +173,6 @@ def test_hysteresis_prevents_chatter_at_a_sector_boundary():
     Without hysteresis the class would flip on every step, and 02's reward would
     penalise the agent for a role that never held long enough to act on.
     """
-    import math
     clf = enc.EncounterClassifier()
     edge = cfg.HEAD_ON_BEARING_HALF_DEG
 
@@ -253,7 +254,6 @@ def test_reset_clears_everything():
 def test_the_wrapper_delegates_to_the_pure_function():
     """One module, two consumers.  The thresholds live in exactly one
     place, so the wrapper must not carry a second copy of the geometry."""
-    import inspect
     source = inspect.getsource(enc.EncounterClassifier)
     for name in ("HEAD_ON_BEARING_HALF_DEG", "CROSSING_STBD_MAX_DEG",
                  "OVERTAKING_CT_HALF_DEG", "BEING_OVERTAKEN_BEARING_MIN_DEG"):

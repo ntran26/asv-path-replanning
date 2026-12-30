@@ -96,7 +96,7 @@ The constructor's options, by group:
 Every default comes from `constants.py`.
 
 <details>
-<summary>Source: <code>ASVLidarEnv.__init__</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L63"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 63–97 (35 lines)</summary>
+<summary>Source: <code>ASVLidarEnv.__init__</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L64"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 64–98 (35 lines)</summary>
 
 ```python
 def __init__(self, render_mode: Optional[str] = None, *,
@@ -142,7 +142,7 @@ Separate random streams serve the stale poses and the slow starts, so switching 
 any other draw of a seeded episode. The scene attributes and the scenario options follow.
 
 <details>
-<summary>Source: <code>ASVLidarEnv.__init__</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L98"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 98–126 (29 lines)</summary>
+<summary>Source: <code>ASVLidarEnv.__init__</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L99"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 99–127 (29 lines)</summary>
 
 ```python
 self.render_mode = render_mode
@@ -187,7 +187,7 @@ Builds the parts:
 - the **observation and action spaces**: actions are a 2-vector in [−1, 1].
 
 <details>
-<summary>Source: <code>ASVLidarEnv.__init__</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L128"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 128–155 (28 lines)</summary>
+<summary>Source: <code>ASVLidarEnv.__init__</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L129"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 129–156 (28 lines)</summary>
 
 ```python
 # Vessel
@@ -248,7 +248,7 @@ Without a supplied channel, a new one is drawn in every episode.
 **Used by** `ASVLidarEnv.__init__`
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L157"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 157–172 (16 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L158"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 158–173 (16 lines)</summary>
 
 ```python
 def _init_channel(self, channel, corridor_width: Optional[float], geometry_mode: Optional[str]) -> None:
@@ -291,7 +291,7 @@ Channel width in ship breadths.
 
 **Returns** `float`
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L673), lines 673–676</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L674), lines 674–677</sub>
 
 ```python
 @property
@@ -314,7 +314,7 @@ ASVLidarEnv.corridor_bounds_x() -> Tuple[float, float]
 
 **Used by** [`ASVLidarEnv._border_clearance`](#env.ASVLidarEnv._border_clearance), [`env_scenarios.ScenarioMixin._sample_target`](#env_scenarios.ScenarioMixin._sample_target), `metrics.EpisodeRecorder.observe`
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L678), lines 678–682</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L679), lines 679–683</sub>
 
 ```python
 def corridor_bounds_x(self) -> Tuple[float, float]:
@@ -338,7 +338,7 @@ ASVLidarEnv.local_channel_width() -> float
 
 **Used by** [`ASVLidarEnv._reward_state`](#env.ASVLidarEnv._reward_state), [`env_info.InfoMixin._build_info`](#env_info.InfoMixin._build_info), [`env_info.InfoMixin._panel_view`](#env_info.InfoMixin._panel_view)
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L684), lines 684–687</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L685), lines 685–688</sub>
 
 ```python
 def local_channel_width(self) -> float:
@@ -370,7 +370,7 @@ statistics.
 **Used by** `ASVLidarEnv.__init__`, `ASVLidarEnv.reset`
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L254"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 254–311 (58 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L255"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 255–312 (58 lines)</summary>
 
 ```python
 def _clear_state(self) -> None:
@@ -441,7 +441,7 @@ def _clear_state(self) -> None:
 4. The model, LiDAR, tracker, safety layer, observer and pose noise are reset.
 
 <details>
-<summary>Source: <code>ASVLidarEnv.reset</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L177"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 177–193 (17 lines)</summary>
+<summary>Source: <code>ASVLidarEnv.reset</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L178"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 178–194 (17 lines)</summary>
 
 ```python
 def reset(self, seed: Optional[int] = None, options: Optional[dict] = None):
@@ -491,7 +491,7 @@ ASVLidarEnv._seed_streams(seed, original_seed) -> None
 
 **Used by** `ASVLidarEnv.reset`
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L240), lines 240–247</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L241), lines 241–248</sub>
 
 ```python
 def _seed_streams(self, seed: int, original_seed) -> None:
@@ -505,7 +505,7 @@ def _seed_streams(self, seed: int, original_seed) -> None:
 ```
 
 <details>
-<summary>Source: <code>ASVLidarEnv.reset</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L195"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 195–221 (27 lines)</summary>
+<summary>Source: <code>ASVLidarEnv.reset</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L196"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 196–222 (27 lines)</summary>
 
 ```python
 options = options or {}
@@ -592,7 +592,7 @@ ScenarioMixin._start_is_clear() -> bool
 
 **Used by** `env.ASVLidarEnv.reset`
 
-<sub>Source: [`static_dynamic_obstacles/src/env_scenarios.py`](../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L427), lines 427–434</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env_scenarios.py`](../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L427), lines 427–433</sub>
 
 ```python
 def _start_is_clear(self) -> bool:
@@ -600,13 +600,12 @@ def _start_is_clear(self) -> bool:
     hull = self.hull_polygon()
     if self.collision_kind(hull) is not None:
         return False
-    from paper2_set import polygon_distance
     return all(polygon_distance(np.asarray(hull, dtype=float), np.asarray(polygon, dtype=float))
                >= START_CLEARANCE_M for polygon in self.obstacles)
 ```
 
 <details>
-<summary>Source: <code>ASVLidarEnv.reset</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L223"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 223–238 (16 lines)</summary>
+<summary>Source: <code>ASVLidarEnv.reset</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L224"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 224–239 (16 lines)</summary>
 
 ```python
 self.episode_seed = seed
@@ -886,7 +885,7 @@ ScenarioMixin.set_scenario_stage(stage) -> None
 **Used by** [`ScenarioMixin.define_stage`](#env_scenarios.ScenarioMixin.define_stage), [`test_asv.main`](rl_policy_evaluation.md#test_asv.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L60"><code>static_dynamic_obstacles/src/env_scenarios.py</code></a>, lines 60–72 (13 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L64"><code>static_dynamic_obstacles/src/env_scenarios.py</code></a>, lines 64–76 (13 lines)</summary>
 
 ```python
 def set_scenario_stage(self, stage: Optional[int]) -> None:
@@ -923,7 +922,7 @@ ScenarioMixin.define_stage(stage, definition) -> None
 | `stage` | `int` | number of the new stage |
 | `definition` | `dict` | its settings, as in `constants.CURRICULUM_STAGES` |
 
-<sub>Source: [`static_dynamic_obstacles/src/env_scenarios.py`](../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L74), lines 74–77</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env_scenarios.py`](../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L78), lines 78–81</sub>
 
 ```python
 def define_stage(self, stage: int, definition: dict) -> None:
@@ -948,7 +947,7 @@ ScenarioMixin.set_constants(overrides) -> None
 | --- | --- | --- |
 | `overrides` | `dict` | new values by name |
 
-<sub>Source: [`static_dynamic_obstacles/src/env_scenarios.py`](../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L79), lines 79–82</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env_scenarios.py`](../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L83), lines 83–86</sub>
 
 ```python
 def set_constants(self, overrides: dict) -> None:
@@ -971,7 +970,7 @@ ScenarioMixin._stage_settings() -> dict
 
 **Used by** [`ScenarioMixin.set_scenario_stage`](#env_scenarios.ScenarioMixin.set_scenario_stage), [`ScenarioMixin._stage_param`](#env_scenarios.ScenarioMixin._stage_param)
 
-<sub>Source: [`static_dynamic_obstacles/src/env_scenarios.py`](../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L84), lines 84–87</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env_scenarios.py`](../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L88), lines 88–91</sub>
 
 ```python
 def _stage_settings(self) -> dict:
@@ -1001,7 +1000,7 @@ ScenarioMixin._stage_param(key, default)
 
 **Used by** `env.ASVLidarEnv.reset`, [`env.ASVLidarEnv._keep_for_replay`](#env.ASVLidarEnv._keep_for_replay), [`ScenarioMixin._load_generated`](#env_scenarios.ScenarioMixin._load_generated), [`ScenarioMixin._draw_scenario`](#env_scenarios.ScenarioMixin._draw_scenario), [`ScenarioMixin._obstacles_clear_of_encounter`](#env_scenarios.ScenarioMixin._obstacles_clear_of_encounter)
 
-<sub>Source: [`static_dynamic_obstacles/src/env_scenarios.py`](../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L89), lines 89–90</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env_scenarios.py`](../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L93), lines 93–94</sub>
 
 ```python
 def _stage_param(self, key, default):
@@ -1040,7 +1039,7 @@ is set.
 **Used by** [`ScenarioMixin.set_scenario_stage`](#env_scenarios.ScenarioMixin.set_scenario_stage)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L92"><code>static_dynamic_obstacles/src/env_scenarios.py</code></a>, lines 92–112 (21 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L96"><code>static_dynamic_obstacles/src/env_scenarios.py</code></a>, lines 96–115 (20 lines)</summary>
 
 ```python
 def set_field_mix(self, share: float, weights=None, prefetch: int = 0,
@@ -1056,7 +1055,6 @@ def set_field_mix(self, share: float, weights=None, prefetch: int = 0,
                            "varying_share": varying_share, "solvable_only": bool(solvable_only),
                            "near_share": float(near_share), "straight_share": straight_share}
     if prefetch and self._field_queue is None:
-        import field_training
         self._field_queue = queue.Queue(maxsize=int(prefetch))
         field_rng = np.random.default_rng(int(self._rng.integers(2**31)))
 
@@ -1089,7 +1087,7 @@ A collided layout to replay, a field layout, or a scenario of the current stage.
 **Used by** [`ScenarioMixin._load_generated`](#env_scenarios.ScenarioMixin._load_generated)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L164"><code>static_dynamic_obstacles/src/env_scenarios.py</code></a>, lines 164–196 (33 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L166"><code>static_dynamic_obstacles/src/env_scenarios.py</code></a>, lines 166–197 (32 lines)</summary>
 
 ```python
 def _draw_scenario(self):
@@ -1103,7 +1101,6 @@ def _draw_scenario(self):
         if self._field_queue is not None:
             field_layout = self._field_queue.get()
         else:
-            import field_training
             field_layout = field_training.sample(self._rng, **self._field_options)
         if field_layout is not None:
             return field_layout
@@ -1157,7 +1154,7 @@ ScenarioMixin._load_generated(generated=None, redraws=0) -> None
    up to 30 times.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L117"><code>static_dynamic_obstacles/src/env_scenarios.py</code></a>, lines 117–157 (41 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L120"><code>static_dynamic_obstacles/src/env_scenarios.py</code></a>, lines 120–160 (41 lines)</summary>
 
 ```python
 def _load_generated(self, generated=None, redraws: int = 0) -> None:
@@ -1237,7 +1234,7 @@ Deliberately placed **flagged** panels are then added.
 **Used by** [`ScenarioMixin._load_generated`](#env_scenarios.ScenarioMixin._load_generated)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L224"><code>static_dynamic_obstacles/src/env_scenarios.py</code></a>, lines 224–244 (21 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L225"><code>static_dynamic_obstacles/src/env_scenarios.py</code></a>, lines 225–245 (21 lines)</summary>
 
 ```python
 def _obstacles_clear_of_encounter(self, count: int, generated) -> List[Polygon]:
@@ -1297,7 +1294,7 @@ Each is moved outward in 0.25 m steps until the layout still has a route (A\*).
 **Used by** [`ScenarioMixin._obstacles_clear_of_encounter`](#env_scenarios.ScenarioMixin._obstacles_clear_of_encounter)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L246"><code>static_dynamic_obstacles/src/env_scenarios.py</code></a>, lines 246–294 (49 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L247"><code>static_dynamic_obstacles/src/env_scenarios.py</code></a>, lines 247–294 (48 lines)</summary>
 
 ```python
 def _flagged_panels(self, generated, layout) -> List[Polygon]:
@@ -1313,7 +1310,6 @@ def _flagged_panels(self, generated, layout) -> List[Polygon]:
     flags = dict(getattr(generated, "flags", {}) or {})
     if generated.encounter_class == "no_target" or not (flags.get("conflict") or flags.get("occlusion")):
         return []
-    from colregs.context import compliant_turn_sense
     start, goal = (self.start_x, self.start_y), (self.goal_x, self.goal_y)
     points = np.asarray(self.path.points, dtype=float)
     origin = points[0]
@@ -1379,7 +1375,7 @@ nearest-the-path panel first.
 **Used by** [`ScenarioMixin._obstacles_clear_of_encounter`](#env_scenarios.ScenarioMixin._obstacles_clear_of_encounter)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L208"><code>static_dynamic_obstacles/src/env_scenarios.py</code></a>, lines 208–222 (15 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L209"><code>static_dynamic_obstacles/src/env_scenarios.py</code></a>, lines 209–223 (15 lines)</summary>
 
 ```python
 def _feasible_layout(self, count: int) -> List[Polygon]:
@@ -1425,7 +1421,7 @@ Calls Paper 2's sampler.
 
 **Used by** [`ScenarioMixin._feasible_layout`](#env_scenarios.ScenarioMixin._feasible_layout), [`ScenarioMixin._sample_layout`](#env_scenarios.ScenarioMixin._sample_layout)
 
-<sub>Source: [`static_dynamic_obstacles/src/env_scenarios.py`](../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L201), lines 201–206</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env_scenarios.py`](../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L202), lines 202–207</sub>
 
 ```python
 def sample_obstacles(self, num_obs: int) -> List[Polygon]:
@@ -1513,7 +1509,7 @@ ScenarioMixin.set_start_pool(path, share, min_stage=6, jitter=True, seed=0) -> N
 | `jitter` | `bool` | `True` | vary the heading and speed of each recorded state |
 | `seed` | `int` | `0` | seed of the random numbers |
 
-<sub>Source: [`static_dynamic_obstacles/src/env_scenarios.py`](../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L451), lines 451–460</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env_scenarios.py`](../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L450), lines 450–459</sub>
 
 ```python
 def set_start_pool(self, path: str, share: float, min_stage: int = 6,
@@ -1548,7 +1544,7 @@ ScenarioMixin._draw_handback(options)
 
 **Used by** `env.ASVLidarEnv.reset`
 
-<sub>Source: [`static_dynamic_obstacles/src/env_scenarios.py`](../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L462), lines 462–468</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env_scenarios.py`](../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L461), lines 461–467</sub>
 
 ```python
 def _draw_handback(self, options: dict):
@@ -1581,7 +1577,7 @@ ScenarioMixin._replay_handback(record)
 **Used by** `env.ASVLidarEnv.reset`
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L470"><code>static_dynamic_obstacles/src/env_scenarios.py</code></a>, lines 470–491 (22 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L469"><code>static_dynamic_obstacles/src/env_scenarios.py</code></a>, lines 469–490 (22 lines)</summary>
 
 ```python
 def _replay_handback(self, record):
@@ -1634,7 +1630,7 @@ The last state is varied by ±10° and ±20 % of speed, kept only if still clear
 
 **Used by** [`ScenarioMixin._replay_handback`](#env_scenarios.ScenarioMixin._replay_handback)
 
-<sub>Source: [`static_dynamic_obstacles/src/env_scenarios.py`](../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L493), lines 493–500</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env_scenarios.py`](../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L492), lines 492–499</sub>
 
 ```python
 def _jittered(self, state):
@@ -1659,7 +1655,7 @@ ScenarioMixin.own_state() -> Tuple[float, ...]
 
 **Returns** `Tuple[float, ...]`
 
-<sub>Source: [`static_dynamic_obstacles/src/env_scenarios.py`](../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L436), lines 436–439</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env_scenarios.py`](../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L435), lines 435–438</sub>
 
 ```python
 def own_state(self) -> Tuple[float, ...]:
@@ -1686,7 +1682,7 @@ ScenarioMixin._set_own_state(state) -> None
 
 **Used by** [`ScenarioMixin._replay_handback`](#env_scenarios.ScenarioMixin._replay_handback), [`ScenarioMixin._jittered`](#env_scenarios.ScenarioMixin._jittered)
 
-<sub>Source: [`static_dynamic_obstacles/src/env_scenarios.py`](../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L441), lines 441–446</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env_scenarios.py`](../asv-lidar/static_dynamic_obstacles/src/env_scenarios.py#L440), lines 440–445</sub>
 
 ```python
 def _set_own_state(self, state) -> None:
@@ -1721,7 +1717,7 @@ The pose the controller last received. Reading it never draws new noise.
 
 **Used by** [`ASVLidarEnv._perceive`](#env.ASVLidarEnv._perceive), [`ASVLidarEnv._build_observation`](#env.ASVLidarEnv._build_observation), [`ASVLidarEnv._reward_state`](#env.ASVLidarEnv._reward_state), `reference_controller.ReferenceController.action`, `safety_hull_perception.HullSafetyPerception.snapshot` and 15 more
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L516), lines 516–520</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L517), lines 517–521</sub>
 
 ```python
 def estimated_pose(self) -> Tuple[float, float, float]:
@@ -1766,7 +1762,7 @@ The perception step, the part the field bridge replaces with measured data:
 **Used by** `ASVLidarEnv.reset`, [`ASVLidarEnv.step`](#env.ASVLidarEnv.step)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L462"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 462–503 (42 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L463"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 463–504 (42 lines)</summary>
 
 ```python
 def _perceive(self) -> None:
@@ -1842,7 +1838,7 @@ ASVLidarEnv._static_returns(gated, sensor_x, sensor_y, heading) -> np.ndarray
 
 **Used by** [`ASVLidarEnv._perceive`](#env.ASVLidarEnv._perceive)
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L505), lines 505–514</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L506), lines 506–515</sub>
 
 ```python
 def _static_returns(self, gated, sensor_x: float, sensor_y: float, heading: float) -> np.ndarray:
@@ -1925,7 +1921,7 @@ ASVLidarEnv._observe() -> Dict[str, np.ndarray]
 
 **Used by** `ASVLidarEnv.reset`, [`ASVLidarEnv.step`](#env.ASVLidarEnv.step)
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L541), lines 541–545</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L542), lines 542–546</sub>
 
 ```python
 def _observe(self) -> Dict[str, np.ndarray]:
@@ -1949,7 +1945,7 @@ ASVLidarEnv._get_obs() -> Dict[str, np.ndarray]
 
 **Used by** [`ASVLidarEnv._observe`](#env.ASVLidarEnv._observe), `play.reset_env`, [`p3_bridge.LiveEnv.observe`](field_trials_bridge.md#p3_bridge.LiveEnv.observe)
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L547), lines 547–551</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L548), lines 548–552</sub>
 
 ```python
 def _get_obs(self) -> Dict[str, np.ndarray]:
@@ -1974,7 +1970,7 @@ ASVLidarEnv._build_observation() -> Dict[str, np.ndarray]
 **Used by** [`ASVLidarEnv._get_obs`](#env.ASVLidarEnv._get_obs)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L553"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 553–591 (39 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L554"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 554–592 (39 lines)</summary>
 
 ```python
 def _build_observation(self) -> Dict[str, np.ndarray]:
@@ -2038,7 +2034,7 @@ The encounter with each tracked target, as of the last observation.
 
 **Returns** 
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L593), lines 593–596</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L594), lines 594–597</sub>
 
 ```python
 @property
@@ -2063,7 +2059,7 @@ ASVLidarEnv._measured_ego() -> Tuple[float, float, float]
 
 **Used by** [`ASVLidarEnv._build_observation`](#env.ASVLidarEnv._build_observation), [`ASVLidarEnv._reward_state`](#env.ASVLidarEnv._reward_state), `reference_controller.ReferenceController.action`, `common.Perception.snapshot`, [`p3_bridge.perception_record`](field_trials_bridge.md#p3_bridge.perception_record) and 1 more
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L522), lines 522–526</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L523), lines 523–527</sub>
 
 ```python
 def _measured_ego(self) -> Tuple[float, float, float]:
@@ -2087,7 +2083,7 @@ ASVLidarEnv._sample_ego() -> Tuple[float, float, float]
 
 **Used by** [`ASVLidarEnv._perceive`](#env.ASVLidarEnv._perceive)
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L528), lines 528–536</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L529), lines 529–537</sub>
 
 ```python
 def _sample_ego(self) -> Tuple[float, float, float]:
@@ -2115,7 +2111,7 @@ ASVLidarEnv._own_velocity() -> np.ndarray
 
 **Used by** [`ASVLidarEnv._simulate_interval`](#env.ASVLidarEnv._simulate_interval), [`ASVLidarEnv._build_observation`](#env.ASVLidarEnv._build_observation), [`env_info.InfoMixin._perception_block`](#env_info.InfoMixin._perception_block), `oracle_feasibility.targets_clear`, `oracle_feasibility.physics_step` and 1 more
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L689), lines 689–690</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L690), lines 690–691</sub>
 
 ```python
 def _own_velocity(self) -> np.ndarray:
@@ -2143,7 +2139,7 @@ _world_velocity(surge, sway, heading_deg) -> np.ndarray
 
 **Used by** [`ASVLidarEnv._build_observation`](#env.ASVLidarEnv._build_observation), [`ASVLidarEnv._own_velocity`](#env.ASVLidarEnv._own_velocity)
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L752), lines 752–756</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L753), lines 753–757</sub>
 
 ```python
 def _world_velocity(surge: float, sway: float, heading_deg: float) -> np.ndarray:
@@ -2171,7 +2167,7 @@ ASVLidarEnv._update_path_errors(course_deg) -> None
 
 **Used by** `ASVLidarEnv.reset`, [`ASVLidarEnv.step`](#env.ASVLidarEnv.step), `oracle_feasibility.physics_step`, `play._advance_own_ship`
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L643), lines 643–654</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L644), lines 644–655</sub>
 
 ```python
 def _update_path_errors(self, course_deg: float) -> None:
@@ -2211,7 +2207,7 @@ on the position and rotated by the heading.
 
 **Used by** `ASVLidarEnv.reset`, [`ASVLidarEnv.step`](#env.ASVLidarEnv.step), [`ASVLidarEnv._simulate_interval`](#env.ASVLidarEnv._simulate_interval), [`ASVLidarEnv._reward_state`](#env.ASVLidarEnv._reward_state), [`env_scenarios.ScenarioMixin._apply_initial_conditions`](#env_scenarios.ScenarioMixin._apply_initial_conditions) and 16 more
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L692), lines 692–700</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L693), lines 693–701</sub>
 
 ```python
 def hull_polygon(self) -> List[Tuple[float, float]]:
@@ -2254,7 +2250,7 @@ ASVLidarEnv.collision_kind(hull) -> Optional[str]
 
 **Used by** [`ASVLidarEnv._simulate_interval`](#env.ASVLidarEnv._simulate_interval), [`env_scenarios.ScenarioMixin._apply_initial_conditions`](#env_scenarios.ScenarioMixin._apply_initial_conditions), [`env_scenarios.ScenarioMixin._start_is_clear`](#env_scenarios.ScenarioMixin._start_is_clear), [`env_scenarios.ScenarioMixin._jittered`](#env_scenarios.ScenarioMixin._jittered), `metrics.EpisodeRecorder.finish` and 5 more
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L702), lines 702–710</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L703), lines 703–711</sub>
 
 ```python
 def collision_kind(self, hull) -> Optional[str]:
@@ -2288,7 +2284,7 @@ ASVLidarEnv._border_clearance(hull) -> float
 
 **Used by** `ASVLidarEnv.reset`, [`ASVLidarEnv.step`](#env.ASVLidarEnv.step), [`ASVLidarEnv.collision_kind`](#env.ASVLidarEnv.collision_kind), `oracle_feasibility.clearance`
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L712), lines 712–716</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L713), lines 713–717</sub>
 
 ```python
 def _border_clearance(self, hull) -> float:
@@ -2318,7 +2314,7 @@ count, because the signed cross-track error is also zero on the path's extension
 
 **Used by** [`ASVLidarEnv.step`](#env.ASVLidarEnv.step), `oracle_feasibility.physics_step`
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L659), lines 659–668</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L660), lines 660–669</sub>
 
 ```python
 def _reached_goal(self) -> bool:
@@ -2372,7 +2368,7 @@ One decision, in the order of the calls:
 6. `info`, the previous action and the previous arc length are updated, and the window drawn.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L316"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 316–350 (35 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L317"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 317–351 (35 lines)</summary>
 
 ```python
 def step(self, action):
@@ -2440,7 +2436,7 @@ ASVLidarEnv._filter_action(action)
 
 **Used by** [`ASVLidarEnv.step`](#env.ASVLidarEnv.step)
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L352), lines 352–362</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L353), lines 353–363</sub>
 
 ```python
 def _filter_action(self, action):
@@ -2513,7 +2509,7 @@ ASVLidarEnv._set_commands(rudder_cmd, throttle_cmd) -> None
 **Used by** [`ASVLidarEnv.step`](#env.ASVLidarEnv.step)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L364"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 364–386 (23 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L365"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 365–387 (23 lines)</summary>
 
 ```python
 def _set_commands(self, rudder_cmd: float, throttle_cmd: float) -> None:
@@ -2562,7 +2558,7 @@ surge is above the stop speed, then zero.
 
 **Used by** [`ASVLidarEnv._set_commands`](#env.ASVLidarEnv._set_commands)
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L388), lines 388–395</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L389), lines 389–396</sub>
 
 ```python
 def _propulsion_override(self) -> Optional[float]:
@@ -2602,7 +2598,7 @@ While braking, the astern impulse is accumulated: the astern speed the real vess
 **Used by** [`ASVLidarEnv.step`](#env.ASVLidarEnv.step)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L397"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 397–422 (26 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L398"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 398–423 (26 lines)</summary>
 
 ```python
 def _simulate_interval(self) -> Optional[str]:
@@ -2651,7 +2647,7 @@ A collision on a fixed layout may be stored for failure replay.
 
 **Used by** [`ASVLidarEnv.step`](#env.ASVLidarEnv.step)
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L424), lines 424–428</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L425), lines 425–429</sub>
 
 ```python
 def _keep_for_replay(self) -> None:
@@ -2695,7 +2691,7 @@ ASVLidarEnv.request_emergency_stop(reason='manual') -> None
 
 **Used by** `play.run`
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L433), lines 433–435</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L434), lines 434–436</sub>
 
 ```python
 def request_emergency_stop(self, reason: str = "manual") -> None:
@@ -2718,7 +2714,7 @@ ASVLidarEnv._emergency_stop_override() -> Optional[float]
 **Used by** [`ASVLidarEnv._propulsion_override`](#env.ASVLidarEnv._propulsion_override)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L437"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 437–457 (21 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L438"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 438–458 (21 lines)</summary>
 
 ```python
 def _emergency_stop_override(self) -> Optional[float]:
@@ -2783,7 +2779,7 @@ Assembles the reward state from the **true** state:
 **Used by** [`ASVLidarEnv._reward`](#env.ASVLidarEnv._reward), [`env_info.InfoMixin._colregs_block`](#env_info.InfoMixin._colregs_block)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L610"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 610–638 (29 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/env.py#L611"><code>static_dynamic_obstacles/src/env.py</code></a>, lines 611–639 (29 lines)</summary>
 
 ```python
 def _reward_state(self, action) -> reward_terms.RewardState:
@@ -2850,7 +2846,7 @@ ASVLidarEnv._reward(action, collision, reached_goal, truncated)
 
 **Used by** [`ASVLidarEnv.step`](#env.ASVLidarEnv.step)
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L601), lines 601–608</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L602), lines 602–609</sub>
 
 ```python
 def _reward(self, action, collision: Optional[str], reached_goal: bool, truncated: bool):
@@ -2883,7 +2879,7 @@ ASVLidarEnv._hull_boundary_distance(hull) -> float
 
 **Used by** [`ASVLidarEnv._reward_state`](#env.ASVLidarEnv._reward_state), [`episode_record.EpisodeRecord._add_clearances`](rl_policy_evaluation.md#episode_record.EpisodeRecord._add_clearances)
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L718), lines 718–723</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L719), lines 719–724</sub>
 
 ```python
 def _hull_boundary_distance(self, hull) -> float:
@@ -2914,7 +2910,7 @@ ASVLidarEnv._nearest_obstacle_clearance(hull) -> float
 
 **Used by** [`ASVLidarEnv._reward_state`](#env.ASVLidarEnv._reward_state)
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L725), lines 725–733</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L726), lines 726–734</sub>
 
 ```python
 def _nearest_obstacle_clearance(self, hull) -> float:
@@ -3560,14 +3556,14 @@ Draw the present state in the window.
 
 **Used by** `ASVLidarEnv.reset`, [`ASVLidarEnv.step`](#env.ASVLidarEnv.step)
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L738), lines 738–744</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L739), lines 739–745</sub>
 
 ```python
 def render(self):
     if self.render_mode != "human":
         return
     if self.renderer is None:
-        from render import Renderer
+        from render import Renderer          # here: training runs without pygame
         self.renderer = Renderer(self.map_width, self.map_height)
     self.renderer.draw(self)
 ```
@@ -3578,7 +3574,7 @@ def render(self):
 
 Close the window.
 
-<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L746), lines 746–749</sub>
+<sub>Source: [`static_dynamic_obstacles/src/env.py`](../asv-lidar/static_dynamic_obstacles/src/env.py#L747), lines 747–750</sub>
 
 ```python
 def close(self):

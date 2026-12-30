@@ -26,11 +26,16 @@ from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+# output folder
+OUT_DIR = ROOT / "results" / "baseline_v3" / "figures_draft"
+
 TEST = ROOT / "results" / "test_set" / "v4"
 LEARNERS = [("SAC", "sac"), ("PPO", "ppo"), ("Recurrent PPO", "recurrent_ppo"), ("TQC", "tqc")]
 CLASSICAL = [("LOS-DWA", "los_dwa_v2"), ("Encounter-specific VO", "encounter_vo_v2")]   # comparators v2
@@ -192,7 +197,7 @@ def save(fig, stem):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--out", type=Path, default=ROOT / "results" / "baseline_v3" / "figures_draft")
+    ap.add_argument("--out", type=Path, default=OUT_DIR)
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     learners, dev = [], {}

@@ -7,12 +7,14 @@ replays identical encounters.
 import sys
 from pathlib import Path
 
+from stable_baselines3 import PPO
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-import curriculum  # noqa: E402
-import scenario as scn  # noqa: E402
-import train_formulation as tf  # noqa: E402
+import curriculum
+import scenario as scn
+import train_formulation as tf
 
 OUT = ROOT / "results" / "c14_narrow_head_on"
 RUN2_MODEL = ROOT / "runs" / "ppo_formulation_seed0_v2" / "final_model.zip"
@@ -39,5 +41,4 @@ def head_on_scenarios():
 
 
 def load_run2_model():
-    from stable_baselines3 import PPO
     return PPO.load(RUN2_MODEL, device="cpu")

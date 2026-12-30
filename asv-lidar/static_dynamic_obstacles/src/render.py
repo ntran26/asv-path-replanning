@@ -16,6 +16,7 @@ import numpy as np
 import pygame
 import pygame.freetype
 
+import boundary_raycast as br
 import constants as cfg
 from constants import LIDAR_RANGE
 from polygon_geometry import wrap180
@@ -211,8 +212,6 @@ class Renderer:
 
     def _draw_boundary(self, env) -> None:
         """The 7 virtual boundary rays -- from the map, not from the sensor."""
-        import boundary_raycast as br
-
         ranges = br.boundary_ranges(env.asv_x, env.asv_y, env.asv_h, env.boundary_polygon)
         origin = self.to_screen((env.asv_x, env.asv_y))
         for bearing_deg, dist in zip(cfg.BOUNDARY_BEARINGS_DEG, ranges):

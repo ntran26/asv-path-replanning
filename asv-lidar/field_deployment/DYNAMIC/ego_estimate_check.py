@@ -237,7 +237,7 @@ def main():
 
 
 def figure(T, refs, est, moving, path):
-    import matplotlib
+    import matplotlib                       # inside: optional, only the figure needs it
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     ink, muted, grid = "#2b2b29", "#6b6a63", "#e4e3dd"

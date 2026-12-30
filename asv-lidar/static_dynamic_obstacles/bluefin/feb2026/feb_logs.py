@@ -40,6 +40,8 @@ DATA_DIR = os.path.join(REPO, "field_deployment", "STATIC", "data")
 if BLUEFIN not in sys.path:
     sys.path.insert(0, BLUEFIN)
 
+from build_dataset import Run
+
 S1_NEUTRAL = 1511.0
 S2_NEUTRAL = 1467.0
 S2_END_NEG_YAW = 1000.0     # gives r < 0 in the pipeline frame ("port" below)
@@ -168,7 +170,6 @@ def as_run(d: Dict, t_start: float, t_end: float, throttle: ThrottleMap, rate: f
     Commands: S2 through `rudder_cmd_from_s2`, S1 through `throttle`, both as the 1 Hz samples
     (the transmitter's position between samples is unknown).
     """
-    from build_dataset import Run
     m = (d["t"] >= t_start) & (d["t"] <= t_end)
     t = d["t"][m]
     keep = np.r_[0, np.where(np.diff(np.floor((t - t[0]) * rate + 1e-6)) > 0)[0] + 1]

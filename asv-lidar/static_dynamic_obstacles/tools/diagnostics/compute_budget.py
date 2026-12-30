@@ -24,6 +24,7 @@ run's current position.
 from __future__ import annotations
 
 import datetime as dt
+import json
 import re
 import statistics as st
 from pathlib import Path
@@ -80,7 +81,6 @@ def done_hours(path):
     """Wall clock of the phases that make up the finished run: the last "done in" line for a run
     trained straight to 3.0 M (its config records a curriculum budget), the last two (2.5 M, then
     the extension) for seed 0.  Earlier lines in the same log belong to aborted attempts."""
-    import json
     hours = [float(x) for x in re.findall(r"done in ([\d.]+) h", open(path, encoding="utf-8", errors="replace").read())]
     cfg = path.with_suffix("") / "config.json"
     straight = cfg.exists() and json.loads(cfg.read_text()).get("curriculum_budget")

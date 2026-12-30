@@ -31,16 +31,23 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools" / "tiers"))
+
+import constants as cfg
+import curriculum
+import train_formulation as tf
+from common import load_model
+from env import ASVLidarEnv
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+TAG = "run8"   # name of the output
+PROCESSES = 3  # worker processes
+
 OUT = ROOT / "results" / "standon_speed"
 _W = {}
 
 
 def _init(model_path):
-    import curriculum
-    import train_formulation as tf
-    from common import load_model
     curriculum.apply_stage(tf.PROPULSION_STAGE)
-    from env import ASVLidarEnv
     _W["env"] = ASVLidarEnv(render_mode=None, emergency_stop=False)
     _W["cases"] = [(i, b) for i, b in enumerate(tf.development_set(20))
                    if b.encounter_class == "being_overtaken"]
@@ -48,8 +55,6 @@ def _init(model_path):
 
 
 def _episode(k):
-    import constants as cfg
-    import train_formulation as tf
     i, built = _W["cases"][k]
     env = _W["env"]
     obs, _ = env.reset(seed=900_000 + i, options={"generated": built})
@@ -92,8 +97,8 @@ def _episode(k):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", type=Path, required=True)
-    ap.add_argument("--tag", default="run8")
-    ap.add_argument("--processes", type=int, default=3)
+    ap.add_argument("--tag", default=TAG)
+    ap.add_argument("--processes", type=int, default=PROCESSES)
     args = ap.parse_args()
     model = args.model if args.model.is_absolute() else ROOT / args.model
     OUT.mkdir(parents=True, exist_ok=True)

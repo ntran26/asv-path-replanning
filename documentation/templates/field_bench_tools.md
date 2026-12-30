@@ -683,7 +683,7 @@ field ports.
 
 | Script | Content |
 | --- | --- |
-| `p3_stop_tests.py` | the bridge's automatic stops, frame by frame and with the whole program against a stand-in vessel; the speed estimate with queued pose lines |
+| `p3_stop_tests.py` | the bridge's automatic stops, frame by frame and with the whole program against a stand-in vessel; the speed estimate with queued pose lines; the reading of CONFIG |
 | `field_script_tests.py` | the relay, the manoeuvre sender and the raw logger (link document, sections 6.9 and 7.7; manoeuvre document, section 8) |
 | `calibration_tests.py` | the calibration report on a simulated vessel whose parameters are known (manoeuvre document, section 10) |
 
@@ -699,6 +699,15 @@ The bridge and the deployed policy on synthetic telemetry. Each check names the 
 `FIELD_CODE_REVIEW_2026-12-23.md` it covers: a lost pose stops the run and a returned one does not restart
 it; single stale frames do not stop it; the goal and the end of the path stop it; E still commands astern
 after an automatic stop; the watchdog acts after 1.5 s and repeats its zeros.
+
+@code field_deployment/DYNAMIC/p3_stop_tests.py::config_tests
+
+A start by hand is stopped once its options are settled, so nothing is opened. The tests write their own values into CONFIG (`PLAN`) and
+do not depend on those in the file.
+
+@code field_deployment/DYNAMIC/p3_stop_tests.py::queue_tests
+
+A stand-in for the shadow worker holds back some of its answers, so the end of the run has decisions left, once three and once none.
 
 @code field_deployment/DYNAMIC/p3_stop_tests.py::live_tests
 

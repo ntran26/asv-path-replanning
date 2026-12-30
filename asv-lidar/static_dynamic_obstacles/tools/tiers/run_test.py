@@ -22,21 +22,27 @@ from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools" / "tiers"))
 sys.path.insert(0, str(ROOT / "tools" / "diagnostics"))
 
-import curriculum  # noqa: E402
-import suite  # noqa: E402
-import train_formulation as tf  # noqa: E402
-from common import load_model, make_controller  # noqa: E402
-from frozen_suite import TIER_B_SEED  # noqa: E402
-from paper_paths import _draw  # noqa: E402
+import command_line
+import curriculum
+import paper2_set as p2
+import suite
+import train_formulation as tf
+from common import load_model, make_controller
+from env import ASVLidarEnv
+from frozen_suite import TIER_B_SEED
+from paper_paths import _draw
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+SAFETY = "off"  # safety layer: "off", "on", "both"
 
 OUT = ROOT / "results" / "test_runs"
 
@@ -80,9 +86,9 @@ def main() -> int:
     ap.add_argument("--model", type=Path, help="a trained policy (.zip)")
     ap.add_argument("--policy", choices=("los_dwa", "colregs_vo", "encounter_vo", "reference"),
                     help="a classical comparator instead of a model")
-    ap.add_argument("--safety", "--supervisor", dest="supervisor", choices=("off", "on", "both"), default="off")
+    ap.add_argument("--safety", "--supervisor", dest="supervisor", choices=("off", "on", "both"), default=SAFETY)
     ap.add_argument("--tag", help="output folder name (default: from the model or policy)")
-    args = ap.parse_args()
+    args = command_line.parse_args(ap)
     if bool(args.model) == bool(args.policy):
         ap.error("give exactly one of --model or --policy")
 
@@ -95,7 +101,6 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
 
     curriculum.apply_stage(tf.PROPULSION_STAGE)
-    from env import ASVLidarEnv
     env = ASVLidarEnv(render_mode=None)
 
     # Each item: (scenario, episode seed, test ID, description columns).
@@ -122,7 +127,6 @@ def main() -> int:
                        "class": cell["class"], "behaviour": behaviour}))
     for ref in args.tests:
         if ref.strip().upper().startswith("P2-"):
-            import paper2_set as p2
             env.estop_enabled = False
             record = p2.find(env, ref)
             items.append((record["built"], record["episode_seed"], record["test_id"],

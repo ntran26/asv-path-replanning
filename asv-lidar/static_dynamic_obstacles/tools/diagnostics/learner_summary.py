@@ -21,6 +21,13 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+# result folders, comma-separated
+TAGS = "sacs0_bl3,ppos0_bl3,recurrent_ppos0_bl3"
+# output file
+OUT_FILE = ROOT / "results" / "baseline_v3" / "seed0_summary.md"
+
 LABELS = {"sac": "SAC", "ppo": "PPO", "recurrent_ppo": "RecurrentPPO", "tqc": "TQC"}
 
 
@@ -85,8 +92,8 @@ def encounter(row) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--tags", default="sacs0_bl3,ppos0_bl3,recurrent_ppos0_bl3")
-    ap.add_argument("--out", type=Path, default=ROOT / "results" / "baseline_v3" / "seed0_summary.md")
+    ap.add_argument("--tags", default=TAGS)
+    ap.add_argument("--out", type=Path, default=OUT_FILE)
     args = ap.parse_args()
     tags = [t.strip() for t in args.tags.split(",") if t.strip()]
     names = {t: f"{LABELS[algo_seed(t)[0]]} s{algo_seed(t)[1]}" for t in tags}

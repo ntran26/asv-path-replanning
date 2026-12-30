@@ -40,6 +40,13 @@ from typing import List, Optional
 from training_options import checkpoint_steps
 from training_process import ConsoleLog, pin_to_cpus, running_trainings
 
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+SEED = 0              # 0, 1, 2
+TIMESTEPS = None      # total steps; None: DEFAULT_TIMESTEPS, or the run's own budget when continuing
+RESUME = False        # True: continue the run from its latest checkpoint
+REPLAY_BUFFER = None  # with RESUME, SAC and TQC: None (empty), "saved", or a .pkl file
+DRY_RUN = False       # True: only print what would run
+
 ROOT = Path(__file__).resolve().parents[1]          # the project folder
 CONFIG = Path("configs") / "baseline_v3.json"
 TAG = "bl3"
@@ -71,16 +78,16 @@ def parse_args() -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0], epilog=examples,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--algo", required=True, choices=LEARNERS, help="the learner")
-    ap.add_argument("--seed", type=int, default=0, help="training seed (default 0)")
-    ap.add_argument("--timesteps", type=int, default=None,
+    ap.add_argument("--seed", type=int, default=SEED, help="training seed (default 0)")
+    ap.add_argument("--timesteps", type=int, default=TIMESTEPS,
                     help=f"total steps; default {DEFAULT_TIMESTEPS:,} for a new run, the run's own budget "
                          "when continuing (a larger value extends it)")
-    ap.add_argument("--resume", action="store_true", help="continue the run from its latest checkpoint")
-    ap.add_argument("--replay-buffer", nargs="?", const="saved", default=None, metavar="PKL",
+    ap.add_argument("--resume", action=argparse.BooleanOptionalAction, default=RESUME, help="continue the run from its latest checkpoint")
+    ap.add_argument("--replay-buffer", nargs="?", const="saved", default=REPLAY_BUFFER, metavar="PKL",
                     help="SAC/TQC with --resume: restore the replay buffer saved with the checkpoint "
                          "(or this file); without it the buffer starts empty")
     ap.add_argument("--tag", default=TAG, help=f"run-directory suffix (default {TAG}, the paper's runs)")
-    ap.add_argument("--dry-run", action="store_true", help="print what would run, then stop")
+    ap.add_argument("--dry-run", action=argparse.BooleanOptionalAction, default=DRY_RUN, help="print what would run, then stop")
     ap.add_argument("--smoke", action="store_true", help=argparse.SUPPRESS)   # 4,096-step launch check
     return ap.parse_args()
 
@@ -164,7 +171,7 @@ def _plan_resume(run: Plan, args) -> None:
                          "(--replay-buffer restores the saved one)")
         return
     if args.replay_buffer == "saved":
-        from training_support import find_replay_buffer
+        from training_support import find_replay_buffer     # here: it loads PyTorch, which a dry run does without
         buffer = find_replay_buffer(run_dir, args.algo, latest)
     else:
         buffer = Path(args.replay_buffer)
@@ -201,7 +208,7 @@ def main() -> int:
     if args.dry_run:
         return 0
 
-    import train_formulation
+    import train_formulation                    # here: it loads PyTorch, which a dry run does without
     if run.pinned:
         pin_to_cpus(train_formulation, LEARNER_CPUS, WORKER_CPUS, PINNED_THREADS)
     resumed = run.resume_from is not None

@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 from typing import Dict, Optional
 
+import baseline_config
+
 ROOT = Path(__file__).resolve().parents[1]
 LEARNERS = ("ppo", "recurrent_ppo", "sac", "tqc", "td3")
 
@@ -36,12 +38,14 @@ def run_config(model_path: Path) -> Dict:
 
 
 def learner_of(model_path: Path, config: Dict, algo: Optional[str]) -> str:
-    """From the run's record, else `algo`, else the start of the file name."""
-    if config.get("algo") or algo:
-        return config.get("algo") or algo
+    """From the run's record, else the start of the file name, else `algo`."""
+    if config.get("algo"):
+        return config["algo"]
     for name in sorted(LEARNERS, key=len, reverse=True):          # recurrent_ppo before ppo
         if model_path.stem.startswith(name):
             return name
+    if algo:
+        return algo
     raise SystemExit(f"cannot tell the learner of {model_path.name}: give --algo")
 
 
@@ -60,7 +64,6 @@ def frozen_baseline(config: Dict) -> Dict:
 
 def install_overlay(baseline: Dict, constants, training) -> None:
     """Install the baseline's formulation overlay, if it has one, with its stage schedule."""
-    import baseline_config
     module = baseline_config.overlay_module(baseline)
     if module:
         importlib.import_module(module).apply(constants)

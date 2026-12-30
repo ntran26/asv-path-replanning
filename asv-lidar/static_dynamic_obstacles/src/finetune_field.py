@@ -21,21 +21,26 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import multiprocessing
 import sys
 import time
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import constants as cfg  # noqa: E402
-import field_training  # noqa: E402
-import train_formulation as tf  # noqa: E402
-import training_support as support  # noqa: E402
-from validation import FieldEvalCallback  # noqa: E402
-from stable_baselines3.common.callbacks import BaseCallback, CallbackList, CheckpointCallback  # noqa: E402
-from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize  # noqa: E402
+import baseline_config
+import constants as cfg
+import field_training
+import formulation_v3
+import train_formulation as tf
+import training_support as support
+from validation import FieldEvalCallback
+import torch
+from stable_baselines3.common.callbacks import BaseCallback, CallbackList, CheckpointCallback
+from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize
 
 ROOT = HERE.parent
 DEFAULT_SPEC = ROOT / "configs" / "finetune_field_v1.json"
@@ -54,8 +59,6 @@ class EntropyBoost(BaseCallback):
         self.until, self.saved = None, None
 
     def _on_training_start(self) -> None:
-        import math
-        import torch
         m = self.model
         if getattr(m, "log_ent_coef", None) is None:
             return                                   # fixed coefficient: nothing to boost
@@ -94,7 +97,6 @@ def main() -> None:
     source = args.source if args.source.is_absolute() else ROOT / args.source
     previous = json.loads((source / "config.json").read_text())
     algo, seed = previous["algo"], int(previous["seed"])
-    import baseline_config
     base = json.loads((ROOT / spec["base_config"]).read_text())
     problems = baseline_config.check(cfg, tf, base)      # installs baseline-v3's overlay if it has one
     if problems:
@@ -125,7 +127,6 @@ def main() -> None:
         raise SystemExit(f"{source.name} has no {start_model.name}")
     if algo in tf.OFF_POLICY and buffer is None:
         raise SystemExit(f"no replay buffer for {source.name}'s {start_model.name}")
-    import zipfile
     with zipfile.ZipFile(start_model) as z:          # the checkpoint's own step count
         start_steps = int(json.loads(z.read("data"))["num_timesteps"])
 
@@ -205,7 +206,6 @@ def main() -> None:
         modes = ("off", "on") if supervisor == "both" else (supervisor,)
         extra_set = None
         if overlay:
-            import formulation_v3
             extra_set = formulation_v3.field_development_set
         cb = FieldEvalCallback(run_dir, int(spec["eval_freq"]), start_steps, modes, algo,
                                int(previous.get("eval_per_class", 20)), coupled_set=extra_set)

@@ -7,11 +7,14 @@ import numpy as np
 import pytest
 
 import constants as cfg
+import safety_prediction
+import safety_target_prediction as target
 import safety_v2 as v2
 import safety_v3 as v3
 import safety_v4 as v4
 import safety_v8 as v8
 import safety_v9 as v9
+from env import ASVLidarEnv
 
 
 POLICY = np.array([.3, -.2], dtype=np.float32)
@@ -142,7 +145,6 @@ def test_unchecked_paths_do_not_claim_a_trajectory_check(case, monkeypatch, reas
 
 
 def test_dual_response_braking_check_is_preserved(case, monkeypatch):
-    import safety_prediction
     monkeypatch.setattr(v4, "DUAL_BRAKE_PREDICTION", True)
     monkeypatch.setattr(safety_prediction, "evaluate_sequences", lambda *a: SimpleNamespace(
         first=np.array([.5, .2]), clear=np.array([-.1, -.2])))
@@ -188,7 +190,6 @@ def test_invalid_target_hypothesis_rate_is_rejected(rate):
 
 
 def test_optional_target_check_is_cached_and_never_relaxes_original_check(monkeypatch):
-    import safety_target_prediction as target
     f = v9.SafetyFilterV9(target_turn_rate_deg_s=5.)
     snap = SimpleNamespace(tracks=[object()])
     calls = []
@@ -213,7 +214,6 @@ def test_optional_target_check_is_cached_and_never_relaxes_original_check(monkey
 
 
 def test_default_target_mode_is_unchanged_cv_without_envelope(monkeypatch):
-    import safety_target_prediction as target
     f = v9.SafetyFilterV9()
     first, clear = np.array([np.inf]), np.array([.2])
     monkeypatch.setattr(v8.SafetyFilterV8, "_evaluate", lambda *a: (first, clear))
@@ -225,7 +225,6 @@ def test_default_target_mode_is_unchanged_cv_without_envelope(monkeypatch):
 
 @pytest.mark.parametrize("version", [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19])
 def test_native_dispatch_stops_before_physics(monkeypatch, version):
-    from env import ASVLidarEnv
     calls = []
     class BeforePlant(Exception):
         pass

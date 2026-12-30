@@ -32,7 +32,11 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
-from reward.config import RewardConfig  # noqa: E402
+from reward.config import RewardConfig
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+RUN = "sacs0_bl3_audit"          # test set v4 results with reward_int_* columns
+REFERENCE = "sacs0_bl3_metrics"  # the run reported in the paper
 
 TEST = ROOT / "results" / "test_set" / "v4"
 OUT = ROOT / "results" / "baseline_v3" / "reward_scale_audit"
@@ -71,8 +75,8 @@ def summarise(d: pd.DataFrame, weights: dict) -> pd.DataFrame:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--run", default="sacs0_bl3_audit", help="test set v4 tag with reward_int_* columns")
-    ap.add_argument("--reference", default="sacs0_bl3_metrics", help="the run reported in Table R1")
+    ap.add_argument("--run", default=RUN, help="test set v4 tag with reward_int_* columns")
+    ap.add_argument("--reference", default=REFERENCE, help="the run reported in Table R1")
     ap.add_argument("--out", type=Path, default=OUT)
     args = ap.parse_args()
 

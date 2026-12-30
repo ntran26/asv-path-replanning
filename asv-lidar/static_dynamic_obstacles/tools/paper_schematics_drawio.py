@@ -6,6 +6,8 @@ Pages: fig1, fig2, link (Section 5.1). Only the pages named on the command line 
 default); a rewritten page loses its manual edits in draw.io, the other pages are kept as they are.
 """
 import base64, math, sys, urllib.parse, zlib
+import os
+import re
 from xml.sax.saxutils import quoteattr
 
 FONT = "Arial"
@@ -511,7 +513,6 @@ def fig_link():
 
 def write(path, pages):
     """Write the pages; pages already in the file under the same id are replaced, others kept."""
-    import os, re
     blocks = {pid: pg.xml(pid) for pid, pg in pages}
     if os.path.exists(path):
         cur = open(path, encoding="utf-8").read()

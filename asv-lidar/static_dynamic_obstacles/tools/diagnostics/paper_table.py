@@ -34,10 +34,16 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.stats import binomtest, wilcoxon
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
-from metrics import iqm  # noqa: E402
+from metrics import iqm
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+BOOT = 5000  # bootstrap samples
+# output folder
+OUT_DIR = ROOT / "results" / "baseline_v3" / "paper_table"
 
 DEFAULT = ("SAC=sacs0_bl3_metrics;PPO=ppos0_bl3_metrics;RecurrentPPO=recurrent_ppos0_bl3_metrics;TQC=tqcs0_bl3;"
            "LOS-DWA=los_dwa;COLREGs-VO=colregs_vo")
@@ -138,7 +144,6 @@ def cell(d, col, kind, flt, n_boot, rng):
 
 
 def paired(a, b, label_a, label_b, scope_name):
-    from scipy.stats import binomtest, wilcoxon
     a = a.set_index("test_id")
     b = b.set_index("test_id").reindex(a.index)
     sa, sb = (a.outcome == "goal"), (b.outcome == "goal")
@@ -168,8 +173,8 @@ def paired(a, b, label_a, label_b, scope_name):
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--methods", default=DEFAULT, help='"Name=tag[,tag...];Name=tag..." (seeds pooled per method)')
-    ap.add_argument("--boot", type=int, default=5000)
-    ap.add_argument("--out", type=Path, default=ROOT / "results" / "baseline_v3" / "paper_table")
+    ap.add_argument("--boot", type=int, default=BOOT)
+    ap.add_argument("--out", type=Path, default=OUT_DIR)
     args = ap.parse_args()
     methods = []
     for part in args.methods.split(";"):

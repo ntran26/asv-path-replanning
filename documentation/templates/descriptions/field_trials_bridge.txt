@@ -431,6 +431,53 @@ reach : distance from the LiDAR [m]
 [Still]
 panels : outlines of the layout's panels
 
+[config_table]
+. What each name in CONFIG stands for.
+-> for each name, the option it sets and its allowed values: a tuple, or words
+
+[read_config]
+. Read CONFIG and check every value.
+-> the value of each option
+
+[options_given]
+parser : the parser of the program; it is spent afterwards
+argv : the words of the command line; None takes those of the program
+-> the names of the options that were given
+
+[relay_link]
+. Point a tool at a relay on this computer, unless the command names a server.
+parser : the parser of the program; it is spent afterwards
+args : the parsed options, changed in place
+pose_source : POSE_SOURCE of CONFIG, `odom` or `map`
+local_port : LOCAL_PORT of CONFIG
+
+[apply_config]
+. Fill in the options that the command line leaves open with the values of CONFIG.
+args : the parsed options, changed in place
+given : the names of the options on the command line
+
+[geometry_name]
+args : the parsed options
+-> the case, the layout, `july-<n>`, or `open` for a leg by its ends
+
+[next_run_id]
+. Name a run after its case and the next number in the output folder.
+args : the parsed options
+-> the run identifier
+
+[settings_table]
+args : the parsed options
+-> for each setting its name, its value in words and the options it depends on
+
+[say_settings]
+. Print all settings in use, those of the command line marked.
+args : the parsed options
+given : the names of the options on the command line
+
+[settings_lines]
+args : the parsed options
+-> two lines for the panel
+
 [target_hull_problem]
 args : the parsed options
 -> why `--target-hull` cannot be used; empty when it can

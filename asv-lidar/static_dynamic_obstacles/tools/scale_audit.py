@@ -34,11 +34,21 @@ HERE = Path(__file__).resolve().parent
 SRC = HERE.parent / "src"
 sys.path.insert(0, str(SRC))
 
+import constants as cfg
+import curriculum
+from env import ASVLidarEnv
+from reward.audit import PREDICTED_NOMINAL, check_against_prediction
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+EPISODES = 240  # episodes in all
+WORKERS = 10    # worker processes
+# output file
+OUT_FILE = str(HERE.parent / "results" / "scale_audit.json")
+
 TERMS = ("pf", "prog", "exist", "smooth", "obs", "bnd", "dom", "col")
 
 
 def follower_action(env, slow_for_targets: bool) -> np.ndarray:
-    import constants as cfg
     # Lookahead course error is compass-positive to starboard, and a positive
     # rudder turns to starboard in this convention.
     rudder = float(np.clip(env.lookahead_course_error / 25.0
@@ -56,10 +66,6 @@ def follower_action(env, slow_for_targets: bool) -> np.ndarray:
 
 def run_chunk(args):
     policy, seeds = args
-    import constants as cfg
-    import curriculum
-    from env import ASVLidarEnv
-
     curriculum.apply_stage(4)           # full propulsion authority, as training uses
     # Nominal hull: 02a section 8.1's design point is defined on the identified plant.
     env = ASVLidarEnv(render_mode=None, scenario_stage=5, scenario_namespace="development",
@@ -98,7 +104,6 @@ def run_chunk(args):
 
 
 def summarise(rows):
-    from reward.audit import PREDICTED_NOMINAL, check_against_prediction
     report = {}
     for policy in sorted({r["policy"] for r in rows}):
         mine = [r for r in rows if r["policy"] == policy]
@@ -161,9 +166,9 @@ def summarise(rows):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--episodes", type=int, default=240)
-    ap.add_argument("--workers", type=int, default=10)
-    ap.add_argument("--out", default=str(HERE.parent / "results" / "scale_audit.json"))
+    ap.add_argument("--episodes", type=int, default=EPISODES)
+    ap.add_argument("--workers", type=int, default=WORKERS)
+    ap.add_argument("--out", default=OUT_FILE)
     args = ap.parse_args()
 
     jobs = []

@@ -1,6 +1,7 @@
 """The frozen baseline formulation (`configs/baseline_v1.json`)."""
 import json
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -8,9 +9,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-import baseline_config as bc  # noqa: E402
-import constants as cfg  # noqa: E402
-import train_formulation as tf  # noqa: E402
+import baseline_config as bc
+import constants as cfg
+import curriculum
+import train_formulation as tf
 
 
 def test_code_matches_the_frozen_baseline():
@@ -28,7 +30,6 @@ def test_run_12_switches_are_off_in_the_baseline():
 
 def test_a_changed_constant_is_caught(tmp_path):
     """An edit to `constants.py` is a mismatch (checked on a copy of the file)."""
-    import types
     source = Path(cfg.__file__).read_text(encoding="utf-8")
     assert "V_HOLD_CAP = 3.0" in source
     edited = tmp_path / "constants.py"
@@ -40,7 +41,6 @@ def test_a_changed_constant_is_caught(tmp_path):
 
 def test_runtime_staging_is_not_a_drift():
     """`curriculum.apply_stage` rewrites RPM settings in memory; the source is unchanged."""
-    import curriculum
     curriculum.apply_stage(0)
     try:
         assert bc.check(cfg, tf) == []

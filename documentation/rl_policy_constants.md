@@ -1647,7 +1647,7 @@ python src/baseline_config.py --verify-run runs/sac_formulation_seed0_bl3
 - The learners and seeds of the campaign.
 - `CHECKPOINT`: each seed is represented by its best development-set checkpoint.
 
-<sub>Source: [`static_dynamic_obstacles/src/baseline_config.py`](../asv-lidar/static_dynamic_obstacles/src/baseline_config.py#L24), lines 24–35</sub>
+<sub>Source: [`static_dynamic_obstacles/src/baseline_config.py`](../asv-lidar/static_dynamic_obstacles/src/baseline_config.py#L26), lines 26–37</sub>
 
 ```python
 ROOT = Path(__file__).resolve().parents[1]
@@ -1688,7 +1688,7 @@ Converts a value to its JSON form, so a tuple, a list and a NumPy number compare
 
 **Used by** [`_constants`](#baseline_config._constants), [`formulation`](#baseline_config.formulation), [`learners`](#baseline_config.learners), `snapshot`, [`verify_run`](#baseline_config.verify_run)
 
-<sub>Source: [`static_dynamic_obstacles/src/baseline_config.py`](../asv-lidar/static_dynamic_obstacles/src/baseline_config.py#L38), lines 38–40</sub>
+<sub>Source: [`static_dynamic_obstacles/src/baseline_config.py`](../asv-lidar/static_dynamic_obstacles/src/baseline_config.py#L40), lines 40–42</sub>
 
 ```python
 def _plain(value):
@@ -1724,7 +1724,7 @@ changed number anywhere is a mismatch; a changed comment is not.
 **Used by** [`formulation`](#baseline_config.formulation)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/baseline_config.py#L43"><code>static_dynamic_obstacles/src/baseline_config.py</code></a>, lines 43–58 (16 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/baseline_config.py#L45"><code>static_dynamic_obstacles/src/baseline_config.py</code></a>, lines 45–59 (15 lines)</summary>
 
 ```python
 def _constants(cfg: ModuleType) -> Dict:
@@ -1733,7 +1733,6 @@ def _constants(cfg: ModuleType) -> Dict:
     of the file, not the live module: `curriculum.apply_stage` rewrites the RPM
     settings in memory (propulsion stage 4, recorded separately), so a check made
     after staging would otherwise report a drift the source does not have."""
-    import importlib.util
     spec = importlib.util.spec_from_file_location("_constants_as_written", cfg.__file__)
     fresh = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(fresh)
@@ -1774,7 +1773,7 @@ formulation(cfg, tf) -> Dict
 
 **Used by** `snapshot`
 
-<sub>Source: [`static_dynamic_obstacles/src/baseline_config.py`](../asv-lidar/static_dynamic_obstacles/src/baseline_config.py#L61), lines 61–66</sub>
+<sub>Source: [`static_dynamic_obstacles/src/baseline_config.py`](../asv-lidar/static_dynamic_obstacles/src/baseline_config.py#L62), lines 62–67</sub>
 
 ```python
 def formulation(cfg: ModuleType, tf: ModuleType) -> Dict:
@@ -1806,7 +1805,7 @@ learners(tf, num_envs) -> Dict
 
 **Used by** `snapshot`
 
-<sub>Source: [`static_dynamic_obstacles/src/baseline_config.py`](../asv-lidar/static_dynamic_obstacles/src/baseline_config.py#L69), lines 69–80</sub>
+<sub>Source: [`static_dynamic_obstacles/src/baseline_config.py`](../asv-lidar/static_dynamic_obstacles/src/baseline_config.py#L70), lines 70–81</sub>
 
 ```python
 def learners(tf: ModuleType, num_envs: int) -> Dict:
@@ -1829,7 +1828,7 @@ def learners(tf: ModuleType, num_envs: int) -> Dict:
   names one.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/baseline_config.py#L83"><code>static_dynamic_obstacles/src/baseline_config.py</code></a>, lines 83–112 (30 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/baseline_config.py#L84"><code>static_dynamic_obstacles/src/baseline_config.py</code></a>, lines 84–112 (29 lines)</summary>
 
 ```python
 OVERLAYS = {"baseline-v3": "formulation_v3"}
@@ -1847,7 +1846,6 @@ def snapshot(cfg: ModuleType, tf: ModuleType, overlay=False) -> Dict:
     `overlay`: True or "formulation_v3" installs that overlay first and records it.  The constants
     are read as written in `constants.py`, so an overlay does not change them.
     """
-    import importlib
     run_args, tag = dict(RUN_ARGS), TAG
     if overlay:
         fv = importlib.import_module("formulation_v3" if overlay is True else str(overlay))
@@ -2068,7 +2066,7 @@ main() -> int
 ```python
 def main() -> int:
     sys.path.insert(0, str(ROOT / "src"))
-    import constants as cfg
+    import constants as cfg                     # here: train_formulation itself imports this module
     import train_formulation as tf
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     group = ap.add_mutually_exclusive_group(required=True)

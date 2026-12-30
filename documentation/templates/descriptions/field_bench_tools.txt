@@ -205,6 +205,12 @@ job : case, start offset [s], repeat and disturbance
 job : case, start offset [s], heading error [deg], and the two settings of the link failure
 -> the result of the run
 
+[config_tests]
+. A run started by hand: CONFIG, the command line over it, wrong values, and the run's name.
+
+[queue_tests]
+. Test the message about the decisions the shadow layer has left at the end of a run.
+
 [frame_tests]
 . Test the bridge's decision step on made-up telemetry.
 

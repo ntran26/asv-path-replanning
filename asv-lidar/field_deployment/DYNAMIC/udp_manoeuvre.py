@@ -6,6 +6,7 @@ The same link as every bridge here (START to the vessel-control laptop on 5050, 
 port 5000, commands as `$CMD,<vessel rudder>,<S2>`), so it replaces radio control for the
 identification blocks: every command is known, timed and repeatable, and the log holds it.
 
+    python udp_manoeuvre.py --out S1b-B-01.log steps --rpm 0 --rudder 25 50 100          (the relay in CONFIG)
     python udp_manoeuvre.py --server-ip 192.168.8.198 --out S1b-B-01.log steps --rpm 0 --rudder 25 50 100
     python udp_manoeuvre.py --server-ip 192.168.8.198 --out S1b-D-01.log turn --rpm 12 --rudder 100 --heading-change 720
     python udp_manoeuvre.py --server-ip 192.168.8.198 --out S1b-E-01.log zigzag --rpm 12 --delta 20 --psi 20
@@ -65,7 +66,13 @@ import threading
 import time
 from datetime import datetime, timezone
 
-from field_common import Server, bind_udp, stop_on_signals, uninterrupted
+from field_common import RELAY_PORTS, Server, bind_udp, options_given, relay_link, stop_on_signals, uninterrupted
+
+# CONFIG: the usual link, one of the relays on this computer.  An option in the command replaces it for that run only.
+# With --server-ip or --server-port the command goes to the vessel itself: ports 5050 and 5000 unless given.
+POSE_SOURCE = "odom"    # which relay: "odom" (port 5052), "map" (port 5051)
+LOCAL_PORT = 5003       # this program's port; the bridge has the same, so only one of the two runs
+RUDDER_SIGN = -1        # -1 (confirmed on the vessel), 1; not to be changed on the water without a check
 
 HELLO = "START"
 ZERO = (0.0, 0.0)
@@ -591,7 +598,7 @@ class Runner:
                                                  "DRY RUN: no command is sent" if a.dry_run else "commands are sent"))
         if getattr(a, "render", False):
             try:
-                import telemetry_view
+                import telemetry_view               # inside: optional, the log is written without a window too
                 fence = None
                 if a.fence:
                     fence = tuple(float(v) for v in a.fence.split(","))
@@ -788,6 +795,8 @@ def common_args(p, suppress):
     p.add_argument("--local-port", type=int, default=d(5000))
     p.add_argument("--server-ip", default=d("127.0.0.1"), help="the vessel-control computer")
     p.add_argument("--server-port", type=int, default=d(5050))
+    p.add_argument("--pose-source", choices=tuple(RELAY_PORTS), default=d(None),
+                   help="the relay of this pose source on this computer, in place of --server-ip and --server-port (default: CONFIG)")
     p.add_argument("--hello", default=d(HELLO))
     p.add_argument("--hello-every-s", type=float, default=d(2.0), help="handshake repeated until telemetry arrives")
     p.add_argument("--out", default=d(None), help="log file (default manoeuvre_logs/<manoeuvre>_<date>_<time>.log)")
@@ -935,8 +944,14 @@ def finalise(args):
 
 def main():
     stop_on_signals()
-    args = build_parser().parse_args()
+    ap = build_parser()
+    args = ap.parse_args()
     finalise(args)
+    relay_link(ap, args, POSE_SOURCE, LOCAL_PORT)
+    if "rudder_sign" not in options_given(ap):
+        if RUDDER_SIGN not in (-1, 1):
+            ap.error("CONFIG: RUDDER_SIGN = %r; allowed: -1, 1" % (RUDDER_SIGN,))
+        args.rudder_sign = float(RUDDER_SIGN)
     meta = Runner(args).run()
     if meta is None:
         return 2

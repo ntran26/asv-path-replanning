@@ -46,9 +46,16 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tools" / "tiers"), str(ROOT / "tools" / "diagnostics" / "v4_gates")]
 
 import pandas as pd
+import torch
 
 import curriculum
+import oracle_feasibility as of
 import train_formulation as tf
+from env import ASVLidarEnv
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+# worker processes
+PROCESSES = max(1, min(5, (os.cpu_count() or 2) - 2))
 
 OUT = ROOT / "results" / "feasibility"
 DEV_CACHE = OUT / "dev_sets.pkl"
@@ -98,15 +105,12 @@ def test_items():
 
 
 def _init():
-    import torch
     torch.set_num_threads(1)
     curriculum.apply_stage(tf.PROPULSION_STAGE)
-    from env import ASVLidarEnv
     _W["env"] = ASVLidarEnv(render_mode=None, emergency_stop=False)
 
 
 def _job(args):
-    import oracle_feasibility as of
     key, built, seed, meta, full = args
     rep = of.assess(_W["env"], built, seed, full=full)
     return {"key": key, "seed": seed, **meta, "full": full, **rep}
@@ -178,7 +182,7 @@ def report():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("what", choices=("dev", "deveval", "test", "report", "build"))
-    ap.add_argument("--processes", type=int, default=max(1, min(5, (os.cpu_count() or 2) - 2)))
+    ap.add_argument("--processes", type=int, default=PROCESSES)
     a = ap.parse_args()
     if a.what == "report":
         report()

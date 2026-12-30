@@ -11,6 +11,10 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+import field_training as ft
+import formulation_v3 as fv
+from scenario import Scenario
+
 
 _ROOT = Path(__file__).resolve().parents[1]
 _SPEC = importlib.util.spec_from_file_location(
@@ -59,9 +63,6 @@ def test_zero_thrust_remains_distinct_from_clipped_forward_floor(monkeypatch):
 
 def test_selective_scene_cache_preserves_authoritative_indices_seeds_and_kwargs(tmp_path, monkeypatch):
     """Mock only costly sampling; compare the real authoritative 150-case loop."""
-    import field_training as ft
-    import formulation_v3 as fv
-
     calls = []
 
     def fake_sample(rng, **kw):
@@ -113,7 +114,6 @@ def test_cache_tracks_generator_imports_but_ignores_env_and_line_endings(tmp_pat
 
 
 def test_explicit_cache_import_preserves_sources_and_refuses_conflicts(tmp_path, monkeypatch):
-    from scenario import Scenario
     monkeypatch.setattr(audit, "ROOT", tmp_path)
     source = tmp_path / "results/safety_dev/scenario_cache/known_legacy"
     source.mkdir(parents=True)

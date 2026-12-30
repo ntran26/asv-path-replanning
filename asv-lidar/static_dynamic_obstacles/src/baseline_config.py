@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib
+import importlib.util
 import json
 import subprocess
 import sys
@@ -46,7 +48,6 @@ def _constants(cfg: ModuleType) -> Dict:
     of the file, not the live module: `curriculum.apply_stage` rewrites the RPM
     settings in memory (propulsion stage 4, recorded separately), so a check made
     after staging would otherwise report a drift the source does not have."""
-    import importlib.util
     spec = importlib.util.spec_from_file_location("_constants_as_written", cfg.__file__)
     fresh = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(fresh)
@@ -95,7 +96,6 @@ def snapshot(cfg: ModuleType, tf: ModuleType, overlay=False) -> Dict:
     `overlay`: True or "formulation_v3" installs that overlay first and records it.  The constants
     are read as written in `constants.py`, so an overlay does not change them.
     """
-    import importlib
     run_args, tag = dict(RUN_ARGS), TAG
     if overlay:
         fv = importlib.import_module("formulation_v3" if overlay is True else str(overlay))
@@ -186,7 +186,7 @@ V3_PATH = ROOT / "configs" / "baseline_v3.json"
 
 def write_v3(cfg: ModuleType, tf: ModuleType) -> Dict:
     """Write configs/baseline_v3.json: baseline-v2 with the `formulation_v3` overlay."""
-    import formulation_v3 as fv
+    import formulation_v3 as fv                 # here: it is needed for this option only
     body = snapshot(cfg, tf, overlay=True)
     config = {
         "id": fv.ID,
@@ -242,7 +242,7 @@ def write(cfg: ModuleType, tf: ModuleType) -> Dict:
 
 def main() -> int:
     sys.path.insert(0, str(ROOT / "src"))
-    import constants as cfg
+    import constants as cfg                     # here: train_formulation itself imports this module
     import train_formulation as tf
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     group = ap.add_mutually_exclusive_group(required=True)

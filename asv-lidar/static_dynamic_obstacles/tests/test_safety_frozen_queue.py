@@ -10,6 +10,9 @@ import pytest
 
 _PATH = Path(__file__).resolve().parents[1] / "tools/diagnostics/safety/run_frozen_queue.py"
 sys.path.insert(0, str(_PATH.parent))
+
+from suite_status import run_status
+
 _SPEC = importlib.util.spec_from_file_location("frozen_queue_under_test", _PATH)
 queue = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(queue)
@@ -129,7 +132,6 @@ def test_fatal_exception_outside_retained_tail_still_blocks_retry(sandbox, monke
 
 
 def test_successful_child_with_missing_interior_case_is_resumed(sandbox, monkeypatch):
-    from suite_status import run_status
     monkeypatch.setattr(queue, "run_status", run_status)
     directory = sandbox / "results/safety_dev/suites/run"
     cases = [{"suite": "frozen_b", "case": name, "seed": seed, "scenario_sha256": str(seed)}

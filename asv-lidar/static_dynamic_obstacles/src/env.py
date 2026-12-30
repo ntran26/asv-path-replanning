@@ -23,6 +23,7 @@ Where to change things:
 from __future__ import annotations
 
 import math
+import sys
 from typing import Dict, List, Optional, Tuple
 
 import gymnasium as gym
@@ -739,7 +740,7 @@ class ASVLidarEnv(ScenarioMixin, InfoMixin, gym.Env):
         if self.render_mode != "human":
             return
         if self.renderer is None:
-            from render import Renderer
+            from render import Renderer          # here: training runs without pygame
             self.renderer = Renderer(self.map_width, self.map_height)
         self.renderer.draw(self)
 
@@ -757,8 +758,6 @@ def _world_velocity(surge: float, sway: float, heading_deg: float) -> np.ndarray
 
 
 if __name__ == "__main__":
-    import sys
-
-    from play import main
+    from play import main                       # here: play imports this module
 
     raise SystemExit(main(sys.argv[1:]))

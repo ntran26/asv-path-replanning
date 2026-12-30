@@ -23,7 +23,7 @@ layer in `safety_layer.md`.
 | **Purpose** | Run the trained policy on the vessel. |
 | **Input** | the telemetry lines, and a scenario: map, path and panels |
 | **Output** | `$CMD` messages to the vessel; `decisions.jsonl`, `shadow.jsonl`, `telemetry.log` and `summary.json` |
-| **Run** | `python udp_live_p3.py --pose-source <map or odom> --layout L1 --run-id <name>`; add `--no-send` to send nothing |
+| **Run** | `python udp_live_p3.py hard_3`, with the settings in CONFIG at the top of the script; add `--no-send` to send nothing |
 | **Read first** | [field_trials_link.md](field_trials_link.md) and [rl_policy_env.md](rl_policy_env.md) |
 | **Read next** | [field_bench_tools.md](field_bench_tools.md) |
 
@@ -56,7 +56,7 @@ layer in `safety_layer.md`.
    - 7.8 Start, pause and continue: `StartKey`
    - 7.9 The heading from the pool walls: `pool_walls.py`
    - 7.10 The target's hull and the static squares: `target_hull.py`
-   - 7.11 Options, set-up and the main loop
+   - 7.11 Options, CONFIG, set-up and the main loop
 8. Output files
 9. Glossary
 
@@ -75,11 +75,12 @@ observation is therefore computed by the identical code that built the training 
 The bench tools check this decision by decision (`field_bench_tools.md`).
 
 ```bash
-python udp_live_p3.py --pose-source odom --layout L1 --run-id T1-A-L1-r1
-python udp_live_p3.py --pose-source odom --layout L1 --run-id lab-B4 --no-send
+python udp_live_p3.py hard_3
+python udp_live_p3.py --layout L1 --no-send
 ```
 
-`--pose-source` picks the relay the bridge listens to: `map` (port 5051) or `odom` (port 5052) on this
+The settings of a run are in the CONFIG section of the script (section 7.1), and an option on the command line changes one of them for
+one run. `POSE_SOURCE` or `--pose-source` picks the relay the bridge listens to: `map` (port 5051) or `odom` (port 5052) on this
 computer. With both relays running, the next run changes source by changing this one word; the window's
 title and `summary.json` (`pose_source`) say which was used. The source gives x and y; the heading comes from the
 odometry in both. For another computer or port, give
@@ -140,7 +141,7 @@ The safety layer was evaluated with one numerical thread, so the thread-count va
 maths libraries are set to 1. They must be set before `numpy` is imported, because the libraries
 read them when they load. `setdefault` keeps any value already set.
 
-@code field_deployment/DYNAMIC/p3_bridge.py | import copy | raise ImportError
+@code field_deployment/DYNAMIC/p3_bridge.py | import argparse | raise ImportError
 
 - `HERE` is this file's folder; `SIM_ROOT` the simulator project (`../../static_dynamic_obstacles`);
   `SIM_SRC` its source folder.
@@ -668,6 +669,15 @@ A closed terminal or `kill` ends the program as Ctrl+C does, through its own exi
 
 Used around the zero commands of an exit.
 
+@code field_deployment/DYNAMIC/field_common.py::options_given
+
+Tells an option that stands in the command from one that has its default: only the first replaces CONFIG.
+
+@code field_deployment/DYNAMIC/field_common.py::relay_link
+
+The link of the logger and the manoeuvre sender: the relay of `--pose-source` or of CONFIG on this computer. With `--server-ip` or
+`--server-port` the parser's own defaults stay, which is the direct link to the vessel (5050, local port 5000).
+
 @code field_deployment/DYNAMIC/field_common.py::bind_udp
 
 The socket owns its port. A second program on the same port gets an error at its start, instead of
@@ -781,6 +791,11 @@ approach is already behind.
 `p3_bridge` is imported **first**, so the simulator's modules take precedence (section 4.1). The
 rest is the standard library, numpy, simulator modules, the decoder and `p3_link` (section 5).
 
+@code field_deployment/DYNAMIC/udp_live_p3.py | # CONFIG: the choices | ESTOP_MAX_BRAKE_S
+
+The settings of a run started by hand, each with its allowed values. The rudder sign, the port and the pose layout are not to be
+changed on the water without a check. Section 7.11 shows how they are read.
+
 @code field_deployment/DYNAMIC/udp_live_p3.py | # The July | _INTEGER
 
 - `JULY_DIR` is the July folder (`../STATIC/`), read only by `--test-case` for the July test
@@ -855,7 +870,7 @@ through a queue:
 - the constructor starts the process and waits for `ready` (up to 180 s, while it loads);
 - each decision is just put on the queue, which takes microseconds;
 - `poll` collects the worker's summaries for the window without waiting;
-- `close` sends the end marker, waits for the worker to process every queued decision (up to
+- `close` sends the end marker, says how many decisions are left (after a run of the usual length the wait is 14 to 28 s), waits for the worker to process every queued decision (up to
   15 min), and returns its totals.
 
 The command path never waits for the layer.
@@ -1283,7 +1298,7 @@ If the target is later found on the track that a square was given to, the square
 
 @code field_deployment/DYNAMIC/target_hull.py::TargetHull.say
 
-### 7.11 Options, set-up and the main loop
+### 7.11 Options, CONFIG, set-up and the main loop
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::build_parser
 
@@ -1295,6 +1310,29 @@ following them during the run. `--stop-at-goal` sends zero commands once the goa
 astern the vessel then coasts. The stop limits of section 7.7 and
 `--ego-jump-m` were added on 2026-12-23. `--start-now` (bench only) starts the policy at the first LiDAR
 scan without the start key.
+
+`build_parser` knows nothing of CONFIG, so the bench tools and the tests, which call it, have the defaults written here.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::config_table
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::read_config
+
+Every wrong value is listed at once, with its name in CONFIG and the allowed values, before anything is opened.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::apply_config
+
+Called only when the script runs as a program and without `--start-now`. The hull needs a field case, so another geometry on the
+command line switches it off unless `--target-hull` is given too. An own server brings back the July link with its port 5000.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::geometry_name
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::next_run_id
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::settings_table
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::say_settings
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::settings_lines
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::target_hull_problem
 
@@ -1316,6 +1354,7 @@ Everything except the socket and the window, shared with the bench replay:
 
 Closes the shadow sink (waiting for its backlog) and writes `summary.json`:
 
+- the settings in use (`settings`) and the names of those from the command line (`from_command_line`);
 - the counts of lines, decisions, skips, errors and lines not decoded;
 - the pose sync's released, stale and superseded counts;
 - the shadow and active layer totals;
@@ -1344,7 +1383,8 @@ whole run: the heading then comes from `/map_odom`. Nothing is refused, so the J
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::main | def main | print(f"[UDP
 
-1. Option checks: the panel video is on whenever the window is open (`--no-record-video` turns
+1. The case as a word is `--scenario`; a misspelt one is refused with the names. CONFIG then fills in what the command line leaves
+   open (`by_hand`), the run gets its name, and all settings are printed. Option checks: the panel video is on whenever the window is open (`--no-record-video` turns
    it off); `--record-video` with `--headless` is an error, and so are `--headless` without `--start-now`, `--heading walls` or `--correct-heading` with
    `--origin map`, `--pose-source` together with `--server-ip` or `--server-port`, and
    `--pose-source odom` with `--origin map`.

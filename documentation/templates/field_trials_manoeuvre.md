@@ -15,7 +15,7 @@ The telemetry link it uses (handshake, line formats, pose layouts, the window) i
 | **Purpose** | Send exact, timed commands to identify how the vessel moves, and report the result. |
 | **Input** | the name of a manoeuvre and its options |
 | **Output** | a raw log with the commands in it; `report.md` and `fit.json` after the session |
-| **Run** | `python udp_manoeuvre.py --server-ip <vessel> --out <log> turn --rpm 12 --rudder 100 --heading-change 720` |
+| **Run** | `python udp_manoeuvre.py --out <log> turn --rpm 12 --rudder 100 --heading-change 720` |
 | **Read first** | [field_trials_link.md](field_trials_link.md) |
 | **Related** | [vessel_model.md](vessel_model.md): the model that is fitted |
 
@@ -38,11 +38,14 @@ The telemetry link it uses (handshake, line formats, pose layouts, the window) i
 ## 1. Purpose and use
 
 ```bash
-python udp_manoeuvre.py --server-ip 10.201.205.110 --out S1b-B-01.log steps --rpm 0 --rudder 25 50 100
-python udp_manoeuvre.py --server-ip 10.201.205.110 --out S1b-D-01.log turn --rpm 12 --rudder 100 --heading-change 720
-python udp_manoeuvre.py --server-ip 10.201.205.110 --out S1b-E-01.log zigzag --rpm 12 --delta 20 --psi 20
+python udp_manoeuvre.py --out S1b-B-01.log steps --rpm 0 --rudder 25 50 100
+python udp_manoeuvre.py --out S1b-D-01.log turn --rpm 12 --rudder 100 --heading-change 720
+python udp_manoeuvre.py --out S1b-E-01.log zigzag --rpm 12 --delta 20 --psi 20
 python field_script_tests.py manoeuvre        # the tests, without a vessel
 ```
+
+The link and the rudder sign come from the CONFIG section at the top of the script: the odom relay on this computer, local port 5003, sign
+-1. `--server-ip` takes the vessel's own link instead.
 
 | Manoeuvre | What is sent | What it identifies |
 | --- | --- | --- |
@@ -496,6 +499,8 @@ sub-command the shared options and turns off abbreviated option names.
 - Without `--out`, the log goes to `manoeuvre_logs/<manoeuvre>_<date>_<time>.log`.
 
 @code field_deployment/DYNAMIC/udp_manoeuvre.py::main
+
+CONFIG's relay and rudder sign are applied here, for a run started by hand; the tests build their options from the parser and do not read them.
 
 The exit status is 0 for a completed manoeuvre, 1 for an aborted one, and 2 if the port could not
 be opened.

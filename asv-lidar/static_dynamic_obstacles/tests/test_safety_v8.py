@@ -8,6 +8,7 @@ import constants as cfg
 import curriculum
 import paper2_set as p2
 import safety_v2
+import safety_v8
 import train_formulation as tf
 from env import ASVLidarEnv
 
@@ -25,7 +26,6 @@ def v8():
 
 
 def test_v8_is_selected_never_holds_back_and_restores_the_shared_constant(v8):
-    import safety_v8
     env = ASVLidarEnv(render_mode=None, emergency_stop=True)
     rec = p2.build(env, layouts=["L2"], encounters=["HO"], include_no_target=False)[0][0]
     env.reset(seed=rec["episode_seed"], options={"generated": rec["built"]})

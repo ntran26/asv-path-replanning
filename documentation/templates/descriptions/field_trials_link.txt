@@ -218,3 +218,7 @@ video_fps : frames per second of the video
 
 [load]
 -> the lines with their time stamps [s]
+
+[test_config]
+. Check the CONFIG of the relay, the logger and the manoeuvre sender.
+-> 0 when all passed

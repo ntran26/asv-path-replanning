@@ -176,9 +176,6 @@ tag : run-folder suffix
 [install_overlay]
 constants : the `constants` module
 
-[parse_args]
-. The command-line options, checked by `argparse`.
-
 [EpisodeViewer]
 headless : record without opening a window
 
@@ -211,6 +208,15 @@ step : number of the step, for the message
 
 [test_set.py:main]
 . Evaluate a policy on the test set, or build the set.
+
+[test_asv.py:parse_args]
+. The command-line options, with the names of CONFIG as their defaults.
+argv : the words of the command; None reads the command line
+
+[command_line.py:parse_args]
+parser : the parser, with its options added
+argv : the words of the command; None reads the command line
+-> the options, each default checked against its choices
 
 [test_asv.py:main]
 . Show the chosen episodes, or record them as a video.

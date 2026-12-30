@@ -28,7 +28,7 @@ class EpisodeViewer:
         """Call after `env.reset`: put the caption on the frame and open the video."""
         self.paused = False
         if video_path is not None:
-            import imageio.v2 as imageio
+            import imageio.v2 as imageio         # here: needed only to save a video
             video_path.parent.mkdir(parents=True, exist_ok=True)
             self.video = imageio.get_writer(video_path, fps=self.fps, codec="libx264", pixelformat="yuv420p",
                                             macro_block_size=8, ffmpeg_params=["-crf", "18"])

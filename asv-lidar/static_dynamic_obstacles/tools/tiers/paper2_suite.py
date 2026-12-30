@@ -21,10 +21,17 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools" / "tiers"))
 
-import curriculum  # noqa: E402
-import paper2_set as p2  # noqa: E402
-import train_formulation as tf  # noqa: E402
-from common import outcome_table, run_pool  # noqa: E402
+import command_line
+import curriculum
+import paper2_set as p2
+import train_formulation as tf
+from common import outcome_table, run_pool
+from env import ASVLidarEnv
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+SAFETY = "both"     # safety layer: "off", "on", "both"
+SAFETY_VERSION = 1  # safety layer used when it is on: 1 the emergency stop alone, 2 to 19 src/safety_v<N>.py
+PROCESSES = None    # worker processes; None: cores - 2
 
 OUT = ROOT / "results" / "paper2_set"
 
@@ -118,11 +125,11 @@ def main() -> int:
     ap.add_argument("--policy", choices=("los_dwa", "colregs_vo", "encounter_vo", "reference"),
                     help="a classical comparator instead of a model")
     ap.add_argument("--tag", help="output folder (default for a model: e.g. sacs0_bl2 from its run folder)")
-    ap.add_argument("--safety-version", type=int, choices=range(1, 20), metavar="N", default=1,
+    ap.add_argument("--safety-version", type=int, choices=range(1, 20), metavar="N", default=SAFETY_VERSION,
                     help="safety layer used when it is on: 1 the emergency stop alone, 2 to 19 the filters `src/safety_v<N>.py`")
-    ap.add_argument("--safety", "--supervisor", dest="supervisor", choices=("off", "on", "both"), default="both")
-    ap.add_argument("--processes", type=int, default=None)
-    args = ap.parse_args()
+    ap.add_argument("--safety", "--supervisor", dest="supervisor", choices=("off", "on", "both"), default=SAFETY)
+    ap.add_argument("--processes", type=int, default=PROCESSES)
+    args = command_line.parse_args(ap)
     if bool(args.model) == bool(args.policy):
         ap.error("give exactly one of --model or --policy")
     if args.tag and args.model and len(args.model) > 1:
@@ -131,7 +138,6 @@ def main() -> int:
         args.tag = args.policy
 
     curriculum.apply_stage(tf.PROPULSION_STAGE)
-    from env import ASVLidarEnv
     records, short = p2.build(ASVLidarEnv(render_mode=None, emergency_stop=False))
     digests = {r["test_id"]: r["built"].digest() for r in records}
     serialised = json.dumps(digests, sort_keys=True, separators=(",", ":"))

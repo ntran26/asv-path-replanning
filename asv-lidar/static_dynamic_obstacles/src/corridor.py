@@ -22,6 +22,7 @@ from typing import Optional, Sequence, Tuple
 
 import numpy as np
 
+import boundary_raycast as br
 import constants as cfg
 
 # Spacing of the points along the centreline.  Much finer, and the rounding error of float32 would
@@ -174,7 +175,6 @@ class Corridor:
         return points[keep].astype(np.float32)
 
     def contains(self, x: float, y: float) -> bool:
-        import boundary_raycast as br
         return br.point_in_polygon(float(x), float(y), self.polygon())
 
     # --- the interface basin mode shares -----------------------------------------------------

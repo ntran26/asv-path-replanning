@@ -51,45 +51,63 @@ Every item below is met, or its open state recorded with its consequence, before
 
 ### 2.2 Commands
 
-The session folder and variables, in every tab (`T` the session; `SAFE` the safety layer, `shadow` or `active`):
+The session folder, in every tab:
 
 ```bash
 cd ~/asv-path-replanning/asv-lidar/field_deployment/DYNAMIC
 ```
 
 ```bash
-T=trials_$(date +%F); mkdir -p $T/runs $T/ground_truth; SIGN=-1; SAFE=shadow
+T=trials_$(date +%F); mkdir -p $T/runs $T/ground_truth
 ```
+
+**The shore laptop runs on mains, or stays well above 20 % charge.** At 20 % Ubuntu's power saver slowed it to about 0.8 GHz (2026-12-30): the
+commands then left 256 to 443 ms after their scan (median) and up to 4.6 s.
+
+Once per session, the settings of the bridge: the CONFIG section at the top of `udp_live_p3.py`, where every allowed value is written
+beside its setting. The run's folder and the session's name change each time (`T1`, `T2` or `T3`):
+
+```python
+OUT_DIR = "trials_2027-01-15/runs"
+RUN_PREFIX = "T1-"
+```
+
+The rest stands as decided: pose source `odom` (G-3), heading `received` without wall correction, safety `shadow`, commands sent, target
+hull on with pillars of 0.4 m (the measured sides go in here), stop at the goal, rudder sign -1, port 5003.
 
 Tabs 1 and 2, the relays (ROS tabs: `source /opt/ros/jazzy/setup.bash`, then
 `unset ROS_AUTOMATIC_DISCOVERY_RANGE; export ROS_DOMAIN_ID=0`). Both forward commands to the vessel:
 
 ```bash
-python ros2_relay.py --pose-source map --pose-decimals 3 --all-scans --log $T/relay-map.log
+python ros2_relay.py --pose-source map --log $T/relay-map.log
 ```
 
 ```bash
-python ros2_relay.py --pose-source odom --pose-decimals 3 --all-scans --log $T/relay-odom.log
+python ros2_relay.py --pose-source odom --log $T/relay-odom.log
 ```
+
+Both send poses with 3 decimals and all scans, as the CONFIG section of `ros2_relay.py` says; the first line printed names both.
 
 Tab 3, a logger on the odom relay for the whole booking (each relay keeps its own log as well):
 
 ```bash
-python udp_raw_logger.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5001 --out $T/session.log
+python udp_raw_logger.py --out $T/session.log
 ```
 
-Tab 4, the bridge, one run at a time (the case by name):
+Tab 4, the bridge, one run at a time, by the case's name:
 
 ```bash
-python udp_live_p3.py --pose-source odom --heading received --safety $SAFE --local-port 5003 --scenario easy_1 --stop-at-goal --rudder-sign $SIGN --out-dir $T/runs --run-id T1-easy_1-r1
+python udp_live_p3.py easy_1
 ```
 
-**With pillars for the target and the static obstacles**, once G-8 has been tried on the water: the same command with `--target-hull`, and
-`--pillar-side` and `--static-pillar-side` as measured:
+The target's hull and the squares are drawn from the first run on (decided 2026-12-30). G-8 stays on the readiness list, and the first run with
+the target checks it on the water: the relay sends all scans, and the outline lies on the target while it moves. If it does not, the run is
+ended and the pillar's side is measured again.
 
-```bash
-python udp_live_p3.py --pose-source odom --heading received --safety $SAFE --local-port 5003 --scenario medium_1 --target-hull --pillar-side 0.4 --static-pillar-side 0.4 --stop-at-goal --rudder-sign $SIGN --out-dir $T/runs --run-id T2-medium_1-r1
-```
+The run is named by itself: `T1-easy_1-r1`, then `T1-easy_1-r2`. The terminal lists every setting in use, with a `*` at those from the command
+line, and the panel repeats the main ones until SPACE: **the case, the hull and the safety layer are read there before the press.** One
+setting is changed for one run on the command line, for example `medium_1 --safety active`. The command with every option written
+out is in `FIELD_SCRIPTS_GUIDE.md` section 5.1.
 
 Before SPACE the panel has to say `hull and squares from 10 scans/s`; a warning about few scans means a relay without `--all-scans`.
 A run is not started with it, since runs with two and with ten scans a second are not the same setting. The panel then reads `TARGET HULL: WAITING` or `NOT FOUND` until the target moves, then
@@ -98,19 +116,19 @@ read `found` once its pillar is in view, with the purple square around the pilla
 stands more than 0.8 m from its mark, or that the start position is wrong: then the policy sees the thin pillar only. The setting
 stays the same for all runs that are compared.
 
-**`SAFE=active` has two conditions** (decided 2026-12-27): a crash stop has worked on the water (G-5),
+**`--safety active` has two conditions** (decided 2026-12-27): a crash stop has worked on the water (G-5),
 and the target-free runs of the same layout, with the layer in shadow, show no stop by the layer. A
-layout whose target-free runs show one is run with `SAFE=shadow` only. The stop is read from table F6 of the
+layout whose target-free runs show one is run in shadow only. The stop is read from table F6 of the
 analysis (section 8, column "layer stop"), not from the bridge's summary: the shadow layer often stops
 after the goal, close to the wall, and that does not count.
 
-**Switching the safety layer on or off** is one word between two runs (decided 2026-12-27): `SAFE=active` puts
-the layer in control, `SAFE=shadow` lets it only record what it would do. The window's title and
+**Switching the safety layer on or off** is one option between two runs (decided 2026-12-27): `--safety active` puts
+the layer in control, and the run's name then ends with `-L`; without it the layer only records what it would do. The panel, the window's title and
 `summary.json` (`safety`) show it. Section 5.4 says when each is used.
 
 The no-target leg of each layout, with no target on the water: `--start 5,2 --goal 5,22` for the open
 basin; `--layout L1`, `--layout L2` or `--layout L3` with the panels in place, so that the log holds
-them.
+them. They take the place of the case, and the hull is off (runs `T1-open-r1`, `T2-L1-r1`).
 
 The field sheet of a case (start, goal, target start, heading and speed), from
 `static_dynamic_obstacles/`:
@@ -172,7 +190,9 @@ without an angle to the hull; both are confirmed at the pool session.
 **Fallback:** `--heading walls` takes the heading from the walls instead. It refuses `READY` when they cannot be
 read, and needs a pose frame that points up the pool within 35 deg, or its rough angle as `--map-rotation`.
 
-**Against the drift during a run:** `--correct-heading` follows the heading along the walls from SPACE on (2026-12-30). It is off by
+**Against the drift during a run:** `--correct-heading` follows the heading along the walls from SPACE on (2026-12-30). On the recording of 26 November it
+brings the drift in 60 s from 3.3 to 0.3 deg (median; 95 % from 11.2 to 1.3 deg), and the error across the pool from 0.34 to 0.14 m (median, x and y from the
+odometry); along the pool that recording decides nothing (`p3_bench/ubuntu_heading_correction_20261230/RESULTS.md`). It is off by
 default and not in the trial commands; whether it is used is decided with the heading source, after the calibration sessions, from their
 runs replayed with and without it (`POOL_SESSION_S1.md` section 8; `p3_bench/heading_correction_20261230/RESULTS.md`).
 
@@ -228,7 +248,7 @@ panel); a strike on a wall, panel or the target coming with no avoiding action b
    settle.
 3. **Target on its launch mark**, heading set, the driver ready with the speed from the speed table
    (G-7).
-4. The run identifier read out: `<session>-<case>-r<n>` (for example `T1-easy_3-r2`), with `-L` at the
+4. The run identifier read out once the bridge has printed it: `<session>-<case>-r<n>` (for example `T1-easy_3-r2`), with `-L` at the
    end for a run with the safety layer in control. An identifier is never used twice.
 
 ### 4.2 Run
@@ -250,7 +270,8 @@ panel); a strike on a wall, panel or the target coming with no avoiding action b
    vessel back on its mark, a new run with a new run id.**
 5. `[P3] goal reached at decision k`: zero commands from there. The operator presses **Esc** once
    the vessel has stopped, and before the transmitter is released; the bridge prints `[UDP] exit: $CMD,0.00,0.00 sent 3 times` and its
-   summary.
+   summary. The program then stays open for another 14 to 28 s while the shadow layer works off its queue; it says so, with the
+   decisions left, and closes by itself.
 6. The target driver stops the target at the end of its line.
 
 ### 4.3 Validity
@@ -356,7 +377,7 @@ the supervisor can set up. As planned: about 45 case runs (15 cases x 3) and 6 n
 short: the round in progress stops where it is (the next booking continues it); a case with fewer
 than 2 valid runs after its session moves into the next session's first booking. 
 
-**Runs with the safety layer in control** (`SAFE=active`, decided 2026-12-27) start once G-5 is met,
+**Runs with the safety layer in control** (`--safety active`, decided 2026-12-27) start once G-5 is met,
 because the layer's stop is full astern, and only on a layout whose target-free runs show no stop by
 the layer in shadow (section 2.2). They are extra repeats: the runs of a case with the layer in shadow
 come first, since they alone show the policy's own behaviour and carry the claims. The analysis

@@ -53,7 +53,13 @@ import numpy as np
 import pandas as pd
 
 import curriculum
+import oracle_sets
 import train_formulation as tf
+from common import _WORKER, _init_worker
+from polygon_geometry import polygon_gap
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+PROCESSES = 5  # worker processes
 
 MODEL = ROOT / "runs" / "sac_formulation_seed0_bl3" / "kept_best_3M" / "best_model.zip"
 OUT = ROOT / "results" / "crossing_trace"
@@ -69,7 +75,6 @@ def _wrap180(a: float) -> float:
 
 
 def crossing_items():
-    import oracle_sets
     return [it for it in oracle_sets.dev_items() if it[3]["code"] in ("CRP", "CRS", "CR")]
 
 
@@ -82,8 +87,6 @@ def _cv_cpa(p_rel, v_rel):
 
 
 def _job(args):
-    from common import _WORKER
-    from polygon_geometry import polygon_gap
     key, built, seed, meta = args
     env, model = _WORKER["env"], _WORKER["model"]
     obs, _ = env.reset(seed=seed, options={"generated": built})
@@ -121,7 +124,6 @@ def _job(args):
 
 
 def run(processes: int):
-    from common import _init_worker
     OUT.mkdir(parents=True, exist_ok=True)
     items = crossing_items()
     print(f"[trace] {len(items)} development crossings, {MODEL.relative_to(ROOT)}", flush=True)
@@ -249,7 +251,7 @@ def report():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("what", choices=("run", "report"))
-    ap.add_argument("--processes", type=int, default=5)
+    ap.add_argument("--processes", type=int, default=PROCESSES)
     a = ap.parse_args()
     if a.what == "run":
         run(a.processes)

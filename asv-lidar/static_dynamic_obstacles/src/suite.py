@@ -16,7 +16,9 @@ import copy
 import hashlib
 import json
 import math
+import subprocess
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -422,7 +424,6 @@ def freeze_checklist() -> List[Tuple[str, bool, str]]:
                    "transition) / 38 (0.2); TD3 18 / 53; TQC 13 / 32; RecurrentPPO 61 (F80)"))
     for item, rel in (("claim ledger committed", "planning/PAPER3_CLAIMS_AND_TABLES.md"),
                       ("empty result tables committed", "planning/PAPER3_CLAIMS_AND_TABLES.md")):
-        from pathlib import Path
         exists = (Path(__file__).resolve().parents[1] / rel).exists()
         pending = _uncommitted((rel,))
         checks.append((item, exists and not pending,
@@ -435,8 +436,6 @@ def freeze_checklist() -> List[Tuple[str, bool, str]]:
 
 def _uncommitted(paths) -> List[str]:
     """Generator files with uncommitted changes."""
-    import subprocess
-    from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     try:
         out = subprocess.run(["git", "status", "--porcelain", "--", *paths], cwd=root,

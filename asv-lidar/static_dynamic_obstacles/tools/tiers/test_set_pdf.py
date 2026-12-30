@@ -17,10 +17,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tools" / "tiers")]
 
+import matplotlib
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.backends.backend_pdf import PdfPages
 
 import test_set_images as tsi
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+VERSION = "4"          # test set, "4": the paper's
+PROCESSES = 2          # worker processes
+GEOMETRY_CACHE = None  # None, or a .pkl file that keeps the start geometry between runs
 
 PER_PAGE = 20
 LEGEND = ("Blue hull: own ship at the start; green circle and star: start and goal; dashed blue line: "
@@ -45,9 +53,9 @@ def _grid(g):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--version", default="4")
-    ap.add_argument("--processes", type=int, default=2)
-    ap.add_argument("--geometry-cache", type=Path, default=None,
+    ap.add_argument("--version", default=VERSION)
+    ap.add_argument("--processes", type=int, default=PROCESSES)
+    ap.add_argument("--geometry-cache", type=Path, default=GEOMETRY_CACHE,
                     help="Optional pickle of the reset geometry, reused when it exists")
     a = ap.parse_args()
     base = ROOT / "results" / "test_set" / f"v{a.version}"
@@ -71,12 +79,8 @@ def main():
     if set(g["test_id"] for g in geoms) != set(definition.index):
         raise SystemExit("drawn episodes differ from definition.csv")
 
-    import matplotlib
     matplotlib.use("Agg")
     matplotlib.rcParams.update({"pdf.fonttype": 42, "font.size": 6})
-    import matplotlib.pyplot as plt
-    from matplotlib.backends.backend_pdf import PdfPages
-
     order = {c: i for i, c in enumerate(dict.fromkeys(definition.cell))}
 
     def family(cell):

@@ -32,6 +32,12 @@ import time
 from multiprocessing import get_context
 from pathlib import Path
 
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+SEEDS = 10         # runs per nominal condition
+RANDOM_SEEDS = 30  # randomised vessel models
+OFFSET_SEEDS = 3   # runs per start offset
+PROCESSES = 4      # worker processes
+
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src"
 OUT = ROOT / "results" / "field_suite" / "pool_leg"
@@ -44,7 +50,7 @@ STILL_MPS = 0.02
 def _init():
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     sys.path.insert(0, str(SRC))
-    import torch
+    import torch                    # here and in the functions below: after the thread limit
     torch.set_num_threads(1)
 
 
@@ -194,10 +200,10 @@ def plot(tracks, path, goal):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--seeds", type=int, default=10, help="per nominal condition")
-    ap.add_argument("--random-seeds", type=int, default=30, help="randomised plants")
-    ap.add_argument("--offset-seeds", type=int, default=3, help="per start offset")
-    ap.add_argument("--processes", type=int, default=4)
+    ap.add_argument("--seeds", type=int, default=SEEDS, help="per nominal condition")
+    ap.add_argument("--random-seeds", type=int, default=RANDOM_SEEDS, help="randomised plants")
+    ap.add_argument("--offset-seeds", type=int, default=OFFSET_SEEDS, help="per start offset")
+    ap.add_argument("--processes", type=int, default=PROCESSES)
     ap.add_argument("--goal-y", type=float, default=GOAL[1], help="goal y on x = 5 (training legs end at 22)")
     args = ap.parse_args()
     goal = (START[0], float(args.goal_y))

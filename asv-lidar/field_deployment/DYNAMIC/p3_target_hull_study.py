@@ -39,14 +39,22 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
+import torch
 
 import constants as cfg
+import field_test_cases as ftc
 import p3_shadow_replay as replay
+import targets
 import udp_live_p3 as live
 from log_parser import BluefinStreamDecoder
 from p3_closed_loop import JULY_FOUND
 from p3_link import PoseSync
+from ship import LIDAR_OFFSET_M
 from target_hull import OUTLINE, TargetHull
+
+sys.path.insert(1, os.path.join(pb.SIM_ROOT, "tools", "tiers"))
+import common  # noqa: E402
+from test_set_builder import build  # noqa: E402
 
 VARIANTS = ("35", "40", "35_july", "40_july", "40_bare", "40_july_bare")
 
@@ -74,7 +82,6 @@ def log_frames(path, pose_map="july"):
 
 
 def logs(args) -> int:
-    import field_test_cases as ftc
     case, total = ftc.TestCase(), collections.Counter()
     for path in sorted(glob.glob(os.path.join(pb.HERE, args.logs))):
         with contextlib.redirect_stdout(io.StringIO()):
@@ -123,19 +130,12 @@ class Fixed:
 
 
 def start_worker():
-    sys.path.insert(0, os.path.join(pb.SIM_ROOT, "tools", "tiers"))
-    import torch
     torch.set_num_threads(1)
-    import common
-    import targets
     common._init_worker(pb.DEFAULT_MODEL, {"EMERGENCY_STOP_ENABLED": False})
     targets.hull_polygon.__defaults__ = (OUTLINE,)
 
 
 def episode(job):
-    import common
-    import targets
-    from ship import LIDAR_OFFSET_M
     variant, item = job
     side, july_losses, bare = 0.01 * int(variant[:2]), "july" in variant, "bare" in variant
     pillar = [(0.5 * side * a, 0.5 * side * b) for a, b in ((1, 1), (-1, 1), (-1, -1), (1, -1))]
@@ -188,8 +188,6 @@ def episode(job):
 
 
 def episodes(args) -> int:
-    sys.path.insert(0, os.path.join(pb.SIM_ROOT, "tools", "tiers"))
-    from test_set_builder import build
     kept, _ = build("4.0")
     chosen = [i for i in kept if i["variant"] in ("CV", "FIX") and "null" not in i["cell"]][::args.every]
     folder, rows, start = os.path.join(pb.HERE, "p3_bench", "target_hull"), [], time.time()

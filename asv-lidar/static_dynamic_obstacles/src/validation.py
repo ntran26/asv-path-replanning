@@ -20,6 +20,7 @@ import numpy as np
 from stable_baselines3.common.callbacks import BaseCallback
 
 import curriculum
+import field_training
 import scenario as scenarios
 from env import ASVLidarEnv
 from training_support import EpisodeActor, best_replay_buffer_path, save_replay_buffer, write_json
@@ -245,7 +246,6 @@ class FieldEvalCallback(FormulationEvalCallback):
                  per_class: int, coupled_set=None, resume_from: Optional[int] = None):
         super().__init__(run_dir, eval_freq, per_class, supervisor_modes=supervisor_modes, algo=algo,
                          resume_from=resume_from)
-        import field_training
         self.groups = ("NT", *field_training.ENCOUNTER_CODES)
         self.n_decoupled = len(self.scenarios)
         print("[FIELD] building the field evaluation scenarios ...", flush=True)

@@ -153,7 +153,7 @@ the paper runs used, and refuses requests that would produce a different experim
   print.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L43"><code>static_dynamic_obstacles/src/train_asv.py</code></a>, lines 43–66 (24 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L50"><code>static_dynamic_obstacles/src/train_asv.py</code></a>, lines 50–73 (24 lines)</summary>
 
 ```python
 ROOT = Path(__file__).resolve().parents[1]          # the project folder
@@ -199,7 +199,7 @@ parse_args() -> argparse.Namespace
 **Used by** [`main`](#train_asv.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L69"><code>static_dynamic_obstacles/src/train_asv.py</code></a>, lines 69–85 (17 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L76"><code>static_dynamic_obstacles/src/train_asv.py</code></a>, lines 76–92 (17 lines)</summary>
 
 ```python
 def parse_args() -> argparse.Namespace:
@@ -207,16 +207,16 @@ def parse_args() -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0], epilog=examples,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--algo", required=True, choices=LEARNERS, help="the learner")
-    ap.add_argument("--seed", type=int, default=0, help="training seed (default 0)")
-    ap.add_argument("--timesteps", type=int, default=None,
+    ap.add_argument("--seed", type=int, default=SEED, help="training seed (default 0)")
+    ap.add_argument("--timesteps", type=int, default=TIMESTEPS,
                     help=f"total steps; default {DEFAULT_TIMESTEPS:,} for a new run, the run's own budget "
                          "when continuing (a larger value extends it)")
-    ap.add_argument("--resume", action="store_true", help="continue the run from its latest checkpoint")
-    ap.add_argument("--replay-buffer", nargs="?", const="saved", default=None, metavar="PKL",
+    ap.add_argument("--resume", action=argparse.BooleanOptionalAction, default=RESUME, help="continue the run from its latest checkpoint")
+    ap.add_argument("--replay-buffer", nargs="?", const="saved", default=REPLAY_BUFFER, metavar="PKL",
                     help="SAC/TQC with --resume: restore the replay buffer saved with the checkpoint "
                          "(or this file); without it the buffer starts empty")
     ap.add_argument("--tag", default=TAG, help=f"run-directory suffix (default {TAG}, the paper's runs)")
-    ap.add_argument("--dry-run", action="store_true", help="print what would run, then stop")
+    ap.add_argument("--dry-run", action=argparse.BooleanOptionalAction, default=DRY_RUN, help="print what would run, then stop")
     ap.add_argument("--smoke", action="store_true", help=argparse.SUPPRESS)   # 4,096-step launch check
     return ap.parse_args()
 ```
@@ -258,7 +258,7 @@ SAC or TQC, and only when resuming.
 **Used by** [`main`](#train_asv.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L91"><code>static_dynamic_obstacles/src/train_asv.py</code></a>, lines 91–114 (24 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L98"><code>static_dynamic_obstacles/src/train_asv.py</code></a>, lines 98–121 (24 lines)</summary>
 
 ```python
 def plan(args, runs_dir: Path = ROOT / "runs", pin: Optional[bool] = None) -> Plan:
@@ -319,7 +319,7 @@ that point. A target below 2.5 M is allowed but stops partway through the curric
 **Used by** [`plan`](#train_asv.plan)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L117"><code>static_dynamic_obstacles/src/train_asv.py</code></a>, lines 117–133 (17 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L124"><code>static_dynamic_obstacles/src/train_asv.py</code></a>, lines 124–140 (17 lines)</summary>
 
 ```python
 def _plan_new(run: Plan, args) -> None:
@@ -373,7 +373,7 @@ updates resume) unless `--replay-buffer` restores the saved one, or a given file
 **Used by** [`plan`](#train_asv.plan)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L136"><code>static_dynamic_obstacles/src/train_asv.py</code></a>, lines 136–175 (40 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L143"><code>static_dynamic_obstacles/src/train_asv.py</code></a>, lines 143–182 (40 lines)</summary>
 
 ```python
 def _plan_resume(run: Plan, args) -> None:
@@ -407,7 +407,7 @@ def _plan_resume(run: Plan, args) -> None:
                          "(--replay-buffer restores the saved one)")
         return
     if args.replay_buffer == "saved":
-        from training_support import find_replay_buffer
+        from training_support import find_replay_buffer     # here: it loads PyTorch, which a dry run does without
         buffer = find_replay_buffer(run_dir, args.algo, latest)
     else:
         buffer = Path(args.replay_buffer)
@@ -456,7 +456,7 @@ priority. Doing it after the workers start means the workers do not inherit the 
 def pin_to_cpus(training, learner_cpus: List[int], worker_cpus: List[int], torch_threads: int) -> None:
     """When `training` (the `train_formulation` module) starts its workers, pin them to
     `worker_cpus`, and this process to `learner_cpus` at AboveNormal priority."""
-    import psutil
+    import psutil                               # here and below: optional, only this and running_trainings use it
 
     class PinnedSubprocVecEnv(training.SubprocVecEnv):
         def __init__(self, *args, **kwargs):
@@ -685,7 +685,7 @@ main() -> int
 4. Keeps the model at the frozen budget, notes the finish and prints the next commands.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L185"><code>static_dynamic_obstacles/src/train_asv.py</code></a>, lines 185–224 (40 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L192"><code>static_dynamic_obstacles/src/train_asv.py</code></a>, lines 192–231 (40 lines)</summary>
 
 ```python
 def main() -> int:
@@ -707,7 +707,7 @@ def main() -> int:
     if args.dry_run:
         return 0
 
-    import train_formulation
+    import train_formulation                    # here: it loads PyTorch, which a dry run does without
     if run.pinned:
         pin_to_cpus(train_formulation, LEARNER_CPUS, WORKER_CPUS, PINNED_THREADS)
     resumed = run.resume_from is not None
@@ -755,7 +755,7 @@ started, stopped and finished. A write failure is ignored: the log is a convenie
 
 **Used by** [`main`](#train_asv.main)
 
-<sub>Source: [`static_dynamic_obstacles/src/train_asv.py`](../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L227), lines 227–235</sub>
+<sub>Source: [`static_dynamic_obstacles/src/train_asv.py`](../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L234), lines 234–242</sub>
 
 ```python
 def _note(text: str) -> None:
@@ -793,7 +793,7 @@ paper runs kept the end of their first phase.
 
 **Used by** [`main`](#train_asv.main)
 
-<sub>Source: [`static_dynamic_obstacles/src/train_asv.py`](../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L238), lines 238–247</sub>
+<sub>Source: [`static_dynamic_obstacles/src/train_asv.py`](../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L245), lines 245–254</sub>
 
 ```python
 def _keep_budget_model(run_dir: Path, algo: str) -> None:
@@ -832,7 +832,7 @@ layer off), and `test_asv.py` to watch the policy.
 
 **Used by** [`main`](#train_asv.main)
 
-<sub>Source: [`static_dynamic_obstacles/src/train_asv.py`](../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L250), lines 250–259</sub>
+<sub>Source: [`static_dynamic_obstacles/src/train_asv.py`](../asv-lidar/static_dynamic_obstacles/src/train_asv.py#L257), lines 257–266</sub>
 
 ```python
 def _print_next_steps(run: Plan, args) -> None:
@@ -883,7 +883,7 @@ main() -> None
 **Used by** [`train_asv.main`](#train_asv.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_formulation.py#L115"><code>static_dynamic_obstacles/src/train_formulation.py</code></a>, lines 115–145 (31 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_formulation.py#L116"><code>static_dynamic_obstacles/src/train_formulation.py</code></a>, lines 116–146 (31 lines)</summary>
 
 ```python
 def main() -> None:
@@ -940,7 +940,7 @@ nothing, and a failure only costs speed.
 **Used by** `finetune_field.main`, [`train_formulation.main`](#train_formulation.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_support.py#L279"><code>static_dynamic_obstacles/src/training_support.py</code></a>, lines 279–295 (17 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_support.py#L278"><code>static_dynamic_obstacles/src/training_support.py</code></a>, lines 278–294 (17 lines)</summary>
 
 ```python
 def disable_efficiency_mode() -> None:
@@ -985,7 +985,7 @@ algorithm and nothing else. `target_kl` was added after the first PPO run's KL d
 the epochs at a KL budget keeps each update small.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_formulation.py#L58"><code>static_dynamic_obstacles/src/train_formulation.py</code></a>, lines 58–112 (55 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_formulation.py#L59"><code>static_dynamic_obstacles/src/train_formulation.py</code></a>, lines 59–113 (55 lines)</summary>
 
 ```python
 # Learner settings
@@ -1083,7 +1083,7 @@ policy's entropy stays near a target.
 
 **Used by** [`main`](#train_formulation.main)
 
-<sub>Source: [`static_dynamic_obstacles/src/train_formulation.py`](../asv-lidar/static_dynamic_obstacles/src/train_formulation.py#L151), lines 151–160</sub>
+<sub>Source: [`static_dynamic_obstacles/src/train_formulation.py`](../asv-lidar/static_dynamic_obstacles/src/train_formulation.py#L152), lines 152–161</sub>
 
 ```python
 def learner_hyperparameters(args) -> Dict:
@@ -1714,14 +1714,11 @@ platform_record() -> Dict
 
 **Used by** `finetune_field.main`, [`train_formulation.run_record`](#train_formulation.run_record)
 
-<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L254), lines 254–263</sub>
+<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L256), lines 256–262</sub>
 
 ```python
 def platform_record() -> Dict:
     """Software versions, machine and source commit, for the run's `config.json`."""
-    import sb3_contrib
-    import stable_baselines3
-    import torch
     return {"python": platform.python_version(), "torch": torch.__version__,
             "stable_baselines3": stable_baselines3.__version__,
             "sb3_contrib": sb3_contrib.__version__, "numpy": np.__version__,
@@ -1743,7 +1740,7 @@ _git_state() -> Dict
 
 **Used by** [`platform_record`](#training_support.platform_record)
 
-<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L266), lines 266–276</sub>
+<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L265), lines 265–275</sub>
 
 ```python
 def _git_state() -> Dict:
@@ -1795,7 +1792,7 @@ where it stopped.
 **Used by** [`main`](#train_formulation.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_formulation.py#L216"><code>static_dynamic_obstacles/src/train_formulation.py</code></a>, lines 216–243 (28 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_formulation.py#L217"><code>static_dynamic_obstacles/src/train_formulation.py</code></a>, lines 217–244 (28 lines)</summary>
 
 ```python
 def make_training_env(run, gamma: float) -> VecNormalize:
@@ -1875,7 +1872,7 @@ Returns a function that each worker process runs to build its environment. In or
 **Used by** `finetune_field.main`, [`train_formulation.make_training_env`](#train_formulation.make_training_env)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_support.py#L44"><code>static_dynamic_obstacles/src/training_support.py</code></a>, lines 44–65 (22 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_support.py#L47"><code>static_dynamic_obstacles/src/training_support.py</code></a>, lines 47–67 (21 lines)</summary>
 
 ```python
 def make_env(rank: int, seed: int, stage: int, randomisation, torch_threads: int = 0,
@@ -1890,7 +1887,6 @@ def make_env(rank: int, seed: int, stage: int, randomisation, torch_threads: int
         if overlay:
             importlib.import_module("formulation_v3" if overlay is True else str(overlay)).apply(cfg)
         if torch_threads:
-            import torch
             torch.set_num_threads(torch_threads)
         if r2_slowdown_test:
             cfg.R2_SLOWDOWN_TEST = r2_slowdown_test
@@ -1921,7 +1917,7 @@ removed, then each row is written with up to five retries.
 **Used by** `finetune_field.main`, [`train_formulation.make_training_env`](#train_formulation.make_training_env)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_support.py#L92"><code>static_dynamic_obstacles/src/training_support.py</code></a>, lines 92–114 (23 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_support.py#L94"><code>static_dynamic_obstacles/src/training_support.py</code></a>, lines 94–116 (23 lines)</summary>
 
 ```python
 class RetryingVecMonitor(VecMonitor):
@@ -1988,7 +1984,7 @@ All run on the CPU: the networks are small and the time goes into the simulation
 **Used by** [`main`](#train_formulation.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_formulation.py#L163"><code>static_dynamic_obstacles/src/train_formulation.py</code></a>, lines 163–183 (21 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_formulation.py#L164"><code>static_dynamic_obstacles/src/train_formulation.py</code></a>, lines 164–184 (21 lines)</summary>
 
 ```python
 def new_model(args, vec_env, hyperparameters: Dict):
@@ -2048,7 +2044,7 @@ resume entry.
 **Used by** [`main`](#train_formulation.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_formulation.py#L186"><code>static_dynamic_obstacles/src/train_formulation.py</code></a>, lines 186–210 (25 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_formulation.py#L187"><code>static_dynamic_obstacles/src/train_formulation.py</code></a>, lines 187–211 (25 lines)</summary>
 
 ```python
 def resumed_model(run, vec_env, hyperparameters: Dict):
@@ -2113,7 +2109,7 @@ and the validation. The validation callback depends on the formulation:
 **Used by** [`main`](#train_formulation.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_formulation.py#L246"><code>static_dynamic_obstacles/src/train_formulation.py</code></a>, lines 246–268 (23 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/train_formulation.py#L247"><code>static_dynamic_obstacles/src/train_formulation.py</code></a>, lines 247–268 (22 lines)</summary>
 
 ```python
 def make_callbacks(run) -> CallbackList:
@@ -2130,7 +2126,6 @@ def make_callbacks(run) -> CallbackList:
 
     modes = ("off", "on") if args.eval_supervisor == "both" else (args.eval_supervisor,)
     if run.baseline and "overlay" in run.baseline["formulation"]:
-        import formulation_v3
         evaluation = FieldEvalCallback(run.run_dir, args.eval_freq, args.eval_freq, modes, args.algo,
                                        args.eval_per_class, coupled_set=formulation_v3.field_development_set,
                                        resume_from=resume_steps)
@@ -2173,7 +2168,7 @@ reached. With baseline-v3's schedule and a 2.5 M curriculum budget the stages st
 
 **Used by** [`train_formulation.make_training_env`](#train_formulation.make_training_env), `ScenarioStageCallback._update_stage`
 
-<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L120), lines 120–126</sub>
+<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L122), lines 122–128</sub>
 
 ```python
 def stage_at(schedule: Sequence[Tuple[float, int]], fraction: float) -> int:
@@ -2214,7 +2209,7 @@ resume, the earlier switches are read back so the file keeps the whole history.
 **Used by** [`train_formulation.make_callbacks`](#train_formulation.make_callbacks)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_support.py#L129"><code>static_dynamic_obstacles/src/training_support.py</code></a>, lines 129–156 (28 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_support.py#L131"><code>static_dynamic_obstacles/src/training_support.py</code></a>, lines 131–158 (28 lines)</summary>
 
 ```python
 class ScenarioStageCallback(BaseCallback):
@@ -2256,7 +2251,7 @@ too large for the repository. Buffers go to a folder beside it (`asv_replay_buff
 `ASV_REPLAY_BUFFER_DIR` environment variable). A buffer exists so that a resumed run continues on the
 same data; a resume without it is a different experiment. Saving is skipped when less than 3 GB is free.
 
-<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L30), lines 30–33</sub>
+<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L33), lines 33–36</sub>
 
 ```python
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -2294,7 +2289,7 @@ replay_buffer_path(run_dir, algo, steps, base=None) -> Path
 
 **Used by** [`find_replay_buffer`](#training_support.find_replay_buffer), `ReplayBufferCheckpoint.save`
 
-<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L162), lines 162–163</sub>
+<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L164), lines 164–165</sub>
 
 ```python
 def replay_buffer_path(run_dir: Path, algo: str, steps: int, base: Optional[Path] = None) -> Path:
@@ -2323,7 +2318,7 @@ best_replay_buffer_path(run_dir, algo, base=None) -> Path
 
 **Used by** `finetune_field.main`, [`clean_replay_buffers`](#training_support.clean_replay_buffers), [`validation.FormulationEvalCallback._save_best_model`](#validation.FormulationEvalCallback._save_best_model)
 
-<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L166), lines 166–168</sub>
+<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L168), lines 168–170</sub>
 
 ```python
 def best_replay_buffer_path(run_dir: Path, algo: str, base: Optional[Path] = None) -> Path:
@@ -2353,7 +2348,7 @@ find_replay_buffer(run_dir, algo, steps) -> Optional[Path]
 
 **Used by** [`train_asv._plan_resume`](#train_asv._plan_resume), [`train_formulation.resumed_model`](#train_formulation.resumed_model)
 
-<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L171), lines 171–174</sub>
+<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L173), lines 173–176</sub>
 
 ```python
 def find_replay_buffer(run_dir: Path, algo: str, steps: int) -> Optional[Path]:
@@ -2388,7 +2383,7 @@ file under the real name.
 
 **Used by** `ReplayBufferCheckpoint.save`, [`validation.FormulationEvalCallback._save_best_model`](#validation.FormulationEvalCallback._save_best_model)
 
-<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L177), lines 177–188</sub>
+<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L179), lines 179–190</sub>
 
 ```python
 def save_replay_buffer(model, target: Path) -> bool:
@@ -2433,7 +2428,7 @@ interval is the checkpoint interval divided by the number of workers.
 **Used by** `finetune_field.main`, [`train_formulation.make_callbacks`](#train_formulation.make_callbacks)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_support.py#L191"><code>static_dynamic_obstacles/src/training_support.py</code></a>, lines 191–213 (23 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_support.py#L193"><code>static_dynamic_obstacles/src/training_support.py</code></a>, lines 193–215 (23 lines)</summary>
 
 ```python
 class ReplayBufferCheckpoint(BaseCallback):
@@ -2490,7 +2485,7 @@ buffer of the best model is not kept by default (`KEEP_FINAL_BUFFER`, `KEEP_BEST
 **Used by** [`train_formulation.main`](#train_formulation.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_support.py#L216"><code>static_dynamic_obstacles/src/training_support.py</code></a>, lines 216–232 (17 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_support.py#L218"><code>static_dynamic_obstacles/src/training_support.py</code></a>, lines 218–234 (17 lines)</summary>
 
 ```python
 def clean_replay_buffers(run_dir: Path, algo: str, keep_final: bool, keep_best: bool) -> None:
@@ -2540,7 +2535,7 @@ Retries a file operation for up to a minute while OneDrive holds the file.
 
 **Used by** [`save_replay_buffer`](#training_support.save_replay_buffer), `_delete`
 
-<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L239), lines 239–248</sub>
+<sub>Source: [`static_dynamic_obstacles/src/training_support.py`](../asv-lidar/static_dynamic_obstacles/src/training_support.py#L241), lines 241–250</sub>
 
 ```python
 def _retry_locked(action: Callable[[], None], attempts: int = 30, wait_s: float = 2.0) -> bool:
@@ -2562,7 +2557,7 @@ in evaluation (`port`: turning the wrong way while giving way; `bow`: crossing a
 `side`: passing on the wrong side; `hold`: not holding course and speed while being overtaken; `r8`:
 action too late or too small; see `rl_policy_reward.md`, section 6).
 
-<sub>Source: [`static_dynamic_obstacles/src/validation.py`](../asv-lidar/static_dynamic_obstacles/src/validation.py#L27), lines 27–29</sub>
+<sub>Source: [`static_dynamic_obstacles/src/validation.py`](../asv-lidar/static_dynamic_obstacles/src/validation.py#L28), lines 28–30</sub>
 
 ```python
 EVAL_CLASSES = ("head_on", "crossing", "overtaking", "being_overtaken", "null", "no_target")
@@ -2598,7 +2593,7 @@ time it is built. With `per_class = 20` it has 120 episodes.
 **Used by** [`FormulationEvalCallback.__init__`](#validation.FormulationEvalCallback.__init__)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L32"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 32–46 (15 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L33"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 33–47 (15 lines)</summary>
 
 ```python
 def development_set(per_class: int) -> List:
@@ -2647,7 +2642,7 @@ plain deterministic `predict`.
 **Used by** [`validation.run_eval_episode`](#validation.run_eval_episode)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_support.py#L68"><code>static_dynamic_obstacles/src/training_support.py</code></a>, lines 68–89 (22 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/training_support.py#L70"><code>static_dynamic_obstacles/src/training_support.py</code></a>, lines 70–91 (22 lines)</summary>
 
 ```python
 class EpisodeActor:
@@ -2709,7 +2704,7 @@ the goal and collides is paid as a collision by the reward, and the outcome foll
 **Used by** [`FormulationEvalCallback._evaluate`](#validation.FormulationEvalCallback._evaluate)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L49"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 49–84 (36 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L50"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 50–85 (36 lines)</summary>
 
 ```python
 def run_eval_episode(model, env: ASVLidarEnv, built, seed: int) -> Dict:
@@ -2759,7 +2754,7 @@ $$S = \text{goal rate} - 2 \times \text{collision rate},$$
 which weighs a collision twice a missed goal.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L87"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 87–110 (24 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L88"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 88–111 (24 lines)</summary>
 
 ```python
 def goal_rate(rows: List[Dict]) -> float:
@@ -2819,7 +2814,7 @@ bookkeeping: the best score so far, the next evaluation step, the history and an
 evaluation points.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L120"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 120–137 (18 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L121"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 121–138 (18 lines)</summary>
 
 ```python
 def __init__(self, run_dir: Path, eval_freq: int, per_class: int, supervisor_modes=("on",),
@@ -2869,7 +2864,7 @@ the next evaluation is set to the first multiple of the interval after the check
 **Used by** [`FormulationEvalCallback.__init__`](#validation.FormulationEvalCallback.__init__)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L139"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 139–156 (18 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L140"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 140–157 (18 lines)</summary>
 
 ```python
 def _restore(self, steps: int) -> None:
@@ -2911,7 +2906,7 @@ FormulationEvalCallback._on_step() -> bool
 
 **Returns** `bool` – True, so that training goes on
 
-<sub>Source: [`static_dynamic_obstacles/src/validation.py`](../asv-lidar/static_dynamic_obstacles/src/validation.py#L158), lines 158–167</sub>
+<sub>Source: [`static_dynamic_obstacles/src/validation.py`](../asv-lidar/static_dynamic_obstacles/src/validation.py#L159), lines 159–168</sub>
 
 ```python
 def _on_step(self) -> bool:
@@ -2936,7 +2931,7 @@ Evaluate the final model.
 FormulationEvalCallback._on_training_end() -> None
 ```
 
-<sub>Source: [`static_dynamic_obstacles/src/validation.py`](../asv-lidar/static_dynamic_obstacles/src/validation.py#L169), lines 169–170</sub>
+<sub>Source: [`static_dynamic_obstacles/src/validation.py`](../asv-lidar/static_dynamic_obstacles/src/validation.py#L170), lines 170–171</sub>
 
 ```python
 def _on_training_end(self) -> None:
@@ -2962,7 +2957,7 @@ For each requested safety-layer mode, runs every validation episode with evaluat
 **Used by** [`FormulationEvalCallback._on_step`](#validation.FormulationEvalCallback._on_step), [`FormulationEvalCallback._on_training_end`](#validation.FormulationEvalCallback._on_training_end)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L172"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 172–184 (13 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L173"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 173–185 (13 lines)</summary>
 
 ```python
 def _evaluate(self) -> None:
@@ -3011,7 +3006,7 @@ overall and per class.
 **Used by** [`FormulationEvalCallback._evaluate`](#validation.FormulationEvalCallback._evaluate)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L209"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 209–227 (19 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L210"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 210–228 (19 lines)</summary>
 
 ```python
 def _summarise(self, rows: List[Dict], mode: str, started: float) -> Dict:
@@ -3061,7 +3056,7 @@ numbers to TensorBoard.
 
 **Used by** [`FormulationEvalCallback._evaluate`](#validation.FormulationEvalCallback._evaluate)
 
-<sub>Source: [`static_dynamic_obstacles/src/validation.py`](../asv-lidar/static_dynamic_obstacles/src/validation.py#L186), lines 186–197</sub>
+<sub>Source: [`static_dynamic_obstacles/src/validation.py`](../asv-lidar/static_dynamic_obstacles/src/validation.py#L187), lines 187–198</sub>
 
 ```python
 def _record(self, rows: List[Dict], summary: Dict) -> None:
@@ -3094,7 +3089,7 @@ Saves `best_model.zip` with its normalisation statistics and, for off-policy lea
 
 **Used by** [`FormulationEvalCallback._evaluate`](#validation.FormulationEvalCallback._evaluate)
 
-<sub>Source: [`static_dynamic_obstacles/src/validation.py`](../asv-lidar/static_dynamic_obstacles/src/validation.py#L199), lines 199–203</sub>
+<sub>Source: [`static_dynamic_obstacles/src/validation.py`](../asv-lidar/static_dynamic_obstacles/src/validation.py#L200), lines 200–204</sub>
 
 ```python
 def _save_best_model(self) -> None:
@@ -3141,7 +3136,7 @@ model is evaluated first and stays best unless beaten.
 **Used by** `finetune_field.main`, [`train_formulation.make_callbacks`](#train_formulation.make_callbacks)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L237"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 237–282 (46 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/validation.py#L238"><code>static_dynamic_obstacles/src/validation.py</code></a>, lines 238–282 (45 lines)</summary>
 
 ```python
 class FieldEvalCallback(FormulationEvalCallback):
@@ -3155,7 +3150,6 @@ class FieldEvalCallback(FormulationEvalCallback):
                  per_class: int, coupled_set=None, resume_from: Optional[int] = None):
         super().__init__(run_dir, eval_freq, per_class, supervisor_modes=supervisor_modes, algo=algo,
                          resume_from=resume_from)
-        import field_training
         self.groups = ("NT", *field_training.ENCOUNTER_CODES)
         self.n_decoupled = len(self.scenarios)
         print("[FIELD] building the field evaluation scenarios ...", flush=True)
@@ -3231,7 +3225,7 @@ policy has learned both halves (passing panels, and handling encounters).
 - The validation constants define the coupled half of the validation set (below).
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/formulation_v3.py#L27"><code>static_dynamic_obstacles/src/formulation_v3.py</code></a>, lines 27–55 (29 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/formulation_v3.py#L32"><code>static_dynamic_obstacles/src/formulation_v3.py</code></a>, lines 32–60 (29 lines)</summary>
 
 ```python
 ID = "baseline-v3"
@@ -3292,7 +3286,7 @@ stage 5 plus their overrides.
 
 **Used by** [`apply`](#formulation_v3.apply)
 
-<sub>Source: [`static_dynamic_obstacles/src/formulation_v3.py`](../asv-lidar/static_dynamic_obstacles/src/formulation_v3.py#L58), lines 58–65</sub>
+<sub>Source: [`static_dynamic_obstacles/src/formulation_v3.py`](../asv-lidar/static_dynamic_obstacles/src/formulation_v3.py#L63), lines 63–70</sub>
 
 ```python
 def stages(cfg) -> Dict[int, dict]:
@@ -3328,7 +3322,7 @@ call does nothing.
 
 **Used by** `baseline_config.snapshot`
 
-<sub>Source: [`static_dynamic_obstacles/src/formulation_v3.py`](../asv-lidar/static_dynamic_obstacles/src/formulation_v3.py#L68), lines 68–76</sub>
+<sub>Source: [`static_dynamic_obstacles/src/formulation_v3.py`](../asv-lidar/static_dynamic_obstacles/src/formulation_v3.py#L73), lines 73–81</sub>
 
 ```python
 def apply(cfg) -> None:
@@ -3361,13 +3355,11 @@ changed overlay is detected by `baseline_config.check`.
 
 **Used by** `baseline_config.snapshot`
 
-<details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/formulation_v3.py#L79"><code>static_dynamic_obstacles/src/formulation_v3.py</code></a>, lines 79–91 (13 lines)</summary>
+<sub>Source: [`static_dynamic_obstacles/src/formulation_v3.py`](../asv-lidar/static_dynamic_obstacles/src/formulation_v3.py#L84), lines 84–95</sub>
 
 ```python
 def snapshot() -> dict:
     """What the frozen config records for the overlay (digest-bearing)."""
-    import field_training as ft
     return {"id": ID, "revision": REVISION, "timesteps": TIMESTEPS,
             "stage_fractions": [list(x) for x in STAGE_FRACTIONS],
             "stage_overrides": {str(k): {kk: (list(v) if isinstance(v, tuple) else v)
@@ -3379,8 +3371,6 @@ def snapshot() -> dict:
             "near_layouts": {"panel_shift_m": list(ft.NEAR_PANEL_SHIFT_M), "end_shift_m": ft.NEAR_END_SHIFT_M,
                              "distance_m": list(ft.NEAR_DISTANCE_M)}}
 ```
-
-</details>
 
 <a id="formulation_v3.field_development_set"></a>
 
@@ -3405,14 +3395,11 @@ are near-field-layout draws. Every episode passes the space-time check. Case ide
 **Used by** [`test_asv.validation_set`](rl_policy_evaluation.md#test_asv.validation_set)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/formulation_v3.py#L94"><code>static_dynamic_obstacles/src/formulation_v3.py</code></a>, lines 94–112 (19 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/formulation_v3.py#L98"><code>static_dynamic_obstacles/src/formulation_v3.py</code></a>, lines 98–113 (16 lines)</summary>
 
 ```python
 def field_development_set() -> List:
     """The v3 field development set (150 episodes; see the module docstring)."""
-    import numpy as np
-    import field_training as ft
-    import scenario as scn
     out = []
     plan = [("NT", DEV_NO_TARGET, False)]
     for code in ft.ENCOUNTER_CODES:
@@ -3457,7 +3444,7 @@ encounters happen within 3 m of a panel.
 | `VALIDATION_*` | the module's own fixed set (section 6.6) |
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_training.py#L31"><code>static_dynamic_obstacles/src/field_training.py</code></a>, lines 31–58 (28 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_training.py#L32"><code>static_dynamic_obstacles/src/field_training.py</code></a>, lines 32–59 (28 lines)</summary>
 
 ```python
 REVISION = "1.0"
@@ -3529,7 +3516,7 @@ sample_layout(rng, straight=False) -> Optional[dict]
 **Used by** [`sample`](#field_training.sample)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_training.py#L121"><code>static_dynamic_obstacles/src/field_training.py</code></a>, lines 121–148 (28 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_training.py#L122"><code>static_dynamic_obstacles/src/field_training.py</code></a>, lines 122–149 (28 lines)</summary>
 
 ```python
 def sample_layout(rng, straight: bool = False) -> Optional[dict]:
@@ -3595,7 +3582,7 @@ layout with the panels as square polygons.
 **Used by** [`sample_near_layout`](#field_training.sample_near_layout), [`sample_layout`](#field_training.sample_layout)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_training.py#L102"><code>static_dynamic_obstacles/src/field_training.py</code></a>, lines 102–118 (17 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_training.py#L103"><code>static_dynamic_obstacles/src/field_training.py</code></a>, lines 103–119 (17 lines)</summary>
 
 ```python
 def _checked(start, goal, centres, motif) -> Optional[dict]:
@@ -3649,7 +3636,7 @@ panel mismatches (each published panel to the nearest drawn panel).
 
 **Used by** [`sample_near_layout`](#field_training.sample_near_layout)
 
-<sub>Source: [`static_dynamic_obstacles/src/field_training.py`](../asv-lidar/static_dynamic_obstacles/src/field_training.py#L66), lines 66–70</sub>
+<sub>Source: [`static_dynamic_obstacles/src/field_training.py`](../asv-lidar/static_dynamic_obstacles/src/field_training.py#L67), lines 67–71</sub>
 
 ```python
 def layout_distance(start, goal, centres, lay) -> float:
@@ -3686,7 +3673,7 @@ near-duplicate.
 
 **Used by** [`_checked`](#field_training._checked)
 
-<sub>Source: [`static_dynamic_obstacles/src/field_training.py`](../asv-lidar/static_dynamic_obstacles/src/field_training.py#L73), lines 73–80</sub>
+<sub>Source: [`static_dynamic_obstacles/src/field_training.py`](../asv-lidar/static_dynamic_obstacles/src/field_training.py#L74), lines 74–81</sub>
 
 ```python
 def _near_deployment_layout(start, goal, panels) -> bool:
@@ -3727,7 +3714,7 @@ field layouts, never one of them.
 **Used by** [`sample`](#field_training.sample)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_training.py#L83"><code>static_dynamic_obstacles/src/field_training.py</code></a>, lines 83–99 (17 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_training.py#L84"><code>static_dynamic_obstacles/src/field_training.py</code></a>, lines 84–100 (17 lines)</summary>
 
 ```python
 def sample_near_layout(rng) -> Optional[dict]:
@@ -3781,7 +3768,7 @@ steps), until the hull leaves the wall box where field targets stop.
 **Used by** [`sample`](#field_training.sample)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_training.py#L151"><code>static_dynamic_obstacles/src/field_training.py</code></a>, lines 151–165 (15 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_training.py#L152"><code>static_dynamic_obstacles/src/field_training.py</code></a>, lines 152–166 (15 lines)</summary>
 
 ```python
 def _straight_clearance(built, panels, horizon_s: float) -> float:
@@ -3827,7 +3814,7 @@ True when the target hull starts inside the wall box.
 
 **Used by** [`sample`](#field_training.sample)
 
-<sub>Source: [`static_dynamic_obstacles/src/field_training.py`](../asv-lidar/static_dynamic_obstacles/src/field_training.py#L168), lines 168–171</sub>
+<sub>Source: [`static_dynamic_obstacles/src/field_training.py`](../asv-lidar/static_dynamic_obstacles/src/field_training.py#L169), lines 169–172</sub>
 
 ```python
 def _inside_box(built) -> bool:
@@ -3891,7 +3878,7 @@ sample(
 **Used by** [`env_scenarios.ScenarioMixin.set_field_mix`](rl_policy_env.md#env_scenarios.ScenarioMixin.set_field_mix), [`env_scenarios.ScenarioMixin._draw_scenario`](rl_policy_env.md#env_scenarios.ScenarioMixin._draw_scenario), [`validation_set`](#field_training.validation_set), [`formulation_v3.field_development_set`](#formulation_v3.field_development_set), `test_set_builder._fs_episode`
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_training.py#L174"><code>static_dynamic_obstacles/src/field_training.py</code></a>, lines 174–249 (76 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/field_training.py#L175"><code>static_dynamic_obstacles/src/field_training.py</code></a>, lines 175–249 (75 lines)</summary>
 
 ```python
 def sample(rng, namespace: str = "training", generator: Optional[scn.ScenarioGenerator] = None,
@@ -3966,7 +3953,6 @@ def sample(rng, namespace: str = "training", generator: Optional[scn.ScenarioGen
                 built.target_behaviour = tgt.T_VS
                 built.flags = dict(built.flags, speed_profile=prof)
             if solvable_only:
-                import feasibility_st
                 if not feasibility_st.scenario_solvable(built, layout["panels"])["solvable"]:
                     continue
             return built
@@ -4055,7 +4041,7 @@ coefficient back down.
 **Used by** `main`
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/finetune_field.py#L44"><code>static_dynamic_obstacles/src/finetune_field.py</code></a>, lines 44–73 (30 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/finetune_field.py#L49"><code>static_dynamic_obstacles/src/finetune_field.py</code></a>, lines 49–76 (28 lines)</summary>
 
 ```python
 class EntropyBoost(BaseCallback):
@@ -4071,8 +4057,6 @@ class EntropyBoost(BaseCallback):
         self.until, self.saved = None, None
 
     def _on_training_start(self) -> None:
-        import math
-        import torch
         m = self.model
         if getattr(m, "log_ent_coef", None) is None:
             return                                   # fixed coefficient: nothing to boost
@@ -4097,7 +4081,7 @@ against the source's frozen formulation, and finds the start model, its normalis
 for SAC or TQC, its replay buffer (from the final model, the best model or a named checkpoint).
 
 <details>
-<summary>Source: <code>main</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/finetune_field.py#L85"><code>static_dynamic_obstacles/src/finetune_field.py</code></a>, lines 85–130 (46 lines)</summary>
+<summary>Source: <code>main</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/finetune_field.py#L88"><code>static_dynamic_obstacles/src/finetune_field.py</code></a>, lines 88–131 (44 lines)</summary>
 
 ```python
 def main() -> None:
@@ -4112,7 +4096,6 @@ def main() -> None:
     source = args.source if args.source.is_absolute() else ROOT / args.source
     previous = json.loads((source / "config.json").read_text())
     algo, seed = previous["algo"], int(previous["seed"])
-    import baseline_config
     base = json.loads((ROOT / spec["base_config"]).read_text())
     problems = baseline_config.check(cfg, tf, base)      # installs baseline-v3's overlay if it has one
     if problems:
@@ -4143,7 +4126,6 @@ def main() -> None:
         raise SystemExit(f"{source.name} has no {start_model.name}")
     if algo in tf.OFF_POLICY and buffer is None:
         raise SystemExit(f"no replay buffer for {source.name}'s {start_model.name}")
-    import zipfile
     with zipfile.ZipFile(start_model) as z:          # the checkpoint's own step count
         start_steps = int(json.loads(z.read("data"))["num_timesteps"])
 ```
@@ -4155,7 +4137,7 @@ starts the workers, installs the fine-tune's stage or coupled-layout mix in ever
 model, statistics and buffer, and restores the buffer.
 
 <details>
-<summary>Source: <code>main</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/finetune_field.py#L132"><code>static_dynamic_obstacles/src/finetune_field.py</code></a>, lines 132–194 (63 lines)</summary>
+<summary>Source: <code>main</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/finetune_field.py#L133"><code>static_dynamic_obstacles/src/finetune_field.py</code></a>, lines 133–195 (63 lines)</summary>
 
 ```python
 if args.smoke:
@@ -4229,7 +4211,7 @@ Checkpoints, buffer checkpoints, the optional entropy boost and the coupled vali
 for the remaining steps.
 
 <details>
-<summary>Source: <code>main</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/finetune_field.py#L195"><code>static_dynamic_obstacles/src/finetune_field.py</code></a>, lines 195–221 (27 lines)</summary>
+<summary>Source: <code>main</code> in <a href="../asv-lidar/static_dynamic_obstacles/src/finetune_field.py#L196"><code>static_dynamic_obstacles/src/finetune_field.py</code></a>, lines 196–221 (26 lines)</summary>
 
 ```python
 every = max(int(spec["checkpoint_every"]) // num_envs, 1)
@@ -4245,7 +4227,6 @@ if not args.smoke:
     modes = ("off", "on") if supervisor == "both" else (supervisor,)
     extra_set = None
     if overlay:
-        import formulation_v3
         extra_set = formulation_v3.field_development_set
     cb = FieldEvalCallback(run_dir, int(spec["eval_freq"]), start_steps, modes, algo,
                            int(previous.get("eval_per_class", 20)), coupled_set=extra_set)

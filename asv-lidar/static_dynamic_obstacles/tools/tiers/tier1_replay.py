@@ -17,6 +17,18 @@ import numpy as np
 import pandas as pd
 
 from common import CONTROLLERS, RESULTS, ROOT, development_set, head_on_width_set, run_pool, width_bin
+import command_line     # after common, which puts src/ on the path
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+POLICY = "model"      # "model", or a classical controller (names in CONTROLLERS)
+# a model .zip
+MODEL = ROOT / "runs" / "ppo_formulation_seed0_v3" / "final_model.zip"
+TAG = "run3"          # name of the output
+PER_CLASS = 20        # episodes per encounter class
+SAFETY = None         # None: as in constants.py; "on", "off"
+SAFETY_VERSION = 1    # safety layer used when it is on: 1 the emergency stop alone, 2 to 19 src/safety_v<N>.py
+STOP_TEST_FIT = None  # None: as in constants.py; "on", "off"
+PROCESSES = None      # None: cores - 2
 
 
 def _own_eval(model_path: Path) -> pd.DataFrame:
@@ -32,19 +44,19 @@ def _own_eval(model_path: Path) -> pd.DataFrame:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", type=Path, default=ROOT / "runs" / "ppo_formulation_seed0_v3" / "final_model.zip")
-    ap.add_argument("--per-class", type=int, default=20)
-    ap.add_argument("--tag", default="run3")
-    ap.add_argument("--processes", type=int, default=None, help="worker processes (default: cores - 2)")
-    ap.add_argument("--safety-version", type=int, choices=range(1, 20), metavar="N", default=1,
+    ap.add_argument("--model", type=Path, default=MODEL)
+    ap.add_argument("--per-class", type=int, default=PER_CLASS)
+    ap.add_argument("--tag", default=TAG)
+    ap.add_argument("--processes", type=int, default=PROCESSES, help="worker processes (default: cores - 2)")
+    ap.add_argument("--safety-version", type=int, choices=range(1, 20), metavar="N", default=SAFETY_VERSION,
                     help="runtime filter version when --safety on")
-    ap.add_argument("--stop-test-fit", choices=("on", "off"), default=None,
+    ap.add_argument("--stop-test-fit", choices=("on", "off"), default=STOP_TEST_FIT,
                     help="override STOP_TEST_USES_HULL_FIT in the workers (F66 A/B)")
-    ap.add_argument("--safety", "--supervisor", dest="supervisor", choices=("on", "off"), default=None,
+    ap.add_argument("--safety", "--supervisor", dest="supervisor", choices=("on", "off"), default=SAFETY,
                     help="F68: run the replay with the stop latch on or off")
-    ap.add_argument("--policy", choices=("model", *CONTROLLERS), default="model",
+    ap.add_argument("--policy", choices=("model", *CONTROLLERS), default=POLICY,
                     help="replay a saved model (default) or an onboard controller")
-    args = ap.parse_args()
+    args = command_line.parse_args(ap)
     model = args.model if args.model.is_absolute() else ROOT / args.model
     if args.policy != "model":
         model = None

@@ -28,20 +28,27 @@ from typing import Dict, List
 
 import numpy as np
 import pandas as pd
+import torch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools" / "tiers"))
 sys.path.insert(0, str(ROOT / "tools" / "diagnostics"))
 
-import constant_temp as ct  # noqa: E402
-import constants as cfg  # noqa: E402
-import curriculum  # noqa: E402
-import field_test_cases as ftc  # noqa: E402
-import paper2_set as p2  # noqa: E402
-import train_formulation as tf  # noqa: E402
-from common import load_model, run_episode  # noqa: E402
-from env import ASVLidarEnv  # noqa: E402
+import colregs_compliance as cc
+import constant_temp as ct
+import constants as cfg
+import curriculum
+import field_test_cases as ftc
+import paper2_set as p2
+import train_formulation as tf
+from common import load_model, run_episode
+from env import ASVLidarEnv
+from nominal import nominal_encounter
+from ship import VESSEL_LENGTH
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+PROCESSES = 8  # worker processes
 
 OUT = ROOT / "results" / "field_suite"
 MODEL = ROOT / "runs" / "sac_formulation_seed0_bl3" / "best_model.zip"
@@ -85,7 +92,6 @@ def nominal_check(env, built, seed: int) -> Dict:
     """`paper2_set.nominal_check`, also for the open basin, where there is no panel to clear."""
     if (built.flags or {}).get("fixed_obstacles"):
         return p2.nominal_check(env, built, seed)
-    from nominal import nominal_encounter
     env.reset(seed=seed, options={"generated": built})
     nominal = nominal_encounter(env)
     track = nominal["target"]
@@ -103,7 +109,6 @@ def launched(built, dt: float):
     b = copy.deepcopy(built)
     h, s = math.radians(float(b.target_heading)), float(b.target_speed) * dt
     x, y = float(b.target_spawn[0]) + s * math.sin(h), float(b.target_spawn[1]) + s * math.cos(h)
-    from ship import VESSEL_LENGTH
     m = ct.FIELD_WALL_MARGIN_M + 0.5 * VESSEL_LENGTH
     if not (m <= x <= cfg.MAP_WIDTH - m and m <= y <= cfg.MAP_HEIGHT - m):
         return built, 0.0
@@ -115,7 +120,6 @@ _W: Dict = {}
 
 
 def _init() -> None:
-    import torch
     torch.set_num_threads(1)
     curriculum.apply_stage(tf.PROPULSION_STAGE)
     _W["model"] = load_model(MODEL)
@@ -127,7 +131,6 @@ def _init() -> None:
 
 
 def rule_check(row: Dict, built) -> Dict:
-    import colregs_compliance as cc
     traj = row.get("_traj")
     if traj is None or "tgt_x" not in traj:
         return {}
@@ -300,7 +303,7 @@ def main() -> int:
     ap.add_argument("--search", action="store_true")
     ap.add_argument("--extend", action="store_true", help="search further where no rule-consistent case was kept")
     ap.add_argument("--write", action="store_true")
-    ap.add_argument("--processes", type=int, default=8)
+    ap.add_argument("--processes", type=int, default=PROCESSES)
     args = ap.parse_args()
     if args.search:
         search(args.processes)

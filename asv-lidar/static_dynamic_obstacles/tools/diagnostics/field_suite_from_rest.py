@@ -28,6 +28,13 @@ import time
 from multiprocessing import get_context
 from pathlib import Path
 
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+CASES_RUN = "all"                   # "all", or names, comma-separated
+CONDITIONS = "cruise,rest,delayed"  # of "cruise", "rest", "delayed", comma-separated
+LAUNCH_DELAY_S = 6.5                # s, of the target in "delayed"
+SEEDS = 10                          # runs per case and condition
+PROCESSES = 4                       # worker processes
+
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src"
 OUT = ROOT / "results" / "field_suite" / "from_rest"
@@ -36,7 +43,7 @@ OUT = ROOT / "results" / "field_suite" / "from_rest"
 def _init():
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     sys.path.insert(0, str(SRC))
-    import torch
+    import torch                    # here and in the functions below: after the thread limit
     torch.set_num_threads(1)
 
 
@@ -104,11 +111,11 @@ def run_one(job):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--seeds", type=int, default=10)
-    ap.add_argument("--processes", type=int, default=4)
-    ap.add_argument("--cases", default="all")
-    ap.add_argument("--launch-delay-s", type=float, default=6.5)
-    ap.add_argument("--conditions", default="cruise,rest,delayed")
+    ap.add_argument("--seeds", type=int, default=SEEDS)
+    ap.add_argument("--processes", type=int, default=PROCESSES)
+    ap.add_argument("--cases", default=CASES_RUN)
+    ap.add_argument("--launch-delay-s", type=float, default=LAUNCH_DELAY_S)
+    ap.add_argument("--conditions", default=CONDITIONS)
     args = ap.parse_args()
     sys.path.insert(0, str(SRC))
     import field_test_cases as ftc

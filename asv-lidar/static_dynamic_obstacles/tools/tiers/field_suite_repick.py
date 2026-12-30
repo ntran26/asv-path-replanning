@@ -30,21 +30,27 @@ from typing import Dict, List, Optional
 
 import numpy as np
 import pandas as pd
+import torch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools" / "tiers"))
 sys.path.insert(0, str(ROOT / "tools" / "diagnostics"))
 
-import constant_temp as ct  # noqa: E402
-import constants as cfg  # noqa: E402
-import curriculum  # noqa: E402
-import field_suite as fs  # noqa: E402
-import field_test_cases as ftc  # noqa: E402
-import paper2_set as p2  # noqa: E402
-import train_formulation as tf  # noqa: E402
-from common import load_model, run_episode  # noqa: E402
-from env import ASVLidarEnv  # noqa: E402
+import constant_temp as ct
+import constants as cfg
+import curriculum
+import field_suite as fs
+import field_test_cases as ftc
+import paper2_set as p2
+import train_formulation as tf
+from common import load_model, run_episode
+from env import ASVLidarEnv
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+MAX_DRAWS = 400  # candidates tried at most
+WANTED = 3       # stop once this many succeed in all 10 runs from rest
+PROCESSES = 4    # worker processes
 
 OUT_ROOT = ROOT / "results" / "field_suite"
 K_TAU = 5.29                    # s m/s, as field_suite_both_from_rest.py
@@ -100,7 +106,6 @@ _W: Dict = {}
 
 
 def _init() -> None:
-    import torch
     torch.set_num_threads(1)
     curriculum.apply_stage(tf.PROPULSION_STAGE)
     _W["model"] = load_model(fs.MODEL)
@@ -304,9 +309,9 @@ def write(case: str) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--case", required=True)
-    ap.add_argument("--processes", type=int, default=4)
-    ap.add_argument("--max-draws", type=int, default=400)
-    ap.add_argument("--wanted", type=int, default=3, help="stop once this many reach 10/10 from rest")
+    ap.add_argument("--processes", type=int, default=PROCESSES)
+    ap.add_argument("--max-draws", type=int, default=MAX_DRAWS)
+    ap.add_argument("--wanted", type=int, default=WANTED, help="stop once this many reach 10/10 from rest")
     ap.add_argument("--write", action="store_true")
     args = ap.parse_args()
     if args.write:

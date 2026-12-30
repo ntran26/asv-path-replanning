@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import ctypes
 import math
 import os
 import pickle
@@ -27,17 +28,32 @@ from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.patches import Polygon  # noqa: E402
+import matplotlib.pyplot as plt
+import pandas as pd
+import torch
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch, Polygon
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "tools" / "tiers")]
+
+import constants as cfg
 
 # The paper figure: one episode per encounter type, varied in layout, panel count
 # and leg shape, each with the manoeuvre the formulation asks for (selection notes
 # in results/paper_snapshots/README.txt).
 DEFAULT_CASES = ("FS-NT-010", "P2-L3-HO-FIX-15", "CH-CR-CV-035",
                  "P2-L2-CRS-VAR-10", "BAS-OT-CV-073", "BAS-BO-CV-039")
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+# a model .zip
+MODEL = ROOT / "runs" / "sac_formulation_seed0_bl3" / "kept_best_3M" / "best_model.zip"
+TAG = "sacs0_bl3"                # folder in results/ with the recorded outcomes
+CASES = ",".join(DEFAULT_CASES)  # episode IDs, comma-separated
+NAME = "paper_snapshots"         # file name of the figure
+EVERY = 5.0                      # s between two snapshots
+COLS = 6                         # snapshots per row
+
 TITLES = {"NT": "No target", "HO": "Head-on", "CRP": "Crossing from port",
           "CRS": "Crossing from starboard", "OT": "Overtaking", "BO": "Being overtaken"}
 WRAPPED = {"CRP": "Crossing\nfrom port", "CRS": "Crossing\nfrom starboard"}
@@ -48,7 +64,6 @@ OWN, TGT = "#0969da", "#cf222e"
 
 def _low_priority() -> None:
     if os.name == "nt":
-        import ctypes
         k32 = ctypes.windll.kernel32
         k32.SetPriorityClass(k32.GetCurrentProcess(), 0x00004000)    # BELOW_NORMAL_PRIORITY_CLASS
 
@@ -87,7 +102,6 @@ def rollout(env, model, built, seed: int):
                       "targets": [(t_.x, t_.y, t_.hull()) for t_ in env.targets]})
 
     record(0.0)
-    import constants as cfg
     k = 0
     while True:
         obs, _, term, trunc, info = env.step(actor(obs))
@@ -177,21 +191,18 @@ def draw(ax, scene, steps, every_s: float, title: str, subtitle: str, map_w: flo
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", type=Path,
-                    default=ROOT / "runs" / "sac_formulation_seed0_bl3" / "kept_best_3M" / "best_model.zip")
-    ap.add_argument("--tag", default="sacs0_bl3", help="test-set results folder with the recorded outcomes")
-    ap.add_argument("--cases", default=",".join(DEFAULT_CASES))
-    ap.add_argument("--name", default="paper_snapshots")
-    ap.add_argument("--every", type=float, default=5.0, help="snapshot interval, s")
-    ap.add_argument("--cols", type=int, default=6)
+                    default=MODEL)
+    ap.add_argument("--tag", default=TAG, help="test-set results folder with the recorded outcomes")
+    ap.add_argument("--cases", default=CASES)
+    ap.add_argument("--name", default=NAME)
+    ap.add_argument("--every", type=float, default=EVERY, help="snapshot interval, s")
+    ap.add_argument("--cols", type=int, default=COLS)
     args = ap.parse_args()
     _low_priority()
 
-    import pandas as pd
-    import torch
     torch.set_num_threads(1)
-    import constants as cfg
     cfg.EMERGENCY_STOP_ENABLED = False                    # as the test set ran: safety layer off
-    import curriculum
+    import curriculum                                     # here: env reads that switch when it is imported
     import train_formulation as tf
     from common import load_model
     from env import ASVLidarEnv
@@ -256,8 +267,6 @@ def main() -> None:
                         "duration_s": steps[-1]["t"], "cpa_m": round(cpa[0], 2), "t_cpa_s": cpa[1],
                         "min_speed_mps": round(min(s["speed"] for s in steps[1:]), 3)})
         print(f"{case}: {outcome}, {steps[-1]['t']:.1f} s, {n_pan} panels", flush=True)
-    from matplotlib.lines import Line2D
-    from matplotlib.patches import Patch
     handles = [Line2D([], [], color=OWN, lw=1.3, label="Own ship"),
                Line2D([], [], color=TGT, lw=1.1, label="Target ship"),
                Line2D([], [], color="#57606a", lw=0.7, ls=(0, (3, 2)), label="Planned path"),

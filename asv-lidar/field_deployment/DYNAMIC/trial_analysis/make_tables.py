@@ -26,6 +26,9 @@ from scipy import stats
 
 import trial_io as tio
 import trial_metrics as tm
+import open_loop as ol
+import twin as twinmod
+from env import ASVLidarEnv
 
 TEST_SET_RESULTS = tio.SIM_ROOT / "results" / "test_set" / "v4" / "sacs0_bl3_metrics" / "episodes.csv"
 COMMAND_PATH_LIMIT_S = 0.5          # T-14
@@ -37,7 +40,6 @@ C17_LOWER_QUANTILE = 0.05           # one-sided 95 % lower bound
 # ---------------------------------------------------------------------------
 def c15_water(inputs: List[tio.TrialInputs]) -> Dict:
     """C-15, water part: every decision's observation inside its space; command path p99 < 0.5 s."""
-    from env import ASVLidarEnv
     space = ASVLidarEnv(render_mode=None).observation_space
     outside, decisions = [], 0
     for inp in inputs:
@@ -136,7 +138,6 @@ F6_COLUMNS = {"run_id": "run_id", "scenario_id": "scenario", "layout": "layout",
 
 
 def f3(rows: List[Dict], twins_dirs: Dict[str, Path], open_loop_rows: List[Dict]) -> (pd.DataFrame, pd.DataFrame):
-    import twin as twinmod   # the comparison helpers; importing it loads the simulator
     by_run = {r["run_id"]: r for r in open_loop_rows}
     out, agreement, without = [], [], []
     for r in rows:
@@ -211,7 +212,6 @@ def main() -> int:
     behaviour = [b for b in (tm.encounter_behaviour(i) for i in policy_inputs) if b]
     perc = [tm.perception(i) for i in inputs]
 
-    import open_loop as ol
     models = ol.load_models(args.calibrated)
     runs = [r for r in (ol.bluefin_run(i) for i in policy_inputs if i.sheet["valid"]) if r]
     ol_rows = ol.per_run_table(runs, models) if runs else []

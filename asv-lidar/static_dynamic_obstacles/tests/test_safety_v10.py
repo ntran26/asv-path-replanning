@@ -5,11 +5,13 @@ import numpy as np
 import pytest
 
 import constants as cfg
+import safety_prediction
 import safety_v2 as v2
 import safety_v3 as v3
 import safety_v4 as v4
 import safety_v8 as v8
 import safety_v10 as v10
+import safety_v9 as v9
 
 
 POLICY = np.array([.3, -.2], dtype=np.float32)
@@ -175,7 +177,6 @@ def test_missing_or_unmodelled_backup_never_authorizes_extra_policy_pass(case, m
 
 
 def test_dual_response_evaluator_can_reject_policy_in_other_envelope(case, monkeypatch):
-    import safety_prediction
     monkeypatch.setattr(v4, "DUAL_BRAKE_PREDICTION", True)
     predictions(case, monkeypatch, [.5, np.inf], [-.1, .2])
     monkeypatch.setattr(safety_prediction, "evaluate_sequences", lambda *a: SimpleNamespace(
@@ -196,7 +197,6 @@ def test_observer_receives_original_history_and_actual_dispatch_after_policy_res
 
 
 def test_constructor_snapshots_v10_flags_independently_of_v9(monkeypatch):
-    import safety_v9 as v9
     monkeypatch.setattr(v10, "PREFER_FEASIBLE_POLICY", False)
     monkeypatch.setattr(v10, "PREFER_POLICY_MARGIN", False)
     monkeypatch.setattr(v10, "PREFER_ANY_FEASIBLE_POLICY", True)

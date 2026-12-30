@@ -28,6 +28,13 @@ from xml.sax.saxutils import escape
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src")]
 
+import constants as cfg
+from colregs import geometry as geo
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+# output folder
+OUT_DIR = ROOT / "results" / "paper_figures_draft"
+
 FONT = "DejaVu Sans, Arial, Helvetica, sans-serif"
 INK, MUTED, LINE = "#24292f", "#57606a", "#8c959f"
 FILL = {"in": "#f6f8fa", "proc": "#ddf4ff", "branch": "#dafbe1", "state": "#ffffff",
@@ -72,8 +79,6 @@ class Svg:
 
 
 def fig2(out):
-    import constants as cfg
-    from colregs import geometry as geo
     d_req = geo.d_req()
     t_eng, k_eng, k_rel = cfg.T_ENGAGE, cfg.KAPPA_ENG, cfg.KAPPA_REL
     t_clear = cfg.N_CLEAR_STEPS * cfg.UPDATE_RATE
@@ -233,7 +238,7 @@ def fig_link(out):
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--out", type=Path, default=ROOT / "results" / "paper_figures_draft")
+    ap.add_argument("--out", type=Path, default=OUT_DIR)
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     fig2(args.out)

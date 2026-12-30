@@ -545,7 +545,7 @@ The centreline is sampled every 5 cm, fine enough to differentiate twice. The **
 to 0.5 m spacing, because every consumer iterates its edges (720 gated beams, the boundary rays,
 hull tests). At full resolution the environment ran 250 times slower.
 
-<sub>Source: [`static_dynamic_obstacles/src/corridor.py`](../asv-lidar/static_dynamic_obstacles/src/corridor.py#L29), lines 29–33</sub>
+<sub>Source: [`static_dynamic_obstacles/src/corridor.py`](../asv-lidar/static_dynamic_obstacles/src/corridor.py#L30), lines 30–34</sub>
 
 ```python
 STATION_SPACING_M = 0.05
@@ -563,7 +563,7 @@ derived properties are the length, the mean width, the width ratio (widest over 
 it has a bend, and whether the basin forced a smaller bend than requested.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L36"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 36–70 (35 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L37"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 37–71 (35 lines)</summary>
 
 ```python
 @dataclass
@@ -608,7 +608,7 @@ class Corridor:
 The tangent, the port normal, and the station, width and frame at an arc length.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L72"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 72–97 (26 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L73"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 73–98 (26 lines)</summary>
 
 ```python
 def tangent(self, index: int) -> np.ndarray:
@@ -666,7 +666,7 @@ last station is kept explicitly, or the corridor could end short of its own goal
 
 **Used by** `Corridor.contains`
 
-<sub>Source: [`static_dynamic_obstacles/src/corridor.py`](../asv-lidar/static_dynamic_obstacles/src/corridor.py#L99), lines 99–107</sub>
+<sub>Source: [`static_dynamic_obstacles/src/corridor.py`](../asv-lidar/static_dynamic_obstacles/src/corridor.py#L100), lines 100–108</sub>
 
 ```python
 def polygon(self, spacing: float = POLYGON_SPACING_M) -> list:
@@ -688,7 +688,7 @@ def polygon(self, spacing: float = POLYGON_SPACING_M) -> list:
 - `curvature` is the Menger curvature at every station, vectorised.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L109"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 109–152 (44 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L110"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 110–153 (44 lines)</summary>
 
 ```python
 def tangents(self) -> np.ndarray:
@@ -766,7 +766,7 @@ path stays straight and inside the channel where the width varies. Normals point
 negative multiple moves to starboard.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L154"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 154–174 (21 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L155"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 155–175 (21 lines)</summary>
 
 ```python
 def reference_path_points(self, length: float = None,
@@ -803,11 +803,10 @@ The interface shared with basin mode:
 - `describe` gives a summary.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L176"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 176–213 (38 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/corridor.py#L177"><code>static_dynamic_obstacles/src/corridor.py</code></a>, lines 177–213 (37 lines)</summary>
 
 ```python
 def contains(self, x: float, y: float) -> bool:
-    import boundary_raycast as br
     return br.point_in_polygon(float(x), float(y), self.polygon())
 
 # --- the interface basin mode shares -----------------------------------------------------
@@ -1793,7 +1792,7 @@ would learn to rely on co-operation, which COLREGs exists because no vessel can 
   and 0.50 m wide, shared by the own ship and the target.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/targets.py#L28"><code>static_dynamic_obstacles/src/targets.py</code></a>, lines 28–50 (23 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/targets.py#L32"><code>static_dynamic_obstacles/src/targets.py</code></a>, lines 32–54 (23 lines)</summary>
 
 ```python
 # Behaviour identifiers
@@ -1851,7 +1850,7 @@ starboard vector (cos ψ, −sin ψ).
 
 **Used by** [`field_training._straight_clearance`](rl_policy_training.md#field_training._straight_clearance), [`field_training._inside_box`](rl_policy_training.md#field_training._inside_box), [`paper2_set.nominal_check`](rl_policy_evaluation.md#paper2_set.nominal_check), `scenario._contact_free_dcpa_cached`, [`scenario.crossing_escape_feasible`](#scenario.crossing_escape_feasible) and 6 more
 
-<sub>Source: [`static_dynamic_obstacles/src/targets.py`](../asv-lidar/static_dynamic_obstacles/src/targets.py#L53), lines 53–60</sub>
+<sub>Source: [`static_dynamic_obstacles/src/targets.py`](../asv-lidar/static_dynamic_obstacles/src/targets.py#L57), lines 57–64</sub>
 
 ```python
 def hull_polygon(x: float, y: float, heading_deg: float,
@@ -1876,7 +1875,7 @@ optional extras:
 The private fields remember a target's reaction. `velocity` is speed × (sin ψ, cos ψ).
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/targets.py#L64"><code>static_dynamic_obstacles/src/targets.py</code></a>, lines 64–103 (40 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/targets.py#L68"><code>static_dynamic_obstacles/src/targets.py</code></a>, lines 68–107 (40 lines)</summary>
 
 ```python
 @dataclass
@@ -1947,7 +1946,7 @@ model (only non-constant-velocity models, and only with the own ship's state giv
 velocity, unless the hull would leave the stop box, in which case it stops for good.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/targets.py#L105"><code>static_dynamic_obstacles/src/targets.py</code></a>, lines 105–123 (19 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/targets.py#L109"><code>static_dynamic_obstacles/src/targets.py</code></a>, lines 109–127 (19 lines)</summary>
 
 ```python
 def step(self, dt: float, *, own=None) -> None:
@@ -2000,7 +1999,7 @@ Target._react(dt, own) -> None
 **Used by** [`Target.step`](#targets.Target.step)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/targets.py#L125"><code>static_dynamic_obstacles/src/targets.py</code></a>, lines 125–150 (26 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/targets.py#L129"><code>static_dynamic_obstacles/src/targets.py</code></a>, lines 129–153 (25 lines)</summary>
 
 ```python
 def _react(self, dt: float, own) -> None:
@@ -2014,7 +2013,6 @@ def _react(self, dt: float, own) -> None:
         self._react_vo(dt, own)
         return
 
-    import cpa_cri as cc
     p_os = (float(own["x"]), float(own["y"]))
     p_ts = (self.x, self.y)
     dcpa, tcpa = cc.cpa(p_os, own["velocity"], p_ts, self.velocity)
@@ -2064,7 +2062,7 @@ Target._vary_speed(dt) -> None
 
 **Used by** [`Target.step`](#targets.Target.step)
 
-<sub>Source: [`static_dynamic_obstacles/src/targets.py`](../asv-lidar/static_dynamic_obstacles/src/targets.py#L152), lines 152–159</sub>
+<sub>Source: [`static_dynamic_obstacles/src/targets.py`](../asv-lidar/static_dynamic_obstacles/src/targets.py#L155), lines 155–162</sub>
 
 ```python
 def _vary_speed(self, dt: float) -> None:
@@ -2097,7 +2095,7 @@ Target._react_vo(dt, own) -> None
 **Used by** [`Target._react`](#targets.Target._react)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/targets.py#L161"><code>static_dynamic_obstacles/src/targets.py</code></a>, lines 161–197 (37 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/targets.py#L164"><code>static_dynamic_obstacles/src/targets.py</code></a>, lines 164–198 (35 lines)</summary>
 
 ```python
 def _react_vo(self, dt: float, own) -> None:
@@ -2109,8 +2107,6 @@ def _react_vo(self, dt: float, own) -> None:
     until the vessels stop closing, and the clearance is `TARGET_RE_HARD_GAP_M`.  It ignores
     static panels, and stops manoeuvring at the channel's edge.
     """
-    import constant_temp as ct
-    from classical import colregs_vo as kvo
     if self._course0 is None:
         self._course0 = float(self.heading)
     if self._plan_course is None or self._t + 1e-9 >= self._next_plan:
@@ -2141,7 +2137,7 @@ def _react_vo(self, dt: float, own) -> None:
 
 </details>
 
-<sub>Source: [`static_dynamic_obstacles/src/targets.py`](../asv-lidar/static_dynamic_obstacles/src/targets.py#L199), lines 199–208</sub>
+<sub>Source: [`static_dynamic_obstacles/src/targets.py`](../asv-lidar/static_dynamic_obstacles/src/targets.py#L200), lines 200–209</sub>
 
 ```python
     def _turn(self, delta_deg: float) -> None:
@@ -2184,7 +2180,7 @@ is_confined(encounter_class) -> bool
 
 **Used by** [`scenario.ScenarioGenerator._attempt`](#scenario.ScenarioGenerator._attempt), [`scenario.ScenarioGenerator._containment_ok`](#scenario.ScenarioGenerator._containment_ok)
 
-<sub>Source: [`static_dynamic_obstacles/src/targets.py`](../asv-lidar/static_dynamic_obstacles/src/targets.py#L212), lines 212–214</sub>
+<sub>Source: [`static_dynamic_obstacles/src/targets.py`](../asv-lidar/static_dynamic_obstacles/src/targets.py#L213), lines 213–215</sub>
 
 ```python
 def is_confined(encounter_class: str) -> bool:
@@ -2215,7 +2211,7 @@ confinement_violation(target, corridor, polygon=None) -> Optional[float]
 **Used by** [`scenario.ScenarioGenerator._track_inside`](#scenario.ScenarioGenerator._track_inside), [`clamp_to_corridor`](#targets.clamp_to_corridor)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/targets.py#L217"><code>static_dynamic_obstacles/src/targets.py</code></a>, lines 217–234 (18 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/targets.py#L218"><code>static_dynamic_obstacles/src/targets.py</code></a>, lines 218–234 (17 lines)</summary>
 
 ```python
 def confinement_violation(target: Target, corridor,
@@ -2223,7 +2219,6 @@ def confinement_violation(target: Target, corridor,
     """How far a confined target is outside its channel [m]; None if inside or unconfined."""
     if not target.confined or corridor is None:
         return None
-    import boundary_raycast as br
     # Pass the polygon when available.  `Corridor.polygon()` rebuilds the
     # outline from 500 stations on every call, and testing the 11 hull vertices
     # one call at a time multiplied that: together they were 40 % of every
@@ -2931,7 +2926,7 @@ to check that a cached scenario is unchanged.
 **Used by** [`ScenarioGenerator._attempt`](#scenario.ScenarioGenerator._attempt), [`p3_bridge.field_scenario`](field_trials_bridge.md#p3_bridge.field_scenario)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L38"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 38–90 (53 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L39"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 39–91 (53 lines)</summary>
 
 ```python
 @dataclass
@@ -3019,7 +3014,7 @@ class RejectionLog(
 **Used by** `ScenarioGenerator.__init__`
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L93"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 93–124 (32 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L94"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 94–125 (32 lines)</summary>
 
 ```python
 @dataclass
@@ -3078,7 +3073,7 @@ _width_bucket(width) -> str
 
 **Used by** `RejectionLog.record`, `RejectionLog.attempt`, `RejectionLog.cap_out`
 
-<sub>Source: [`static_dynamic_obstacles/src/scenario.py`](../asv-lidar/static_dynamic_obstacles/src/scenario.py#L127), lines 127–136</sub>
+<sub>Source: [`static_dynamic_obstacles/src/scenario.py`](../asv-lidar/static_dynamic_obstacles/src/scenario.py#L128), lines 128–137</sub>
 
 ```python
 def _width_bucket(width) -> str:
@@ -3127,7 +3122,7 @@ The predicted widths at which each rule becomes the governing one:
 **Used by** [`_width_bucket`](#scenario._width_bucket), `suite.constants_snapshot`
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L140"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 140–158 (19 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L141"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 141–159 (19 lines)</summary>
 
 ```python
 def width_thresholds(a_abeam: float = None, w_wall: float = None,
@@ -3193,7 +3188,7 @@ ScenarioGenerator.sample(
    is logged and returns `None`.
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L172"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 172–212 (41 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L173"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 173–213 (41 lines)</summary>
 
 ```python
 def sample(self, seed: int, *, case_id: str = "",
@@ -3276,7 +3271,7 @@ Basin or channel:
 **Used by** [`ScenarioGenerator.sample`](#scenario.ScenarioGenerator.sample)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L214"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 214–244 (31 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L215"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 215–245 (31 lines)</summary>
 
 ```python
 def _sample_geometry(self, rng, stage, width, cls, geometry_mode, flags=None):
@@ -3340,7 +3335,7 @@ ScenarioGenerator._sample_class(rng, stage) -> str
 
 **Used by** [`ScenarioGenerator.sample`](#scenario.ScenarioGenerator.sample)
 
-<sub>Source: [`static_dynamic_obstacles/src/scenario.py`](../asv-lidar/static_dynamic_obstacles/src/scenario.py#L246), lines 246–251</sub>
+<sub>Source: [`static_dynamic_obstacles/src/scenario.py`](../asv-lidar/static_dynamic_obstacles/src/scenario.py#L247), lines 247–252</sub>
 
 ```python
 def _sample_class(self, rng, stage) -> str:
@@ -3374,7 +3369,7 @@ ScenarioGenerator._sample_corridor(rng, stage, width)
 **Used by** [`ScenarioGenerator._sample_geometry`](#scenario.ScenarioGenerator._sample_geometry)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L253"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 253–268 (16 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L254"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 254–269 (16 lines)</summary>
 
 ```python
 def _sample_corridor(self, rng, stage, width):
@@ -3442,7 +3437,7 @@ ScenarioGenerator._attempt(
 **Used by** [`ScenarioGenerator.sample`](#scenario.ScenarioGenerator.sample)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L270"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 270–342 (73 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L271"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 271–343 (73 lines)</summary>
 
 ```python
 def _attempt(self, rng, cls, channel, case_id, seed, behaviour, flags,
@@ -3569,7 +3564,7 @@ Being-overtaken DCPAs are floored at the contact-free clearance for this angle a
 **Used by** [`ScenarioGenerator._attempt`](#scenario.ScenarioGenerator._attempt)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L344"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 344–404 (61 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L345"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 345–405 (61 lines)</summary>
 
 ```python
 def _backward_solve(self, rng, cls, own, own_heading, channel,
@@ -3667,7 +3662,7 @@ is to hold course.
 **Used by** [`ScenarioGenerator._attempt`](#scenario.ScenarioGenerator._attempt)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L406"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 406–433 (28 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L407"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 407–434 (28 lines)</summary>
 
 ```python
 def _place_null(self, rng, own, own_heading) -> Optional[dict]:
@@ -3731,7 +3726,7 @@ ScenarioGenerator._classify(own, own_heading, solved) -> str
 
 **Used by** [`ScenarioGenerator._attempt`](#scenario.ScenarioGenerator._attempt)
 
-<sub>Source: [`static_dynamic_obstacles/src/scenario.py`](../asv-lidar/static_dynamic_obstacles/src/scenario.py#L435), lines 435–439</sub>
+<sub>Source: [`static_dynamic_obstacles/src/scenario.py`](../asv-lidar/static_dynamic_obstacles/src/scenario.py#L436), lines 436–440</sub>
 
 ```python
 def _classify(self, own, own_heading, solved) -> str:
@@ -3764,12 +3759,11 @@ ScenarioGenerator._containment_ok(cls, solved, channel) -> bool
 **Used by** [`ScenarioGenerator._attempt`](#scenario.ScenarioGenerator._attempt)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L441"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 441–458 (18 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L442"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 442–458 (17 lines)</summary>
 
 ```python
 def _containment_ok(self, cls, solved, channel) -> bool:
     """Confined targets start and stay inside the channel; crossing targets start outside it."""
-    import boundary_raycast as br
     band = confinement_geometry(cls, channel)
     poly = band.polygon()
     inside = br.point_in_polygon(solved["x"], solved["y"], poly)
@@ -4114,7 +4108,7 @@ touch and the own hull stays inside the navigable area.
 **Used by** [`ScenarioGenerator._attempt`](#scenario.ScenarioGenerator._attempt)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L591"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 591–659 (69 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L591"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 591–658 (68 lines)</summary>
 
 ```python
 def crossing_escape_feasible(own, own_heading: float, solved: dict, channel) -> bool:
@@ -4125,7 +4119,6 @@ def crossing_escape_feasible(own, own_heading: float, solved: dict, channel) -> 
     never touch and the own ship stays inside the boundary until `CROSSING_ESCAPE_TAIL_S` after
     the TCPA.
     """
-    import boundary_raycast as br
     full = channel.polygon()
     # A coarser outline of a straight corridor is exact enough and much faster.
     poly = (list(full[::8]) + ([full[-1]] if (len(full) - 1) % 8 else [])
@@ -4219,7 +4212,7 @@ port or from starboard), with port drawn 60 % of the time in training only.
 **Used by** [`ScenarioGenerator._backward_solve`](#scenario.ScenarioGenerator._backward_solve), [`ScenarioGenerator._place_null`](#scenario.ScenarioGenerator._place_null)
 
 <details>
-<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L662"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 662–677 (16 lines)</summary>
+<summary>Source: <a href="../asv-lidar/static_dynamic_obstacles/src/scenario.py#L661"><code>static_dynamic_obstacles/src/scenario.py</code></a>, lines 661–676 (16 lines)</summary>
 
 ```python
 def _sample_ct(rng, cls: str, side: Optional[str] = None,
@@ -4269,7 +4262,7 @@ seed_for(namespace, index) -> int
 
 **Used by** [`env_scenarios.ScenarioMixin._draw_scenario`](rl_policy_env.md#env_scenarios.ScenarioMixin._draw_scenario), `suite._build_case`, `suite.build_tier_b`, [`validation.development_set`](rl_policy_training.md#validation.development_set), `common.head_on_width_set` and 2 more
 
-<sub>Source: [`static_dynamic_obstacles/src/scenario.py`](../asv-lidar/static_dynamic_obstacles/src/scenario.py#L680), lines 680–684</sub>
+<sub>Source: [`static_dynamic_obstacles/src/scenario.py`](../asv-lidar/static_dynamic_obstacles/src/scenario.py#L679), lines 679–683</sub>
 
 ```python
 def seed_for(namespace: str, index: int) -> int:
@@ -4293,7 +4286,7 @@ namespaces_are_disjoint() -> bool
 
 **Used by** `suite.freeze_checklist`
 
-<sub>Source: [`static_dynamic_obstacles/src/scenario.py`](../asv-lidar/static_dynamic_obstacles/src/scenario.py#L687), lines 687–689</sub>
+<sub>Source: [`static_dynamic_obstacles/src/scenario.py`](../asv-lidar/static_dynamic_obstacles/src/scenario.py#L686), lines 686–688</sub>
 
 ```python
 def namespaces_are_disjoint() -> bool:

@@ -29,10 +29,18 @@ from types import SimpleNamespace
 import numpy as np
 import matplotlib
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.pyplot as plt
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src")]
+
+import cpa_cri as cc
+from reward import terms
+from reward.config import RewardConfig
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+# output folder
+OUT_DIR = ROOT / "results" / "paper_figures_draft"
 
 FULL_W = 7.1
 plt.rcParams.update({"font.size": 8, "axes.titlesize": 8, "legend.fontsize": 7,
@@ -52,7 +60,6 @@ TERM_LABEL = {"bnd": "Boundary", "dom": "Ship domain", "obs": "Static obstacle",
 
 
 def load_cfg():
-    from reward.config import RewardConfig
     return RewardConfig()
 
 
@@ -60,9 +67,6 @@ def load_cfg():
 # Fig. R1: design
 # ---------------------------------------------------------------------------
 def fig_r1(out: Path) -> None:
-    import cpa_cri as cc
-    from reward import terms
-
     cfg = load_cfg()
     fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=(FULL_W, 2.5),
                                      gridspec_kw={"wspace": 0.32})
@@ -216,7 +220,7 @@ def save(fig, stem: Path) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", type=Path, default=ROOT / "results" / "paper_figures_draft")
+    ap.add_argument("--out", type=Path, default=OUT_DIR)
     a = ap.parse_args()
     fig_r1(a.out)
     fig_r2(a.out)

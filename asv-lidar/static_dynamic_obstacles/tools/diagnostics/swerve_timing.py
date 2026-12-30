@@ -20,6 +20,14 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools" / "tiers"))
 
+import curriculum
+import train_formulation as tf
+from common import load_model
+from env import ASVLidarEnv
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+TAG = "run10"  # name of the output
+
 
 def _wrap(a):
     return (a + 180.0) % 360.0 - 180.0
@@ -28,12 +36,8 @@ def _wrap(a):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", type=Path, required=True)
-    ap.add_argument("--tag", default="run10")
+    ap.add_argument("--tag", default=TAG)
     args = ap.parse_args()
-    import curriculum
-    import train_formulation as tf
-    from common import load_model
-    from env import ASVLidarEnv
     curriculum.apply_stage(tf.PROPULSION_STAGE)
     env = ASVLidarEnv(render_mode=None, emergency_stop=False)
     model = load_model(str(args.model if args.model.is_absolute() else ROOT / args.model))

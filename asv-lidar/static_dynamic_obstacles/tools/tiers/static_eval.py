@@ -24,6 +24,7 @@ import hashlib
 import json
 import math
 import pickle
+import subprocess
 import sys
 import time
 from collections import Counter
@@ -32,15 +33,27 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import torch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools" / "tiers"))
 
-import constants as cfg  # noqa: E402
-import curriculum  # noqa: E402
-import train_formulation as tf  # noqa: E402
-from common import run_pool  # noqa: E402
+import command_line
+import constants as cfg
+import curriculum
+import oracle_feasibility as of
+import paper2_set as p2
+import scenario as scn
+import static_eval_report
+import suite
+import train_formulation as tf
+from common import run_pool
+from env import ASVLidarEnv
+
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+PROCESSES = 10  # worker processes
+STRATUM = None  # None: both; or only "basin", "channel"
 
 OUT = ROOT / "results" / "static_eval"
 VERSION = "1.1"
@@ -71,13 +84,11 @@ def cell_name(stratum, n):
 
 # --- Build -----------------------------------------------------------------------------------
 def _env():
-    from env import ASVLidarEnv
     return ASVLidarEnv(render_mode=None, emergency_stop=False)
 
 
 def _start_clear(env, gap=START_GAP_M) -> float:
     """Smallest hull-to-panel distance at reset (inf with no panels); -1 in contact."""
-    import paper2_set as p2
     hull = np.asarray(env.hull_polygon(), dtype=float)
     if env.collision_kind(env.hull_polygon()) is not None:
         return -1.0
@@ -91,7 +102,6 @@ def _prefix(stratum):
 
 def _draw(env, gen, c_index, stratum, n, k):
     """Draw k of a cell: (item or None, rejection reason or "")."""
-    import suite
     gb, eb = (GEN_SEED_BASE, EPISODE_SEED_BASE) if stratum == "basin" else (CHANNEL_GEN_SEED_BASE,
                                                                             CHANNEL_EPISODE_SEED_BASE)
     seed = gb + c_index * CELL_BLOCK + k
@@ -127,14 +137,12 @@ _ORACLE = {}
 
 
 def _oracle_init():
-    import torch
     torch.set_num_threads(1)
     curriculum.apply_stage(tf.PROPULSION_STAGE)
     _ORACLE["env"] = _env()
 
 
 def _oracle_job(args):
-    import oracle_feasibility as of
     key, built, seed = args
     return key, of.assess(_ORACLE["env"], built, seed)
 
@@ -145,8 +153,6 @@ def _manifest_digest(kept) -> str:
 
 
 def build(processes: int = 10, per_cell: int = PER_CELL):
-    import oracle_feasibility as of
-    import scenario as scn
     cache, meta = OUT / "set.pkl", OUT / "definition.json"
     if cache.exists() and meta.exists():
         with open(cache, "rb") as fh:
@@ -325,14 +331,13 @@ def main() -> int:
     ap.add_argument("--model", type=Path)
     ap.add_argument("--policy", help="classical comparator: los_dwa or encounter_vo")
     ap.add_argument("--tag")
-    ap.add_argument("--processes", type=int, default=10)
+    ap.add_argument("--processes", type=int, default=PROCESSES)
     ap.add_argument("--per-cell", type=int, default=PER_CELL)
     ap.add_argument("--stratum", choices=("basin", "channel"),
-                    help="evaluate only this stratum, keeping the run's rows of the other")
+                    help="evaluate only this stratum, keeping the run's rows of the other", default=STRATUM)
     ap.add_argument("--report", action="store_true", help="write summary.md and the figure")
-    args = ap.parse_args()
+    args = command_line.parse_args(ap)
     if args.report:
-        import static_eval_report
         return static_eval_report.main()
     kept, report = build(processes=args.processes, per_cell=args.per_cell)
     write_definition(kept, report)
@@ -340,7 +345,6 @@ def main() -> int:
           f"digest {report['manifest_digest'][:16]}", flush=True)
     if args.policy:
         if args.policy in ("los_dwa", "encounter_vo"):
-            import subprocess
             chk = subprocess.run([sys.executable, str(ROOT / "tools" / "diagnostics" / "comparators_config.py"),
                                   "--check", str(COMPARATORS)], capture_output=True, text=True)
             print(chk.stdout.strip(), flush=True)

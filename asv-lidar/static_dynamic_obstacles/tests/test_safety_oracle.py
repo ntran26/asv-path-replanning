@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+import safety_v2
 from classical import common as cc
 from polygon_geometry import polygon_gap, polygons_overlap
 from safety_v3 import SafetyFilterV3
@@ -40,8 +41,6 @@ def test_snapshot_uses_truth_and_converts_angles_without_reading_sensors():
 
 
 def test_filter_uses_current_truth_without_ema_lag_or_global_changes(monkeypatch):
-    import safety_v2
-
     env = _environment()
     ordinary = SafetyFilterV3()
     oracle = install_oracle(SafetyFilterV3())
@@ -103,8 +102,6 @@ def test_vectorized_polygons_agree_with_environment_geometry():
 
 
 def test_oracle_evaluation_preserves_static_gap_and_terminal_extension():
-    import safety_v2
-
     env = _environment()
     env.asv_x = env.asv_y = env.asv_h = 0.0
     env.obstacles = [[(-2.0, cc.HALF_L + 0.5), (2.0, cc.HALF_L + 0.5),

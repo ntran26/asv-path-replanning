@@ -23,6 +23,7 @@ import numpy as np
 import constant_temp as ct
 import constants as cfg
 import feasibility as feas
+import feasibility_st
 import paper2_set as p2
 import scenario as scn
 import targets as tgt
@@ -243,7 +244,6 @@ def sample(rng, namespace: str = "training", generator: Optional[scn.ScenarioGen
                 built.target_behaviour = tgt.T_VS
                 built.flags = dict(built.flags, speed_profile=prof)
             if solvable_only:
-                import feasibility_st
                 if not feasibility_st.scenario_solvable(built, layout["panels"])["solvable"]:
                     continue
             return built

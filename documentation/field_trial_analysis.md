@@ -1874,7 +1874,7 @@ Comparing the field run with its twins shows how much of any difference is due t
 
 The seeds start at 910,000, a block no other evaluation uses. The compared metrics are listed.
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/twin.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L44), lines 44–50</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/twin.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L47), lines 47–53</sub>
 
 ```python
 tiers = tio.load_module("tiers_common", tio.SIM_ROOT / "tools" / "tiers" / "common.py")
@@ -1899,7 +1899,7 @@ A target that follows a measured track instead of a behaviour model.
 
 **Used by** [`scripted_target`](#twin.scripted_target)
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/twin.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L56), lines 56–65</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/twin.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L59), lines 59–68</sub>
 
 ```python
 class ScriptedTarget(tgtmod.Target):
@@ -1935,7 +1935,7 @@ scripted_target(track, encounter_class) -> ScriptedTarget
 
 **Used by** `TwinEnv._load_generated`
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/twin.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L68), lines 68–73</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/twin.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L71), lines 71–76</sub>
 
 ```python
 def scripted_target(track: tio.Track, encounter_class: str) -> ScriptedTarget:
@@ -1976,7 +1976,7 @@ A subclass of the environment, so nothing in the simulator's own code changes:
 **Used by** `_env`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L76"><code>field_deployment/DYNAMIC/trial_analysis/twin.py</code></a>, lines 76–101 (26 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L79"><code>field_deployment/DYNAMIC/trial_analysis/twin.py</code></a>, lines 79–104 (26 lines)</summary>
 
 ```python
 class TwinEnv(ASVLidarEnv):
@@ -2035,14 +2035,13 @@ layout, a July case, or the logged start and goal.
 **Used by** `_twin_job`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L107"><code>field_deployment/DYNAMIC/trial_analysis/twin.py</code></a>, lines 107–129 (23 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L110"><code>field_deployment/DYNAMIC/trial_analysis/twin.py</code></a>, lines 110–131 (22 lines)</summary>
 
 ```python
 def bridge_scenario(header: Dict):
     args = header.get("args") or {}
     geo = header["geometry"]
     if args.get("scenario"):
-        import setups
         built = setups.load(args["scenario"])["built"]
     elif args.get("case"):
         built, _ = pb.load_test_case(args["case"])
@@ -2051,7 +2050,7 @@ def bridge_scenario(header: Dict):
     elif args.get("test_case") is not None:
         sys.path.insert(0, os.path.join(pb.HERE, "..", "STATIC"))   # the July bridge's test cases
         try:
-            from test_run import TestCase  # pyright: ignore[reportMissingImports] (../STATIC/, on the path above)
+            from test_run import TestCase  # inside: ../STATIC/ also has a log_parser and is on the path here only.  pyright: ignore[reportMissingImports]
         finally:
             sys.path.pop(0)
         case = TestCase()
@@ -2091,7 +2090,7 @@ logged estimate, which is zero at the first decision because no pose window exis
 
 **Used by** [`selftest.check_twins`](#selftest.check_twins), [`main`](#twin.main)
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/twin.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L132), lines 132–141</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/twin.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L134), lines 134–143</sub>
 
 ```python
 def twin_spec(inp: tio.TrialInputs) -> Dict:
@@ -2116,14 +2115,13 @@ Worker-process functions:
   equals the logged one within 0.1 mm.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L147"><code>field_deployment/DYNAMIC/trial_analysis/twin.py</code></a>, lines 147–178 (32 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L149"><code>field_deployment/DYNAMIC/trial_analysis/twin.py</code></a>, lines 149–179 (31 lines)</summary>
 
 ```python
 _W: Dict = {}
 
 
 def _init(model_path: str) -> None:
-    import torch
     torch.set_num_threads(1)
     _W["model"] = tiers.load_model(model_path)
     run_cfg = Path(model_path).parent / "config.json"
@@ -2182,7 +2180,7 @@ load_params(path) -> Optional[Dict[str, float]]
 
 **Used by** [`main`](#twin.main)
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/twin.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L181), lines 181–189</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/twin.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L182), lines 182–190</sub>
 
 ```python
 def load_params(path: Optional[str]) -> Optional[Dict[str, float]]:
@@ -2221,7 +2219,7 @@ run_twins(specs, models, seeds, model_path, processes=1, randomised=False) -> Li
 
 **Used by** [`main`](#twin.main)
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/twin.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L192), lines 192–200</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/twin.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L193), lines 193–201</sub>
 
 ```python
 def run_twins(specs: List[Dict], *, models: Dict[str, Optional[Dict]], seeds: List[int], model_path: str,
@@ -2254,11 +2252,10 @@ save(rows, out_dir) -> None
 
 **Used by** [`main`](#twin.main)
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/twin.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L203), lines 203–214</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/twin.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/twin.py#L204), lines 204–214</sub>
 
 ```python
 def save(rows: List[Dict], out_dir: Path) -> None:
-    import pandas as pd
     by: Dict[Tuple[str, str], List[Dict]] = {}
     for r in rows:
         by.setdefault((r["run_id"], r["twin_model"]), []).append(r)
@@ -2428,7 +2425,7 @@ model). A run without any command sent is skipped.
 **Used by** [`make_tables.main`](#make_tables.main), [`main`](#open_loop.main), [`selftest.check_open_loop`](#selftest.check_open_loop)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/open_loop.py#L50"><code>field_deployment/DYNAMIC/trial_analysis/open_loop.py</code></a>, lines 50–72 (23 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/open_loop.py#L51"><code>field_deployment/DYNAMIC/trial_analysis/open_loop.py</code></a>, lines 51–73 (23 lines)</summary>
 
 ```python
 def bluefin_run(inp: tio.TrialInputs, session: str = "trial") -> Optional[bd.Run]:
@@ -2494,7 +2491,7 @@ starts from the measured surge and yaw rate, not from rest, because a trial run 
 **Used by** [`horizon_table`](#open_loop.horizon_table), [`per_run_table`](#open_loop.per_run_table)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/open_loop.py#L75"><code>field_deployment/DYNAMIC/trial_analysis/open_loop.py</code></a>, lines 75–98 (24 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/open_loop.py#L76"><code>field_deployment/DYNAMIC/trial_analysis/open_loop.py</code></a>, lines 76–99 (24 lines)</summary>
 
 ```python
 def simulate_from_state(batch, params: Dict[str, float], reset_every: Optional[float]) -> Dict[str, List[np.ndarray]]:
@@ -2553,7 +2550,7 @@ rate.
 **Used by** [`main`](#open_loop.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/open_loop.py#L101"><code>field_deployment/DYNAMIC/trial_analysis/open_loop.py</code></a>, lines 101–114 (14 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/open_loop.py#L102"><code>field_deployment/DYNAMIC/trial_analysis/open_loop.py</code></a>, lines 102–115 (14 lines)</summary>
 
 ```python
 def horizon_table(runs: List[bd.Run], models: Dict[str, Dict[str, float]]) -> List[Dict]:
@@ -2601,7 +2598,7 @@ per_run_table(runs, models, horizon=3.0) -> List[Dict]
 
 **Used by** [`make_tables.main`](#make_tables.main), [`main`](#open_loop.main), [`selftest.check_open_loop`](#selftest.check_open_loop)
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/open_loop.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/open_loop.py#L117), lines 117–128</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/open_loop.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/open_loop.py#L118), lines 118–129</sub>
 
 ```python
 def per_run_table(runs: List[bd.Run], models: Dict[str, Dict[str, float]], horizon: Optional[float] = 3.0) -> List[Dict]:
@@ -2638,7 +2635,7 @@ c18_open_loop_verdict(table) -> Dict
 
 **Used by** [`main`](#open_loop.main)
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/open_loop.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/open_loop.py#L131), lines 131–138</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/open_loop.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/open_loop.py#L132), lines 132–139</sub>
 
 ```python
 def c18_open_loop_verdict(table: List[Dict]) -> Dict:
@@ -2677,7 +2674,7 @@ load_models(calibrated) -> Dict[str, Dict[str, float]]
 
 **Used by** [`make_tables.main`](#make_tables.main), [`main`](#open_loop.main)
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/open_loop.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/open_loop.py#L141), lines 141–147</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/open_loop.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/open_loop.py#L142), lines 142–148</sub>
 
 ```python
 def load_models(calibrated: Optional[str]) -> Dict[str, Dict[str, float]]:
@@ -2704,7 +2701,7 @@ main() -> int
 **Raises** `SystemExit`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/open_loop.py#L150"><code>field_deployment/DYNAMIC/trial_analysis/open_loop.py</code></a>, lines 150–179 (30 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/open_loop.py#L151"><code>field_deployment/DYNAMIC/trial_analysis/open_loop.py</code></a>, lines 151–179 (29 lines)</summary>
 
 ```python
 def main() -> int:
@@ -2729,7 +2726,6 @@ def main() -> int:
     models = load_models(args.calibrated)
     table = horizon_table(runs, models)
     verdict = c18_open_loop_verdict(table)
-    import pandas as pd
     out.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(table).to_csv(out / "horizon_table.csv", index=False)
     pd.DataFrame(per_run_table(runs, models)).to_csv(out / "per_run_3s.csv", index=False)
@@ -2758,7 +2754,7 @@ can produce the same behaviour.
 The steady-turn points: the S1-D turning circles at rpm 12 (helm ±25 to ±100 %), and the cruise
 setting rpm 6 (helm ±50 and ±100 %). Then the thrust-curve rpms, and the four registered groups.
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/coverage.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/coverage.py#L40), lines 40–44</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/coverage.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/coverage.py#L41), lines 41–45</sub>
 
 ```python
 # (rpm, helms) of the S1-D turning circles; rpm 6 is the deployed cruise setting
@@ -2800,7 +2796,7 @@ For each parameter vector:
 **Used by** [`coverage`](#coverage.coverage)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/coverage.py#L47"><code>field_deployment/DYNAMIC/trial_analysis/coverage.py</code></a>, lines 47–66 (20 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/coverage.py#L48"><code>field_deployment/DYNAMIC/trial_analysis/coverage.py</code></a>, lines 48–67 (20 lines)</summary>
 
 ```python
 def quantities(theta: np.ndarray) -> Dict[str, np.ndarray]:
@@ -2853,7 +2849,7 @@ scale), with a fixed seed.
 
 **Used by** [`coverage`](#coverage.coverage)
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/coverage.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/coverage.py#L69), lines 69–72</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/coverage.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/coverage.py#L70), lines 70–73</sub>
 
 ```python
 def training_draws(n: int, seed: int = 0) -> np.ndarray:
@@ -2891,7 +2887,7 @@ read_params(path) -> List[Dict[str, float]]
 
 **Used by** [`main`](#coverage.main)
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/coverage.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/coverage.py#L75), lines 75–79</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/coverage.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/coverage.py#L76), lines 76–80</sub>
 
 ```python
 def read_params(path: Path) -> List[Dict[str, float]]:
@@ -2926,7 +2922,7 @@ coverage(identified, intervals=None, draws=2000, envelope=95.0, seed=0) -> List[
 **Used by** [`main`](#coverage.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/coverage.py#L82"><code>field_deployment/DYNAMIC/trial_analysis/coverage.py</code></a>, lines 82–100 (19 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/coverage.py#L83"><code>field_deployment/DYNAMIC/trial_analysis/coverage.py</code></a>, lines 83–101 (19 lines)</summary>
 
 ```python
 def coverage(identified: Dict[str, float], intervals: Optional[List[Dict[str, float]]] = None,
@@ -2976,7 +2972,7 @@ Met when every quantity of the four registered groups is inside.
 
 **Used by** [`main`](#coverage.main)
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/coverage.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/coverage.py#L103), lines 103–106</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/coverage.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/coverage.py#L104), lines 104–107</sub>
 
 ```python
 def c19_verdict(rows: List[Dict]) -> Dict:
@@ -2998,7 +2994,7 @@ main() -> int
 **Returns** `int`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/coverage.py#L109"><code>field_deployment/DYNAMIC/trial_analysis/coverage.py</code></a>, lines 109–127 (19 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/coverage.py#L110"><code>field_deployment/DYNAMIC/trial_analysis/coverage.py</code></a>, lines 110–127 (18 lines)</summary>
 
 ```python
 def main() -> int:
@@ -3013,7 +3009,6 @@ def main() -> int:
     intervals = read_params(args.intervals) if args.intervals else None
     rows = coverage(identified, intervals, draws=args.draws, envelope=args.envelope)
     verdict = c19_verdict(rows)
-    import pandas as pd
     args.out.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(rows).to_csv(args.out / "f4_coverage.csv", index=False)
     (args.out / "c19.json").write_text(json.dumps({"envelope_pct": args.envelope, "draws": args.draws, **verdict}, indent=2))
@@ -3033,7 +3028,7 @@ def main() -> int:
 - 0.5 s is the command-path limit (T-14).
 - 0.05 is the lower quantile of the one-sided 95 % bound.
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/make_tables.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L30), lines 30–32</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/make_tables.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L33), lines 33–35</sub>
 
 ```python
 TEST_SET_RESULTS = tio.SIM_ROOT / "results" / "test_set" / "v4" / "sacs0_bl3_metrics" / "episodes.csv"
@@ -3068,12 +3063,11 @@ to command times must be below 0.5 s.
 **Used by** [`main`](#make_tables.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L38"><code>field_deployment/DYNAMIC/trial_analysis/make_tables.py</code></a>, lines 38–55 (18 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L41"><code>field_deployment/DYNAMIC/trial_analysis/make_tables.py</code></a>, lines 41–57 (17 lines)</summary>
 
 ```python
 def c15_water(inputs: List[tio.TrialInputs]) -> Dict:
     """C-15, water part: every decision's observation inside its space; command path p99 < 0.5 s."""
-    from env import ASVLidarEnv
     space = ASVLidarEnv(render_mode=None).observation_space
     outside, decisions = [], 0
     for inp in inputs:
@@ -3130,7 +3124,7 @@ beside it.
 **Used by** [`main`](#make_tables.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L58"><code>field_deployment/DYNAMIC/trial_analysis/make_tables.py</code></a>, lines 58–84 (27 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L60"><code>field_deployment/DYNAMIC/trial_analysis/make_tables.py</code></a>, lines 60–86 (27 lines)</summary>
 
 ```python
 def c17(rows: List[Dict], results_csv: Path, variants=("FIX", "VAR")) -> Dict:
@@ -3189,7 +3183,7 @@ would have committed to a stop.
 
 **Used by** [`main`](#make_tables.main), [`selftest.check_layer`](#selftest.check_layer)
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/make_tables.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L87), lines 87–92</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/make_tables.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L89), lines 89–94</sub>
 
 ```python
 def c20(rows: List[Dict]) -> Dict:
@@ -3236,7 +3230,7 @@ f1(rows, results_csv, variants=('FIX', 'VAR')) -> pd.DataFrame
 **Used by** [`main`](#make_tables.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L98"><code>field_deployment/DYNAMIC/trial_analysis/make_tables.py</code></a>, lines 98–123 (26 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L100"><code>field_deployment/DYNAMIC/trial_analysis/make_tables.py</code></a>, lines 100–125 (26 lines)</summary>
 
 ```python
 def f1(rows: List[Dict], results_csv: Path, variants=("FIX", "VAR")) -> pd.DataFrame:
@@ -3275,7 +3269,7 @@ def f1(rows: List[Dict], results_csv: Path, variants=("FIX", "VAR")) -> pd.DataF
   tabulates field against twin success per model.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L126"><code>field_deployment/DYNAMIC/trial_analysis/make_tables.py</code></a>, lines 126–163 (38 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L128"><code>field_deployment/DYNAMIC/trial_analysis/make_tables.py</code></a>, lines 128–164 (37 lines)</summary>
 
 ```python
 F2_COLUMNS = ("run_id", "encounter", "valid", "outcome", "bridge_stop", "reached_cpa_without_stop", "first_manoeuvre",
@@ -3291,7 +3285,6 @@ F6_COLUMNS = {"run_id": "run_id", "scenario_id": "scenario", "layout": "layout",
 
 
 def f3(rows: List[Dict], twins_dirs: Dict[str, Path], open_loop_rows: List[Dict]) -> (pd.DataFrame, pd.DataFrame):
-    import twin as twinmod   # the comparison helpers; importing it loads the simulator
     by_run = {r["run_id"]: r for r in open_loop_rows}
     out, agreement, without = [], [], []
     for r in rows:
@@ -3345,7 +3338,7 @@ Writes a table as Markdown, with floats to three significant figures and empty c
 
 **Used by** [`main`](#make_tables.main)
 
-<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/make_tables.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L170), lines 170–181</sub>
+<sub>Source: [`field_deployment/DYNAMIC/trial_analysis/make_tables.py`](../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L171), lines 171–182</sub>
 
 ```python
 def markdown(df: pd.DataFrame, title: str) -> str:
@@ -3386,7 +3379,7 @@ main() -> int
 4. It writes every table as CSV, plus `verdicts.json` and `tables.md`.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L184"><code>field_deployment/DYNAMIC/trial_analysis/make_tables.py</code></a>, lines 184–242 (59 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/trial_analysis/make_tables.py#L185"><code>field_deployment/DYNAMIC/trial_analysis/make_tables.py</code></a>, lines 185–242 (58 lines)</summary>
 
 ```python
 def main() -> int:
@@ -3419,7 +3412,6 @@ def main() -> int:
     behaviour = [b for b in (tm.encounter_behaviour(i) for i in policy_inputs) if b]
     perc = [tm.perception(i) for i in inputs]
 
-    import open_loop as ol
     models = ol.load_models(args.calibrated)
     runs = [r for r in (ol.bluefin_run(i) for i in policy_inputs if i.sheet["valid"]) if r]
     ol_rows = ol.per_run_table(runs, models) if runs else []

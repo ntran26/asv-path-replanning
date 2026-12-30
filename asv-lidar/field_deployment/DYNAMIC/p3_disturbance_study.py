@@ -26,6 +26,8 @@ more than 1.2 m before their returns pass the map gate.
 A false track is a moving track more than 1.5 m from the true target, or any without a target.
 Output: p3_bench/disturbance/<tag>.json, one row per run; a table per condition.
 """
+import p3_closed_loop as cl  # first: through p3_bridge, the simulator's modules
+
 import argparse
 import collections
 import json
@@ -33,7 +35,9 @@ import math
 import os
 from multiprocessing import get_context
 
-import p3_closed_loop as cl
+import numpy as np
+
+import udp_live_p3 as live
 
 HERE = cl.HERE
 JUMPS_PER_MIN, STEP_M, STEP_DEG = 23.2, 0.129, 0.766
@@ -46,8 +50,6 @@ CONDITIONS = ("none", "jumps", "jumps_filt", "jumps_x3", "shift", "shift_filt", 
 
 def run(job):
     name, offset, repeat, condition = job
-    import numpy as np
-    import udp_live_p3 as live
     kind = condition.replace("_filt", "")
     # the same draws in every process, and for every condition of one case and repeat
     rng = np.random.default_rng([repeat, sum(map(ord, name)), 77])

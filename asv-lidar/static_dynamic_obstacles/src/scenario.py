@@ -26,6 +26,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+import boundary_raycast as br
 import constants as cfg
 import corridor as corr
 import cpa_cri as cc
@@ -440,7 +441,6 @@ class ScenarioGenerator:
 
     def _containment_ok(self, cls, solved, channel) -> bool:
         """Confined targets start and stay inside the channel; crossing targets start outside it."""
-        import boundary_raycast as br
         band = confinement_geometry(cls, channel)
         poly = band.polygon()
         inside = br.point_in_polygon(solved["x"], solved["y"], poly)
@@ -596,7 +596,6 @@ def crossing_escape_feasible(own, own_heading: float, solved: dict, channel) -> 
     never touch and the own ship stays inside the boundary until `CROSSING_ESCAPE_TAIL_S` after
     the TCPA.
     """
-    import boundary_raycast as br
     full = channel.polygon()
     # A coarser outline of a straight corridor is exact enough and much faster.
     poly = (list(full[::8]) + ([full[-1]] if (len(full) - 1) % 8 else [])

@@ -1,7 +1,7 @@
 <!-- Built by documentation/tools/build_code_docs.py. -->
 # Index of functions and classes
 
-The 914 classes and functions explained in these documents, by name (a method is listed under its own name, not its class). Each links to its entry.
+The 928 classes and functions explained in these documents, by name (a method is listed under its own name, not its class). Each links to its entry.
 
 | Name | File | Purpose |
 | --- | --- | --- |
@@ -25,6 +25,7 @@ The 914 classes and functions explained in these documents, by name (a method is
 | [`against_heading_start()`](vessel_model.md#refit_v4.against_heading_start) | `refit_v4.py` | Pose index where sustained motion against the heading begins, or -1. |
 | [`FrameHandler.anchor()`](field_trials_bridge.md#udp_live_p3.FrameHandler.anchor) | `udp_live_p3.py` | --origin start: this telemetry pose becomes the path's start. |
 | [`apply()`](rl_policy_training.md#formulation_v3.apply) | `formulation_v3.py` | Install the overlay in this process's `constants` module (idempotent). |
+| [`apply_config()`](field_trials_bridge.md#udp_live_p3.apply_config) | `udp_live_p3.py` | Fill in the options that the command line leaves open with the values of CONFIG. |
 | [`Tracker._apply_dropout()`](rl_policy_perception.md#tracking.Tracker._apply_dropout) | `tracking.py` | Randomly discard detections (degradation study). |
 | [`apply_emergency_stop()`](field_trials_bridge.md#p3_link.apply_emergency_stop) | `p3_link.py` | Advance the operator's stop by one frame, and give the propulsion it asks for. |
 | [`Track.apply_evidence()`](rl_policy_perception.md#tracking.Track.apply_evidence) | `tracking.py` | Label the track from the free-space evidence. |
@@ -148,6 +149,8 @@ The 914 classes and functions explained in these documents, by name (a method is
 | [`compare_imu()`](field_bench_tools.md#ros2_relay_check.compare_imu) | `ros2_relay_check.py` | Compare the two IMU records, axis by axis. |
 | [`compare_trace()`](field_bench_tools.md#p3_parity_replay.compare_trace) | `p3_parity_replay.py` | Compare a simulation with its recorded trace. |
 | [`compliance_cost_ratio()`](rl_policy_reward.md#audit.compliance_cost_ratio) | `audit.py` | Cost of violating the rules over the cost of following them, for one encounter. |
+| [`config_table()`](field_trials_bridge.md#udp_live_p3.config_table) | `udp_live_p3.py` | What each name in CONFIG stands for. |
+| [`config_tests()`](field_bench_tools.md#p3_stop_tests.config_tests) | `p3_stop_tests.py` | A run started by hand: CONFIG, the command line over it, wrong values, and the run's name. |
 | [`confinement_geometry()`](rl_policy_world.md#scenario.confinement_geometry) | `scenario.py` | The water a confined target keeps to. |
 | [`confinement_violation()`](rl_policy_world.md#targets.confinement_violation) | `targets.py` | How far a confined target is outside its channel [m]; None if inside or unconfined. |
 | [`class ConsoleLog`](rl_policy_training.md#training_process.ConsoleLog) | `training_process.py` | Copies the console output to a file while the `with` block runs. |
@@ -290,6 +293,7 @@ The 914 classes and functions explained in these documents, by name (a method is
 | [`ObstacleSampler.gate()`](rl_policy_world.md#obstacles.ObstacleSampler.gate) | `obstacles.py` | Two obstacles either side of the path, leaving a drivable gap. |
 | [`gate_beams()`](rl_policy_vessel_sensors.md#boundary_raycast.gate_beams) | `boundary_raycast.py` | Remove returns that end more than `margin` outside the boundary polygon. |
 | [`Runner.generator()`](field_trials_manoeuvre.md#udp_manoeuvre.Runner.generator) | `udp_manoeuvre.py` | The generator of the chosen manoeuvre. |
+| [`geometry_name()`](field_trials_bridge.md#udp_live_p3.geometry_name) | `udp_live_p3.py` | The case in the run's name: hard_3, L1, open (a leg by --start and --goal), july-1. |
 | [`geometry_record()`](field_trials_bridge.md#p3_bridge.geometry_record) | `p3_bridge.py` | The map, path and panels, for the run's log. |
 | [`ASVLidarEnv._get_obs()`](rl_policy_env.md#env.ASVLidarEnv._get_obs) | `env.py` | The observation of the current frame, built from estimates only. |
 | [`git_head()`](field_trials_bridge.md#p3_bridge.git_head) | `p3_bridge.py` | The commit of the repository, or `unknown`. |
@@ -358,7 +362,7 @@ The 914 classes and functions explained in these documents, by name (a method is
 | [`layout_feasible()`](rl_policy_world.md#feasibility.layout_feasible) | `feasibility.py` | A route exists and is no longer than the Paper 2 ratio allows. |
 | [`layout_scenario()`](field_trials_bridge.md#p3_bridge.layout_scenario) | `p3_bridge.py` | Paper 2's basin layouts L1-L3 (`paper2_set.LAYOUTS`), the field trials' layouts. |
 | [`learner_hyperparameters()`](rl_policy_training.md#train_formulation.learner_hyperparameters) | `train_formulation.py` | The settings of the chosen learner. |
-| [`learner_of()`](rl_policy_evaluation.md#trained_runs.learner_of) | `trained_runs.py` | From the run's record, else `algo`, else the start of the file name. |
+| [`learner_of()`](rl_policy_evaluation.md#trained_runs.learner_of) | `trained_runs.py` | From the run's record, else the start of the file name, else `algo`. |
 | [`learners()`](rl_policy_constants.md#baseline_config.learners) | `baseline_config.py` | The hyperparameters and network sizes of each learner. |
 | [`lidar_line()`](field_trials_link.md#ros2_relay.lidar_line) | `ros2_relay.py` | A LiDAR line in the vessel's format. |
 | [`lidar_values()`](field_trials_link.md#ros2_relay.lidar_values) | `ros2_relay.py` | The vessel's LiDAR values: range x 10 truncated; no return (inf, nan) and <= 1.0 m give 0. |
@@ -466,6 +470,7 @@ The 914 classes and functions explained in these documents, by name (a method is
 | [`nearest_decision()`](field_trial_analysis.md#trial_io.nearest_decision) | `trial_io.py` | Index of the last decision at or before each time (the state the vessel acted on). |
 | [`ASVLidarEnv._nearest_obstacle_clearance()`](rl_policy_env.md#env.ASVLidarEnv._nearest_obstacle_clearance) | `env.py` | Smallest distance to a static obstacle within the sector the policy observes. |
 | [`new_model()`](rl_policy_training.md#train_formulation.new_model) | `train_formulation.py` | Create an untrained model, or load `--init-model` (PPO only). |
+| [`next_run_id()`](field_trials_bridge.md#udp_live_p3.next_run_id) | `udp_live_p3.py` | Name a run after its case and the next number in the output folder. |
 | [`nominal_check()`](rl_policy_evaluation.md#paper2_set.nominal_check) | `paper2_set.py` | The target's nominal run (own ship holding the leg at cruise): closest approach of its hull to a panel, how far its heading turns, when it stops at the wall (None if it never does), and the nominal CPA time. |
 | [`nominal_encounter()`](rl_policy_world.md#nominal.nominal_encounter) | `nominal.py` | Both tracks with the own ship on its path at `U_NOM`; call after `env.reset(...)`. |
 | [`ObstacleSampler.normal()`](rl_policy_world.md#obstacles.ObstacleSampler.normal) | `obstacles.py` | Independent near-path obstacles, rejecting overlaps. |
@@ -497,6 +502,7 @@ The 914 classes and functions explained in these documents, by name (a method is
 | [`TelemetryView.open()`](field_trials_link.md#telemetry_view.TelemetryView.open) | `telemetry_view.py` | Open the window. |
 | [`Runner.open_files()`](field_trials_manoeuvre.md#udp_manoeuvre.Runner.open_files) | `udp_manoeuvre.py` | Open the log files of the run. |
 | [`open_view()`](field_trials_link.md#telemetry_view.open_view) | `telemetry_view.py` | A SafeView, or None with the reason printed once. |
+| [`options_given()`](field_trials_bridge.md#field_common.options_given) | `field_common.py` | The names of the options that stand in the command. |
 | [`_oracle_init()`](rl_policy_evaluation.md#test_set_builder._oracle_init) | `test_set_builder.py` | Prepare one process of the oracle pool. |
 | [`_oracle_job()`](rl_policy_evaluation.md#test_set_builder._oracle_job) | `test_set_builder.py` | Judge one candidate with the oracle. |
 | [`overspeed_gate()`](rl_policy_reward.md#terms.overspeed_gate) | `terms.py` | 1 up to `u_ref * (1 + tol)`, then falling linearly to 0 over `u_ref * span`. |
@@ -508,7 +514,8 @@ The 914 classes and functions explained in these documents, by name (a method is
 | [`panel_banner()`](field_trials_bridge.md#udp_live_p3.panel_banner) | `udp_live_p3.py` | The banner to show: an automatic stop first (the operator has to act on it), then the latch. |
 | [`panel_polygons()`](rl_policy_evaluation.md#paper2_set.panel_polygons) | `paper2_set.py` | The three panels of a published layout as squares. |
 | [`InfoMixin._panel_view()`](rl_policy_env.md#env_info.InfoMixin._panel_view) | `env_info.py` | Everything the left panel of `render.py` shows, one entry per block. |
-| [`parse_args()`](rl_policy_evaluation.md#test_asv.parse_args) | `test_asv.py` | The command-line options, checked by `argparse`. |
+| [`parse_args()`](rl_policy_evaluation.md#command_line.parse_args) | `command_line.py` | `parser.parse_args(argv)` that also refuses a default outside its option's choices, which argparse lets through: a misspelt name in CONFIG stops the script with a message. |
+| [`parse_args()`](rl_policy_evaluation.md#test_asv.parse_args) | `test_asv.py` | The command-line options, with the names of CONFIG as their defaults. |
 | [`parse_args()`](rl_policy_training.md#train_asv.parse_args) | `train_asv.py` | The command-line options, checked by `argparse`. |
 | [`parse_args()`](rl_policy_training.md#training_options.parse_args) | `training_options.py` | The command-line options, checked by `argparse`. |
 | [`_parse_int_list_csv()`](field_trials_link.md#log_parser._parse_int_list_csv) | `log_parser.py` | The values of a LiDAR line as an array. |
@@ -567,6 +574,7 @@ The 914 classes and functions explained in these documents, by name (a method is
 | [`project()`](field_trial_analysis.md#trial_metrics.project) | `trial_metrics.py` | Arc length of the nearest path point for each position, and the path length. |
 | [`ASVLidarEnv._propulsion_override()`](rl_policy_env.md#env.ASVLidarEnv._propulsion_override) | `env.py` | Propulsion set by the emergency stop or by the safety filter's brake, else None. |
 | [`quantities()`](field_trial_analysis.md#coverage.quantities) | `coverage.py` | Manoeuvring quantities for each parameter vector (rows of `theta`). |
+| [`queue_tests()`](field_bench_tools.md#p3_stop_tests.queue_tests) | `p3_stop_tests.py` | Test the message about the decisions the shadow layer has left at the end of a run. |
 | [`r8_parts()`](rl_policy_reward.md#terms.r8_parts) | `terms.py` | `v_r8` with its intermediate values, for the panel. |
 | [`r_bnd()`](rl_policy_reward.md#terms.r_bnd) | `terms.py` | Distance to the channel boundary, [-1, 0]: `-max(0, 1 - d_b / d_safe)^2`. |
 | [`r_dom()`](rl_policy_reward.md#terms.r_dom) | `terms.py` | Intrusion of a true target into the ship domain, [-1, 0]. |
@@ -584,6 +592,7 @@ The 914 classes and functions explained in these documents, by name (a method is
 | [`Target._react()`](rl_policy_world.md#targets.Target._react) | `targets.py` | Behaviours other than constant velocity. |
 | [`Target._react_vo()`](rl_policy_world.md#targets.Target._react_vo) | `targets.py` | T-RE: the COLREGs-VO rule, applied from the target's side. |
 | [`read()`](field_bench_tools.md#position_check.read) | `position_check.py` | (config, time of SPACE, {topic: rows of t, x, y, heading}, [(t, ranges)]) of a run's telemetry.log. |
+| [`read_config()`](field_trials_bridge.md#udp_live_p3.read_config) | `udp_live_p3.py` | Read CONFIG and check every value. |
 | [`read_jsonl()`](field_bench_tools.md#p3_shadow_replay.read_jsonl) | `p3_shadow_replay.py` | Read a file with one JSON object per line. |
 | [`read_log()`](field_trials_manoeuvre.md#calibration_report.read_log) | `calibration_report.py` | Read one manoeuvre log. |
 | [`read_params()`](field_trial_analysis.md#coverage.read_params) | `coverage.py` | One parameter set (`{"params": {...}}` or a plain dict) or a list of them. |
@@ -601,6 +610,7 @@ The 914 classes and functions explained in these documents, by name (a method is
 | [`class RejectionLog`](rl_policy_world.md#scenario.RejectionLog) | `scenario.py` | Rejected draws by (class, width group, reason). |
 | [`SafetyFilterV3._rejoin()`](safety_layer.md#safety_v3.SafetyFilterV3._rejoin) | `safety_v3.py` | The command that steers back to the path at cruise. |
 | [`relative_bearing_deg()`](rl_policy_perception.md#cpa_cri.relative_bearing_deg) | `cpa_cri.py` | Bearing of the target relative to the own heading, in [0, 360); 90 is to starboard. |
+| [`relay_link()`](field_trials_bridge.md#field_common.relay_link) | `field_common.py` | Point a tool at a relay on this computer, unless the command names a server. |
 | [`renamed()`](field_trials_bridge.md#pool_walls.renamed) | `pool_walls.py` | The same walls, named from a direction that many quarter turns anticlockwise. |
 | [`ASVLidarEnv.render()`](rl_policy_env.md#env.ASVLidarEnv.render) | `env.py` | Draw the present state in the window. |
 | [`Runner.render()`](field_trials_manoeuvre.md#udp_manoeuvre.Runner.render) | `udp_manoeuvre.py` | Redraw the window when a frame is due. |
@@ -698,6 +708,7 @@ The 914 classes and functions explained in these documents, by name (a method is
 | [`save_replay_buffer()`](rl_policy_training.md#training_support.save_replay_buffer) | `training_support.py` | Write the buffer under a temporary name, then rename it. |
 | [`TargetHull.say()`](field_trials_bridge.md#target_hull.TargetHull.say) | `target_hull.py` | For the operator's panel. |
 | [`Runner.say()`](field_trials_manoeuvre.md#udp_manoeuvre.Runner.say) | `udp_manoeuvre.py` | Print a message, in the terminal and in the window. |
+| [`say_settings()`](field_trials_bridge.md#udp_live_p3.say_settings) | `udp_live_p3.py` | Print all settings in use, those of the command line marked. |
 | [`Lidar.scan()`](rl_policy_vessel_sensors.md#asv_lidar.Lidar.scan) | `asv_lidar.py` | Cast all beams from `pos` against `obstacles` (panels and target hulls), then pool. |
 | [`scan_to_points()`](rl_policy_perception.md#tracking.scan_to_points) | `tracking.py` | World coordinates of the returns in a scan; empty beams are dropped. |
 | [`scan_walls()`](field_trials_bridge.md#pool_walls.scan_walls) | `pool_walls.py` | (heading against the walls, deg in [-45, 45); distance to each wall found, m), from ranges clockwise with beam 0 dead ahead. |
@@ -736,6 +747,8 @@ The 914 classes and functions explained in these documents, by name (a method is
 | [`ScenarioMixin.set_scenario_stage()`](rl_policy_env.md#env_scenarios.ScenarioMixin.set_scenario_stage) | `env_scenarios.py` | Switch the curriculum stage from the next reset on. |
 | [`ScenarioMixin.set_start_pool()`](rl_policy_env.md#env_scenarios.ScenarioMixin.set_start_pool) | `env_scenarios.py` | From stage `min_stage`, start `share` of the episodes from the states recorded in `path` (`tools/diagnostics/harvest_handback_starts.py`). |
 | [`Track.set_velocity_noise()`](rl_policy_perception.md#tracking.Track.set_velocity_noise) | `tracking.py` | Add an error to the velocity estimate for this step (degradation study). |
+| [`settings_lines()`](field_trials_bridge.md#udp_live_p3.settings_lines) | `udp_live_p3.py` | The settings that decide a run, for the panel until the start. |
+| [`settings_table()`](field_trials_bridge.md#udp_live_p3.settings_table) | `udp_live_p3.py` | The settings in use: (what, value, options it depends on). |
 | [`setup()`](field_trials_bridge.md#udp_live_p3.setup) | `udp_live_p3.py` | Everything but the socket and the window. |
 | [`sha256_file()`](field_trials_bridge.md#p3_bridge.sha256_file) | `p3_bridge.py` | The SHA-256 hash of a file. |
 | [`shadow_inline()`](field_trials_bridge.md#p3_bridge.shadow_inline) | `p3_bridge.py` | The shadow layer's decision on the environment's current perception, then the issued command it is told about (the order of `env.step`). |
@@ -817,6 +830,7 @@ The 914 classes and functions explained in these documents, by name (a method is
 | [`RewardFunction._terminal()`](rl_policy_reward.md#reward.RewardFunction._terminal) | `reward.py` | Reward at the end of an episode, equal for all kinds of collision. |
 | [`class TermStats`](rl_policy_reward.md#audit.TermStats) | `audit.py` | Running statistics for one term across an episode. |
 | [`test_case_scenario()`](field_trials_bridge.md#udp_live_p3.test_case_scenario) | `udp_live_p3.py` | The July bridge's start, goal and panels (`field_deployment/STATIC/test_run.py`). |
+| [`test_config()`](field_trials_link.md#field_script_tests.test_config) | `field_script_tests.py` | Check the CONFIG of the relay, the logger and the manoeuvre sender. |
 | [`test_logger()`](field_trials_link.md#field_script_tests.test_logger) | `field_script_tests.py` | udp_raw_logger.py: line formats, line kinds, and every datagram logged byte for byte. |
 | [`test_manoeuvre()`](field_trials_manoeuvre.md#field_script_tests.test_manoeuvre) | `field_script_tests.py` | udp_manoeuvre.py: each manoeuvre and each automatic stop, against `ToyVessel`. |
 | [`_test_set()`](rl_policy_evaluation.md#setups._test_set) | `setups.py` | Test set v4 as built (`tools/tiers/test_set.py build_v4`), checked against its manifest. |

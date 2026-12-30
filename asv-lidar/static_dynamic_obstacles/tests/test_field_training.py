@@ -12,6 +12,7 @@ import constant_temp as ct
 import field_training as ft
 import paper2_set as p2
 import targets as tgt
+from env import ASVLidarEnv
 
 
 def test_layouts_are_paper2_family_and_feasible():
@@ -45,7 +46,6 @@ def test_training_scenarios_keep_panels_and_field_rules():
 
 
 def test_field_mix_is_off_by_default():
-    from env import ASVLidarEnv
     env = ASVLidarEnv(render_mode=None, scenario_stage=5)
     assert env.field_mix == 0.0
     env.reset(seed=5)

@@ -27,8 +27,9 @@ in simulation; the results are in `CASES` and in `results/field_suite/`.
 
     python src/field_test_cases.py list
     python src/field_test_cases.py sheet hard_4
+    python src/field_test_cases.py run                         # the case of CONFIG below
     python src/field_test_cases.py run easy_1 [--seeds 10] [--randomised] [--render]
-    python src/test_asv.py --algo sac --scenario easy_1 [--save-mp4]
+    python src/test_asv.py easy_1 [--save-mp4]
 
 Coordinates are in metres (x across, 0-10; y along, 0-25); headings are compass degrees (0 = +y,
 90 = +x).
@@ -38,12 +39,17 @@ from __future__ import annotations
 
 import argparse
 import copy
+import json
 import math
 import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+import numpy as np
+
 import constant_temp as ct
+import constants as cfg
+import curriculum
 import paper2_set as p2
 import scenario as scn
 import targets as tgt
@@ -454,23 +460,26 @@ class TestCase:
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MODEL = ROOT / "runs" / "sac_formulation_seed0_bl3" / "best_model.zip"
 
+# CONFIG: the usual choices.  An option in the command replaces them for that run only.
+CASE = "easy_1"        # "easy_1" to "hard_5", or "easy", "medium", "hard", "all"
+SEEDS = 1              # episodes per case, each with other sensor noise
+RANDOMISED = False     # True: vessel model drawn as in training; False: the identified one
+RENDER = False         # True: with a window
+MODEL = DEFAULT_MODEL  # a model .zip
+
 
 def simulate(name: str, *, seed: Optional[int] = None, randomised: bool = False, render: bool = False,
              model_path: Path = DEFAULT_MODEL, model=None) -> Dict:
     """One episode of a case with the deployed policy (deterministic actions), as the suite was
     verified: the identified plant unless `randomised`, the emergency stop of the environment
     off, the start at cruise.  Returns the outcome and a few metrics."""
-    import numpy as np
-    import curriculum
-    import train_formulation as tf
+    import train_formulation as tf              # here: they load PyTorch; the field scripts read the cases without it
     from env import ASVLidarEnv
     curriculum.apply_stage(tf.PROPULSION_STAGE)
     if model is None:
-        import json
         config = Path(model_path).parent / "config.json"
         algo = json.loads(config.read_text()).get("algo", "sac") if config.exists() else "sac"
         model = tf.ALGORITHMS[algo].load(str(model_path), device="cpu")
-    import constants as cfg
     built, episode_seed = TestCase().scenario(name)
     env = ASVLidarEnv(render_mode="human" if render else None, emergency_stop=False, low_speed_start_frac=0.0,
                       vessel_randomisation=cfg.VESSEL_RANDOMISATION_SCALE if randomised else None)
@@ -507,11 +516,11 @@ def main(argv=None) -> int:
     s = subparsers.add_parser("sheet")
     s.add_argument("name")
     r = subparsers.add_parser("run")
-    r.add_argument("names", nargs="+", help="case names, or easy / medium / hard / all")
-    r.add_argument("--seeds", type=int, default=1, help="sensor-noise seeds from the case's episode seed")
-    r.add_argument("--randomised", action="store_true", help="draw the plant from the training randomisation")
-    r.add_argument("--render", action="store_true")
-    r.add_argument("--model", type=Path, default=DEFAULT_MODEL)
+    r.add_argument("names", nargs="*", default=[CASE], help="case names, or easy / medium / hard / all")
+    r.add_argument("--seeds", type=int, default=SEEDS, help="sensor-noise seeds from the case's episode seed")
+    r.add_argument("--randomised", action=argparse.BooleanOptionalAction, default=RANDOMISED, help="draw the plant from the training randomisation")
+    r.add_argument("--render", action=argparse.BooleanOptionalAction, default=RENDER)
+    r.add_argument("--model", type=Path, default=MODEL)
     args = ap.parse_args(argv)
     case = TestCase()
     if args.cmd == "list":

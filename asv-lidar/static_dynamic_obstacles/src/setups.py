@@ -26,6 +26,9 @@ import re
 from pathlib import Path
 from typing import Dict, List, Optional
 
+import constants as cfg
+import field_test_cases as ftc
+
 ROOT = Path(__file__).resolve().parents[1]
 TEST_SET_DIR = ROOT / "results" / "test_set" / "v4"
 SETS = ("test", "field")
@@ -71,7 +74,6 @@ def _test_setup(item: Dict) -> Dict:
 
 
 def _field_setup(name: str) -> Dict:
-    import field_test_cases as ftc
     built, seed = ftc.TestCase().scenario(name)
     c = ftc.CASES[name]
     return {"id": name, "built": built, "seed": int(seed), "class": built.encounter_class,
@@ -96,7 +98,6 @@ def load(ref: str) -> Dict:
 def suite(name: str) -> List[Dict]:
     """Every set-up of a set, in its own order."""
     if name == "field":
-        import field_test_cases as ftc
         return [_field_setup(n) for n in ftc.TestCase().names()]
     if name == "test":
         return [_test_setup(it) for it in _test_set().values()]
@@ -106,7 +107,6 @@ def suite(name: str) -> List[Dict]:
 def env_kwargs(setup: Dict, plant: Optional[str] = None) -> Dict:
     """`ASVLidarEnv` arguments for the set-up's plant ("identified" or "randomised"; `plant`
     overrides it)."""
-    import constants as cfg
     plant = plant or setup["plant"]
     if plant == "identified":
         return {"vessel_randomisation": None}

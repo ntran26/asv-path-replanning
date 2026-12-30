@@ -186,6 +186,9 @@ logger, the manoeuvre sender and the bridge run unchanged apart from
 - **IMU lines are `/imu/data_raw`**, converted to the vessel's units (deg/s), not the vessel's
   on-board IMU behind its `GYRO` lines: the yaw rates agree, the accelerations and quaternions do
   not. `log_parser` reads them as it reads the vessel's.
+- **CONFIG (2026-12-30).** A relay of a session sends poses with 3 decimals and all scans, as the CONFIG section at the top of the script says;
+  `--pose-decimals` and `--no-all-scans` change it for one run. With `--bag` and on a bench port (15000 and up) CONFIG is not used: 1 decimal, as the
+  vessel writes, and no scans between.
 - **LiDAR at 2/s by default.** The bridge decides on every LiDAR line and skips one less than
   0.4 s after the last decision's, so the relay passes one scan per 0.5 s on average, never two
   closer than 0.425 s: from scans 0.098 s apart, intervals of 0.49 or 0.59 s.
@@ -252,7 +255,7 @@ Terminal 2, a tool on the relay:
 
 ```bash
 cd ~/asv-path-replanning/asv-lidar/field_deployment/DYNAMIC
-python udp_raw_logger.py --server-ip 127.0.0.1 --server-port 5051 --out $(date +%F)/R-01.log --duration-s 120
+python udp_raw_logger.py --pose-source map --out $(date +%F)/R-01.log --duration-s 120
 ```
 
 For the bridge, the relay runs in its default layout, which the bridge reads by default
@@ -296,6 +299,9 @@ Sends `START` (repeated every `--hello-every-s` until data arrives) and writes e
 unchanged, to a file. Nothing is decoded on the way to the file and no command is ever sent, so a
 new line type (an IMU line, a longer pose line, binary data) cannot stop the recording. Standard
 library only; copied to another computer, the file needs `field_common.py` beside it.
+
+Without `--server-ip` and `--server-port` it records the relay named in the CONFIG section at the top of the script (`odom`), from local port 5001;
+`--pose-source map` takes the other one. With either of the two it uses the direct link, 5050 and local port 5000 (2026-12-30).
 
 ### 3.1 Self-test (loopback, no vessel)
 
@@ -457,10 +463,11 @@ Output on 2026-11-25:
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `--server-ip` | 127.0.0.1 | the vessel-control laptop |
-| `--server-port`, `--local-port`, `--bind-ip` | 5050, 5000, 0.0.0.0 | the July ports |
+| `--pose-source` | CONFIG: `odom` | the relay on this computer, from local port 5003 (CONFIG); the usual link since 2026-12-30 |
+| `--server-ip` | 127.0.0.1 | the vessel-control laptop: with it or `--server-port` CONFIG's link is not used |
+| `--server-port`, `--local-port`, `--bind-ip` | 5050, 5000, 0.0.0.0 | the July ports, for the direct link |
 | `--out` | `manoeuvre_logs/<manoeuvre>_<date>_<time>.log` | the log file; name it by the run identifier |
-| `--rudder-sign` | -1 | vessel rudder = sign x rudder, as the bridges |
+| `--rudder-sign` | CONFIG: -1 | vessel rudder = sign x rudder, as the bridges |
 | `--rpm-max` | 24 | S2 = rpm / rpm-max x 100 |
 | `--cmd-rate` | 2 Hz | the current command is repeated this often (changes go out at once) |
 | `--fence=XMIN,XMAX,YMIN,YMAX` | none | the basin box in the pose frame of `--pose-map` (section 2). Written with `=`, because a negative first value would otherwise read as an option |
@@ -691,7 +698,17 @@ wrong model or a changed constant stops it at start-up.
 ### 5.1 Live run (on the day: S2-C, trials)
 
 ```bash
-python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --scenario easy_1 --stop-at-goal --rudder-sign -1 --run-id T1-easy_1-r1
+python udp_live_p3.py                             # the case in CONFIG
+python udp_live_p3.py hard_3                      # another case
+python udp_live_p3.py hard_3 --correct-heading    # one setting changed, for this run only
+```
+
+The settings are in the CONFIG section at the top of the script, with every allowed value beside them; the command line wins
+(rules: `README_P3_BRIDGE.md`, "The settings: CONFIG"). All of them are printed at the start and kept in `summary.json`. The second command
+with everything written out, as reference (first values of CONFIG, 2026-12-30):
+
+```bash
+python udp_live_p3.py --scenario hard_3 --pose-source odom --heading received --no-correct-heading --safety shadow --send --target-hull --pillar-side 0.4 --static-pillar-side 0.4 --square-side 1.0 --stop-at-goal --record-video --rudder-sign -1 --local-port 5003 --pose-map nov2026 --run-id hard_3-r1
 ```
 
 The whole procedure is in `POOL_SESSION_S1.md` and `FIELD_TRIALS_SESSIONS.md`. The bridge loads
@@ -700,7 +717,7 @@ for 30 s to a minute, then sends zero commands and shows its checks until **SPAC
 entered.
 
 - Geometry, one of:
-  - `--scenario <name>`: a field-suite case (`easy_1` ... `hard_5`) or a test set v4 ID;
+  - `<name>` or `--scenario <name>`: a field-suite case (`easy_1` ... `hard_5`) or a test set v4 ID;
   - `--case <test set v4 ID>`;
   - `--layout L1|L2|L3`;
   - `--start x,y --goal x,y` (a basin leg);
@@ -712,7 +729,7 @@ entered.
   [P3] field case easy_1: head-on, OPEN; own ship passes (5.0, 2.0) at cruise, heading 0.0 deg, at t = 0; target from (4.69, 16.01), heading 181.1 deg, 0.57 m/s
   ```
 
-- `--run-id`: the run identifier from the run sheet (default: a time stamp).
+- `--run-id`: the run identifier (default: `RUN_PREFIX` of CONFIG, the case and the next number, for example `T1-easy_1-r2`; a time stamp with `--start-now`).
 - Map registration:
   - `--origin start` (default, the July rule): the first pose is placed at the path start;
   - `--heading received` (default) or `walls`: the pose topic's heading as it is, checked against the pool walls, or measured on them (section 5.9);
@@ -734,7 +751,7 @@ entered.
 ### 5.2 No-send mode: `--no-send` (alias `--shadow`, the July name)
 
 ```bash
-python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --layout L1 --run-id link-r1 --no-send
+python udp_live_p3.py --layout L1 --run-id link-r1 --no-send
 ```
 
 The policy decides and every decision is logged, but no `$CMD` is sent. This is the first check
@@ -778,8 +795,8 @@ Added 2026-11-26 with the July bridge's option names (`--record-video`); on by d
 2026-12-03, whenever the window is open:
 
 ```bash
-python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --scenario easy_1 --stop-at-goal --rudder-sign -1 --run-id T1-easy_1-r1
-python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --scenario easy_1 --stop-at-goal --rudder-sign -1 --run-id T1-easy_1-r2 --no-record-video
+python udp_live_p3.py easy_1
+python udp_live_p3.py easy_1 --no-record-video
 ```
 
 - **What is recorded:** the operator panel as shown (status lines, map, path, track, LiDAR
@@ -853,7 +870,7 @@ shown its format (bench item B-3).
 Added 2026-12-04 for the first path-following runs (`POOL_SESSION_S1.md` block D):
 
 ```bash
-python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5003 --start 5,2 --goal 5,22 --stop-at-goal --rudder-sign -1 --run-id S1-PF-odom-r1
+python udp_live_p3.py --start 5,2 --goal 5,22 --run-id S1-PF-odom-r1
 ```
 
 - **`--heading received`** (default, 2026-12-27): the pose at the start is placed at the path start, as in July,
@@ -897,10 +914,11 @@ the pillar in each scan and draws the hull (1.48 x 0.65 m) around it, before the
 pillars as well, thinner than the 1 m squares of training; the same option draws a 1 m square around each (2026-12-28).
 
 ```bash
-python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --scenario easy_1 --target-hull --pillar-side 0.4 --static-pillar-side 0.4 --stop-at-goal --rudder-sign -1 --run-id T1-easy_1-r1
+python udp_live_p3.py easy_1
+python udp_live_p3.py easy_1 --no-target-hull
 ```
 
-- **Off by default.** It needs a field case by name (`--scenario easy_1` ... `hard_5`): the case gives the target's start mark,
+- **On in CONFIG since 2026-12-30** (`TARGET_HULL`), off in bench runs. It needs a field case by name (`--scenario easy_1` ... `hard_5`): the case gives the target's start mark,
   line and speed.
 - **When the hull appears:** once the pillar has moved along the case's line, by 0.3 m or more. A pillar at rest gets no hull, not even on
   the start mark, because a scan cannot tell it from an obstacle. The search starts with the first decision, at SPACE.
@@ -908,7 +926,7 @@ python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --
   runs with `--all-scans`:
 
   ```bash
-  python ros2_relay.py --pose-source odom --pose-decimals 3 --all-scans --log relay-odom.log
+  python ros2_relay.py --pose-source odom --log relay-odom.log
   ```
 
   The eight scans between change where the shapes are drawn and nothing else: not the time or number of the decisions, the measured scan
@@ -1295,8 +1313,8 @@ python udp_manoeuvre.py --server-ip $IP --fence=${FENCE:?set FENCE first} --rudd
 python udp_manoeuvre.py --server-ip $IP --fence=${FENCE:?set FENCE first} --rudder-sign $SIGN --out 2026-11-26/S1a-CHK-02.log turn --rpm 6 --rudder 50 --duration-s 5
 python fake_vessel_replay.py --log 2026-07-03/1.log --port 15050
 python udp_live_p3.py --test-case 1 --heading received --run-id bench-0703-1 --no-send --headless --start-now --idle-exit-s 5 --server-port 15050 --local-port 15000
-python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --layout L1 --run-id link-r1 --no-send
-python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --scenario easy_1 --stop-at-goal --rudder-sign -1 --run-id T1-easy_1-r1
+python udp_live_p3.py --layout L1 --run-id link-r1 --no-send
+python udp_live_p3.py easy_1
 python log_replay_view.py 2026-11-26/D0-5.log --full-track
 python fake_vessel_replay.py --log 2026-11-26/D0-4-RAW.log --port 15050
 python field_script_tests.py relay
