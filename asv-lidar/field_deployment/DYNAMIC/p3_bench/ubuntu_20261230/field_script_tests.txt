@@ -1,0 +1,10 @@
+== relay
+[TEST] PASSED: pose, LiDAR and IMU lines as the vessel's log writes them (and the July layout), log_parser reads them, LiDAR rate gate, handshake and streaming to two tools, command forwarding, also after a network drop, and none from a bench port by default; zero commands on exit, also with further signals during them
+== switch
+[TEST] PASSED: four runs in turn on two relays from one local port, each with its own relay's lines only; a relay keeps the tool that listens and forgets the one that has gone
+== manoeuvre
+[TEST] files in /tmp/udp_manoeuvre_test_if9te7xy
+[TEST] PASSED: steps (sign and format), zig-zag switching on the heading, stop with astern and its refusal without --allow-astern, telemetry watchdog, basin fence (also with the pose lost), sequence file
+== logger
+[TEST] files in /tmp/udp_raw_logger_test_tfvnv7sj
+[TEST] PASSED: handshake, 15 datagrams logged byte for byte (LiDAR, pose, IMU variants, binary, two lines in one datagram), line kinds as expected

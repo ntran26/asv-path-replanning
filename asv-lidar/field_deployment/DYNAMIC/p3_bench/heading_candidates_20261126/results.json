@@ -1,0 +1,1062 @@
+[
+ {
+  "part": "A. not driving for 30 s before the start, whole bag",
+  "source": "odom",
+  "seconds": 30,
+  "starts": 180,
+  "values": [
+   8.83,
+   18.64,
+   19.07,
+   9.67,
+   18.64,
+   19.07
+  ]
+ },
+ {
+  "part": "A. not driving for 30 s before the start, whole bag",
+  "source": "odom",
+  "seconds": 60,
+  "starts": 180,
+  "values": [
+   12.66,
+   35.04,
+   37.24,
+   14.33,
+   35.04,
+   37.24
+  ]
+ },
+ {
+  "part": "A. not driving for 30 s before the start, whole bag",
+  "source": "odom",
+  "seconds": 90,
+  "starts": 180,
+  "values": [
+   12.98,
+   47.34,
+   51.33,
+   18.4,
+   47.34,
+   51.33
+  ]
+ },
+ {
+  "part": "A. not driving for 30 s before the start, whole bag",
+  "source": "odom",
+  "metres": 15,
+  "starts": 180,
+  "values": [
+   1.02,
+   1.67,
+   2.44
+  ]
+ },
+ {
+  "part": "A. not driving for 30 s before the start, whole bag",
+  "source": "map",
+  "seconds": 30,
+  "starts": 180,
+  "values": [
+   6.58,
+   28.52,
+   34.21,
+   10.87,
+   33.5,
+   35.54
+  ]
+ },
+ {
+  "part": "A. not driving for 30 s before the start, whole bag",
+  "source": "map",
+  "seconds": 60,
+  "starts": 180,
+  "values": [
+   7.67,
+   25.59,
+   32.3,
+   14.37,
+   33.5,
+   35.54
+  ]
+ },
+ {
+  "part": "A. not driving for 30 s before the start, whole bag",
+  "source": "map",
+  "seconds": 90,
+  "starts": 180,
+  "values": [
+   12.63,
+   32.95,
+   52.73,
+   18.03,
+   42.09,
+   52.95
+  ]
+ },
+ {
+  "part": "A. not driving for 30 s before the start, whole bag",
+  "source": "map",
+  "metres": 15,
+  "starts": 180,
+  "values": [
+   0.9,
+   3.84,
+   6.04
+  ]
+ },
+ {
+  "part": "A. not driving for 30 s before the start, whole bag",
+  "source": "odom+walls",
+  "seconds": 30,
+  "starts": 180,
+  "values": [
+   0.36,
+   1.29,
+   2.23,
+   1.1,
+   3.74,
+   4.86
+  ]
+ },
+ {
+  "part": "A. not driving for 30 s before the start, whole bag",
+  "source": "odom+walls",
+  "seconds": 60,
+  "starts": 180,
+  "values": [
+   0.39,
+   1.33,
+   2.29,
+   1.45,
+   3.74,
+   4.86
+  ]
+ },
+ {
+  "part": "A. not driving for 30 s before the start, whole bag",
+  "source": "odom+walls",
+  "seconds": 90,
+  "starts": 180,
+  "values": [
+   0.43,
+   1.31,
+   2.47,
+   1.63,
+   4.18,
+   4.86
+  ]
+ },
+ {
+  "part": "A. not driving for 30 s before the start, whole bag",
+  "source": "odom+walls",
+  "metres": 15,
+  "starts": 180,
+  "values": [
+   0.04,
+   0.17,
+   0.43
+  ]
+ },
+ {
+  "part": "A. not driving for 30 s before the start, whole bag",
+  "source": "gyro, still",
+  "seconds": 30,
+  "starts": 180,
+  "values": [
+   9.97,
+   39.95,
+   63.12,
+   9.97,
+   39.95,
+   63.12
+  ]
+ },
+ {
+  "part": "A. not driving for 30 s before the start, whole bag",
+  "source": "gyro, still",
+  "seconds": 60,
+  "starts": 180,
+  "values": [
+   19.22,
+   79.83,
+   125.23,
+   19.22,
+   79.83,
+   125.23
+  ]
+ },
+ {
+  "part": "A. not driving for 30 s before the start, whole bag",
+  "source": "gyro, still",
+  "seconds": 90,
+  "starts": 180,
+  "values": [
+   28.45,
+   119.27,
+   187.58,
+   28.45,
+   119.27,
+   187.58
+  ]
+ },
+ {
+  "part": "A. not driving for 30 s before the start, whole bag",
+  "source": "gyro, still",
+  "metres": 15,
+  "starts": 180,
+  "values": [
+   0.9,
+   3.47,
+   5.39
+  ]
+ },
+ {
+  "part": "A. not driving for 30 s before the start, whole bag",
+  "source": "gyro, walls",
+  "seconds": 30,
+  "starts": 180,
+  "values": [
+   0.33,
+   1.99,
+   2.89,
+   0.8,
+   2.15,
+   2.89
+  ]
+ },
+ {
+  "part": "A. not driving for 30 s before the start, whole bag",
+  "source": "gyro, walls",
+  "seconds": 60,
+  "starts": 180,
+  "values": [
+   0.72,
+   3.48,
+   4.95,
+   1.04,
+   3.55,
+   5.01
+  ]
+ },
+ {
+  "part": "A. not driving for 30 s before the start, whole bag",
+  "source": "gyro, walls",
+  "seconds": 90,
+  "starts": 180,
+  "values": [
+   1.34,
+   4.76,
+   6.43,
+   1.67,
+   4.76,
+   6.62
+  ]
+ },
+ {
+  "part": "A. not driving for 30 s before the start, whole bag",
+  "source": "gyro, walls",
+  "metres": 15,
+  "starts": 180,
+  "values": [
+   0.05,
+   0.24,
+   0.42
+  ]
+ },
+ {
+  "part": "B. any start, D0-4 on",
+  "source": "odom",
+  "seconds": 30,
+  "starts": 513,
+  "values": [
+   2.15,
+   6.81,
+   16.43,
+   3.21,
+   7.1,
+   17.62
+  ]
+ },
+ {
+  "part": "B. any start, D0-4 on",
+  "source": "odom",
+  "seconds": 60,
+  "starts": 498,
+  "values": [
+   3.32,
+   10.66,
+   19.97,
+   5.04,
+   14.39,
+   19.97
+  ]
+ },
+ {
+  "part": "B. any start, D0-4 on",
+  "source": "odom",
+  "seconds": 90,
+  "starts": 483,
+  "values": [
+   3.83,
+   14.21,
+   20.89,
+   6.09,
+   16.93,
+   22.06
+  ]
+ },
+ {
+  "part": "B. any start, D0-4 on",
+  "source": "odom",
+  "metres": 15,
+  "starts": 518,
+  "values": [
+   0.25,
+   0.76,
+   3.09
+  ]
+ },
+ {
+  "part": "B. any start, D0-4 on",
+  "source": "map",
+  "seconds": 30,
+  "starts": 513,
+  "values": [
+   1.22,
+   6.15,
+   12.89,
+   2.78,
+   9.37,
+   14.34
+  ]
+ },
+ {
+  "part": "B. any start, D0-4 on",
+  "source": "map",
+  "seconds": 60,
+  "starts": 498,
+  "values": [
+   1.16,
+   5.69,
+   10.99,
+   4.24,
+   10.06,
+   14.34
+  ]
+ },
+ {
+  "part": "B. any start, D0-4 on",
+  "source": "map",
+  "seconds": 90,
+  "starts": 483,
+  "values": [
+   1.22,
+   5.59,
+   11.55,
+   5.39,
+   11.15,
+   14.34
+  ]
+ },
+ {
+  "part": "B. any start, D0-4 on",
+  "source": "map",
+  "metres": 15,
+  "starts": 518,
+  "values": [
+   0.18,
+   0.79,
+   3.13
+  ]
+ },
+ {
+  "part": "B. any start, D0-4 on",
+  "source": "odom+walls",
+  "seconds": 30,
+  "starts": 513,
+  "values": [
+   0.54,
+   1.93,
+   4.05,
+   1.57,
+   3.67,
+   5.04
+  ]
+ },
+ {
+  "part": "B. any start, D0-4 on",
+  "source": "odom+walls",
+  "seconds": 60,
+  "starts": 498,
+  "values": [
+   0.59,
+   2.0,
+   3.55,
+   2.0,
+   4.06,
+   5.04
+  ]
+ },
+ {
+  "part": "B. any start, D0-4 on",
+  "source": "odom+walls",
+  "seconds": 90,
+  "starts": 483,
+  "values": [
+   0.6,
+   1.84,
+   4.06,
+   2.24,
+   4.44,
+   5.11
+  ]
+ },
+ {
+  "part": "B. any start, D0-4 on",
+  "source": "odom+walls",
+  "metres": 15,
+  "starts": 518,
+  "values": [
+   0.1,
+   0.33,
+   1.02
+  ]
+ },
+ {
+  "part": "B. any start, D0-4 on",
+  "source": "gyro, still",
+  "seconds": 30,
+  "starts": 513,
+  "values": [
+   78.13,
+   295.76,
+   357.4,
+   78.13,
+   295.76,
+   357.4
+  ]
+ },
+ {
+  "part": "B. any start, D0-4 on",
+  "source": "gyro, still",
+  "seconds": 60,
+  "starts": 498,
+  "values": [
+   155.73,
+   593.64,
+   715.59,
+   155.73,
+   593.64,
+   715.59
+  ]
+ },
+ {
+  "part": "B. any start, D0-4 on",
+  "source": "gyro, still",
+  "seconds": 90,
+  "starts": 483,
+  "values": [
+   254.93,
+   895.53,
+   1072.04,
+   254.93,
+   895.53,
+   1072.04
+  ]
+ },
+ {
+  "part": "B. any start, D0-4 on",
+  "source": "gyro, still",
+  "metres": 15,
+  "starts": 518,
+  "values": [
+   6.05,
+   10.94,
+   11.09
+  ]
+ },
+ {
+  "part": "B. any start, D0-4 on",
+  "source": "gyro, walls",
+  "seconds": 30,
+  "starts": 513,
+  "values": [
+   0.57,
+   2.24,
+   2.88,
+   1.36,
+   2.86,
+   4.64
+  ]
+ },
+ {
+  "part": "B. any start, D0-4 on",
+  "source": "gyro, walls",
+  "seconds": 60,
+  "starts": 498,
+  "values": [
+   0.82,
+   3.04,
+   4.95,
+   1.78,
+   3.86,
+   5.01
+  ]
+ },
+ {
+  "part": "B. any start, D0-4 on",
+  "source": "gyro, walls",
+  "seconds": 90,
+  "starts": 483,
+  "values": [
+   1.34,
+   4.79,
+   7.11,
+   2.16,
+   5.34,
+   7.11
+  ]
+ },
+ {
+  "part": "B. any start, D0-4 on",
+  "source": "gyro, walls",
+  "metres": 15,
+  "starts": 518,
+  "values": [
+   0.08,
+   0.29,
+   0.78
+  ]
+ },
+ {
+  "part": "A2. the same, D0-4 on",
+  "source": "odom",
+  "seconds": 30,
+  "starts": 24,
+  "values": [
+   2.29,
+   16.09,
+   16.43,
+   3.47,
+   17.02,
+   17.62
+  ]
+ },
+ {
+  "part": "A2. the same, D0-4 on",
+  "source": "odom",
+  "seconds": 60,
+  "starts": 24,
+  "values": [
+   3.59,
+   11.39,
+   11.79,
+   5.07,
+   17.02,
+   17.62
+  ]
+ },
+ {
+  "part": "A2. the same, D0-4 on",
+  "source": "odom",
+  "seconds": 90,
+  "starts": 24,
+  "values": [
+   2.72,
+   13.12,
+   14.17,
+   5.17,
+   17.02,
+   17.62
+  ]
+ },
+ {
+  "part": "A2. the same, D0-4 on",
+  "source": "odom",
+  "metres": 15,
+  "starts": 24,
+  "values": [
+   0.46,
+   2.13,
+   2.44
+  ]
+ },
+ {
+  "part": "A2. the same, D0-4 on",
+  "source": "map",
+  "seconds": 30,
+  "starts": 24,
+  "values": [
+   4.49,
+   9.01,
+   9.08,
+   8.66,
+   13.16,
+   14.34
+  ]
+ },
+ {
+  "part": "A2. the same, D0-4 on",
+  "source": "map",
+  "seconds": 60,
+  "starts": 24,
+  "values": [
+   3.53,
+   8.69,
+   9.11,
+   9.09,
+   13.16,
+   14.34
+  ]
+ },
+ {
+  "part": "A2. the same, D0-4 on",
+  "source": "map",
+  "seconds": 90,
+  "starts": 24,
+  "values": [
+   2.68,
+   9.69,
+   11.1,
+   9.09,
+   13.16,
+   14.34
+  ]
+ },
+ {
+  "part": "A2. the same, D0-4 on",
+  "source": "map",
+  "metres": 15,
+  "starts": 24,
+  "values": [
+   0.64,
+   2.48,
+   3.13
+  ]
+ },
+ {
+  "part": "A2. the same, D0-4 on",
+  "source": "odom+walls",
+  "seconds": 30,
+  "starts": 24,
+  "values": [
+   0.67,
+   1.73,
+   1.8,
+   1.76,
+   4.44,
+   4.86
+  ]
+ },
+ {
+  "part": "A2. the same, D0-4 on",
+  "source": "odom+walls",
+  "seconds": 60,
+  "starts": 24,
+  "values": [
+   0.45,
+   1.95,
+   2.06,
+   1.8,
+   4.44,
+   4.86
+  ]
+ },
+ {
+  "part": "A2. the same, D0-4 on",
+  "source": "odom+walls",
+  "seconds": 90,
+  "starts": 24,
+  "values": [
+   0.49,
+   1.12,
+   2.47,
+   1.8,
+   4.44,
+   4.86
+  ]
+ },
+ {
+  "part": "A2. the same, D0-4 on",
+  "source": "odom+walls",
+  "metres": 15,
+  "starts": 24,
+  "values": [
+   0.11,
+   0.4,
+   0.43
+  ]
+ },
+ {
+  "part": "A2. the same, D0-4 on",
+  "source": "gyro, still",
+  "seconds": 30,
+  "starts": 24,
+  "values": [
+   18.23,
+   25.86,
+   39.86,
+   18.23,
+   25.86,
+   39.86
+  ]
+ },
+ {
+  "part": "A2. the same, D0-4 on",
+  "source": "gyro, still",
+  "seconds": 60,
+  "starts": 24,
+  "values": [
+   36.75,
+   51.73,
+   79.62,
+   36.75,
+   51.73,
+   79.62
+  ]
+ },
+ {
+  "part": "A2. the same, D0-4 on",
+  "source": "gyro, still",
+  "seconds": 90,
+  "starts": 24,
+  "values": [
+   54.71,
+   76.87,
+   118.84,
+   54.71,
+   76.87,
+   118.84
+  ]
+ },
+ {
+  "part": "A2. the same, D0-4 on",
+  "source": "gyro, still",
+  "metres": 15,
+  "starts": 24,
+  "values": [
+   1.57,
+   2.29,
+   3.46
+  ]
+ },
+ {
+  "part": "A2. the same, D0-4 on",
+  "source": "gyro, walls",
+  "seconds": 30,
+  "starts": 24,
+  "values": [
+   0.18,
+   0.66,
+   0.79,
+   0.8,
+   1.41,
+   1.53
+  ]
+ },
+ {
+  "part": "A2. the same, D0-4 on",
+  "source": "gyro, walls",
+  "seconds": 60,
+  "starts": 24,
+  "values": [
+   0.39,
+   0.74,
+   1.54,
+   0.83,
+   1.75,
+   1.8
+  ]
+ },
+ {
+  "part": "A2. the same, D0-4 on",
+  "source": "gyro, walls",
+  "seconds": 90,
+  "starts": 24,
+  "values": [
+   0.4,
+   1.14,
+   2.24,
+   0.93,
+   1.9,
+   2.24
+  ]
+ },
+ {
+  "part": "A2. the same, D0-4 on",
+  "source": "gyro, walls",
+  "metres": 15,
+  "starts": 24,
+  "values": [
+   0.04,
+   0.19,
+   0.21
+  ]
+ },
+ {
+  "part": "C. D0-1 and D0-2, lying at S, turning slowly",
+  "source": "odom",
+  "seconds": 30,
+  "starts": 77,
+  "values": [
+   14.42,
+   18.84,
+   19.07,
+   14.42,
+   18.84,
+   19.07
+  ]
+ },
+ {
+  "part": "C. D0-1 and D0-2, lying at S, turning slowly",
+  "source": "odom",
+  "seconds": 60,
+  "starts": 77,
+  "values": [
+   27.5,
+   36.89,
+   37.24,
+   27.72,
+   36.89,
+   37.24
+  ]
+ },
+ {
+  "part": "C. D0-1 and D0-2, lying at S, turning slowly",
+  "source": "odom",
+  "seconds": 90,
+  "starts": 77,
+  "values": [
+   16.77,
+   51.35,
+   51.77,
+   27.72,
+   51.35,
+   51.77
+  ]
+ },
+ {
+  "part": "C. D0-1 and D0-2, lying at S, turning slowly",
+  "source": "odom",
+  "metres": 15,
+  "starts": 77,
+  "values": [
+   1.31,
+   1.7,
+   1.75
+  ]
+ },
+ {
+  "part": "C. D0-1 and D0-2, lying at S, turning slowly",
+  "source": "map",
+  "seconds": 30,
+  "starts": 77,
+  "values": [
+   8.45,
+   18.81,
+   29.99,
+   11.54,
+   30.88,
+   33.16
+  ]
+ },
+ {
+  "part": "C. D0-1 and D0-2, lying at S, turning slowly",
+  "source": "map",
+  "seconds": 60,
+  "starts": 77,
+  "values": [
+   8.53,
+   17.31,
+   30.2,
+   16.64,
+   30.88,
+   33.16
+  ]
+ },
+ {
+  "part": "C. D0-1 and D0-2, lying at S, turning slowly",
+  "source": "map",
+  "seconds": 90,
+  "starts": 77,
+  "values": [
+   11.02,
+   19.07,
+   30.8,
+   17.8,
+   31.38,
+   33.16
+  ]
+ },
+ {
+  "part": "C. D0-1 and D0-2, lying at S, turning slowly",
+  "source": "map",
+  "metres": 15,
+  "starts": 77,
+  "values": [
+   0.97,
+   1.75,
+   3.22
+  ]
+ },
+ {
+  "part": "C. D0-1 and D0-2, lying at S, turning slowly",
+  "source": "odom+walls",
+  "seconds": 30,
+  "starts": 77,
+  "values": [
+   0.26,
+   1.1,
+   1.45,
+   0.55,
+   3.71,
+   4.18
+  ]
+ },
+ {
+  "part": "C. D0-1 and D0-2, lying at S, turning slowly",
+  "source": "odom+walls",
+  "seconds": 60,
+  "starts": 77,
+  "values": [
+   0.43,
+   1.34,
+   1.75,
+   1.12,
+   3.71,
+   4.18
+  ]
+ },
+ {
+  "part": "C. D0-1 and D0-2, lying at S, turning slowly",
+  "source": "odom+walls",
+  "seconds": 90,
+  "starts": 77,
+  "values": [
+   0.71,
+   1.47,
+   1.67,
+   1.54,
+   3.71,
+   4.18
+  ]
+ },
+ {
+  "part": "C. D0-1 and D0-2, lying at S, turning slowly",
+  "source": "odom+walls",
+  "metres": 15,
+  "starts": 77,
+  "values": [
+   0.03,
+   0.11,
+   0.16
+  ]
+ },
+ {
+  "part": "C. D0-1 and D0-2, lying at S, turning slowly",
+  "source": "gyro, still",
+  "seconds": 30,
+  "starts": 77,
+  "values": [
+   11.61,
+   39.16,
+   42.15,
+   11.61,
+   39.16,
+   42.15
+  ]
+ },
+ {
+  "part": "C. D0-1 and D0-2, lying at S, turning slowly",
+  "source": "gyro, still",
+  "seconds": 60,
+  "starts": 77,
+  "values": [
+   24.41,
+   78.75,
+   85.28,
+   24.41,
+   78.75,
+   85.28
+  ]
+ },
+ {
+  "part": "C. D0-1 and D0-2, lying at S, turning slowly",
+  "source": "gyro, still",
+  "seconds": 90,
+  "starts": 77,
+  "values": [
+   36.56,
+   118.26,
+   127.86,
+   36.56,
+   118.26,
+   127.86
+  ]
+ },
+ {
+  "part": "C. D0-1 and D0-2, lying at S, turning slowly",
+  "source": "gyro, still",
+  "metres": 15,
+  "starts": 77,
+  "values": [
+   1.04,
+   3.5,
+   3.76
+  ]
+ },
+ {
+  "part": "C. D0-1 and D0-2, lying at S, turning slowly",
+  "source": "gyro, walls",
+  "seconds": 30,
+  "starts": 77,
+  "values": [
+   0.46,
+   1.91,
+   2.02,
+   0.52,
+   1.98,
+   2.06
+  ]
+ },
+ {
+  "part": "C. D0-1 and D0-2, lying at S, turning slowly",
+  "source": "gyro, walls",
+  "seconds": 60,
+  "starts": 77,
+  "values": [
+   1.14,
+   2.93,
+   3.24,
+   1.61,
+   3.19,
+   3.46
+  ]
+ },
+ {
+  "part": "C. D0-1 and D0-2, lying at S, turning slowly",
+  "source": "gyro, walls",
+  "seconds": 90,
+  "starts": 77,
+  "values": [
+   1.77,
+   4.3,
+   4.62,
+   1.92,
+   4.3,
+   4.62
+  ]
+ },
+ {
+  "part": "C. D0-1 and D0-2, lying at S, turning slowly",
+  "source": "gyro, walls",
+  "metres": 15,
+  "starts": 77,
+  "values": [
+   0.04,
+   0.15,
+   0.22
+  ]
+ }
+]

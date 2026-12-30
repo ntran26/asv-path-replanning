@@ -1,0 +1,104 @@
+{
+ "run_id": "odom_all",
+ "geometry": "field medium_1",
+ "safety": "shadow",
+ "pose_source": "odom",
+ "pose_map": "nov2026",
+ "anchor_rotation_deg": 36.0,
+ "pose_jumps": 0,
+ "pose_jump_max_m": 0.0,
+ "start_press": {
+  "t_unix": 1798589230.4276197,
+  "t_perf": 42100.191366501,
+  "t_frame": 3.2603690000032657,
+  "telemetry_pose": [
+   4.514,
+   -8.834,
+   -34.379
+  ],
+  "walls": {
+   "heading_off_path_deg": -11.909498850890742,
+   "rotation_deg": 22.976291493536593,
+   "scatter_deg": 0.6895915493873304,
+   "difference_deg": -13.023708506463407,
+   "lidar_to_walls_m": {
+    "left": 2.300781283764268
+   }
+  }
+ },
+ "paused": true,
+ "pauses": [
+  {
+   "t_unix": 1798589255.6378205,
+   "t_perf": 42125.402167394,
+   "seconds": 6.2188521639982355
+  }
+ ],
+ "goal_stop_at_decision": null,
+ "auto_stop": null,
+ "lines": 13924,
+ "backlog_frames": 0,
+ "backlog_max": 0,
+ "send_errors": 0,
+ "exit_zero_sent": 0,
+ "datagrams_ignored": 0,
+ "relay": {
+  "program": "ros2_relay.py",
+  "mode": "live",
+  "started": "2026-12-30T11:06:54",
+  "pose_source": "odom",
+  "pose_topic": "/odometry/filtered",
+  "second_pose_topic": "/map_odom",
+  "pose_decimals": 3,
+  "pose_layout": "vessel",
+  "scan_topic": "/scan",
+  "lidar_hz": 2.0,
+  "all_scans": true,
+  "imu_topic": "/imu/data_raw",
+  "imu_hz": 10.0,
+  "stamp": "receive",
+  "listen": "127.0.0.1:15052",
+  "vessel": "",
+  "ros_domain_id": "77"
+ },
+ "video": {
+  "path": "/home/nam/asv-path-replanning/asv-lidar/field_deployment/DYNAMIC/p3_bench/ubuntu_20261230/live/odom_all/display.mp4",
+  "fps": 10.0,
+  "frames": 671,
+  "dropped": 0,
+  "video_s": 67.1,
+  "wall_s": 67.11
+ },
+ "decisions": 123,
+ "frames_skipped": 0,
+ "errors": 0,
+ "line_kinds": {
+  "other": 2082,
+  "second pose": 5596,
+  "pose": 5596,
+  "lidar": 130,
+  "scan between": 520
+ },
+ "lines_not_decoded": 0,
+ "decode_errors": 0,
+ "pose_sync": {
+  "released": 123,
+  "stale": 0,
+  "superseded": 0
+ },
+ "shadow": {
+  "type": "done",
+  "decisions": 123,
+  "changes": 117,
+  "first_change": 6,
+  "committed": 7,
+  "obs_mismatches": 0
+ },
+ "active_layer": null,
+ "operator_stops": [],
+ "target_hull": {
+  "not found": 117,
+  "kept": 6,
+  "scans_between": 520
+ }
+}

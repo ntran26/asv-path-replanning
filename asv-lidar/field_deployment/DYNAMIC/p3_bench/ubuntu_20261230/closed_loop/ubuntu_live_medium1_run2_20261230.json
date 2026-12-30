@@ -1,0 +1,21 @@
+[
+ {
+  "case": "medium_1",
+  "live": true,
+  "link_down": null,
+  "silence": null,
+  "outcome": "telemetry lost",
+  "max_cross_track_m": 3.652,
+  "min_centre_range_m": 2.566,
+  "touched": "obstacle, at 1.00 m/s",
+  "vessel_late_max_s": 0.0,
+  "decisions": 36,
+  "bridge_errors": 0,
+  "stale": 0,
+  "backlog_frames": 0,
+  "exit_zero_sent": 3,
+  "shadow_decisions": 36,
+  "decision_ms_median": 25,
+  "decision_ms_max": 51
+ }
+]

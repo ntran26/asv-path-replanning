@@ -1,0 +1,282 @@
+/home/nam/.local/lib/python3.12/site-packages/matplotlib/projections/__init__.py:63: UserWarning: Unable to import Axes3D. This may be due to multiple versions of Matplotlib being installed (e.g. as a system package and as a pip package). As a result, the 3D projection is not available.
+  warnings.warn("Unable to import Axes3D. This may be due to multiple versions of "
+/home/nam/.local/lib/python3.12/site-packages/stable_baselines3/common/save_util.py:167: UserWarning: Could not deserialize object lr_schedule. Consider using `custom_objects` argument to replace this object.
+Exception: code() argument 13 must be str, not int
+  warnings.warn(
+Frame by frame
+  A2 pose lost: two more commands, then zeros                                ok
+  A2 a returned pose does not restart the run                                ok
+  A2 single stale frames do not stop the run                                 ok
+  goal stop where it was before the change (y = 20.7-21.1)                   ok
+  A5 panel: goal banner, and the zero command as the one sent                ok
+  B1 E after the goal commands full astern                                   ok
+  B1 stopped: zero propulsion                                                ok
+  B1 R after the goal returns to zeros, not to the policy                    ok
+  A6 past the end 1.9 m wide: stopped at y = 22.0-22.4                       ok
+  A1 no decision for 1.5 s: zeros, repeated every 0.75 s                     ok
+  FR-08 a stop by the layer has its banner, from its own decision on         ok
+  FR-23 a run identifier used before is refused in words                     ok
+  both checks can be turned off                                              ok
+The start key (SPACE), frame by frame
+  SPACE before the checks pass is refused in words                           ok
+  before the start: zero commands only, no decision                          ok
+  READY on the panel                                                         ok
+  the frame is anchored at the pose of the press, not at the first one       ok
+  the press is in the run's configuration                                    ok
+  the policy starts as fresh as at the first frame of a run                  ok
+  not ready turning at 3 deg/s                                               ok
+  not ready without fresh poses                                              ok
+  not ready with one scan a second                                           ok
+  registered frame: 11 deg off the path is refused, 9 deg and 0.1 m is not   ok
+  pause: the zero command goes at the press, and a held key counts once      ok
+  pause: decisions go on, with the zero command as the executed one          ok
+  continue: the policy commands again                                        ok
+  continue without a fresh pose is refused; E works in a pause               ok
+  SPACE is ignored while E holds; after R the run is still paused            ok
+  the automatic stops work in a pause, and SPACE does not undo them          ok
+  FR-09 a key pressed during a slow decision: zeros go, not the late command ok
+The heading from the pool walls
+  one scan, with panels and 3 cm of noise: within 0.5 deg                    ok
+  no walls in a round room                                                   ok
+  the received heading is the default                                        ok
+  pose frame turned by 10: path, goal and heading error right for tilts of 5 to 180 deg ok
+  pose frame turned by -8: path, goal and heading error right for tilts of 5 to 180 deg ok
+  90 deg to starboard is seen as such, and beyond the start limit            ok
+  pose frame turned by 40: refused, and --map-rotation is named              ok
+  received, odometry zeroed up the pool: path straight and heading error right for tilts of 5 to 180 deg ok
+  first poses (0, 0), (5, 10) and (15, 2): the same start (5, 2), track and commands ok
+  odometry zeroed 20 deg off: a warning, not a refusal                       ok
+  the wall warning begins at 3 deg: 2 deg off agrees, 4 deg off warns, both start ok
+  up to 180 deg off the path during the run stops nothing                    ok
+  the same with --map-rotation 40: accepted                                  ok
+  the vessel keeps its true heading, and the path is not turned              ok
+  the heading and the distances to the walls are logged                      ok
+  2 m along the pool are 2 m along the map                                   ok
+  not ready without walls                                                    ok
+  not ready while the received heading and the walls disagree                ok
+  not ready 12 deg off the path                                              ok
+  --heading received starts without walls, with a neutral line               ok
+  the leg, tilted by 5 deg in a frame turned by 10: ends at the true goal    ok
+  the leg, tilted by -5 deg in a frame turned by 10: ends at the true goal   ok
+    with the received heading the bridge is off by metres                    ok
+--pose-source map: x and y from /map_odom, the heading from /odometry/filtered
+  map frame turned by 60 deg and shifted, bow 5 deg off: start (5, 2), track, speeds and heading error as with odom ok
+  map frame turned by 60 deg and shifted, bow 90 deg off: start (5, 2), track, speeds and heading error as with odom ok
+  the angle between the frames is in the start's record                      ok
+  a map jump of 1 m and 7 deg moves x and y by 1 m, once, and never the heading ok
+Max velocity: 0.760 m/s
+Max velocity: 0.761 m/s
+Max velocity: 0.761 m/s
+Max velocity: 2.237 m/s
+  position_check: walls and odometry agree, the map is 1 m off with a jump of 1 m, from one run ok
+Max velocity: 0.760 m/s
+Max velocity: 0.760 m/s
+  position_check: the same from the run flown on the odometry                ok
+  no odometry heading at all: SPACE refused in words                         ok
+  odometry heading 0.3 s old: SPACE refused in words                         ok
+  with it: started; when it stops during the run: pose lost, zero commands   ok
+  the first 10 s of the two topics: not ready, in words                      ok
+  a reset: not ready while /map_odom rests on zero, comes back, and until 10 s after ok
+  then it starts, with the right angle between the frames                    ok
+  a vessel that drifts and turns while it waits is not refused for it        ok
+The braking of a safety layer in control
+  FR-07 zero commands once stopped, and no astern again afterwards           ok
+  FR-07 zero commands after 8 s of braking                                   ok
+  a pause does not use up the braking time                                   ok
+  FR-02 the layer brakes after the goal stop                                 ok
+  FR-02 but not once the pose is lost                                        ok
+The target's hull and the static squares, drawn from their pillars
+  a moving target gets its hull within 3 s and keeps it                      ok
+    its middle within 0.15 m, its heading within 12 deg                      ok
+    the measured scan stays as it came, the drawn one is never further       ok
+  at rest on its mark: waiting, no hull; found once it moves                 ok
+  stopped: still found, on the sheet's heading, without a jump               ok
+  on another course than the sheet's: the hull takes the course              ok
+  lost: kept for 2 s, then no hull, then found again                         ok
+    a lost target has no drawn scan                                          ok
+    --hull-hold-s 1: kept for 1 s                                            ok
+  passing a pillar 0.85 m off its line: the hull stays with the target       ok
+  pillars at rest on the mark and the line never get a hull, with a true heading ok
+  pillars at rest on the mark and the line never get a hull, with a heading late by up to 10 deg ok
+  pillars at rest on the mark and the line never get a hull, with a heading drifting 1 deg/s ok
+  pillars at rest on the mark and the line never get a hull, with a frame that turns by 13 deg in 3 s ok
+  pillars at rest on the mark and the line never get a hull, with and by 20 deg in 2 s ok
+  a scan between two decisions counts while the heading is right to 2 deg, and is left out otherwise ok
+  static pillars of 0.25 m: 1 m squares within 1.5 s, 0.1 m from the pillars, not at the marks ok
+    the target keeps its hull                                                ok
+  static pillars of 0.4 m: 1 m squares within 1.5 s, 0.1 m from the pillars, not at the marks ok
+    the target keeps its hull                                                ok
+  static pillars of 0.5 m: 1 m squares within 1.5 s, 0.1 m from the pillars, not at the marks ok
+    the target keeps its hull                                                ok
+    set to 0.4 m with pillars of 0.25 or 0.5 m: within 0.15 m                ok
+  a mark without a pillar gets no square, nor do marks that are not given    ok
+    the log's shapes are the drawn ones                                      ok
+  unseen: the square stays where it was; seen elsewhere: it goes there in steps of 0.2 m at most ok
+  the target passes a mark without a pillar, 0.4 m off: no square            ok
+  the target slowly: no square                                               ok
+  the target passes a pillar 1 m off its line: square and hull keep to their own ok
+  a target waiting 1 m from a mark without a pillar: no square left once it is found ok
+  hard_4 through the bridge: hull and squares drawn, none exchanged          ok
+    the log has the measured scan and the hull beside it                     ok
+    the log gives the drawn scan back                                        ok
+    without the option there is no hull in the log or its header             ok
+    the panel names the hull's state and the squares, only with the option   ok
+  --target-hull without a field case is refused                              ok
+Ten scans a second for the hull, two for the policy
+  a run's telemetry.log holds every scan                                     ok
+  without --target-hull the lines between change nothing                     ok
+  with it: the same decisions on the same measured scans                     ok
+    four more scans per decision, and other beams drawn                      ok
+    the hull is there no later than with two scans a second                  ok
+  a backlog of 3 s, or looking at them at once: the same shapes in the same decisions ok
+  telemetry.log gives the same decisions again                               ok
+  unreadable SCAN lines are left out                                         ok
+  an error in such a scan sends no command and ends nothing: as with two scans a second ok
+  before SPACE the panel tells 2 scans a second, with a warning that does not block the start ok
+  before SPACE the panel tells 10 scans a second                             ok
+    and during the run                                                       ok
+Speed estimate with pose lines waiting
+Max velocity: 1.200 m/s
+Max velocity: 1.200 m/s
+Max velocity: 1.200 m/s
+  A7 surge within 0.05 m/s of the true 0.7 m/s on every decision             ok
+Max velocity: 0.700 m/s
+Max velocity: 0.700 m/s
+Max velocity: 0.700 m/s
+Max velocity: 0.700 m/s
+Max velocity: 0.700 m/s
+Max velocity: 45.005 m/s
+  B3 the jump is counted; the default leaves it in the speed                 ok
+Max velocity: 0.700 m/s
+Max velocity: 0.700 m/s
+Max velocity: 0.700 m/s
+Max velocity: 0.700 m/s
+Max velocity: 0.700 m/s
+Max velocity: 45.005 m/s
+  B3 --ego-jump-m: speed and yaw rate unaffected by the jump                 ok
+The live program against a stand-in vessel
+  A1 LiDAR lost at 2 s: first zero command by 3.8 s                          ok
+  A1 zeros go on during the gap, and after the LiDAR returns                 ok
+  A1 recorded in summary.json                                                ok
+  A4 a network drop does not end the bridge; commands resume                 ok
+  B6 ended by a signal: three zero commands, and the summary is written      ok
+  --pose-source map reads that relay, and the summary names it               ok
+  --pose-source odom reads that relay, and the summary names it              ok
+  FR-01 a second relay on the same port changes nothing                      ok
+  FR-20 the relay's description is in the header and the summary             ok
+  FR-10 the time since the scan's stamp is logged                            ok
+  FR-01 own relay silent while the other streams: first zero command by 3.8 s ok
+  FR-20 a relay with the other pose source ends the run                      ok
+  SPACE in the window: zeros, policy, zeros, policy, and Esc ends it         ok
+  the start, the pause and its length are in the summary                     ok
+  the zero command follows the pause key within 0.2 s                        ok
+  Esc before the start: zeros only, and the run identifier stays free        ok
+  --safety active: the layer decides on every command                        ok
+  refused: --server-port with --pose-source                                  ok
+  refused: --server-ip with --pose-source                                    ok
+  refused: --headless without --start-now                                    ok
+  refused: --origin map with the heading from the walls                      ok
+  refused: odom with --origin map                                            ok
+  B6 further signals during the zero commands: all three go out              ok
+  B5 a port in use is refused before the start-up                            ok
+AGAIN, with the scans between two decisions streaming and a hull to look for
+Frame by frame
+  A2 pose lost: two more commands, then zeros                                ok
+  A2 a returned pose does not restart the run                                ok
+  A2 single stale frames do not stop the run                                 ok
+  goal stop where it was before the change (y = 20.7-21.1)                   ok
+  A5 panel: goal banner, and the zero command as the one sent                ok
+  B1 E after the goal commands full astern                                   ok
+  B1 stopped: zero propulsion                                                ok
+  B1 R after the goal returns to zeros, not to the policy                    ok
+  A6 past the end 1.9 m wide: stopped at y = 22.0-22.4                       ok
+  A1 no decision for 1.5 s: zeros, repeated every 0.75 s                     ok
+  FR-08 a stop by the layer has its banner, from its own decision on         ok
+  FR-23 a run identifier used before is refused in words                     ok
+  both checks can be turned off                                              ok
+    the scans between were looked at (664)                                   ok
+The start key (SPACE), frame by frame
+  SPACE before the checks pass is refused in words                           ok
+  before the start: zero commands only, no decision                          ok
+  READY on the panel                                                         ok
+  the frame is anchored at the pose of the press, not at the first one       ok
+  the press is in the run's configuration                                    ok
+  the policy starts as fresh as at the first frame of a run                  ok
+  not ready turning at 3 deg/s                                               ok
+  not ready without fresh poses                                              ok
+  not ready with one scan a second                                           ok
+  registered frame: 11 deg off the path is refused, 9 deg and 0.1 m is not   ok
+  pause: the zero command goes at the press, and a held key counts once      ok
+  pause: decisions go on, with the zero command as the executed one          ok
+  continue: the policy commands again                                        ok
+  continue without a fresh pose is refused; E works in a pause               ok
+  SPACE is ignored while E holds; after R the run is still paused            ok
+  the automatic stops work in a pause, and SPACE does not undo them          ok
+  FR-09 a key pressed during a slow decision: zeros go, not the late command ok
+    the scans between were looked at (196)                                   ok
+The braking of a safety layer in control
+  FR-07 zero commands once stopped, and no astern again afterwards           ok
+  FR-07 zero commands after 8 s of braking                                   ok
+  a pause does not use up the braking time                                   ok
+  FR-02 the layer brakes after the goal stop                                 ok
+  FR-02 but not once the pose is lost                                        ok
+    the scans between were looked at (576)                                   ok
+The target's hull and the static squares, drawn from their pillars
+  a moving target gets its hull within 3 s and keeps it                      ok
+    its middle within 0.15 m, its heading within 12 deg                      ok
+    the measured scan stays as it came, the drawn one is never further       ok
+  at rest on its mark: waiting, no hull; found once it moves                 ok
+  stopped: still found, on the sheet's heading, without a jump               ok
+  on another course than the sheet's: the hull takes the course              ok
+  lost: kept for 2 s, then no hull, then found again                         ok
+    a lost target has no drawn scan                                          ok
+    --hull-hold-s 1: kept for 1 s                                            ok
+  passing a pillar 0.85 m off its line: the hull stays with the target       ok
+  pillars at rest on the mark and the line never get a hull, with a true heading ok
+  pillars at rest on the mark and the line never get a hull, with a heading late by up to 10 deg ok
+  pillars at rest on the mark and the line never get a hull, with a heading drifting 1 deg/s ok
+  pillars at rest on the mark and the line never get a hull, with a frame that turns by 13 deg in 3 s ok
+  pillars at rest on the mark and the line never get a hull, with and by 20 deg in 2 s ok
+  a scan between two decisions counts while the heading is right to 2 deg, and is left out otherwise ok
+  static pillars of 0.25 m: 1 m squares within 1.5 s, 0.1 m from the pillars, not at the marks ok
+    the target keeps its hull                                                ok
+  static pillars of 0.4 m: 1 m squares within 1.5 s, 0.1 m from the pillars, not at the marks ok
+    the target keeps its hull                                                ok
+  static pillars of 0.5 m: 1 m squares within 1.5 s, 0.1 m from the pillars, not at the marks ok
+    the target keeps its hull                                                ok
+    set to 0.4 m with pillars of 0.25 or 0.5 m: within 0.15 m                ok
+  a mark without a pillar gets no square, nor do marks that are not given    ok
+    the log's shapes are the drawn ones                                      ok
+  unseen: the square stays where it was; seen elsewhere: it goes there in steps of 0.2 m at most ok
+  the target passes a mark without a pillar, 0.4 m off: no square            ok
+  the target slowly: no square                                               ok
+  the target passes a pillar 1 m off its line: square and hull keep to their own ok
+  a target waiting 1 m from a mark without a pillar: no square left once it is found ok
+    the scans between were looked at (0)                                     ok
+The live program against a stand-in vessel
+  A1 LiDAR lost at 2 s: first zero command by 3.8 s                          ok
+  A1 zeros go on during the gap, and after the LiDAR returns                 ok
+  A1 recorded in summary.json                                                ok
+  A4 a network drop does not end the bridge; commands resume                 ok
+  B6 ended by a signal: three zero commands, and the summary is written      ok
+  --pose-source map reads that relay, and the summary names it               ok
+  --pose-source odom reads that relay, and the summary names it              ok
+  FR-01 a second relay on the same port changes nothing                      ok
+  FR-20 the relay's description is in the header and the summary             ok
+  FR-10 the time since the scan's stamp is logged                            ok
+  FR-01 own relay silent while the other streams: first zero command by 3.8 s ok
+  FR-20 a relay with the other pose source ends the run                      ok
+  SPACE in the window: zeros, policy, zeros, policy, and Esc ends it         ok
+  the start, the pause and its length are in the summary                     ok
+  the zero command follows the pause key within 0.2 s                        ok
+  Esc before the start: zeros only, and the run identifier stays free        ok
+  --safety active: the layer decides on every command                        ok
+  refused: --server-port with --pose-source                                  ok
+  refused: --server-ip with --pose-source                                    ok
+  refused: --headless without --start-now                                    ok
+  refused: --origin map with the heading from the walls                      ok
+  refused: odom with --origin map                                            ok
+  B6 further signals during the zero commands: all three go out              ok
+  B5 a port in use is refused before the start-up                            ok
+    the scans between were looked at (234)                                   ok
+[TESTS] PASSED

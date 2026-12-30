@@ -1,0 +1,5 @@
+Relay on the 26 November bag, with and without --all-scans (3 pose decimals); logs in ~/bag_check/scans
+map lines without SCAN identical, in the same order: True | header differs only in: ['lidar_hz":2.0,"all_scans":false,"imu_topic":"/imu/data_raw'] | kinds {'header': 1, 'pose': 144658, 'LiDAR': 3360, 'second pose': 144587, 'other': 50340} | SCAN 13430 = 3.997 per LiDAR line
+   SCAN lines between two LiDAR lines: {4: 3316, 5: 19, 2: 5, 6: 3, 3: 14, 0: 2} | all scans apart: median 0.100 s, 99 % 0.104, largest 0.578 | values per scan {720}
+odom lines without SCAN identical, in the same order: True | header differs only in: ['lidar_hz":2.0,"all_scans":false,"imu_topic":"/imu/data_raw'] | kinds {'header': 1, 'second pose': 144658, 'LiDAR': 3360, 'pose': 144587, 'other': 50340} | SCAN 13430 = 3.997 per LiDAR line
+   SCAN lines between two LiDAR lines: {4: 3316, 5: 19, 2: 5, 6: 3, 3: 14, 0: 2} | all scans apart: median 0.100 s, 99 % 0.104, largest 0.578 | values per scan {720}
