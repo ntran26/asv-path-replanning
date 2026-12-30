@@ -2,7 +2,7 @@
 Tests of the bridge's automatic stops and of its speed estimate when pose lines queue up
 (FIELD_CODE_REVIEW_2026-12-23.md, A1, A2, A4-A7, B1, B3, B5 and B6), and of its choice of relay and the
 safety layer's banner and braking, and of the start key (FIELD_REVIEW_2026-12-27.md, FR-01, FR-02, FR-07,
-FR-08, FR-10, FR-14, FR-19 to FR-23), with the heading checked against the pool walls,
+FR-08, FR-10, FR-14, FR-19 to FR-23), with the heading checked against the pool walls and corrected by them,
 the position from /map_odom with the heading from the odometry, the target's hull and
 the static obstacles' squares drawn from their pillars, and the scans between two decisions, which only
 those two read: the stops and the start key are tested again while they stream.
@@ -31,6 +31,7 @@ os.environ["SDL_VIDEODRIVER"] = "dummy"      # the window of these tests is not 
 
 import udp_live_p3 as live
 import p3_closed_loop as closed_loop
+import p3_shadow_replay
 import pool_walls
 import position_check
 import target_hull
@@ -1037,6 +1038,131 @@ def map_position_tests():
     check("a vessel that drifts and turns while it waits is not refused for it", "STARTED" in note, note)
 
 
+def correction_tests():
+    print("--correct-heading: the heading follows the pool walls during the run")
+    turned = pb.PoseTransform(60.0, 3.0, -2.0)      # the odometry's frame -> the map's, as above
+
+    def run(name, *extra, source="odom", drift=0.0, jump=None, at_rest=False, scans=lambda n, scan: scan, fresh=lambda n: True, steps=40):
+        """A leg up the pool; the odometry's heading is `drift` deg/s ahead of the true one and `jump` = (step, deg) further, its x and y
+        are steps along that heading.  [(true x, y, heading, pose used, ego, correction record)] per decision from SPACE on."""
+        c = waiting_case(f"correct-{name}", "--pose-source", source, *extra)
+        rows, ox, oy, was, wait = [], 0.0, 0.0, (0.0, 0.0), 22
+        for k in range(wait + steps):
+            n, t = max(0, k - wait + 1), 0.5 * k
+            y, h = (0.0, 0.0) if at_rest else (STEP * 0.95 * n, 6.0 * math.sin(0.3 * n))
+            x = 0.0 if at_rest else 0.3 * math.sin(0.2 * n)
+            off = drift * 0.5 * n + (jump[1] if jump and n >= jump[0] else 0.0)
+            a, dx, dy = math.radians(off), x - was[0], y - was[1]
+            ox, oy, was = ox + dx * math.cos(a) + dy * math.sin(a), oy - dx * math.sin(a) + dy * math.cos(a), (x, y)
+            scan = scans(n, pool_scan(5.0 + x + 0.63 * math.sin(math.radians(h)), 2.0 + y + 0.63 * math.cos(math.radians(h)), h))
+            if source == "map":
+                c.frame(t, *turned.apply(x, y, h), scan=scan, before=[second("ODOM", t - 0.03, ox, oy, h + off)])
+            else:
+                c.frame(t, ox, oy, h + off, scan=scan, fresh=fresh(n), before=[second("MAP", t - 0.03, *turned.apply(x, y, h))])
+            if k == wait - 1:
+                note = c.press(t + 0.1)
+                assert "STARTED" in note, note
+            if n:
+                rows.append((5.0 + x, 2.0 + y, h, c.h.bridge.env.estimated_pose()))
+        with open(os.path.join(c.run_dir, "decisions.jsonl"), encoding="utf-8") as fh:
+            logged = [q for q in map(json.loads, fh) if q["type"] == "decision"]
+        return c, rows, logged
+
+    on, wrap = "--correct-heading", pool_walls.wrap
+    place = lambda rows: max(math.hypot(p[0] - x, p[1] - y) for x, y, _, p in rows)
+    heading = lambda rows, first=0: max(abs(wrap(p[2] - h)) for _, _, h, p in rows[first:])
+    ego = lambda logged: np.array([q["sensor"]["ego"] for q in logged])
+
+    check("off by default, and then not in the log", not live.build_parser().parse_args([]).correct_heading)
+    argv, sys.argv = sys.argv, ["udp_live_p3.py", "--origin", "map", "--pose-source", "map", on] + LEG
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            live.main()
+        refused = False
+    except SystemExit as exc:
+        refused = exc.code == 2
+    sys.argv = argv
+    check("not with --origin map", refused)
+
+    kept = {}
+    for source in ("odom", "map"):
+        plain, off, off_log = run(f"{source}-off", source=source, drift=0.35)
+        kept[source], rows, logged = run(f"{source}-on", on, source=source, drift=0.35)
+        # The median is 1.25 s old: 0.44 deg behind this drift, which is 0.15 m over the leg.
+        check(f"{source}, 21 deg of drift in 60 s: heading within 1 deg and position within 0.2 m (without: beyond 5 deg)",
+              heading(rows) < 1.0 and place(rows) < 0.2 and heading(off) > 5.0 and "heading_correction" not in off_log[0], (heading(rows), place(rows), heading(off)))
+        same = np.abs(ego(logged) - ego(off_log)).max(axis=0)
+        if source == "odom":
+            check("  without it the position is off by more than 0.8 m; surge, sway and yaw rate are the same to the last digit", place(off) > 0.8 and not same.any(), (place(off), same))
+            straight = ego(logged)
+        else:
+            check("  yaw rate the same to the last digit; surge and sway within 0.02 m/s of the odometry's", same[2] == 0.0
+                  and np.abs(ego(logged) - straight)[1:, :2].max() < 0.02 < np.abs(ego(off_log) - straight)[1:, :2].max(), (same, np.abs(ego(logged) - straight).max(axis=0)))
+        said = " ".join(live.status_lines(kept[source].h, run_id="", geometry="", safety="", send=False, stats={"lines": 0, "backlog_frames": 0}, pose_sync=kept[source].sync))
+        last = logged[-1]["heading_correction"]
+        check("  the correction is in the log of each decision and on the panel", all("heading_correction" in q for q in logged) and abs(last["deg"] + 7.0) < 1.0
+              and f"heading correction by the walls {last['deg']:+.1f} deg" in said and "KEPT" not in said, (last, said))
+
+    for source in ("odom", "map"):
+        c, rows, logged = run(f"jump-{source}", on, source=source, jump=(10, 6.0), at_rest=True, steps=20)
+        moved = max(math.hypot(a[3][0] - b[3][0], a[3][1] - b[3][1]) for a, b in zip(rows, rows[1:]))
+        check(f"{source}: the heading jumps by 6 deg at rest: it comes back within 6 decisions, x and y do not move", moved < 1e-6 and heading(rows[:9]) < 0.3
+              and heading(rows, 15) < 0.3 and heading(rows) > 5.0, (moved, [round(r[3][2], 2) for r in rows]))
+
+    other = lambda turn: pool_scan(5.0, 6.0, turn)
+    for what, bad, limit in (("one wrong wall, 6 deg off", {12: 6.0}, 0.3), ("one wrong wall, 30 deg off", {12: 30.0}, 0.3), ("two wrong walls, 6 deg off", {12: 6.0, 14: 6.0}, 0.3),
+                             ("five wrong walls in a row, 15 deg off", {n: 15.0 for n in range(12, 17)}, 0.3), ("no walls in four scans", {n: None for n in range(12, 16)}, 0.3)):
+        c, rows, logged = run(what.replace(" ", "-"), on, at_rest=True, steps=24, scans=lambda n, scan: scan if n not in bad else SCAN if bad[n] is None else other(bad[n]))
+        check(f"{what}: the heading stays within {limit:g} deg", heading(rows) < limit, heading(rows))
+    problems_said = [q["heading_correction"]["problem"] for q in logged]
+    check("  kept without walls and until four of six scans show them again, counted, and said", problems_said[11:15] == ["no pool walls in the scan"] * 4
+          and problems_said[15:18] == [f"walls in {n} of the last 6 scans" for n in (2, 2, 3)] and not any(problems_said[:11] + problems_said[18:])
+          and c.h.correction.counts["no walls"] == 4 and c.h.correction.counts["few scans"] == 3, (problems_said, c.h.correction.counts))
+    c, rows, logged = run("stale", on, at_rest=True, steps=16, fresh=lambda n: n not in (8, 9))
+    check("a scan without a fresh heading is not used", c.h.correction.counts["pose stale"] == 2 and heading(rows) < 0.3, c.h.correction.counts)
+
+    # The same run from its telemetry.log, as after a calibration session
+    plain, off, off_log = run("recorded", drift=0.35, steps=44)
+    plain.h.close()
+    log = os.path.join(plain.run_dir, "telemetry.log")
+    with open(log, encoding="utf-8") as fh:
+        text = fh.read()
+    with open(log, "w", encoding="utf-8") as fh:            # started with SPACE, as on the water
+        fh.write(text.replace('"start_now": true', '"start_now": false', 1))
+    results = []
+    for more in ([], [on]):
+        p3_shadow_replay.MORE = more
+        with contextlib.redirect_stdout(io.StringIO()):
+            row = p3_shadow_replay.replay_inproc(log, tempfile.mkdtemp(dir=OUT))
+        with open(os.path.join(row["run_dir"], "decisions.jsonl"), encoding="utf-8") as fh:
+            results.append((row, [q for q in map(json.loads, fh) if q["type"] == "decision"]))
+    p3_shadow_replay.MORE = []
+    check("p3_shadow_replay on the run's own telemetry.log gives its decisions again", results[0][0]["passed"] and len(results[0][1]) == len(off_log)
+          and all(a[key] == b[key] for a, b in zip(results[0][1], off_log) for key in ("sensor", "observation", "action")), results[0][0]["problems"])
+    pose_at_end = results[1][1][-1]["sensor"]["pose"]
+    check("  and with --correct-heading the corrected ones", results[1][0]["passed"] and math.hypot(pose_at_end[0] - off[-1][0], pose_at_end[1] - off[-1][1]) < 0.2
+          and results[1][0]["heading_correction"]["decisions"]["followed"] == len(off_log), (results[1][0], pose_at_end, off[-1]))
+
+    # Hull, squares and the scans between, seen from the bridge's own pose: hard_4 in closed loop, 20 deg of drift in 60 s
+    for source in ("odom", "map"):
+        row = closed_loop.run(("hard_4", 0.0, 0.0, 0, "bridge", "received", 0.0, {"pillar": 0.4, "losses": "none", "beside": 0.0, "static": 0.4,
+                               "scans": 10, "drift": 20.0, "source": source}, ["--target-hull", "--pose-source", source, on]))
+        errors = np.concatenate([np.concatenate(list(row[key].values())) for key in ("hull_centre_errors_m", "square_errors_m")])
+        check(f"  {source}: hull and squares are drawn with the heading the policy gets: within 0.3 m of the target and the pillars",
+              len(errors) > 100 and errors.max() < 0.3 and row["heading_error_max_deg"] < 1.5 and row["bridge_errors"] == 0, (len(errors), errors.max(), row["heading_error_max_deg"]))
+
+    print("  The map relay without --pose-source")
+    said = []
+    for source, given in (("map", None), ("map", "map"), ("odom", None)):
+        c = waiting_case(f"relay-{source}-{given}")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            live.note_relay({"pose_source": source, "pose_topic": source}, c.h, given)
+        panel = " ".join(live.status_lines(c.h, run_id="", geometry="", safety="", send=False, stats={"lines": 0, "backlog_frames": 0}, pose_sync=c.sync))
+        said.append(("WARNING" in out.getvalue(), "WARNING: heading from /map_odom" in panel))
+    check("  a warning in the terminal and on the panel, and only then", said == [(True, True), (False, False), (False, False)], said)
+
+
 def live_tests():
     print("The live program against a stand-in vessel")
     # LiDAR lost from 2 to 6 s while pose and IMU lines go on, then back
@@ -1145,6 +1271,7 @@ if __name__ == "__main__":
     key_tests()
     walls_tests()
     map_position_tests()
+    correction_tests()
     layer_brake_tests()
     hull_tests()
     between_tests()

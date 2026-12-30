@@ -350,6 +350,8 @@ $$x_m = x\cos\theta + y\sin\theta + d_x,\qquad y_m = -x\sin\theta + y\cos\theta 
 `anchored` builds the transform that puts one telemetry position exactly at one map position. This
 is the July rule: the first pose received is placed at the path start.
 
+@code field_deployment/DYNAMIC/p3_bridge.py::PoseTransform.turned
+
 @code field_deployment/DYNAMIC/p3_bridge.py::frame_to_sensor
 
 Turns a decoded frame into a `SensorFrame`, applying the conventions of section 3:
@@ -955,12 +957,12 @@ Any error while handling a frame is logged, and **zero propulsion is sent**
 2. **Anchor.** Without a start key, the first frame anchors the transform (`anchor`, below); with one,
    that was done at the press.
 3. **Sensor frame** in the simulator's conventions, with the staleness flag and the missed
-   intervals.
+   intervals. With `--correct-heading` the heading correction is brought up to date first (`_follow_walls`).
 4. **Operator latch.** It is run with the time step since the last decision and the measured surge.
    A pending E request starts a stop. A pending release is consumed once the latch leaves HOLDING.
    State changes are printed. While the latch is active, its S2 becomes the override.
 
-With `--target-hull`, the scans between are looked at after step 3, then the target's hull and the static squares are drawn into the
+With `--target-hull`, the scans between are looked at before step 3, with the correction of the decision before them. After it the target's hull and the static squares are drawn into the
 sensor frame (section 7.10).
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler._handle | decision | t_shadow
@@ -1001,7 +1003,23 @@ Builds the transform that puts this pose at the path start. The path is never tu
 one measured on the pool walls (section 7.9), so the vessel starts at its true heading; without a wall in the
 scans it raises an error and nothing is anchored. With `--heading received` (the default) the rotation is
 `--map-rotation`, 0 by default, and the heading passes unchanged. The rotation is printed and kept in the
-summary as `anchor_rotation_deg`.
+summary as `anchor_rotation_deg`. With `--correct-heading` the start is that of `--heading walls`, whichever is given, and the
+correction starts from its rotation.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler._follow_walls
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler._sensor
+
+The correction reaches the policy, the hull, the squares and the scans between through this one place.
+
+| Source of x and y | Steps of x and y | Heading | Surge and sway | Yaw rate |
+| --- | --- | --- | --- | --- |
+| odometry | turned by the correction, about the vessel's present place | turned | unchanged: steps and heading turn together | unchanged |
+| `/map_odom` | the rotation of the start: they do not follow the odometry's heading | turned | resolved anew along the corrected heading | unchanged |
+
+The yaw rate never contains the correction: it is formed from the received headings.
+
+@code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler.correction_deg
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::FrameHandler._issue
 
@@ -1063,6 +1081,7 @@ The panel's text:
 - the latest pose, ego motion, action and command (with the vessel's rudder value and its source),
   marked NOT SENT when something else went out, and the message last sent;
 - the tracks and the encounter contexts;
+- with `--correct-heading`, the present correction, and why it is kept when the walls cannot be followed;
 - the timings and the operator stop's state;
 - the layer's latest decision: its reason, whether it would change the command, its stop
   commitment, and how many decisions the shadow worker is behind.
@@ -1180,6 +1199,15 @@ scan. With `--heading received`, the default, this is a check: `walls_say` gives
   turned by more than 55° looks like one turned the other way and is not noticed: the operator sees it on the panel.
 - An angle between the LiDAR's zero and the bow would go straight into the heading.
 
+@code field_deployment/DYNAMIC/pool_walls.py::WallCorrection
+
+@code field_deployment/DYNAMIC/pool_walls.py::WallCorrection.add
+
+- Only with `--correct-heading`, off by default. One scan is used per decision, as measured, before a hull or a square is drawn.
+- `problem` and `counts` name why the rotation was kept: no fresh heading, no walls, fewer than 4 of 6 scans with walls, or scatter.
+- The median is 1.25 s old on average: a drift of 20° in 60 s leaves an error of 0.4°.
+- A step of the heading by less than the scatter limit is followed after four decisions; a larger one after six.
+
 ### 7.10 The target's hull and the static squares: `target_hull.py`
 
 The target's hull lies below the LiDAR's plane. The scan meets only the square pillar in its middle, much
@@ -1262,7 +1290,8 @@ If the target is later found on the track that a square was given to, the square
 The network options keep the July bridge's names and defaults. Abbreviations are off, so a July
 option that this bridge lacks fails instead of silently matching another. `--heading received`
 (the default) takes the pose topic's heading as it is, so the odometry reset sets the path's direction;
-`--heading walls` (2026-12-27) measures it on the pool walls (section 7.9). `--stop-at-goal` sends zero commands once the goal is reached; without
+`--heading walls` (2026-12-27) measures it on the pool walls (section 7.9), and `--correct-heading` (2026-12-30) goes on
+following them during the run. `--stop-at-goal` sends zero commands once the goal is reached; without
 astern the vessel then coasts. The stop limits of section 7.7 and
 `--ego-jump-m` were added on 2026-12-23. `--start-now` (bench only) starts the policy at the first LiDAR
 scan without the start key.
@@ -1310,12 +1339,13 @@ override and the operator remain the stop of last resort.
 @code field_deployment/DYNAMIC/udp_live_p3.py::note_relay
 
 Called when the relay's `#RELAY` line arrives. A relay with another pose source than `--pose-source` ends
-the run before a frame is decided.
+the run before a frame is decided. The map relay read without `--pose-source` gives a warning, in the terminal and on the panel for the
+whole run: the heading then comes from `/map_odom`. Nothing is refused, so the July use of `--server-port` stays as it was.
 
 @code field_deployment/DYNAMIC/udp_live_p3.py::main | def main | print(f"[UDP
 
 1. Option checks: the panel video is on whenever the window is open (`--no-record-video` turns
-   it off); `--record-video` with `--headless` is an error, and so are `--headless` without `--start-now`, `--heading walls` with
+   it off); `--record-video` with `--headless` is an error, and so are `--headless` without `--start-now`, `--heading walls` or `--correct-heading` with
    `--origin map`, `--pose-source` together with `--server-ip` or `--server-port`, and
    `--pose-source odom` with `--origin map`.
 2. The port is tried before the set-up, which takes several seconds, so a port held by another

@@ -34,6 +34,7 @@ Per LiDAR frame (2 Hz):
 - with --target-hull, the pillars of the target and of the static obstacles are found in the scan, and the target's
   hull and the obstacles' squares drawn around them (`target_hull.py`); the log keeps the measured scan, and the drawn beams beside it.
   The scans between two decisions (a relay with --all-scans) help to find the pillars and do nothing else;
+- with --correct-heading, the heading's drift is first taken out by the pool walls in the measured scan (`pool_walls.WallCorrection`);
 - the 70-value observation is built by the simulator's perception (`p3_bridge.LiveEnv`), the
   policy acts, the command is resolved as `ASVLidarEnv.step` resolves it, and `$CMD` goes out;
 - the decision then goes to the shadow layer, in a worker process by default, so its run time
@@ -508,7 +509,7 @@ class FrameHandler:
                  pose_map: str = "nov2026", walls: Optional[pool_walls.WallHeading] = None,
                  heading: str = "received", map_position: Optional[MapPosition] = None,
                  stop_at_goal: bool = False, max_stale_frames: int = 0,
-                 target_hull: Optional[TargetHull] = None) -> None:
+                 target_hull: Optional[TargetHull] = None, correct_heading: bool = False) -> None:
         self.bridge, self.policy, self.run_id = bridge, policy, run_id
         self.start_xy, self.transform, self.map_rotation = start_xy, transform, map_rotation
         self.walls, self.heading = walls, heading   # the pool walls in the scans: a check of the received heading, or its source
@@ -517,6 +518,9 @@ class FrameHandler:
         self.between: Deque = collections.deque(maxlen=600)     # frames of the scans between two decisions, for the hull only
         self.between_s: List[float] = []            # what they took since the last decision
         self.anchor_rotation: Optional[float] = None
+        self.correct_heading = correct_heading      # --correct-heading: the rotation of the start is followed along the walls
+        self.correction: Optional[pool_walls.WallCorrection] = None     # from the start on
+        self.warning = ""                           # stays on the panel for the whole run
         self.stop_at_goal = stop_at_goal            # --stop-at-goal: zero commands once the goal is reached
         self.goal_k: Optional[int] = None
         self.max_stale_frames = int(max_stale_frames)   # 0: off
@@ -585,6 +589,28 @@ class FrameHandler:
             print(f"[P3] x and y from /map_odom, turned by {-self.map_position.turn_deg:+.1f} deg to the odometry's heading, fixed for the run")
         self.anchor_rotation = rotation
         self.transform = pb.PoseTransform.anchored((x, y), self.start_xy, rotation)
+        if self.correct_heading:
+            self.correction = pool_walls.WallCorrection(rotation, self.lidar_index0_deg, [s[1] for s in self.walls.scans])
+
+    def _follow_walls(self, frame, fresh: bool) -> None:
+        """--correct-heading, once per decision.  The odometry's x and y are steps along its own heading, so they turn with
+        it, about the vessel's present place: it does not jump.  The steps of /map_odom do not follow the odometry's
+        heading: they keep the rotation of the start, and `_sensor` turns the heading alone."""
+        self.correction.add(frame.lidar_m, frame.yaw_deg, fresh)
+        if self.map_position is None:
+            self.transform = self.transform.turned((frame.x_m, frame.y_m), self.correction.rotation)
+
+    def _sensor(self, frame, **about):
+        """The frame on the map."""
+        if self.correction is not None and self.correction.rotation != self.transform.rotation_deg:
+            turn = self.correction.rotation - self.transform.rotation_deg       # surge and sway anew, along the corrected heading
+            cos, sin, u, port = math.cos(math.radians(turn)), math.sin(math.radians(turn)), frame.u_body_mps, frame.v_body_mps
+            frame = dataclasses.replace(frame, yaw_deg=frame.yaw_deg + turn, u_body_mps=u * cos - port * sin, v_body_mps=port * cos + u * sin)
+        return pb.frame_to_sensor(frame, self.transform, lidar_index0_deg=self.lidar_index0_deg, pose_point=self.pose_point, **about)
+
+    def correction_deg(self) -> float:
+        """What --correct-heading adds to the received heading now, deg clockwise (--map-rotation is not part of it)."""
+        return pool_walls.wrap(self.correction.rotation - self.map_rotation)
 
     def note_event(self, kind: str, **details) -> None:
         """A key press that changed the run: in `decisions.jsonl` and in `telemetry.log`."""
@@ -694,8 +720,7 @@ class FrameHandler:
             if self.t_prev is None or frame.t_sec <= self.t_prev:
                 continue
             try:
-                self.target_hull.look(pb.frame_to_sensor(frame, self.transform, lidar_index0_deg=self.lidar_index0_deg,
-                                                         pose_point=self.pose_point))
+                self.target_hull.look(self._sensor(frame))
             except Exception as exc:                # one scan less; the decisions go on
                 self._notice(f"scan between, {type(exc).__name__}: {exc}", frame.ts_str)
             self.between_s.append(time.perf_counter() - start)
@@ -721,11 +746,12 @@ class FrameHandler:
             if self.walls is not None:
                 self.walls.add(t_release, frame.lidar_m, frame.yaw_deg)
             self.anchor(frame.x_m, frame.y_m, frame.yaw_deg)
-        sensor = pb.frame_to_sensor(frame, self.transform, lidar_index0_deg=self.lidar_index0_deg,
-                                    pose_stale=not fresh, missed_cycles=pb.missed_cycles(frame.t_sec, self.t_prev),
-                                    pose_point=self.pose_point)
         if self.target_hull is not None:
-            self.look_between(frame.t_sec)
+            self.look_between(frame.t_sec)          # placed with the heading correction of the decision before them
+        if self.correction is not None:
+            self._follow_walls(frame, fresh)
+        sensor = self._sensor(frame, pose_stale=not fresh, missed_cycles=pb.missed_cycles(frame.t_sec, self.t_prev))
+        if self.target_hull is not None:
             t_draw = time.perf_counter()
             sensor = self.target_hull.draw(sensor)
             self.target_hull.report["seconds"] = time.perf_counter() - t_draw
@@ -781,6 +807,9 @@ class FrameHandler:
         record["perception"] = pb.perception_record(self.bridge.env)
         if self.target_hull is not None:
             record["target_hull"] = self.target_hull.report
+        if self.correction is not None:
+            record["heading_correction"] = {"deg": self.correction_deg(), "since_start_deg": self.correction.rotation - self.correction.start,
+                                            "reading_deg": self.correction.readings[-1], "problem": self.correction.problem}
         if decision.safety is not None:
             record["safety"] = pb.safety_record(decision.safety, compact=self.compact)
         record["telemetry"] = {
@@ -979,6 +1008,7 @@ def status_lines(handler: FrameHandler, *, run_id, geometry, safety, send, stats
              f"lines={stats['lines']} decisions={handler.frames} backlog={stats['backlog_frames']} "
              f"stale={pose_sync.stale}/{pose_sync.released} errors={handler.errors} "
              f"not_decoded={handler.not_decoded + handler.decode_errors}"]
+    lines += [f"WARNING: {handler.warning}"] if handler.warning else []
     if d is None:
         k = handler.line_kinds
         return lines + [f"lines so far: pose {k['pose']}, LiDAR {k['lidar']}, other {k['other']}, "
@@ -996,6 +1026,10 @@ def status_lines(handler: FrameHandler, *, run_id, geometry, safety, send, stats
               f"contexts={[(k, v.cls, v.state) for k, v in env.encounter_contexts.items()]}",
               f"timing obs={1e3 * d.seconds['observation']:.0f} ms policy={1e3 * d.seconds['policy']:.1f} ms",
               f"OPERATOR STOP: {handler.latch.state.upper()}   (E stop, R release)"]
+    if handler.correction is not None:
+        q = handler.correction
+        lines.append(f"heading correction by the walls {handler.correction_deg():+.1f} deg, {q.rotation - q.start:+.1f} since the start"
+                     + (f"; KEPT, {q.problem.upper()}" if q.problem else ""))
     if handler.target_hull is not None:
         lines += handler.target_hull.say()
     if d.safety is not None:
@@ -1366,6 +1400,9 @@ def build_parser() -> argparse.ArgumentParser:
                         "the last scans before the start, the frame turned by its difference from the received heading; the "
                         "path is straight up the pool whichever way the vessel points, if the pose's zero points up the pool "
                         "within 35 deg, or --map-rotation says how it is turned (the fallback)")
+    g.add_argument("--correct-heading", action="store_true",
+                   help="follow the heading along the pool walls during the run too, which takes the drift out; starts as "
+                        "--heading walls does, whichever --heading is given; needs --origin start")
     g.add_argument("--target-hull", action="store_true",
                    help="draw the target's hull (1.48 x 0.65 m) into the scan around the pillar it carries, and a square "
                         "around each static pillar found near a layout mark, before perception; needs a field case "
@@ -1495,7 +1532,7 @@ def setup(args, *, make_shadow=None):
                            ego_window_s=args.ego_window_s, ego_jump_m=args.ego_jump_m, lidar_raw_beams=args.lidar_raw_beams,
                            pose_map=args.pose_map,
                            walls=pool_walls.WallHeading(path_heading(built), args.lidar_index0_deg, args.map_rotation),
-                           heading=args.heading,
+                           heading="walls" if args.correct_heading else args.heading, correct_heading=args.correct_heading,
                            map_position=MapPosition() if args.pose_source == "map" and args.origin == "start" else None,
                            stop_at_goal=args.stop_at_goal, max_stale_frames=args.max_stale_frames)
     return handler, run_dir, geometry
@@ -1521,6 +1558,10 @@ def finish(handler: FrameHandler, run_dir: str, *, args, geometry: str, stats: D
                "operator_stops": [dataclasses.asdict(e) for e in handler.latch.events]}
     if handler.target_hull is not None:
         summary["target_hull"] = dict(handler.target_hull.counts, scans_between=handler.line_kinds["scan between"])
+    if handler.correction is not None:
+        q = handler.correction
+        summary["heading_correction"] = {"end_deg": handler.correction_deg(), "since_start_deg": q.rotation - q.start,
+                                         "largest_step_deg": q.largest_step, "decisions": dict(q.counts)}
     handler.close()
     with open(os.path.join(run_dir, "summary.json"), "w", encoding="utf-8") as fh:
         json.dump(pb.jsonable(summary), fh, indent=1)
@@ -1557,6 +1598,9 @@ def note_relay(relay: Dict, handler: FrameHandler, pose_source: Optional[str]) -
                          "source: run ended; start that relay with the right --pose-source")
     handler.config["relay"] = relay
     handler.stamps_are_local = relay.get("stamp") == "receive"
+    if not pose_source and relay.get("pose_source") == "map" and not handler.warning:
+        handler.warning = "heading from /map_odom, not from the odometry: this is the map relay; give --pose-source map"
+        print(f"\a[UDP] *** WARNING: {handler.warning} ***")
     print(f"[UDP] relay: pose topic {relay.get('pose_topic')}, commands to {relay.get('vessel') or 'nobody (dropped)'}")
 
 
@@ -1574,8 +1618,8 @@ def main() -> int:
         ap.error("--record-video records the window, which --headless turns off")
     if args.headless and not args.start_now:
         ap.error("--headless has no window, so no SPACE to start with: add --start-now (bench only)")
-    if args.heading == "walls" and args.origin == "map":
-        ap.error("--origin map takes the frame's rotation from --map-rotation: it needs --heading received")
+    if args.origin == "map" and (args.heading == "walls" or args.correct_heading):
+        ap.error("--origin map takes the frame's rotation from --map-rotation: it needs --heading received, without --correct-heading")
     if args.origin == "map" and args.pose_source == "odom":
         ap.error("--origin map needs the map pose source: the odometry's zero is wherever it was last reset")
     if target_hull_problem(args):

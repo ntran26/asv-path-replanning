@@ -253,10 +253,15 @@ The July runs had no target vessel, so any dynamic track is a *phantom* (a stati
 taken as moving). These are counted. `--heading walls` runs both parts with the heading measured on the
 pool walls.
 
+A bridge run's own `telemetry.log` can be replayed as well: its first line holds the run's options and `#P3START` the moment of SPACE, so
+part A gives the run's decisions again. With `--correct-heading` the same run shows what that option would have done;
+`position_check.py` on both run folders compares them.
+
 ```bash
 python p3_shadow_replay.py
 python p3_shadow_replay.py --udp-logs 2026-07-03/1.log --skip-inproc
 python p3_shadow_replay.py --logs "data/test_*.log" --udp-logs data/test_3.log --test-case 0
+python p3_shadow_replay.py --logs "p3_runs/S1-PF-*/telemetry.log" --udp-logs "" --correct-heading --tag S1-PF-corrected
 ```
 
 ### 2.2 Helpers
@@ -270,7 +275,9 @@ python p3_shadow_replay.py --logs "data/test_*.log" --udp-logs data/test_3.log -
 - `run_id_for` names a run after its log, for example `july-2026-07-03-1`.
 - `args_for` builds the live bridge's options for a replay: the case, the run, the logs' pose
   layout (`--pose-map`, `july` by default here, for the July and February logs; `nov2026` for the
-  vessel's logs since November 2026), shadow mode, no-send, headless.
+  vessel's logs since November 2026), shadow mode, no-send, headless. For a bridge run's own log they are the recorded ones.
+
+@code field_deployment/DYNAMIC/p3_shadow_replay.py::recorded_args
 
 ### 2.3 Part A
 
@@ -596,6 +603,9 @@ python p3_closed_loop.py --cases easy_1 --live             # the whole program o
 - `--losses` takes a pillar out of a scan as often, by range, as in the July or the November recordings, each scan drawn on its own.
   With `--losses-in-runs` the draws hang together over seconds, as those of D0-6 did: at 6-8 m a pillar was in 0.38 of the scans and in at least
   one of five for 0.70 of the decisions, where independent draws give 0.91.
+- `--drift DEG` lets the odometry's heading drift by that much in 60 s, to starboard in the even repeats and to port in the odd ones.
+  Its x and y are summed up from steps along that heading, as on 2026-11-26. With `--pose-source map` x and y come from a map without errors
+  and the heading from that odometry. `--correct-heading` is the bridge's option.
 - `--keep DIR` keeps each run's log and adds `truth.jsonl`, the true poses and shapes per decision.
 - `step` moves both ships by 0.1 s and returns what the own ship's hull touches. Collisions therefore
   use the true positions.
@@ -662,7 +672,8 @@ the case and the repeat only, so every condition meets the same draws.
 @code field_deployment/DYNAMIC/position_check.py::check
 
 The run is placed as the bridge does it: both topics start at the path's start, and the map's frame is turned by the
-difference of the headings at SPACE. The error is the median over the last 3 s of the log, scan by scan, so slow
+difference of the headings at SPACE. The line `bridge` is the pose the policy was given, with the error of its heading against the
+walls: a replay with `--correct-heading` beside the run itself shows the effect of that option. The error is the median over the last 3 s of the log, scan by scan, so slow
 motion at the end does not enter.
 
 ## 9. The test scripts

@@ -1076,6 +1076,13 @@ class PoseTransform(rotation_deg=0.0, dx=0.0, dy=0.0)
 90.0
 ```
 
+**Methods**
+
+| Name | Purpose |
+| --- | --- |
+| `anchored` | The transform that puts `telemetry_xy` at `map_xy` (Paper 2's origin rule). |
+| `turned` | With another rotation, about the vessel: `telemetry_xy` stays where it is on the map. |
+
 **How it works**
 
 Maps the vessel's localisation frame (SLAM's map) onto the scenario's map frame: a clockwise
@@ -1086,10 +1093,10 @@ $$x_m = x\cos\theta + y\sin\theta + d_x,\qquad y_m = -x\sin\theta + y\cos\theta 
 `anchored` builds the transform that puts one telemetry position exactly at one map position. This
 is the July rule: the first pose received is placed at the path start.
 
-**Used by** [`p3_parity_replay.decode`](field_bench_tools.md#p3_parity_replay.decode), `p3_stop_tests.map_position_tests`, [`udp_live_p3.setup`](#udp_live_p3.setup)
+**Used by** [`p3_parity_replay.decode`](field_bench_tools.md#p3_parity_replay.decode), `p3_stop_tests.map_position_tests`, `p3_stop_tests.correction_tests`, [`udp_live_p3.setup`](#udp_live_p3.setup)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L389"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 389–407 (19 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L389"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 389–411 (23 lines)</summary>
 
 ```python
 @dataclasses.dataclass
@@ -1111,9 +1118,63 @@ class PoseTransform:
         """The transform that puts `telemetry_xy` at `map_xy` (Paper 2's origin rule)."""
         base = cls(rotation_deg=rotation_deg).apply(telemetry_xy[0], telemetry_xy[1], 0.0)
         return cls(rotation_deg, float(map_xy[0]) - base[0], float(map_xy[1]) - base[1])
+
+    def turned(self, telemetry_xy, rotation_deg: float) -> "PoseTransform":
+        """With another rotation, about the vessel: `telemetry_xy` stays where it is on the map."""
+        return self.anchored(telemetry_xy, self.apply(telemetry_xy[0], telemetry_xy[1], 0.0)[:2], rotation_deg)
 ```
 
 </details>
+
+**`turned` and `frame_to_sensor`**
+
+Turns a decoded frame into a `SensorFrame`, applying the conventions of section 3:
+
+1. The scan must have 720 beams. It is rotated so that bin 0 is dead ahead.
+2. The pose goes through the transform.
+3. The sway's sign is flipped (port positive → starboard positive).
+4. `pose_point="sensor"`: if the telemetry pose belongs to the LiDAR, mounted `LIDAR_OFFSET_M`
+   ahead of the reference point, the position is moved back along the heading. The sway also loses
+   the lever-arm term: a point ahead of the turning centre moves sideways at r·L, so
+   $v_{ref} = v_{sensor} - r L$ (r in rad/s). Whether the vessel's pose is the LiDAR's or the hull's
+   was a calibration question (O-9); `origin` (default) assumes the hull reference.
+
+<a id="p3_bridge.PoseTransform.turned"></a>
+
+#### `PoseTransform.turned()`
+
+With another rotation, about the vessel: `telemetry_xy` stays where it is on the map.
+
+```python
+PoseTransform.turned(telemetry_xy, rotation_deg) -> 'PoseTransform'
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `telemetry_xy` |  | the point that stays in its place, in the telemetry's frame [m] |
+| `rotation_deg` | `float` | the new clockwise rotation from telemetry to map [deg] |
+
+**Returns** `'PoseTransform'` – the turned transform
+
+**Example**
+
+```python
+>>> t = PoseTransform(0.0, 5.0, 2.0).turned((0.0, 10.0), 90.0)
+>>> [round(v, 6) for v in t.apply(0.0, 10.0, 0.0)]
+[5.0, 12.0, 90.0]
+```
+
+**Used by** [`udp_live_p3.FrameHandler._follow_walls`](#udp_live_p3.FrameHandler._follow_walls)
+
+<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L409), lines 409–411</sub>
+
+```python
+def turned(self, telemetry_xy, rotation_deg: float) -> "PoseTransform":
+    """With another rotation, about the vessel: `telemetry_xy` stays where it is on the map."""
+    return self.anchored(telemetry_xy, self.apply(telemetry_xy[0], telemetry_xy[1], 0.0)[:2], rotation_deg)
+```
 
 <a id="p3_bridge.frame_to_sensor"></a>
 
@@ -1142,23 +1203,10 @@ frame_to_sensor(
 
 **Raises** `ValueError`
 
-**How it works**
-
-Turns a decoded frame into a `SensorFrame`, applying the conventions of section 3:
-
-1. The scan must have 720 beams. It is rotated so that bin 0 is dead ahead.
-2. The pose goes through the transform.
-3. The sway's sign is flipped (port positive → starboard positive).
-4. `pose_point="sensor"`: if the telemetry pose belongs to the LiDAR, mounted `LIDAR_OFFSET_M`
-   ahead of the reference point, the position is moved back along the heading. The sway also loses
-   the lever-arm term: a point ahead of the turning centre moves sideways at r·L, so
-   $v_{ref} = v_{sensor} - r L$ (r in rad/s). Whether the vessel's pose is the LiDAR's or the hull's
-   was a calibration question (O-9); `origin` (default) assumes the hull reference.
-
-**Used by** [`p3_parity_replay.decode`](field_bench_tools.md#p3_parity_replay.decode), `p3_target_hull_study.log_frames`, [`udp_live_p3.FrameHandler.look_between`](#udp_live_p3.FrameHandler.look_between), `udp_live_p3.FrameHandler._handle`, `udp_live_p3.StartKey.preview`
+**Used by** [`p3_parity_replay.decode`](field_bench_tools.md#p3_parity_replay.decode), `p3_target_hull_study.log_frames`, [`udp_live_p3.FrameHandler._sensor`](#udp_live_p3.FrameHandler._sensor), `udp_live_p3.StartKey.preview`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L410"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 410–434 (25 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L414"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 414–438 (25 lines)</summary>
 
 ```python
 def frame_to_sensor(frame, transform: PoseTransform, *, lidar_index0_deg: float = 0.0,
@@ -1223,7 +1271,7 @@ normal 0.5 s gap gives 0, and a 1.0 s gap gives 1.
 
 **Used by** `udp_live_p3.FrameHandler._handle`
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L437), lines 437–440</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L441), lines 441–444</sub>
 
 ```python
 def missed_cycles(t_now: float, t_prev: Optional[float]) -> int:
@@ -1258,7 +1306,7 @@ Hashes a file in 1 MB blocks, so even a large file never has to fit in memory at
 
 **Used by** `Policy.__init__`, [`source_hashes`](#p3_bridge.source_hashes), [`twin.main`](field_trial_analysis.md#twin.main)
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L446), lines 446–451</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L450), lines 450–455</sub>
 
 ```python
 def sha256_file(path: str) -> str:
@@ -1304,7 +1352,7 @@ Loads the checkpoint with every safeguard:
 **Used by** [`p3_parity_replay.main`](field_bench_tools.md#p3_parity_replay.main), [`p3_timing.main`](field_bench_tools.md#p3_timing.main), [`udp_live_p3.setup`](#udp_live_p3.setup), [`synthetic.main`](field_trial_analysis.md#synthetic.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L454"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 454–479 (26 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L458"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 458–483 (26 lines)</summary>
 
 ```python
 class Policy:
@@ -1370,7 +1418,7 @@ reaches the water.
 **Used by** `Policy.__init__`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L482"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 482–501 (20 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L486"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 486–505 (20 lines)</summary>
 
 ```python
 def check_formulation(config: Dict) -> List[str]:
@@ -1435,7 +1483,7 @@ The issued command:
 **Used by** [`resolve_command`](#p3_bridge.resolve_command), `p3_stop_tests.layer_brake_tests`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L507"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 507–520 (14 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L511"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 511–524 (14 lines)</summary>
 
 ```python
 @dataclasses.dataclass
@@ -1498,7 +1546,7 @@ This is exactly how the simulator's `step` turns an action into a command, witho
 **Used by** `Bridge.decide`, [`udp_live_p3.zero_command`](#udp_live_p3.zero_command)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L523"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 523–550 (28 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L527"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 527–554 (28 lines)</summary>
 
 ```python
 def resolve_command(action, *, brake: bool = False, observed_surge: float = 0.0,
@@ -1571,7 +1619,7 @@ One decision of the layer:
 
 **Used by** [`SafetyLayer.decide`](#p3_bridge.SafetyLayer.decide), [`p3_parity_replay.simulate`](field_bench_tools.md#p3_parity_replay.simulate)
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L556), lines 556–566</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L560), lines 560–570</sub>
 
 ```python
 @dataclasses.dataclass
@@ -1610,7 +1658,7 @@ SafetyLayer.__init__(mode='shadow') -> None
 Checks that E1's options are still those of the boundary-and-targets trigger, then creates the
 filter.
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L572), lines 572–583</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L576), lines 576–587</sub>
 
 ```python
 def __init__(self, mode: str = "shadow") -> None:
@@ -1657,7 +1705,7 @@ SafetyLayer.decide(env, action) -> SafetyDecision
    would have intervened.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L585"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 585–605 (21 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L589"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 589–609 (21 lines)</summary>
 
 ```python
 def decide(self, env, action) -> SafetyDecision:
@@ -1718,7 +1766,7 @@ believing it stopped, as it would on the water.
 
 **Used by** `Bridge.decide`, [`shadow_inline`](#p3_bridge.shadow_inline), [`p3_parity_replay.simulate`](field_bench_tools.md#p3_parity_replay.simulate)
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L607), lines 607–615</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L611), lines 611–619</sub>
 
 ```python
 def issued(self, env, rudder_pct: float, rpm: float) -> None:
@@ -1777,7 +1825,7 @@ class Decision(k, sensor, executed_prev, obs, action, command, safety, seconds)
 
 **Used by** `Bridge.decide`
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L621), lines 621–630</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L625), lines 625–634</sub>
 
 ```python
 @dataclasses.dataclass
@@ -1814,7 +1862,7 @@ class Bridge(built, policy, seed=None, layer=None)
 **Used by** [`p3_parity_replay.replay`](field_bench_tools.md#p3_parity_replay.replay), `p3_stop_tests.key_tests`, [`p3_timing.timed_pass`](field_bench_tools.md#p3_timing.timed_pass), [`udp_live_p3.warm_up`](#udp_live_p3.warm_up), [`udp_live_p3.setup`](#udp_live_p3.setup) and 1 more
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L633"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 633–682 (50 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L637"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 637–686 (50 lines)</summary>
 
 ```python
 class Bridge:
@@ -1897,7 +1945,7 @@ compared with the bridge's, and any difference is reported (`obs_matches_bridge`
 **Used by** [`shadow_worker`](#p3_bridge.shadow_worker), [`p3_parity_replay.replay_worker_path`](field_bench_tools.md#p3_parity_replay.replay_worker_path), `p3_shadow_replay.RunnerShadow.__init__`, [`p3_shadow_replay.offline_from_log`](field_bench_tools.md#p3_shadow_replay.offline_from_log)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L685"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 685–708 (24 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L689"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 689–712 (24 lines)</summary>
 
 ```python
 class ShadowRunner:
@@ -1956,7 +2004,7 @@ The layer's decision, then the issued command it is told about: the order of the
 
 **Used by** `ShadowRunner.process`, [`p3_parity_replay.replay`](field_bench_tools.md#p3_parity_replay.replay), [`p3_timing.timed_pass`](field_bench_tools.md#p3_timing.timed_pass), `udp_live_p3.InlineShadow.__call__`, [`synthetic.bridge_logs`](field_trial_analysis.md#synthetic.bridge_logs)
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L711), lines 711–716</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L715), lines 715–720</sub>
 
 ```python
 def shadow_inline(layer: SafetyLayer, env, action, rudder_pct: float, rpm: float) -> SafetyDecision:
@@ -2006,7 +2054,7 @@ The function run in a separate process (section 7.3):
 process.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L719"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 719–765 (47 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L723"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 723–769 (47 lines)</summary>
 
 ```python
 def shadow_worker(inbox, path: str, built, seed: Optional[int], header: Dict, outbox=None) -> None:
@@ -2086,7 +2134,7 @@ queued.
 
 **Used by** `udp_live_p3.WorkerShadow.__call__`
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L768), lines 768–773</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L772), lines 772–777</sub>
 
 ```python
 def shadow_item(decision: "Decision") -> Dict[str, Any]:
@@ -2136,7 +2184,7 @@ Makes any value writable as JSON:
 **Used by** [`geometry_record`](#p3_bridge.geometry_record), [`shadow_worker`](#p3_bridge.shadow_worker), [`perception_record`](#p3_bridge.perception_record), [`safety_record`](#p3_bridge.safety_record), [`constants_record`](#p3_bridge.constants_record) and 15 more
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L779"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 779–793 (15 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L783"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 783–797 (15 lines)</summary>
 
 ```python
 def jsonable(value):
@@ -2196,7 +2244,7 @@ without_keys(value, drop)
 
 **Used by** [`safety_record`](#p3_bridge.safety_record), [`p3_parity_replay.comparable`](field_bench_tools.md#p3_parity_replay.comparable)
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L796), lines 796–799</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L800), lines 800–803</sub>
 
 ```python
 def without_keys(value, drop: Sequence[str]):
@@ -2225,7 +2273,7 @@ obs_equal(a, b) -> bool
 
 **Used by** `ShadowRunner.process`, [`p3_parity_replay.compare`](field_bench_tools.md#p3_parity_replay.compare)
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L802), lines 802–803</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L806), lines 806–807</sub>
 
 ```python
 def obs_equal(a: Dict[str, np.ndarray], b: Dict[str, np.ndarray]) -> bool:
@@ -2252,7 +2300,7 @@ obs_record(obs) -> Dict[str, List[float]]
 
 **Used by** [`decision_record`](#p3_bridge.decision_record), [`p3_parity_replay.compare_trace`](field_bench_tools.md#p3_parity_replay.compare_trace)
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L806), lines 806–807</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L810), lines 810–811</sub>
 
 ```python
 def obs_record(obs: Dict[str, np.ndarray]) -> Dict[str, List[float]]:
@@ -2280,7 +2328,7 @@ track_record(track, dynamic_ids) -> Dict[str, Any]
 
 **Used by** [`perception_record`](#p3_bridge.perception_record)
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L810), lines 810–814</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L814), lines 814–818</sub>
 
 ```python
 def track_record(track, dynamic_ids) -> Dict[str, Any]:
@@ -2310,7 +2358,7 @@ perception_record(env) -> Dict[str, Any]
 
 **Used by** `udp_live_p3.FrameHandler._handle`, [`synthetic.bridge_logs`](field_trial_analysis.md#synthetic.bridge_logs)
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L817), lines 817–828</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L821), lines 821–832</sub>
 
 ```python
 def perception_record(env: LiveEnv) -> Dict[str, Any]:
@@ -2364,7 +2412,7 @@ safety_record(decision, compact=True) -> Dict[str, Any]
 
 **Used by** [`shadow_worker`](#p3_bridge.shadow_worker), `p3_shadow_replay.RunnerShadow.__call__`, [`p3_shadow_replay.offline_from_log`](field_bench_tools.md#p3_shadow_replay.offline_from_log), `udp_live_p3.InlineShadow.__call__`, `udp_live_p3.FrameHandler._handle` and 1 more
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L831), lines 831–836</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L835), lines 835–840</sub>
 
 ```python
 def safety_record(decision: SafetyDecision, *, compact: bool = True) -> Dict[str, Any]:
@@ -2397,7 +2445,7 @@ decision_record(decision, run_id) -> Dict[str, Any]
 **Used by** `udp_live_p3.FrameHandler._handle`, [`synthetic.bridge_logs`](field_trial_analysis.md#synthetic.bridge_logs)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L839"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 839–851 (13 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L843"><code>field_deployment/DYNAMIC/p3_bridge.py</code></a>, lines 843–855 (13 lines)</summary>
 
 ```python
 def decision_record(decision: Decision, *, run_id: str) -> Dict[str, Any]:
@@ -2449,7 +2497,7 @@ logged_sensor(record) -> SensorFrame
 
 **Used by** [`p3_shadow_replay.offline_from_log`](field_bench_tools.md#p3_shadow_replay.offline_from_log), `p3_stop_tests.hull_tests`
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L854), lines 854–863</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L858), lines 858–867</sub>
 
 ```python
 def logged_sensor(record: Dict[str, Any]) -> SensorFrame:
@@ -2478,7 +2526,7 @@ source_hashes() -> Dict[str, str]
 
 **Used by** [`run_header`](#p3_bridge.run_header), [`udp_live_p3.setup`](#udp_live_p3.setup), [`synthetic.main`](field_trial_analysis.md#synthetic.main)
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L866), lines 866–876</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L870), lines 870–880</sub>
 
 ```python
 def source_hashes() -> Dict[str, str]:
@@ -2508,7 +2556,7 @@ git_head() -> str
 
 **Used by** [`run_header`](#p3_bridge.run_header), [`p3_parity_replay.main`](field_bench_tools.md#p3_parity_replay.main), [`p3_shadow_replay.main`](field_bench_tools.md#p3_shadow_replay.main), [`p3_timing.main`](field_bench_tools.md#p3_timing.main), [`udp_live_p3.setup`](#udp_live_p3.setup) and 1 more
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L879), lines 879–884</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L883), lines 883–888</sub>
 
 ```python
 def git_head() -> str:
@@ -2533,7 +2581,7 @@ constants_record() -> Dict[str, Any]
 
 **Used by** [`run_header`](#p3_bridge.run_header)
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L887), lines 887–892</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L891), lines 891–896</sub>
 
 ```python
 def constants_record() -> Dict[str, Any]:
@@ -2568,7 +2616,7 @@ run_header(run_id, policy, env, safety, extra=None) -> Dict
 
 **Used by** `udp_live_p3.FrameHandler._handle`, [`synthetic.bridge_logs`](field_trial_analysis.md#synthetic.bridge_logs)
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L895), lines 895–902</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L899), lines 899–906</sub>
 
 ```python
 def run_header(*, run_id: str, policy: Policy, env: LiveEnv, safety: str, extra: Optional[Dict] = None) -> Dict:
@@ -2583,7 +2631,7 @@ def run_header(*, run_id: str, policy: Policy, env: LiveEnv, safety: str, extra:
 
 Run as a program, the module only builds (and then checks) the stopping table.
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L905), lines 905–914</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_bridge.py`](../asv-lidar/field_deployment/DYNAMIC/p3_bridge.py#L909), lines 909–918</sub>
 
 ```python
 if __name__ == "__main__":
@@ -3516,7 +3564,7 @@ def danger_passed(contexts) -> bool:
 rest is the standard library, numpy, simulator modules, the decoder and `p3_link` (section 5).
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L75"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 75–108 (34 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L76"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 76–109 (34 lines)</summary>
 
 ```python
 from __future__ import annotations
@@ -3563,7 +3611,7 @@ from p3_link import POSE_MATCH_S, POSE_WAIT_S, PoseSync, apply_emergency_stop
 - `OTHER_LINES_MAX` caps how many unrecognised lines are kept per decision record. All of them are
   in `telemetry.log` anyway.
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L112), lines 112–122</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L113), lines 113–123</sub>
 
 ```python
 # The July 2026 bridge's test cases (`test_run.TestCase`), read from the July folder when a July
@@ -3614,7 +3662,7 @@ refused.
 **Used by** [`FrameHandler.note_line`](#udp_live_p3.FrameHandler.note_line), [`FrameHandler._keep_between`](#udp_live_p3.FrameHandler._keep_between)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L125"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 125–144 (20 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L126"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 126–145 (20 lines)</summary>
 
 ```python
 def not_decodable(line: str, raw_beams: int = LIDAR_RAW_BEAMS) -> Optional[str]:
@@ -3677,7 +3725,7 @@ Exactly one geometry source:
 **Used by** [`p3_closed_loop.run`](field_bench_tools.md#p3_closed_loop.run), [`p3_closed_loop.run_live`](field_bench_tools.md#p3_closed_loop.run_live), [`setup`](#udp_live_p3.setup)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L152"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 152–172 (21 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L153"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 153–173 (21 lines)</summary>
 
 ```python
 def scenario_from_args(args) -> Tuple[object, Optional[int], str]:
@@ -3739,7 +3787,7 @@ test_case_scenario(number)
 
 **Used by** [`p3_shadow_replay.main`](field_bench_tools.md#p3_shadow_replay.main), `p3_target_hull_study.log_frames`, [`scenario_from_args`](#udp_live_p3.scenario_from_args)
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L175), lines 175–185</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L176), lines 176–186</sub>
 
 ```python
 def test_case_scenario(number: int):
@@ -3776,7 +3824,7 @@ goal_reached(env) -> bool
 **Used by** `FrameHandler._handle`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L188"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 188–200 (13 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L189"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 189–201 (13 lines)</summary>
 
 ```python
 def goal_reached(env) -> bool:
@@ -3816,7 +3864,7 @@ path_heading(built) -> float
 
 **Used by** [`FrameHandler.anchor`](#udp_live_p3.FrameHandler.anchor), `StartKey.mark`, [`warm_up`](#udp_live_p3.warm_up), [`setup`](#udp_live_p3.setup)
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L213), lines 213–217</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L214), lines 214–218</sub>
 
 ```python
 def path_heading(built) -> float:
@@ -3846,7 +3894,7 @@ path_start(built) -> Tuple[float, float]
 
 **Used by** `p3_target_hull_study.log_frames`, [`setup`](#udp_live_p3.setup)
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L220), lines 220–223</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L221), lines 221–224</sub>
 
 ```python
 def path_start(built) -> Tuple[float, float]:
@@ -3875,7 +3923,7 @@ make_latch(args) -> estop_mod.EmergencyStop
 
 **Used by** [`setup`](#udp_live_p3.setup)
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L226), lines 226–230</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L227), lines 227–231</sub>
 
 ```python
 def make_latch(args) -> estop_mod.EmergencyStop:
@@ -3917,7 +3965,7 @@ Simple, but its run time delays the next frame.
 **Used by** [`setup`](#udp_live_p3.setup)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L236"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 236–261 (26 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L237"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 237–262 (26 lines)</summary>
 
 ```python
 class InlineShadow:
@@ -3985,7 +4033,7 @@ through a queue:
 The command path never waits for the layer.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L264"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 264–310 (47 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L265"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 265–311 (47 lines)</summary>
 
 ```python
 class WorkerShadow:
@@ -4099,7 +4147,7 @@ offset from the pose heading drifts within a run.
 **Used by** [`position_check.check`](field_bench_tools.md#position_check.check), [`FrameHandler.__init__`](#udp_live_p3.FrameHandler.__init__)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L316"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 316–423 (108 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L317"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 317–424 (108 lines)</summary>
 
 ```python
 class EgoWindow:
@@ -4238,7 +4286,7 @@ before the start from showing as a false speed.
 **Used by** [`setup`](#udp_live_p3.setup)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L426"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 426–497 (72 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L427"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 427–498 (72 lines)</summary>
 
 ```python
 class MapPosition:
@@ -4343,7 +4391,7 @@ MapPosition.line(line) -> str
 **Used by** [`render.Renderer.draw`](rl_policy_evaluation.md#render.Renderer.draw), `render.Renderer._draw_lidar`, `render.Renderer._draw_boundary`, [`telemetry_view.TelemetryView._draw`](field_trials_link.md#telemetry_view.TelemetryView._draw), [`FrameHandler.take`](#udp_live_p3.FrameHandler.take) and 1 more
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L455"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 455–482 (28 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L456"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 456–483 (28 lines)</summary>
 
 ```python
 def line(self, line: str) -> str:
@@ -4390,7 +4438,7 @@ MapPosition.fix() -> None
 
 **Used by** [`FrameHandler.anchor`](#udp_live_p3.FrameHandler.anchor)
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L452), lines 452–453</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L453), lines 453–454</sub>
 
 ```python
 def fix(self) -> None:
@@ -4412,7 +4460,7 @@ MapPosition.unsteady() -> str
 **Used by** `StartKey.streams`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L484"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 484–497 (14 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L485"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 485–498 (14 lines)</summary>
 
 ```python
 def unsteady(self) -> str:
@@ -4445,7 +4493,7 @@ FrameHandler.__init__(
     latch, safety_mode, compact, config, shadow=None, pose_point='origin', min_interval_s=0.4,
     ego_window_s=cfg.UPDATE_RATE, ego_jump_m=0.0, lidar_raw_beams=LIDAR_RAW_BEAMS,
     pose_map='nov2026', walls=None, heading='received', map_position=None, stop_at_goal=False,
-    max_stale_frames=0, target_hull=None) -> None
+    max_stale_frames=0, target_hull=None, correct_heading=False) -> None
 ```
 
 **Parameters**
@@ -4477,6 +4525,7 @@ FrameHandler.__init__(
 | `stop_at_goal` | `bool` | `False` | send zero commands once the goal is reached |
 | `max_stale_frames` | `int` | `0` | stop after this many decisions without a new pose; 0 switches this off |
 | `target_hull` | `Optional[TargetHull]` | `None` | draws the target's hull and the static squares into the scan (`TargetHull`), or None |
+| `correct_heading` | `bool` | `False` | follow the heading along the walls during the run |
 
 **How it works**
 
@@ -4486,7 +4535,7 @@ stops, the pause, the latch, the shadow sink, the ego window, the counters and
 the two log files. Its first line in `telemetry.log` is the run's configuration (`#P3CONFIG`).
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L503"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 503–559 (57 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L504"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 504–563 (60 lines)</summary>
 
 ```python
 def __init__(self, *, bridge: pb.Bridge, policy: pb.Policy, run_id: str, run_dir: str, start_xy,
@@ -4497,7 +4546,7 @@ def __init__(self, *, bridge: pb.Bridge, policy: pb.Policy, run_id: str, run_dir
              pose_map: str = "nov2026", walls: Optional[pool_walls.WallHeading] = None,
              heading: str = "received", map_position: Optional[MapPosition] = None,
              stop_at_goal: bool = False, max_stale_frames: int = 0,
-             target_hull: Optional[TargetHull] = None) -> None:
+             target_hull: Optional[TargetHull] = None, correct_heading: bool = False) -> None:
     self.bridge, self.policy, self.run_id = bridge, policy, run_id
     self.start_xy, self.transform, self.map_rotation = start_xy, transform, map_rotation
     self.walls, self.heading = walls, heading   # the pool walls in the scans: a check of the received heading, or its source
@@ -4506,6 +4555,9 @@ def __init__(self, *, bridge: pb.Bridge, policy: pb.Policy, run_id: str, run_dir
     self.between: Deque = collections.deque(maxlen=600)     # frames of the scans between two decisions, for the hull only
     self.between_s: List[float] = []            # what they took since the last decision
     self.anchor_rotation: Optional[float] = None
+    self.correct_heading = correct_heading      # --correct-heading: the rotation of the start is followed along the walls
+    self.correction: Optional[pool_walls.WallCorrection] = None     # from the start on
+    self.warning = ""                           # stays on the panel for the whole run
     self.stop_at_goal = stop_at_goal            # --stop-at-goal: zero commands once the goal is reached
     self.goal_k: Optional[int] = None
     self.max_stale_frames = int(max_stale_frames)   # 0: off
@@ -4579,7 +4631,7 @@ are kept for the decision record.
 **Used by** [`FrameHandler.take`](#udp_live_p3.FrameHandler.take)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L630"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 630–645 (16 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L656"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 656–671 (16 lines)</summary>
 
 ```python
 def note_line(self, line: str, now: float) -> Optional[str]:
@@ -4639,7 +4691,7 @@ FrameHandler.take(line, now, pose_sync) -> Optional[object]
 **Used by** [`p3_closed_loop.run`](field_bench_tools.md#p3_closed_loop.run), [`p3_shadow_replay.replay_inproc`](field_bench_tools.md#p3_shadow_replay.replay_inproc), `p3_stop_tests.Case.frame`, `p3_stop_tests.between_tests`, `p3_stop_tests.speed_test` and 1 more
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L647"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 647–675 (29 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L673"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 673–701 (29 lines)</summary>
 
 ```python
 def take(self, line: str, now: float, pose_sync) -> Optional[object]:
@@ -4701,7 +4753,7 @@ FrameHandler._keep_between(line, pose_sync) -> None
 
 **Used by** [`FrameHandler.take`](#udp_live_p3.FrameHandler.take)
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L677), lines 677–687</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L703), lines 703–713</sub>
 
 ```python
 def _keep_between(self, line: str, pose_sync) -> None:
@@ -4735,8 +4787,7 @@ FrameHandler.look_between(before=math.inf) -> None
 
 **Used by** `p3_stop_tests.between_tests`, `FrameHandler._handle`, `main`
 
-<details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L689"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 689–701 (13 lines)</summary>
+<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L715), lines 715–726</sub>
 
 ```python
 def look_between(self, before: float = math.inf) -> None:
@@ -4747,14 +4798,11 @@ def look_between(self, before: float = math.inf) -> None:
         if self.t_prev is None or frame.t_sec <= self.t_prev:
             continue
         try:
-            self.target_hull.look(pb.frame_to_sensor(frame, self.transform, lidar_index0_deg=self.lidar_index0_deg,
-                                                     pose_point=self.pose_point))
+            self.target_hull.look(self._sensor(frame))
         except Exception as exc:                # one scan less; the decisions go on
             self._notice(f"scan between, {type(exc).__name__}: {exc}", frame.ts_str)
         self.between_s.append(time.perf_counter() - start)
 ```
-
-</details>
 
 <a id="udp_live_p3.FrameHandler.handle"></a>
 
@@ -4787,7 +4835,7 @@ Any error while handling a frame is logged, and **zero propulsion is sent**
 
 **Used by** [`p3_closed_loop.run`](field_bench_tools.md#p3_closed_loop.run), [`p3_shadow_replay.replay_inproc`](field_bench_tools.md#p3_shadow_replay.replay_inproc), `p3_stop_tests.Case.frame`, `p3_stop_tests.between_tests`, `p3_stop_tests.speed_test` and 1 more
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L703), lines 703–713</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L728), lines 728–738</sub>
 
 ```python
 def handle(self, frame, *, fresh: bool, pose_age_s: float, pose_wait_s: float, t_release: float,
@@ -4808,16 +4856,16 @@ def handle(self, frame, *, fresh: bool, pose_age_s: float, pose_wait_s: float, t
 2. **Anchor.** Without a start key, the first frame anchors the transform (`anchor`, below); with one,
    that was done at the press.
 3. **Sensor frame** in the simulator's conventions, with the staleness flag and the missed
-   intervals.
+   intervals. With `--correct-heading` the heading correction is brought up to date first (`_follow_walls`).
 4. **Operator latch.** It is run with the time step since the last decision and the measured surge.
    A pending E request starts a stop. A pending release is consumed once the latch leaves HOLDING.
    State changes are printed. While the latch is active, its S2 becomes the override.
 
-With `--target-hull`, the scans between are looked at after step 3, then the target's hull and the static squares are drawn into the
+With `--target-hull`, the scans between are looked at before step 3, with the correction of the decision before them. After it the target's hull and the static squares are drawn into the
 sensor frame (section 7.10).
 
 <details>
-<summary>Source: <code>FrameHandler._handle</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L715"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 715–744 (30 lines)</summary>
+<summary>Source: <code>FrameHandler._handle</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L740"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 740–770 (31 lines)</summary>
 
 ```python
 def _handle(self, frame, fresh, pose_age_s, pose_wait_s, t_release, send):
@@ -4829,11 +4877,12 @@ def _handle(self, frame, fresh, pose_age_s, pose_wait_s, t_release, send):
         if self.walls is not None:
             self.walls.add(t_release, frame.lidar_m, frame.yaw_deg)
         self.anchor(frame.x_m, frame.y_m, frame.yaw_deg)
-    sensor = pb.frame_to_sensor(frame, self.transform, lidar_index0_deg=self.lidar_index0_deg,
-                                pose_stale=not fresh, missed_cycles=pb.missed_cycles(frame.t_sec, self.t_prev),
-                                pose_point=self.pose_point)
     if self.target_hull is not None:
-        self.look_between(frame.t_sec)
+        self.look_between(frame.t_sec)          # placed with the heading correction of the decision before them
+    if self.correction is not None:
+        self._follow_walls(frame, fresh)
+    sensor = self._sensor(frame, pose_stale=not fresh, missed_cycles=pb.missed_cycles(frame.t_sec, self.t_prev))
+    if self.target_hull is not None:
         t_draw = time.perf_counter()
         sensor = self.target_hull.draw(sensor)
         self.target_hull.report["seconds"] = time.perf_counter() - t_draw
@@ -4865,7 +4914,7 @@ def _handle(self, frame, fresh, pose_age_s, pose_wait_s, t_release, send):
 9. The decision is handed to the shadow sink, after the command has gone.
 
 <details>
-<summary>Source: <code>FrameHandler._handle</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L746"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 746–778 (33 lines)</summary>
+<summary>Source: <code>FrameHandler._handle</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L772"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 772–804 (33 lines)</summary>
 
 ```python
 decision = self.bridge.decide(sensor, override_s2=override, adjust=self._issue)
@@ -4923,13 +4972,16 @@ t_shadow = time.perf_counter()
 13. The estimated position is added to the window's track.
 
 <details>
-<summary>Source: <code>FrameHandler._handle</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L780"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 780–816 (37 lines)</summary>
+<summary>Source: <code>FrameHandler._handle</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L806"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 806–845 (40 lines)</summary>
 
 ```python
 record = pb.decision_record(decision, run_id=self.run_id)
 record["perception"] = pb.perception_record(self.bridge.env)
 if self.target_hull is not None:
     record["target_hull"] = self.target_hull.report
+if self.correction is not None:
+    record["heading_correction"] = {"deg": self.correction_deg(), "since_start_deg": self.correction.rotation - self.correction.start,
+                                    "reading_deg": self.correction.readings[-1], "problem": self.correction.problem}
 if decision.safety is not None:
     record["safety"] = pb.safety_record(decision.safety, compact=self.compact)
 record["telemetry"] = {
@@ -4993,12 +5045,13 @@ Builds the transform that puts this pose at the path start. The path is never tu
 one measured on the pool walls (section 7.9), so the vessel starts at its true heading; without a wall in the
 scans it raises an error and nothing is anchored. With `--heading received` (the default) the rotation is
 `--map-rotation`, 0 by default, and the heading passes unchanged. The rotation is printed and kept in the
-summary as `anchor_rotation_deg`.
+summary as `anchor_rotation_deg`. With `--correct-heading` the start is that of `--heading walls`, whichever is given, and the
+correction starts from its rotation.
 
 **Used by** `FrameHandler._handle`, `StartKey.start`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L571"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 571–587 (17 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L575"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 575–593 (19 lines)</summary>
 
 ```python
 def anchor(self, x: float, y: float, yaw_deg: float) -> None:
@@ -5018,9 +5071,120 @@ def anchor(self, x: float, y: float, yaw_deg: float) -> None:
         print(f"[P3] x and y from /map_odom, turned by {-self.map_position.turn_deg:+.1f} deg to the odometry's heading, fixed for the run")
     self.anchor_rotation = rotation
     self.transform = pb.PoseTransform.anchored((x, y), self.start_xy, rotation)
+    if self.correct_heading:
+        self.correction = pool_walls.WallCorrection(rotation, self.lidar_index0_deg, [s[1] for s in self.walls.scans])
 ```
 
 </details>
+
+**`_follow_walls` and `_sensor`**
+
+The correction reaches the policy, the hull, the squares and the scans between through this one place.
+
+| Source of x and y | Steps of x and y | Heading | Surge and sway | Yaw rate |
+| --- | --- | --- | --- | --- |
+| odometry | turned by the correction, about the vessel's present place | turned | unchanged: steps and heading turn together | unchanged |
+| `/map_odom` | the rotation of the start: they do not follow the odometry's heading | turned | resolved anew along the corrected heading | unchanged |
+
+The yaw rate never contains the correction: it is formed from the received headings.
+
+<a id="udp_live_p3.FrameHandler._follow_walls"></a>
+
+#### `FrameHandler._follow_walls()`
+
+--correct-heading, once per decision.
+
+```python
+FrameHandler._follow_walls(frame, fresh) -> None
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `frame` |  | the decision's frame, as decoded |
+| `fresh` | `bool` | False when the frame came without its own pose |
+
+**Used by** `FrameHandler._handle`
+
+<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L595), lines 595–601</sub>
+
+```python
+def _follow_walls(self, frame, fresh: bool) -> None:
+    """--correct-heading, once per decision.  The odometry's x and y are steps along its own heading, so they turn with
+    it, about the vessel's present place: it does not jump.  The steps of /map_odom do not follow the odometry's
+    heading: they keep the rotation of the start, and `_sensor` turns the heading alone."""
+    self.correction.add(frame.lidar_m, frame.yaw_deg, fresh)
+    if self.map_position is None:
+        self.transform = self.transform.turned((frame.x_m, frame.y_m), self.correction.rotation)
+```
+
+<a id="udp_live_p3.FrameHandler._sensor"></a>
+
+#### `FrameHandler._sensor()`
+
+The frame on the map.
+
+```python
+FrameHandler._sensor(frame, **about)
+```
+
+**Parameters**
+
+| Name | Meaning |
+| --- | --- |
+| `frame` | a decoded frame |
+| `**about` | `pose_stale` and `missed_cycles` of a decision |
+
+**Returns** the frame on the map, for the policy (`SensorFrame`)
+
+**Used by** [`FrameHandler.look_between`](#udp_live_p3.FrameHandler.look_between), `FrameHandler._handle`
+
+<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L603), lines 603–609</sub>
+
+```python
+def _sensor(self, frame, **about):
+    """The frame on the map."""
+    if self.correction is not None and self.correction.rotation != self.transform.rotation_deg:
+        turn = self.correction.rotation - self.transform.rotation_deg       # surge and sway anew, along the corrected heading
+        cos, sin, u, port = math.cos(math.radians(turn)), math.sin(math.radians(turn)), frame.u_body_mps, frame.v_body_mps
+        frame = dataclasses.replace(frame, yaw_deg=frame.yaw_deg + turn, u_body_mps=u * cos - port * sin, v_body_mps=port * cos + u * sin)
+    return pb.frame_to_sensor(frame, self.transform, lidar_index0_deg=self.lidar_index0_deg, pose_point=self.pose_point, **about)
+```
+
+**`correction_deg` and `_issue`**
+
+Called by `Bridge.decide` between the resolved command and everything that is told about it, so the
+layer and the next observation see what really went out:
+
+- the window's keys are read once more, so a key pressed during a slow decision acts on this command;
+- the operator's stop passes unchanged;
+- the braking of a safety layer in control ends in zero commands, once the measured surge is at the
+  latch's stop speed or after the latch's longest braking time (8 s). It stays ended until the layer
+  stops asking for it;
+- in a pause, and once Esc was pressed, zeros go.
+
+<a id="udp_live_p3.FrameHandler.correction_deg"></a>
+
+#### `FrameHandler.correction_deg()`
+
+What --correct-heading adds to the received heading now, deg clockwise (--map-rotation is not part of it).
+
+```python
+FrameHandler.correction_deg() -> float
+```
+
+**Returns** `float`
+
+**Used by** `FrameHandler._handle`, [`status_lines`](#udp_live_p3.status_lines), [`finish`](#udp_live_p3.finish)
+
+<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L611), lines 611–613</sub>
+
+```python
+def correction_deg(self) -> float:
+    """What --correct-heading adds to the received heading now, deg clockwise (--map-rotation is not part of it)."""
+    return pool_walls.wrap(self.correction.rotation - self.map_rotation)
+```
 
 <a id="udp_live_p3.FrameHandler._issue"></a>
 
@@ -5040,20 +5204,8 @@ FrameHandler._issue(command) -> pb.Command
 
 **Returns** `pb.Command` – the command that goes out
 
-**How it works**
-
-Called by `Bridge.decide` between the resolved command and everything that is told about it, so the
-layer and the next observation see what really went out:
-
-- the window's keys are read once more, so a key pressed during a slow decision acts on this command;
-- the operator's stop passes unchanged;
-- the braking of a safety layer in control ends in zero commands, once the measured surge is at the
-  latch's stop speed or after the latch's longest braking time (8 s). It stays ended until the layer
-  stops asking for it;
-- in a pause, and once Esc was pressed, zeros go.
-
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L596"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 596–612 (17 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L622"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 622–638 (17 lines)</summary>
 
 ```python
 def _issue(self, command: pb.Command) -> pb.Command:
@@ -5101,7 +5253,7 @@ After the goal or the end of the path the layer may still brake, on a pose that 
 
 **Used by** `FrameHandler._handle`
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L614), lines 614–617</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L640), lines 640–643</sub>
 
 ```python
 def _layer_may_brake(self, command: pb.Command) -> bool:
@@ -5133,7 +5285,7 @@ FrameHandler.note_event(kind, **details) -> None
 
 **Used by** `StartKey.press`
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L589), lines 589–594</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L615), lines 615–620</sub>
 
 ```python
 def note_event(self, kind: str, **details) -> None:
@@ -5162,9 +5314,9 @@ zero_command(source) -> pb.Command
 
 **Returns** `pb.Command`
 
-**Used by** [`FrameHandler._issue`](#udp_live_p3.FrameHandler._issue), `StartKey.press`
+**Used by** [`p3_shadow_replay.replay_inproc`](field_bench_tools.md#p3_shadow_replay.replay_inproc), [`FrameHandler._issue`](#udp_live_p3.FrameHandler._issue), `StartKey.press`
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1055), lines 1055–1059</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1089), lines 1089–1093</sub>
 
 ```python
 def zero_command(source: str) -> pb.Command:
@@ -5210,7 +5362,7 @@ is open (`display.mp4` in the run folder); `--no-record-video` turns it off.
 **Used by** `main`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L826"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 826–886 (61 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L855"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 855–915 (61 lines)</summary>
 
 ```python
 class VideoRecorder:
@@ -5311,7 +5463,7 @@ The operator's window (1280 × 720):
 **Used by** `main`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L892"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 892–973 (82 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L921"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 921–1002 (82 lines)</summary>
 
 ```python
 class Display:
@@ -5433,14 +5585,15 @@ The panel's text:
 - the latest pose, ego motion, action and command (with the vessel's rudder value and its source),
   marked NOT SENT when something else went out, and the message last sent;
 - the tracks and the encounter contexts;
+- with `--correct-heading`, the present correction, and why it is kept when the walls cannot be followed;
 - the timings and the operator stop's state;
 - the layer's latest decision: its reason, whether it would change the command, its stop
   commitment, and how many decisions the shadow worker is behind.
 
-**Used by** [`p3_stop_tests.frame_tests`](field_bench_tools.md#p3_stop_tests.frame_tests), `p3_stop_tests.hull_tests`, `main`
+**Used by** [`p3_stop_tests.frame_tests`](field_bench_tools.md#p3_stop_tests.frame_tests), `p3_stop_tests.hull_tests`, `p3_stop_tests.correction_tests`, `main`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L976"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 976–1009 (34 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1005"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 1005–1043 (39 lines)</summary>
 
 ```python
 def status_lines(handler: FrameHandler, *, run_id, geometry, safety, send, stats, pose_sync) -> List[str]:
@@ -5449,6 +5602,7 @@ def status_lines(handler: FrameHandler, *, run_id, geometry, safety, send, stats
              f"lines={stats['lines']} decisions={handler.frames} backlog={stats['backlog_frames']} "
              f"stale={pose_sync.stale}/{pose_sync.released} errors={handler.errors} "
              f"not_decoded={handler.not_decoded + handler.decode_errors}"]
+    lines += [f"WARNING: {handler.warning}"] if handler.warning else []
     if d is None:
         k = handler.line_kinds
         return lines + [f"lines so far: pose {k['pose']}, LiDAR {k['lidar']}, other {k['other']}, "
@@ -5466,6 +5620,10 @@ def status_lines(handler: FrameHandler, *, run_id, geometry, safety, send, stats
               f"contexts={[(k, v.cls, v.state) for k, v in env.encounter_contexts.items()]}",
               f"timing obs={1e3 * d.seconds['observation']:.0f} ms policy={1e3 * d.seconds['policy']:.1f} ms",
               f"OPERATOR STOP: {handler.latch.state.upper()}   (E stop, R release)"]
+    if handler.correction is not None:
+        q = handler.correction
+        lines.append(f"heading correction by the walls {handler.correction_deg():+.1f} deg, {q.rotation - q.start:+.1f} since the start"
+                     + (f"; KEPT, {q.problem.upper()}" if q.problem else ""))
     if handler.target_hull is not None:
         lines += handler.target_hull.say()
     if d.safety is not None:
@@ -5518,7 +5676,7 @@ Only the first stop counts. It is printed with a bell, written to `decisions.jso
 
 **Used by** `FrameHandler._handle`, `Watchdog.check`
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L561), lines 561–569</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L565), lines 565–573</sub>
 
 ```python
 def stop(self, kind: str, reason: str) -> None:
@@ -5557,7 +5715,7 @@ past_path_end(env) -> bool
 
 **Used by** `FrameHandler._handle`
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L203), lines 203–210</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L204), lines 204–211</sub>
 
 ```python
 def past_path_end(env) -> bool:
@@ -5592,7 +5750,7 @@ panel_banner(handler, quiet_s)
 **Used by** `p3_stop_tests.key_tests`, [`p3_stop_tests.frame_tests`](field_bench_tools.md#p3_stop_tests.frame_tests), `main`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1062"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 1062–1074 (13 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1096"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 1096–1108 (13 lines)</summary>
 
 ```python
 def panel_banner(handler: FrameHandler, quiet_s: Optional[float]):
@@ -5636,7 +5794,7 @@ The stamp carries no date, so the difference is taken to the nearest half day.
 
 **Used by** `FrameHandler._handle`
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1020), lines 1020–1025</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1054), lines 1054–1059</sub>
 
 ```python
 def seconds_since(stamp: str) -> float:
@@ -5677,10 +5835,10 @@ watchdog is called once per pass of the main loop instead:
 - Lost telemetry also overrides the operator's latch, which needs the measured surge to end its
   braking. When telemetry returns, the run stays stopped but the E key works again (`decided`).
 
-**Used by** `p3_stop_tests.Case.__init__`, `p3_stop_tests.between_tests`, `main`
+**Used by** [`p3_shadow_replay.replay_inproc`](field_bench_tools.md#p3_shadow_replay.replay_inproc), `p3_stop_tests.Case.__init__`, `p3_stop_tests.between_tests`, `main`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1077"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 1077–1110 (34 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1111"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 1111–1144 (34 lines)</summary>
 
 ```python
 class Watchdog:
@@ -5785,10 +5943,10 @@ It is ignored after an automatic stop or a stop by the layer, and while the oper
 
 A pause is not a brake: the vessel coasts, and a safety layer in control cannot brake meanwhile.
 
-**Used by** `p3_stop_tests.Case.__init__`, `p3_stop_tests.between_tests`, `main`
+**Used by** [`p3_shadow_replay.replay_inproc`](field_bench_tools.md#p3_shadow_replay.replay_inproc), `p3_stop_tests.Case.__init__`, `p3_stop_tests.between_tests`, `main`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1113"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 1113–1315 (203 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1147"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 1147–1349 (203 lines)</summary>
 
 ```python
 class StartKey:
@@ -6022,7 +6180,7 @@ panel draws before the start (`map_env`).
 
 **Used by** `p3_stop_tests.waiting_case`, `main`
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1318), lines 1318–1327</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1352), lines 1352–1361</sub>
 
 ```python
 def warm_up(handler: FrameHandler) -> None:
@@ -6070,9 +6228,9 @@ wrap(angle, period=360.0) -> float
 
 **Returns** `float` – the angle, between minus and plus half a period
 
-**Used by** `p3_stop_tests.walls_tests`, [`scan_walls`](#pool_walls.scan_walls), [`WallHeading.add`](#pool_walls.WallHeading.add), `WallHeading.rotation`, [`WallHeading.scatter`](#pool_walls.WallHeading.scatter) and 7 more
+**Used by** `p3_stop_tests.walls_tests`, [`scan_walls`](#pool_walls.scan_walls), [`WallHeading.add`](#pool_walls.WallHeading.add), `WallHeading.rotation`, [`WallHeading.scatter`](#pool_walls.WallHeading.scatter) and 10 more
 
-<sub>Source: [`field_deployment/DYNAMIC/pool_walls.py`](../asv-lidar/field_deployment/DYNAMIC/pool_walls.py#L30), lines 30–32</sub>
+<sub>Source: [`field_deployment/DYNAMIC/pool_walls.py`](../asv-lidar/field_deployment/DYNAMIC/pool_walls.py#L31), lines 31–33</sub>
 
 ```python
 def wrap(angle: float, period: float = 360.0) -> float:
@@ -6101,7 +6259,7 @@ renamed(walls, quarter_turns) -> Dict[str, float]
 
 **Used by** [`scan_walls`](#pool_walls.scan_walls), [`WallHeading.add`](#pool_walls.WallHeading.add)
 
-<sub>Source: [`field_deployment/DYNAMIC/pool_walls.py`](../asv-lidar/field_deployment/DYNAMIC/pool_walls.py#L35), lines 35–38</sub>
+<sub>Source: [`field_deployment/DYNAMIC/pool_walls.py`](../asv-lidar/field_deployment/DYNAMIC/pool_walls.py#L36), lines 36–39</sub>
 
 ```python
 def renamed(walls: Dict[str, float], quarter_turns: int) -> Dict[str, float]:
@@ -6129,10 +6287,10 @@ scan_walls(ranges, unbroken=False) -> Tuple[Optional[float], Dict[str, float]]
 
 **Returns** `Tuple[Optional[float], Dict[str, float]]` – heading against the walls [deg] and distance to each wall found [m]; None and {} without walls
 
-**Used by** `p3_stop_tests.walls_tests`, [`WallHeading.add`](#pool_walls.WallHeading.add), [`target_hull.TargetHull.look`](#target_hull.TargetHull.look)
+**Used by** `p3_stop_tests.walls_tests`, [`WallHeading.add`](#pool_walls.WallHeading.add), [`WallCorrection.add`](#pool_walls.WallCorrection.add), [`target_hull.TargetHull.look`](#target_hull.TargetHull.look)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/pool_walls.py#L41"><code>field_deployment/DYNAMIC/pool_walls.py</code></a>, lines 41–93 (53 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/pool_walls.py#L42"><code>field_deployment/DYNAMIC/pool_walls.py</code></a>, lines 42–94 (53 lines)</summary>
 
 ```python
 def scan_walls(ranges, unbroken: bool = False) -> Tuple[Optional[float], Dict[str, float]]:
@@ -6235,7 +6393,7 @@ class WallHeading(path_deg, beam0_deg=0.0, expected_deg=0.0)
 **Used by** [`position_check.by_walls`](field_bench_tools.md#position_check.by_walls), [`udp_live_p3.setup`](#udp_live_p3.setup)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/pool_walls.py#L96"><code>field_deployment/DYNAMIC/pool_walls.py</code></a>, lines 96–153 (58 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/pool_walls.py#L97"><code>field_deployment/DYNAMIC/pool_walls.py</code></a>, lines 97–154 (58 lines)</summary>
 
 ```python
 class WallHeading:
@@ -6318,7 +6476,7 @@ WallHeading.add(now, ranges, yaw_deg) -> None
 | `ranges` |  | the scan, clockwise [m] |
 | `yaw_deg` | `float` | heading received with the scan [deg] |
 
-<sub>Source: [`field_deployment/DYNAMIC/pool_walls.py`](../asv-lidar/field_deployment/DYNAMIC/pool_walls.py#L113), lines 113–123</sub>
+<sub>Source: [`field_deployment/DYNAMIC/pool_walls.py`](../asv-lidar/field_deployment/DYNAMIC/pool_walls.py#L114), lines 114–124</sub>
 
 ```python
 def add(self, now: float, ranges, yaw_deg: float) -> None:
@@ -6348,7 +6506,7 @@ WallHeading.scatter() -> float
 
 **Used by** `WallHeading.problem`, `udp_live_p3.StartKey.start`
 
-<sub>Source: [`field_deployment/DYNAMIC/pool_walls.py`](../asv-lidar/field_deployment/DYNAMIC/pool_walls.py#L132), lines 132–135</sub>
+<sub>Source: [`field_deployment/DYNAMIC/pool_walls.py`](../asv-lidar/field_deployment/DYNAMIC/pool_walls.py#L133), lines 133–136</sub>
 
 ```python
 def scatter(self) -> float:
@@ -6356,6 +6514,125 @@ def scatter(self) -> float:
     turns = [wrap(r - found[-1], 90.0) for r in found]
     return max(turns) - min(turns) if turns else math.inf
 ```
+
+**`WallCorrection` and `add`**
+
+- Only with `--correct-heading`, off by default. One scan is used per decision, as measured, before a hull or a square is drawn.
+- `problem` and `counts` name why the rotation was kept: no fresh heading, no walls, fewer than 4 of 6 scans with walls, or scatter.
+- The median is 1.25 s old on average: a drift of 20° in 60 s leaves an error of 0.4°.
+- A step of the heading by less than the scatter limit is followed after four decisions; a larger one after six.
+
+<a id="pool_walls.WallCorrection"></a>
+
+#### `class WallCorrection`
+
+The rotation from the pose's frame to the pool during the run: the median over the scans of the last decisions.
+
+```python
+class WallCorrection(rotation, beam0_deg=0.0, readings=())
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `rotation` | `float` |  | clockwise rotation from the pose frame to the pool at the start [deg] |
+| `beam0_deg` | `float` | `0.0` | bearing of the scan's first beam, clockwise from the bow [deg] |
+| `readings` |  | `()` | the rotations measured before the start [deg], oldest first |
+
+**Used by** [`udp_live_p3.FrameHandler.anchor`](#udp_live_p3.FrameHandler.anchor)
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/pool_walls.py#L157"><code>field_deployment/DYNAMIC/pool_walls.py</code></a>, lines 157–199 (43 lines)</summary>
+
+```python
+class WallCorrection:
+    """The rotation from the pose's frame to the pool during the run: the median over the scans of the last decisions.
+
+    It starts at the rotation of the start, with the readings taken before it.  Each new reading is taken as the one of the
+    four that fit the walls which is nearest to the present rotation, so the drift may add up to any angle.  The
+    rotation stays as it is while a scan shows no walls, or its readings scatter; `problem` then says so.
+
+    The limits, from the logs (`p3_bench/heading_correction_20261230/RESULTS.md`): six decisions are the 3 s of the method
+    tried on the bag.  With four of them needed, one wrong wall never decides.  Six readings lay within 3 deg of
+    each other on the odometry's heading, mostly within 7 deg in the turns of July 2026.  8 deg lets those through, and the
+    fastest change of the odometry (7 deg in 2 s), and keeps out a wall misread by more until all six readings agree on it.
+    """
+
+    SCANS, MIN_SCANS = 6, 4
+    SCATTER_DEG = 8.0
+
+    def __init__(self, rotation: float, beam0_deg: float = 0.0, readings=()) -> None:
+        self.start = self.rotation = float(rotation)        # deg clockwise, telemetry -> pool; not wrapped
+        self.beam0_deg = float(beam0_deg)
+        self.readings: Deque[Optional[float]] = collections.deque(
+            (None if r is None else self._nearest(r) for r in readings), maxlen=self.SCANS)
+        self.problem = ""
+        self.largest_step = 0.0
+        self.counts: collections.Counter = collections.Counter()
+
+    def _nearest(self, rotation: float) -> float:
+        return self.rotation + wrap(rotation - self.rotation, 90.0)
+
+    def add(self, ranges, yaw_deg: float, fresh: bool = True) -> None:
+        """The scan of one decision, as measured, with the received heading; not `fresh`: that heading is an old one."""
+        against_walls = scan_walls(ranges)[0] if fresh else None
+        self.readings.append(None if against_walls is None else self._nearest(against_walls - self.beam0_deg - yaw_deg))
+        found = [r for r in self.readings if r is not None]
+        kept = ("pose stale" if not fresh else "no walls" if against_walls is None else "few scans" if len(found) < self.MIN_SCANS else
+                "scatter" if max(found) - min(found) > self.SCATTER_DEG else "")
+        self.counts[kept or "followed"] += 1
+        self.problem = {"": "", "pose stale": "no fresh heading", "no walls": "no pool walls in the scan",
+                        "few scans": f"walls in {len(found)} of the last {len(self.readings)} scans"}.get(
+                            kept, f"walls scatter by {max(found, default=0.0) - min(found, default=0.0):.0f} deg")
+        if not kept:
+            step = float(np.median(found)) - self.rotation
+            self.rotation += step
+            self.largest_step = max(self.largest_step, abs(step))
+```
+
+</details>
+
+<a id="pool_walls.WallCorrection.add"></a>
+
+#### `WallCorrection.add()`
+
+The scan of one decision, as measured, with the received heading; not `fresh`: that heading is an old one.
+
+```python
+WallCorrection.add(ranges, yaw_deg, fresh=True) -> None
+```
+
+**Parameters**
+
+| Name | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `ranges` |  |  | the scan, clockwise [m] |
+| `yaw_deg` | `float` |  | heading received with the scan [deg] |
+| `fresh` | `bool` | `True` | False when that heading is an old one |
+
+<details>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/pool_walls.py#L185"><code>field_deployment/DYNAMIC/pool_walls.py</code></a>, lines 185–199 (15 lines)</summary>
+
+```python
+def add(self, ranges, yaw_deg: float, fresh: bool = True) -> None:
+    """The scan of one decision, as measured, with the received heading; not `fresh`: that heading is an old one."""
+    against_walls = scan_walls(ranges)[0] if fresh else None
+    self.readings.append(None if against_walls is None else self._nearest(against_walls - self.beam0_deg - yaw_deg))
+    found = [r for r in self.readings if r is not None]
+    kept = ("pose stale" if not fresh else "no walls" if against_walls is None else "few scans" if len(found) < self.MIN_SCANS else
+            "scatter" if max(found) - min(found) > self.SCATTER_DEG else "")
+    self.counts[kept or "followed"] += 1
+    self.problem = {"": "", "pose stale": "no fresh heading", "no walls": "no pool walls in the scan",
+                    "few scans": f"walls in {len(found)} of the last {len(self.readings)} scans"}.get(
+                        kept, f"walls scatter by {max(found, default=0.0) - min(found, default=0.0):.0f} deg")
+    if not kept:
+        step = float(np.median(found)) - self.rotation
+        self.rotation += step
+        self.largest_step = max(self.largest_step, abs(step))
+```
+
+</details>
 
 ### 7.10 The target's hull and the static squares: `target_hull.py`
 
@@ -7337,15 +7614,16 @@ build_parser() -> argparse.ArgumentParser
 The network options keep the July bridge's names and defaults. Abbreviations are off, so a July
 option that this bridge lacks fails instead of silently matching another. `--heading received`
 (the default) takes the pose topic's heading as it is, so the odometry reset sets the path's direction;
-`--heading walls` (2026-12-27) measures it on the pool walls (section 7.9). `--stop-at-goal` sends zero commands once the goal is reached; without
+`--heading walls` (2026-12-27) measures it on the pool walls (section 7.9), and `--correct-heading` (2026-12-30) goes on
+following them during the run. `--stop-at-goal` sends zero commands once the goal is reached; without
 astern the vessel then coasts. The stop limits of section 7.7 and
 `--ego-jump-m` were added on 2026-12-23. `--start-now` (bench only) starts the policy at the first LiDAR
 scan without the start key.
 
-**Used by** [`p3_closed_loop.run`](field_bench_tools.md#p3_closed_loop.run), [`p3_closed_loop.run_live`](field_bench_tools.md#p3_closed_loop.run_live), `p3_shadow_replay.args_for`, `p3_stop_tests.Case.__init__`, `p3_stop_tests.walls_tests` and 3 more
+**Used by** [`p3_closed_loop.run`](field_bench_tools.md#p3_closed_loop.run), [`p3_closed_loop.run_live`](field_bench_tools.md#p3_closed_loop.run_live), `p3_shadow_replay.args_for`, `p3_stop_tests.Case.__init__`, `p3_stop_tests.walls_tests` and 4 more
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1330"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 1330–1435 (106 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1364"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 1364–1472 (109 lines)</summary>
 
 ```python
 def build_parser() -> argparse.ArgumentParser:
@@ -7387,6 +7665,9 @@ def build_parser() -> argparse.ArgumentParser:
                         "the last scans before the start, the frame turned by its difference from the received heading; the "
                         "path is straight up the pool whichever way the vessel points, if the pose's zero points up the pool "
                         "within 35 deg, or --map-rotation says how it is turned (the fallback)")
+    g.add_argument("--correct-heading", action="store_true",
+                   help="follow the heading along the pool walls during the run too, which takes the drift out; starts as "
+                        "--heading walls does, whichever --heading is given; needs --origin start")
     g.add_argument("--target-hull", action="store_true",
                    help="draw the target's hull (1.48 x 0.65 m) into the scan around the pillar it carries, and a square "
                         "around each static pillar found near a layout mark, before perception; needs a field case "
@@ -7492,7 +7773,7 @@ target_hull_problem(args) -> str
 
 **Used by** `p3_stop_tests.hull_tests`, `main`
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1438), lines 1438–1446</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1475), lines 1475–1483</sub>
 
 ```python
 def target_hull_problem(args) -> str:
@@ -7530,7 +7811,7 @@ setup(args, make_shadow=None)
 **Used by** [`p3_closed_loop.run`](field_bench_tools.md#p3_closed_loop.run), [`p3_shadow_replay.replay_inproc`](field_bench_tools.md#p3_shadow_replay.replay_inproc), `p3_stop_tests.Case.__init__`, `p3_stop_tests.between_tests`, `main`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1449"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 1449–1501 (53 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1486"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 1486–1538 (53 lines)</summary>
 
 ```python
 def setup(args, *, make_shadow=None):
@@ -7582,7 +7863,7 @@ def setup(args, *, make_shadow=None):
                            ego_window_s=args.ego_window_s, ego_jump_m=args.ego_jump_m, lidar_raw_beams=args.lidar_raw_beams,
                            pose_map=args.pose_map,
                            walls=pool_walls.WallHeading(path_heading(built), args.lidar_index0_deg, args.map_rotation),
-                           heading=args.heading,
+                           heading="walls" if args.correct_heading else args.heading, correct_heading=args.correct_heading,
                            map_position=MapPosition() if args.pose_source == "map" and args.origin == "start" else None,
                            stop_at_goal=args.stop_at_goal, max_stale_frames=args.max_stale_frames)
     return handler, run_dir, geometry
@@ -7631,7 +7912,7 @@ Closes the shadow sink (waiting for its backlog) and writes `summary.json`:
 **Used by** [`p3_shadow_replay.replay_inproc`](field_bench_tools.md#p3_shadow_replay.replay_inproc), `main`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1504"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 1504–1527 (24 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1541"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 1541–1568 (28 lines)</summary>
 
 ```python
 def finish(handler: FrameHandler, run_dir: str, *, args, geometry: str, stats: Dict, pose_sync) -> Dict:
@@ -7654,6 +7935,10 @@ def finish(handler: FrameHandler, run_dir: str, *, args, geometry: str, stats: D
                "operator_stops": [dataclasses.asdict(e) for e in handler.latch.events]}
     if handler.target_hull is not None:
         summary["target_hull"] = dict(handler.target_hull.counts, scans_between=handler.line_kinds["scan between"])
+    if handler.correction is not None:
+        q = handler.correction
+        summary["heading_correction"] = {"end_deg": handler.correction_deg(), "since_start_deg": q.rotation - q.start,
+                                         "largest_step_deg": q.largest_step, "decisions": dict(q.counts)}
     handler.close()
     with open(os.path.join(run_dir, "summary.json"), "w", encoding="utf-8") as fh:
         json.dump(pb.jsonable(summary), fh, indent=1)
@@ -7694,7 +7979,7 @@ override and the operator remain the stop of last resort.
 **Used by** [`p3_stop_tests.live_tests`](field_bench_tools.md#p3_stop_tests.live_tests), `main`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1535"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 1535–1550 (16 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1576"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 1576–1591 (16 lines)</summary>
 
 ```python
 def send_zero_on_exit(sock, server, *, enabled: bool) -> int:
@@ -7740,11 +8025,12 @@ note_relay(relay, handler, pose_source) -> None
 **How it works**
 
 Called when the relay's `#RELAY` line arrives. A relay with another pose source than `--pose-source` ends
-the run before a frame is decided.
+the run before a frame is decided. The map relay read without `--pose-source` gives a warning, in the terminal and on the panel for the
+whole run: the heading then comes from `/map_odom`. Nothing is refused, so the July use of `--server-port` stays as it was.
 
-**Used by** `main`
+**Used by** `p3_stop_tests.correction_tests`, `main`
 
-<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1553), lines 1553–1560</sub>
+<sub>Source: [`field_deployment/DYNAMIC/udp_live_p3.py`](../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1594), lines 1594–1604</sub>
 
 ```python
 def note_relay(relay: Dict, handler: FrameHandler, pose_source: Optional[str]) -> None:
@@ -7754,18 +8040,21 @@ def note_relay(relay: Dict, handler: FrameHandler, pose_source: Optional[str]) -
                          "source: run ended; start that relay with the right --pose-source")
     handler.config["relay"] = relay
     handler.stamps_are_local = relay.get("stamp") == "receive"
+    if not pose_source and relay.get("pose_source") == "map" and not handler.warning:
+        handler.warning = "heading from /map_odom, not from the odometry: this is the map relay; give --pose-source map"
+        print(f"\a[UDP] *** WARNING: {handler.warning} ***")
     print(f"[UDP] relay: pose topic {relay.get('pose_topic')}, commands to {relay.get('vessel') or 'nobody (dropped)'}")
 ```
 
 1. Option checks: the panel video is on whenever the window is open (`--no-record-video` turns
-   it off); `--record-video` with `--headless` is an error, and so are `--headless` without `--start-now`, `--heading walls` with
+   it off); `--record-video` with `--headless` is an error, and so are `--headless` without `--start-now`, `--heading walls` or `--correct-heading` with
    `--origin map`, `--pose-source` together with `--server-ip` or `--server-port`, and
    `--pose-source odom` with `--origin map`.
 2. The port is tried before the set-up, which takes several seconds, so a port held by another
    program is known at once. Then the set-up, the warm-up, the socket, and the first `START`.
 
 <details>
-<summary>Source: <code>main</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1563"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 1563–1607 (45 lines)</summary>
+<summary>Source: <code>main</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1607"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 1607–1651 (45 lines)</summary>
 
 ```python
 def main() -> int:
@@ -7782,8 +8071,8 @@ def main() -> int:
         ap.error("--record-video records the window, which --headless turns off")
     if args.headless and not args.start_now:
         ap.error("--headless has no window, so no SPACE to start with: add --start-now (bench only)")
-    if args.heading == "walls" and args.origin == "map":
-        ap.error("--origin map takes the frame's rotation from --map-rotation: it needs --heading received")
+    if args.origin == "map" and (args.heading == "walls" or args.correct_heading):
+        ap.error("--origin map takes the frame's rotation from --map-rotation: it needs --heading received, without --correct-heading")
     if args.origin == "map" and args.pose_source == "odom":
         ap.error("--origin map needs the map pose source: the odometry's zero is wherever it was last reset")
     if target_hull_problem(args):
@@ -7823,7 +8112,7 @@ def main() -> int:
    window and its recorder (on by default). If the video cannot be opened, the run goes on without it.
 
 <details>
-<summary>Source: <code>main</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1609"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 1609–1638 (30 lines)</summary>
+<summary>Source: <code>main</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1653"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 1653–1682 (30 lines)</summary>
 
 ```python
 def send(message: str) -> bool:
@@ -7872,7 +8161,7 @@ last_line: Optional[float] = None
    5. The watchdog is checked, then the shadow summaries are collected.
 
 <details>
-<summary>Source: <code>main</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1638"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 1638–1706 (69 lines)</summary>
+<summary>Source: <code>main</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1682"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 1682–1750 (69 lines)</summary>
 
 ```python
 last_line: Optional[float] = None
@@ -7955,7 +8244,7 @@ try:
    window closed. The folder of a run that never started is renamed, so its identifier stays free.
 
 <details>
-<summary>Source: <code>main</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1709"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 1709–1743 (35 lines)</summary>
+<summary>Source: <code>main</code> in <a href="../asv-lidar/field_deployment/DYNAMIC/udp_live_p3.py#L1753"><code>field_deployment/DYNAMIC/udp_live_p3.py</code></a>, lines 1753–1787 (35 lines)</summary>
 
 ```python
             banner = key.banner() or panel_banner(handler, None if last_line is None else now - last_line)
@@ -8056,6 +8345,7 @@ Every class and function explained above, by file.
 | [`load_test_case()`](#p3_bridge.load_test_case) | A test set v4 scenario and its episode seed, checked against the set's definition. |
 | [`geometry_record()`](#p3_bridge.geometry_record) | The map, path and panels, for the run's log. |
 | [`class PoseTransform`](#p3_bridge.PoseTransform) | Localisation frame -> map frame: rotate clockwise by `rotation_deg` about the origin, then translate by (dx, dy). |
+| [`PoseTransform.turned()`](#p3_bridge.PoseTransform.turned) | With another rotation, about the vessel: `telemetry_xy` stays where it is on the map. |
 | [`frame_to_sensor()`](#p3_bridge.frame_to_sensor) | A decoded `log_parser.BluefinFrame` in the simulator's frame and conventions. |
 | [`missed_cycles()`](#p3_bridge.missed_cycles) | Number of decision intervals skipped between two frames. |
 | [`sha256_file()`](#p3_bridge.sha256_file) | The SHA-256 hash of a file. |
@@ -8141,6 +8431,9 @@ Every class and function explained above, by file.
 | [`FrameHandler.look_between()`](#udp_live_p3.FrameHandler.look_between) | The scans between two decisions, up to this time, to the hull and the squares. |
 | [`FrameHandler.handle()`](#udp_live_p3.FrameHandler.handle) | Make one decision and send its command. |
 | [`FrameHandler.anchor()`](#udp_live_p3.FrameHandler.anchor) | --origin start: this telemetry pose becomes the path's start. |
+| [`FrameHandler._follow_walls()`](#udp_live_p3.FrameHandler._follow_walls) | --correct-heading, once per decision. |
+| [`FrameHandler._sensor()`](#udp_live_p3.FrameHandler._sensor) | The frame on the map. |
+| [`FrameHandler.correction_deg()`](#udp_live_p3.FrameHandler.correction_deg) | What --correct-heading adds to the received heading now, deg clockwise (--map-rotation is not part of it). |
 | [`FrameHandler._issue()`](#udp_live_p3.FrameHandler._issue) | The command that goes out: the pause and the end of the layer's braking replace it by zeros. |
 | [`FrameHandler._layer_may_brake()`](#udp_live_p3.FrameHandler._layer_may_brake) | After the goal or the path's end, but never on a pose that is no longer measured. |
 | [`FrameHandler.note_event()`](#udp_live_p3.FrameHandler.note_event) | A key press that changed the run: in `decisions.jsonl` and in `telemetry.log`. |
@@ -8172,6 +8465,8 @@ Every class and function explained above, by file.
 | [`class WallHeading`](#pool_walls.WallHeading) | The rotation from the pose's frame to the pool, from the scans of the last `SPAN_S`. |
 | [`WallHeading.add()`](#pool_walls.WallHeading.add) | Measure one scan against the walls, and drop those older than `SPAN_S`. |
 | [`WallHeading.scatter()`](#pool_walls.WallHeading.scatter) | How far the measured rotations lie apart. |
+| [`class WallCorrection`](#pool_walls.WallCorrection) | The rotation from the pose's frame to the pool during the run: the median over the scans of the last decisions. |
+| [`WallCorrection.add()`](#pool_walls.WallCorrection.add) | The scan of one decision, as measured, with the received heading; not `fresh`: that heading is an old one. |
 
 **`field_deployment/DYNAMIC/target_hull.py`**
 

@@ -1049,10 +1049,15 @@ The July runs had no target vessel, so any dynamic track is a *phantom* (a stati
 taken as moving). These are counted. `--heading walls` runs both parts with the heading measured on the
 pool walls.
 
+A bridge run's own `telemetry.log` can be replayed as well: its first line holds the run's options and `#P3START` the moment of SPACE, so
+part A gives the run's decisions again. With `--correct-heading` the same run shows what that option would have done;
+`position_check.py` on both run folders compares them.
+
 ```bash
 python p3_shadow_replay.py
 python p3_shadow_replay.py --udp-logs 2026-07-03/1.log --skip-inproc
 python p3_shadow_replay.py --logs "data/test_*.log" --udp-logs data/test_3.log --test-case 0
+python p3_shadow_replay.py --logs "p3_runs/S1-PF-*/telemetry.log" --udp-logs "" --correct-heading --tag S1-PF-corrected
 ```
 
 ### 2.2 Helpers
@@ -1064,10 +1069,10 @@ python p3_shadow_replay.py --logs "data/test_*.log" --udp-logs data/test_3.log -
 - `run_id_for` names a run after its log, for example `july-2026-07-03-1`.
 - `args_for` builds the live bridge's options for a replay: the case, the run, the logs' pose
   layout (`--pose-map`, `july` by default here, for the July and February logs; `nov2026` for the
-  vessel's logs since November 2026), shadow mode, no-send, headless.
+  vessel's logs since November 2026), shadow mode, no-send, headless. For a bridge run's own log they are the recorded ones.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L32"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 32–91 (60 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L37"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 37–112 (76 lines)</summary>
 
 ```python
 from __future__ import annotations
@@ -1098,6 +1103,7 @@ DEFAULT_UDP_LOGS = ("2026-07-03/1.log", "2026-07-03/2.log", "2026-07-03/3.log")
 FALLBACK_TEST_CASE: Optional[int] = None    # --test-case, for logs without a #CONFIG line
 POSE_MAP = "july"                            # --pose-map: the layout of the replayed logs
 HEADING = "received"                         # --heading: received, as the July bridge did, or walls
+MORE: List[str] = []                         # --correct-heading
 
 
 def line_time(line: str) -> Optional[float]:
@@ -1120,19 +1126,64 @@ def log_test_case(path: str) -> int:
     raise ValueError(f"{path}: no test_case in its #CONFIG line (give --test-case)")
 
 
+def recorded_args(path: str) -> Optional[Dict]:
+    """The options of the bridge run that wrote this telemetry.log, or None for any other log."""
+    with open(path, encoding="utf-8", errors="ignore") as fh:
+        first = fh.readline()
+    return json.loads(first.split(",", 1)[1])["args"] if first.startswith("#P3CONFIG,") else None
+
+
 def run_id_for(path: str) -> str:
+    if recorded_args(path) is not None:
+        return os.path.basename(os.path.dirname(os.path.abspath(path)))
     rel = os.path.relpath(path, pb.HERE).replace(os.sep, "/")
     prefix = "july-" if rel.startswith("2026-07") else "log-"
     return prefix + rel.replace("/", "-").replace(".log", "")
 
 
 def args_for(path: str, out_dir: str, extra: List[str] = ()) -> argparse.Namespace:
+    recorded = recorded_args(path)
+    if recorded is not None:
+        args = bridge_cli.build_parser().parse_args(["--run-id", run_id_for(path), "--out-dir", out_dir, "--no-send", "--headless", *MORE, *extra])
+        own = {k: v for k, v in recorded.items() if k in args and k not in ("run_id", "out_dir", "no_send", "headless", "model_path", "safety")}
+        own["correct_heading"] = args.correct_heading or own.get("correct_heading", False)
+        return argparse.Namespace(**{**vars(args), **own})
     return bridge_cli.build_parser().parse_args(
         ["--test-case", str(log_test_case(path)), "--run-id", run_id_for(path), "--out-dir", out_dir,
-         "--pose-map", POSE_MAP, "--safety", "shadow", "--no-send", "--headless", "--heading", HEADING, *extra])
+         "--pose-map", POSE_MAP, "--safety", "shadow", "--no-send", "--headless", "--heading", HEADING, *MORE, *extra])
 ```
 
 </details>
+
+<a id="p3_shadow_replay.recorded_args"></a>
+
+#### `recorded_args()`
+
+The options of the bridge run that wrote this telemetry.log.
+
+```python
+recorded_args(path) -> Optional[Dict]
+```
+
+**Parameters**
+
+| Name | Type | Meaning |
+| --- | --- | --- |
+| `path` | `str` | a log |
+
+**Returns** `Optional[Dict]` – the options by name, or None for any other log
+
+**Used by** `run_id_for`, `args_for`, [`replay_inproc`](#p3_shadow_replay.replay_inproc)
+
+<sub>Source: [`field_deployment/DYNAMIC/p3_shadow_replay.py`](../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L88), lines 88–92</sub>
+
+```python
+def recorded_args(path: str) -> Optional[Dict]:
+    """The options of the bridge run that wrote this telemetry.log, or None for any other log."""
+    with open(path, encoding="utf-8", errors="ignore") as fh:
+        first = fh.readline()
+    return json.loads(first.split(",", 1)[1])["args"] if first.startswith("#P3CONFIG,") else None
+```
 
 ### 2.3 Part A
 
@@ -1165,7 +1216,7 @@ class RunnerShadow(built, seed, path, run_id, compact)
 | `compact` | `bool` | leave out the layer's bulky diagnostics |
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L94"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 94–118 (25 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L115"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 115–139 (25 lines)</summary>
 
 ```python
 class RunnerShadow(bridge_cli.InlineShadow):
@@ -1216,10 +1267,10 @@ replay_inproc(path, out_dir) -> Dict
 
 **Returns** `Dict`
 
-**Used by** [`main`](#p3_shadow_replay.main)
+**Used by** [`main`](#p3_shadow_replay.main), `p3_stop_tests.correction_tests`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L124"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 124–146 (23 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L145"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 145–176 (32 lines)</summary>
 
 ```python
 def replay_inproc(path: str, out_dir: str) -> Dict:
@@ -1228,10 +1279,19 @@ def replay_inproc(path: str, out_dir: str) -> Dict:
     decoder = BluefinStreamDecoder(lidar_out_beams=cfg.LIDAR_BEAMS, pose_map=args.pose_map)
     sync = bridge_cli.PoseSync(decoder, enabled=True, wait_s=args.pose_wait_s)
     stats = {"lines": 0, "backlog_frames": 0, "backlog_max": 0}
-    t0 = None
+    t0, now = None, 0.0
+    # A bridge run: nothing is decided before its SPACE, and the start is the bridge's own.
+    key = (None if recorded_args(path) is None or args.start_now else
+           bridge_cli.StartKey(handler, None, sync, bridge_cli.Watchdog(handler, 0.0), lambda message: False))
     with open(path, errors="ignore") as fh:
         for line in fh:
             line = line.rstrip("\n")
+            if key is not None and line.startswith("#P3START,") and key.waiting:
+                key.start(now)
+            elif line.startswith(("#P3PAUSE,", "#P3CONTINUE,")):        # zeros were executed meanwhile
+                handler.paused = line.startswith("#P3PAUSE,")
+                if handler.paused:
+                    handler.bridge.executed = bridge_cli.zero_command("paused").executed.copy()
             t = line_time(line)
             if t is None or not line.strip():
                 continue
@@ -1239,7 +1299,7 @@ def replay_inproc(path: str, out_dir: str) -> Dict:
             now = t - t0
             stats["lines"] += 1
             frame = handler.take(line, now, sync)
-            if frame is not None:
+            if frame is not None and (key is None or key.look(frame, sync.last_fresh, now)):
                 handler.handle(frame, fresh=sync.last_fresh, pose_age_s=sync.last_pose_age_s,
                                pose_wait_s=sync.last_wait_s, t_release=time.perf_counter(),
                                send=lambda message: False)
@@ -1287,7 +1347,7 @@ read_jsonl(path) -> List[Dict]
 
 **Used by** [`check_run`](#p3_shadow_replay.check_run), [`same_decisions`](#p3_shadow_replay.same_decisions), [`offline_from_log`](#p3_shadow_replay.offline_from_log), [`timing`](#p3_shadow_replay.timing)
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_shadow_replay.py`](../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L149), lines 149–151</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_shadow_replay.py`](../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L179), lines 179–181</sub>
 
 ```python
 def read_jsonl(path: str) -> List[Dict]:
@@ -1317,7 +1377,7 @@ check_run(run_dir, summary) -> Dict
 **Used by** [`replay_inproc`](#p3_shadow_replay.replay_inproc), [`replay_udp`](#p3_shadow_replay.replay_udp)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L154"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 154–189 (36 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L184"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 184–220 (37 lines)</summary>
 
 ```python
 def check_run(run_dir: str, summary: Dict) -> Dict:
@@ -1349,6 +1409,7 @@ def check_run(run_dir: str, summary: Dict) -> Dict:
     engaged = sum(any(c.get("state") != "idle" for c in r["perception"]["contexts"].values()) for r in decisions)
     target_branch = sum(any(v != 0.0 for v in r["observation"]["target"]) for r in decisions)
     return {"run_dir": run_dir, "decisions": len(decisions), "shadow_decisions": len(shadows),
+            "heading_correction": summary.get("heading_correction"),
             "phantom": {"decisions_with_dynamic_track": dynamic, "decisions_with_context": with_context,
                         "decisions_engaged": engaged, "decisions_target_branch_nonzero": target_branch},
             "would_change": sum(bool(r["safety"]["changed"]) for r in shadows),
@@ -1394,7 +1455,7 @@ replay_udp(path, out_dir, port, local_port, idle_exit_s) -> Dict
 **Used by** [`main`](#p3_shadow_replay.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L195"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 195–222 (28 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L226"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 226–253 (28 lines)</summary>
 
 ```python
 def replay_udp(path: str, out_dir: str, *, port: int, local_port: int, idle_exit_s: float) -> Dict:
@@ -1410,7 +1471,7 @@ def replay_udp(path: str, out_dir: str, *, port: int, local_port: int, idle_exit
                                  "--pose-map", POSE_MAP,
                                  "--local-port", str(local_port),
                                  "--safety", "shadow", "--no-send", "--headless", "--start-now", "--idle-exit-s", str(idle_exit_s),
-                                 "--heading", HEADING],
+                                 "--heading", HEADING, *MORE],
                                 cwd=pb.HERE, stdout=console, stderr=subprocess.STDOUT)
         elapsed = time.monotonic() - started
         try:
@@ -1455,7 +1516,7 @@ and sensor input, and the shadow decisions without their run times.
 **Used by** [`main`](#p3_shadow_replay.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L225"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 225–243 (19 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L256"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 256–274 (19 lines)</summary>
 
 ```python
 def same_decisions(run_a: str, run_b: str) -> Dict:
@@ -1515,7 +1576,7 @@ strip_seconds(value)
 
 **Used by** [`same_decisions`](#p3_shadow_replay.same_decisions), [`offline_from_log`](#p3_shadow_replay.offline_from_log)
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_shadow_replay.py`](../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L246), lines 246–251</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_shadow_replay.py`](../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L277), lines 277–282</sub>
 
 ```python
 def strip_seconds(value):
@@ -1548,7 +1609,7 @@ offline_from_log(run_dir, built) -> Dict
 **Used by** [`main`](#p3_shadow_replay.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L254"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 254–274 (21 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L285"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 285–305 (21 lines)</summary>
 
 ```python
 def offline_from_log(run_dir: str, built) -> Dict:
@@ -1613,7 +1674,7 @@ percentiles(name, values) -> Dict
 
 **Used by** [`timing`](#p3_shadow_replay.timing)
 
-<sub>Source: [`field_deployment/DYNAMIC/p3_shadow_replay.py`](../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L277), lines 277–283</sub>
+<sub>Source: [`field_deployment/DYNAMIC/p3_shadow_replay.py`](../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L308), lines 308–314</sub>
 
 ```python
 def percentiles(name: str, values) -> Dict:
@@ -1646,7 +1707,7 @@ timing(run_dirs) -> List[Dict]
 **Used by** [`main`](#p3_shadow_replay.main)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L286"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 286–301 (16 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L317"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 317–332 (16 lines)</summary>
 
 ```python
 def timing(run_dirs: List[str]) -> List[Dict]:
@@ -1688,7 +1749,7 @@ comparisons with part A and the offline replay. It writes `summary.json` and `ti
 prints PASSED or FAILED. The bench ports 15050 and 15000 are used by default.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L304"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 304–367 (64 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_shadow_replay.py#L335"><code>field_deployment/DYNAMIC/p3_shadow_replay.py</code></a>, lines 335–400 (66 lines)</summary>
 
 ```python
 def main() -> int:
@@ -1709,8 +1770,10 @@ def main() -> int:
     ap.add_argument("--heading", choices=("received", "walls"), default="received",
                     help="received: as the July bridge; walls: each log's frame turned by its first scan's heading "
                          "against the pool walls")
+    ap.add_argument("--correct-heading", action="store_true", help="the bridge's option: the heading follows the pool walls during the run")
     args = ap.parse_args()
-    global FALLBACK_TEST_CASE, POSE_MAP, HEADING
+    global FALLBACK_TEST_CASE, POSE_MAP, HEADING, MORE
+    MORE = ["--correct-heading"] * args.correct_heading
     HEADING = args.heading
     FALLBACK_TEST_CASE = args.test_case
     POSE_MAP = args.pose_map
@@ -1724,7 +1787,7 @@ def main() -> int:
             summary["inproc"].append(row)
             print(f"A {row['log']}: {'PASS' if row['passed'] else 'FAIL'} decisions={row['decisions']} "
                   f"would_change={row['would_change']} stop_at={row['would_stop_at']} {row['why_counts']} "
-                  f"phantom={row['phantom']}"
+                  f"phantom={row['phantom']}" + (f" heading_correction={row['heading_correction']}" if row["heading_correction"] else "")
                   + ("" if row["passed"] else f" {row['problems']}"), flush=True)
     udp_dirs = []
     for rel in [p for p in args.udp_logs.split(",") if p.strip()]:
@@ -2881,7 +2944,7 @@ The simulated own ship and target of one case, from rest, on the simulator's 0.1
 ```python
 class Vessel(
     built, seed, repeat, offset, heading_error, frame_turn=0.0, pillar=0.0, losses='none',
-    beside=0.0, static=0.0, scans=2, in_runs=False)
+    beside=0.0, static=0.0, scans=2, in_runs=False, drift=0.0, source=None)
 ```
 
 **Parameters**
@@ -2900,6 +2963,8 @@ class Vessel(
 | `static` | `0.0` | side of the static obstacles' pillars [m]; 0 leaves the 1 m squares |
 | `scans` | `2` | scans a second, 2 or 10 |
 | `in_runs` | `False` | a lost pillar mostly stays lost for seconds |
+| `drift` | `0.0` | drift of the odometry's heading in 60 s [deg] |
+| `source` | `None` | the bridge's `--pose-source`: `odom`, `map`, or None for the vessel's own stream |
 
 **Methods**
 
@@ -2930,6 +2995,9 @@ class Vessel(
 - `--losses` takes a pillar out of a scan as often, by range, as in the July or the November recordings, each scan drawn on its own.
   With `--losses-in-runs` the draws hang together over seconds, as those of D0-6 did: at 6-8 m a pillar was in 0.38 of the scans and in at least
   one of five for 0.70 of the decisions, where independent draws give 0.91.
+- `--drift DEG` lets the odometry's heading drift by that much in 60 s, to starboard in the even repeats and to port in the odd ones.
+  Its x and y are summed up from steps along that heading, as on 2026-11-26. With `--pose-source map` x and y come from a map without errors
+  and the heading from that odometry. `--correct-heading` is the bridge's option.
 - `--keep DIR` keeps each run's log and adds `truth.jsonl`, the true poses and shapes per decision.
 - `step` moves both ships by 0.1 s and returns what the own ship's hull touches. Collisions therefore
   use the true positions.
@@ -2937,14 +3005,14 @@ class Vessel(
 **Used by** [`run`](#p3_closed_loop.run), [`run_live`](#p3_closed_loop.run_live)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_closed_loop.py#L79"><code>field_deployment/DYNAMIC/p3_closed_loop.py</code></a>, lines 79–230 (152 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_closed_loop.py#L83"><code>field_deployment/DYNAMIC/p3_closed_loop.py</code></a>, lines 83–243 (161 lines)</summary>
 
 ```python
 class Vessel:
     """The simulated own ship and target of one case, from rest, on the simulator's 0.1 s step."""
 
     def __init__(self, built, seed, repeat, offset, heading_error, frame_turn=0.0, pillar=0.0, losses="none", beside=0.0,
-                 static=0.0, scans=2, in_runs=False):
+                 static=0.0, scans=2, in_runs=False, drift=0.0, source=None):
         import constants as cfg
         from env import ASVLidarEnv
         from p3_parity_replay import _ts, telemetry_lines
@@ -2966,6 +3034,8 @@ class Vessel:
             env.asv_h += heading_error
             env.model._s[3, 0] += math.radians(heading_error)
         self.a0 = math.radians(frame_turn)
+        self.drift, self.source = drift * (-1) ** repeat / 60.0, source         # deg/s
+        self.odom, self.was = [0.0, 0.0], (self.x0, self.y0)        # ahead and left as a drifting odometry has them
         self.target = env.targets[0] if env.targets else None
         self.v_target, self.box = 0.0, None
         if self.target:
@@ -2995,6 +3065,13 @@ class Vessel:
         ahead, left = dx * math.sin(a0) + dy * math.cos(a0), -dx * math.cos(a0) + dy * math.sin(a0)
         yaw = -((math.degrees(a0) * -1 + env.asv_h + 180.0) % 360.0 - 180.0)
         out = ["[%s]%+08.3f,%+08.3f,%+08.3f" % (self._ts(STAMP0 + t), ahead, left, yaw)]
+        if self.drift or self.source:
+            off = self.drift * (t - self.own_release)
+            a, dx, dy = a0 - math.radians(off), env.asv_x - self.was[0], env.asv_y - self.was[1]
+            self.odom = [self.odom[0] + dx * math.sin(a) + dy * math.cos(a), self.odom[1] - dx * math.cos(a) + dy * math.sin(a)]
+            self.was = (env.asv_x, env.asv_y)
+            text = "%+08.3f,%+08.3f,%+08.3f" % (*self.odom, (yaw - off + 180.0) % 360.0 - 180.0)
+            out = ["[%s]%s" % (self._ts(STAMP0 + t), text)] if self.source != "map" else ["[%s]ODOM,%s" % (self._ts(STAMP0 + t), text)] + out
         self.draw_luck(scan)
         if scan or self.scans > 2:
             scene = [q for i, q in enumerate(env.obstacles) if not (self.static and self.lost(i, *np.mean(q, axis=0)))]
@@ -3126,10 +3203,10 @@ One case in simulated time: decisions take effect at once and no socket is opene
 3. The run ends at the bridge's own stop, a contact or 150 s. After a stop the vessel coasts on, and what
    it then touches is recorded (`after_stop`): the time left to take over by radio.
 
-**Used by** [`p3_disturbance_study.run`](#p3_disturbance_study.run), `p3_stop_tests.walls_tests`, `p3_stop_tests.hull_tests`, `p3_stop_tests.between_tests`
+**Used by** [`p3_disturbance_study.run`](#p3_disturbance_study.run), `p3_stop_tests.walls_tests`, `p3_stop_tests.hull_tests`, `p3_stop_tests.between_tests`, `p3_stop_tests.correction_tests`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_closed_loop.py#L237"><code>field_deployment/DYNAMIC/p3_closed_loop.py</code></a>, lines 237–354 (118 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_closed_loop.py#L250"><code>field_deployment/DYNAMIC/p3_closed_loop.py</code></a>, lines 250–375 (126 lines)</summary>
 
 ```python
 def run(job):
@@ -3187,7 +3264,7 @@ def run(job):
     row = {"case": name, "ego": ego, "repeat": repeat, "offset_s": offset, "heading_error_deg": heading_error,
            "heading": heading, "frame_turn_deg": frame_turn, "outcome": "timeout",
            "max_cross_track_m": 0.0, "max_pose_error_m": 0.0, "min_centre_range_m": None}
-    stop_at, drawn, squares, truth, clear = None, [], [], [], [99.0, 99.0]
+    stop_at, drawn, squares, truth, clear, turned, wrong = None, [], [], [], [99.0, 99.0], [], collections.Counter()
     for k in range(int(150 / dt)):
         t = k * dt
         if t >= own_release - 1e-9:
@@ -3199,6 +3276,10 @@ def run(job):
                         bridge.handle(frame, fresh=sync.last_fresh, pose_age_s=0.0, pose_wait_s=0.0, t_release=t,
                                       send=send)
                         ex, ey, eh = bridge.bridge.env.estimated_pose()
+                        turned.append(abs((eh - env.asv_h + 180.0) % 360.0 - 180.0))
+                        if bridge.correction is not None:
+                            read, yaw = bridge.correction.readings[-1], frame.yaw_deg
+                            wrong["no walls" if read is None else "wrong" if abs((read + yaw - env.asv_h + 45.0) % 90.0 - 45.0) > 5.0 else "right"] += 1
                         row["max_pose_error_m"] = max(row["max_pose_error_m"], math.hypot(ex - env.asv_x, ey - env.asv_y))
                         if keep and target:
                             truth.append(dict(ship.truth(t), t_frame=frame.t_sec))
@@ -3233,6 +3314,10 @@ def run(job):
             row["after_stop"] = f"clear, {env.u_body:.2f} m/s"
             break
     row["decisions"], row["bridge_errors"] = bridge.frames, bridge.errors
+    if ship.drift or bridge.correction is not None:
+        row.update(heading_error_med_deg=float(np.median(turned)), heading_error_max_deg=float(max(turned)))
+    if bridge.correction is not None:
+        row.update(walls=dict(wrong), correction=dict(bridge.correction.counts), largest_step_deg=bridge.correction.largest_step)
     row.update({k: v for k, v in target_seen.items() if v and v != "none"})
     if bridge.target_hull is not None:
         row.update(hull=dict(bridge.target_hull.counts), hull_on_other=sum(d[3] for d in drawn),
@@ -3281,7 +3366,7 @@ the vessel then does with its last command.
 Result: with 10 noise draws per case, 141 of 150 runs of the 15 field cases reach the goal.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_closed_loop.py#L357"><code>field_deployment/DYNAMIC/p3_closed_loop.py</code></a>, lines 357–443 (87 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_closed_loop.py#L378"><code>field_deployment/DYNAMIC/p3_closed_loop.py</code></a>, lines 378–464 (87 lines)</summary>
 
 ```python
 def run_live(job):
@@ -3536,10 +3621,11 @@ def run(job):
 **`read`, `by_walls` and `check`**
 
 The run is placed as the bridge does it: both topics start at the path's start, and the map's frame is turned by the
-difference of the headings at SPACE. The error is the median over the last 3 s of the log, scan by scan, so slow
+difference of the headings at SPACE. The line `bridge` is the pose the policy was given, with the error of its heading against the
+walls: a replay with `--correct-heading` beside the run itself shows the effect of that option. The error is the median over the last 3 s of the log, scan by scan, so slow
 motion at the end does not enter.
 
-<sub>Source: [`field_deployment/DYNAMIC/position_check.py`](../asv-lidar/field_deployment/DYNAMIC/position_check.py#L29), lines 29–32</sub>
+<sub>Source: [`field_deployment/DYNAMIC/position_check.py`](../asv-lidar/field_deployment/DYNAMIC/position_check.py#L31), lines 31–34</sub>
 
 ```python
 POOL_M = (14.3, 26.7)       # between the side walls and between the end walls, from the July scans; tape it
@@ -3571,7 +3657,7 @@ read(path)
 **Used by** [`check`](#position_check.check)
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/position_check.py#L35"><code>field_deployment/DYNAMIC/position_check.py</code></a>, lines 35–62 (28 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/position_check.py#L37"><code>field_deployment/DYNAMIC/position_check.py</code></a>, lines 37–64 (28 lines)</summary>
 
 ```python
 def read(path):
@@ -3610,7 +3696,7 @@ def read(path):
 
 ### `by_walls()`
 
-base_link in the pool (m from its left and near walls), or None where a direction has no wall.
+(base_link in the pool, m from its left and near walls; heading in the pool), or None where a direction has no wall.
 
 ```python
 by_walls(ranges, yaw_deg, rotation, beam0_deg, pool)
@@ -3626,15 +3712,15 @@ by_walls(ranges, yaw_deg, rotation, beam0_deg, pool)
 | `beam0_deg` | direction of the first beam [deg] |
 | `pool` | width and length of the pool [m] |
 
-**Returns** the position in the pool (x, y) [m], or None without a wall in either direction
+**Returns** the position in the pool (x, y) [m] and the heading there [deg], or None without a wall in either direction
 
 **Used by** [`check`](#position_check.check)
 
-<sub>Source: [`field_deployment/DYNAMIC/position_check.py`](../asv-lidar/field_deployment/DYNAMIC/position_check.py#L65), lines 65–76</sub>
+<sub>Source: [`field_deployment/DYNAMIC/position_check.py`](../asv-lidar/field_deployment/DYNAMIC/position_check.py#L67), lines 67–78</sub>
 
 ```python
 def by_walls(ranges, yaw_deg, rotation, beam0_deg, pool):
-    """base_link in the pool (m from its left and near walls), or None where a direction has no wall."""
+    """(base_link in the pool, m from its left and near walls; heading in the pool), or None where a direction has no wall."""
     walls = pool_walls.WallHeading(0.0, beam0_deg, rotation)
     walls.add(0.0, ranges, yaw_deg)
     _, _, off, d = walls.scans[0]
@@ -3644,14 +3730,14 @@ def by_walls(ranges, yaw_deg, rotation, beam0_deg, pool):
         if not seen:
             return None
         place.append(sum(seen) / len(seen))
-    return np.array(place) - LIDAR_AHEAD_M * np.array([math.sin(math.radians(off)), math.cos(math.radians(off))])
+    return np.array(place) - LIDAR_AHEAD_M * np.array([math.sin(math.radians(off)), math.cos(math.radians(off))]), off
 ```
 
 <a id="position_check.check"></a>
 
 ### `check()`
 
-{topic or "walls": end, to_goal_m, error_m, jump_m, jumps} of one run.
+{topic, "walls" or "bridge": end, to_goal_m, error_m, heading_error_deg, jump_m, jumps} of one run.
 
 ```python
 check(run_dir, pool=POOL_M)
@@ -3664,18 +3750,18 @@ check(run_dir, pool=POOL_M)
 | `run_dir` |  | folder of the run |
 | `pool` | `POOL_M` | width and length of the pool [m] |
 
-**Returns** for each topic and the walls: end position, distance to the goal, error, largest jump
+**Returns** for each topic, the walls and the bridge: end position, distance to the goal, error, largest jump, heading error
 
 **Raises** `SystemExit`
 
 **Used by** `p3_stop_tests.map_position_tests`, `main`
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/position_check.py#L79"><code>field_deployment/DYNAMIC/position_check.py</code></a>, lines 79–120 (42 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/position_check.py#L81"><code>field_deployment/DYNAMIC/position_check.py</code></a>, lines 81–131 (51 lines)</summary>
 
 ```python
 def check(run_dir, pool=POOL_M):
-    """{topic or "walls": end, to_goal_m, error_m, jump_m, jumps} of one run."""
+    """{topic, "walls" or "bridge": end, to_goal_m, error_m, heading_error_deg, jump_m, jumps} of one run."""
     config, t_start, poses, scans = read(os.path.join(run_dir, "telemetry.log"))
     args, start = config["args"], np.array(config["start_xy"], dtype=float)
     goal = np.array([float(v) for v in args["goal"].split(",")]) if args.get("goal") else None
@@ -3683,7 +3769,7 @@ def check(run_dir, pool=POOL_M):
         raise SystemExit(f"[CHECK] {run_dir}: no /odometry/filtered in telemetry.log, so no heading")
     at = lambda topic, t: poses[topic][np.argmin(np.abs(poses[topic][:, 0] - t))]
     rotation = float(args["map_rotation"])
-    if args["heading"] == "walls":
+    if args["heading"] == "walls" or args.get("correct_heading"):
         with open(os.path.join(run_dir, "summary.json"), encoding="utf-8") as fh:
             rotation = float(json.load(fh)["anchor_rotation_deg"])
     place = {}
@@ -3695,11 +3781,11 @@ def check(run_dir, pool=POOL_M):
         when = "start" if t_start - SPAN_S <= t <= t_start else "end" if t >= scans[-1][0] - SPAN_S and t > t_start else None
         spot = by_walls(ranges, at("odom", t)[3], rotation, args["lidar_index0_deg"], pool) if when else None
         if spot is not None:
-            spots[when].append((t, spot))
+            spots[when].append((t, *spot))
     out = {}
     if spots["start"] and spots["end"]:
-        zero = np.median([s for _, s in spots["start"]], axis=0) - start
-        true = [(t, s - zero) for t, s in spots["end"]]
+        zero = np.median([s for _, s, _ in spots["start"]], axis=0) - start
+        true = [(t, s - zero) for t, s, _ in spots["end"]]
         out["walls"] = {"end": np.median([s for _, s in true], axis=0)}
     for topic, rows in poses.items():
         def spot(t):
@@ -3713,6 +3799,15 @@ def check(run_dir, pool=POOL_M):
         if "walls" in out:
             out[topic]["end"] = np.median([spot(t) for t, _ in true], axis=0)
             out[topic]["error_m"] = float(np.hypot(*np.median([spot(t) - s for t, s in true], axis=0)))
+    if "walls" in out:
+        with open(os.path.join(run_dir, "decisions.jsonl"), encoding="utf-8") as fh:
+            used = [r["sensor"]["pose"] + [r["telemetry"]["ts"]] for r in map(json.loads, fh) if r["type"] == "decision"]
+        used = {log_parser._ts_to_seconds(ts.strip("[]")): (np.array([x, y]), h) for x, y, h, ts in used}
+        pairs = [(used[t], s, h) for (t, s), (_, _, h) in zip(true, spots["end"]) if t in used]
+        if pairs:
+            out["bridge"] = {"end": np.median([p for (p, _), _, _ in pairs], axis=0),
+                             "error_m": float(np.hypot(*np.median([p - s for (p, _), s, _ in pairs], axis=0))),
+                             "heading_error_deg": float(np.median([pool_walls.wrap(own - h) for (_, own), _, h in pairs]))}
     for row in out.values():
         row["to_goal_m"] = None if goal is None else float(np.hypot(*(row["end"] - goal)))
     return out
@@ -3751,7 +3846,7 @@ it; single stale frames do not stop it; the goal and the end of the path stop it
 after an automatic stop; the watchdog acts after 1.5 s and repeats its zeros.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_stop_tests.py#L428"><code>field_deployment/DYNAMIC/p3_stop_tests.py</code></a>, lines 428–510 (83 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_stop_tests.py#L429"><code>field_deployment/DYNAMIC/p3_stop_tests.py</code></a>, lines 429–511 (83 lines)</summary>
 
 ```python
 def frame_tests():
@@ -3853,7 +3948,7 @@ The live program itself (`udp_live_p3.main`), sending to a stand-in vessel: a Li
 a network drop, an end by signal, and a port already in use.
 
 <details>
-<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_stop_tests.py#L1040"><code>field_deployment/DYNAMIC/p3_stop_tests.py</code></a>, lines 1040–1137 (98 lines)</summary>
+<summary>Source: <a href="../asv-lidar/field_deployment/DYNAMIC/p3_stop_tests.py#L1166"><code>field_deployment/DYNAMIC/p3_stop_tests.py</code></a>, lines 1166–1263 (98 lines)</summary>
 
 ```python
 def live_tests():
@@ -4005,6 +4100,7 @@ Every class and function explained above, by file.
 
 | Name | Purpose |
 | --- | --- |
+| [`recorded_args()`](#p3_shadow_replay.recorded_args) | The options of the bridge run that wrote this telemetry.log. |
 | [`class RunnerShadow`](#p3_shadow_replay.RunnerShadow) | The worker's code path (`ShadowRunner`, its own environment) in this process. |
 | [`replay_inproc()`](#p3_shadow_replay.replay_inproc) | Part A: play a July log through the bridge in this process. |
 | [`read_jsonl()`](#p3_shadow_replay.read_jsonl) | Read a file with one JSON object per line. |
@@ -4067,8 +4163,8 @@ Every class and function explained above, by file.
 | Name | Purpose |
 | --- | --- |
 | [`read()`](#position_check.read) | (config, time of SPACE, {topic: rows of t, x, y, heading}, [(t, ranges)]) of a run's telemetry.log. |
-| [`by_walls()`](#position_check.by_walls) | base_link in the pool (m from its left and near walls), or None where a direction has no wall. |
-| [`check()`](#position_check.check) | {topic or "walls": end, to_goal_m, error_m, jump_m, jumps} of one run. |
+| [`by_walls()`](#position_check.by_walls) | (base_link in the pool, m from its left and near walls; heading in the pool), or None where a direction has no wall. |
+| [`check()`](#position_check.check) | {topic, "walls" or "bridge": end, to_goal_m, error_m, heading_error_deg, jump_m, jumps} of one run. |
 
 **`field_deployment/DYNAMIC/p3_stop_tests.py`**
 

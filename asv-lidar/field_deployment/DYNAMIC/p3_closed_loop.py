@@ -17,6 +17,10 @@ command (question Q6): hold it, or go to neutral after 1 s.
 --heading-error: the vessel's heading off the path at the start, deg clockwise.
 --frame-turn: the pose frame turned against the pool, deg clockwise.  --heading walls (the bridge's
 default) measures it; --heading received (the default here, for an ideal pose) does not.
+--drift: the odometry's heading drifts by this much in 60 s, deg, from the own ship's release on, to starboard in the even
+repeats and to port in the odd ones; its x and y are steps along that heading, as on 2026-11-26.  --pose-source map: x and y from a
+map without errors, the heading from that odometry.  --correct-heading is the bridge's option.  The rows then hold the error of the
+bridge's heading (heading_error_med_deg, _max_), and with the option the scans without walls and those with a wrong one (over 5 deg).
 --repeats runs each case with that many noise draws: the pose at each decision carries the noise
 the policy was trained with (0.03 m, 0.2 deg), as in the simulator's own runs.
 --ego: the own-motion input of the policy.
@@ -80,7 +84,7 @@ class Vessel:
     """The simulated own ship and target of one case, from rest, on the simulator's 0.1 s step."""
 
     def __init__(self, built, seed, repeat, offset, heading_error, frame_turn=0.0, pillar=0.0, losses="none", beside=0.0,
-                 static=0.0, scans=2, in_runs=False):
+                 static=0.0, scans=2, in_runs=False, drift=0.0, source=None):
         import constants as cfg
         from env import ASVLidarEnv
         from p3_parity_replay import _ts, telemetry_lines
@@ -102,6 +106,8 @@ class Vessel:
             env.asv_h += heading_error
             env.model._s[3, 0] += math.radians(heading_error)
         self.a0 = math.radians(frame_turn)
+        self.drift, self.source = drift * (-1) ** repeat / 60.0, source         # deg/s
+        self.odom, self.was = [0.0, 0.0], (self.x0, self.y0)        # ahead and left as a drifting odometry has them
         self.target = env.targets[0] if env.targets else None
         self.v_target, self.box = 0.0, None
         if self.target:
@@ -131,6 +137,13 @@ class Vessel:
         ahead, left = dx * math.sin(a0) + dy * math.cos(a0), -dx * math.cos(a0) + dy * math.sin(a0)
         yaw = -((math.degrees(a0) * -1 + env.asv_h + 180.0) % 360.0 - 180.0)
         out = ["[%s]%+08.3f,%+08.3f,%+08.3f" % (self._ts(STAMP0 + t), ahead, left, yaw)]
+        if self.drift or self.source:
+            off = self.drift * (t - self.own_release)
+            a, dx, dy = a0 - math.radians(off), env.asv_x - self.was[0], env.asv_y - self.was[1]
+            self.odom = [self.odom[0] + dx * math.sin(a) + dy * math.cos(a), self.odom[1] - dx * math.cos(a) + dy * math.sin(a)]
+            self.was = (env.asv_x, env.asv_y)
+            text = "%+08.3f,%+08.3f,%+08.3f" % (*self.odom, (yaw - off + 180.0) % 360.0 - 180.0)
+            out = ["[%s]%s" % (self._ts(STAMP0 + t), text)] if self.source != "map" else ["[%s]ODOM,%s" % (self._ts(STAMP0 + t), text)] + out
         self.draw_luck(scan)
         if scan or self.scans > 2:
             scene = [q for i, q in enumerate(env.obstacles) if not (self.static and self.lost(i, *np.mean(q, axis=0)))]
@@ -289,7 +302,7 @@ def run(job):
     row = {"case": name, "ego": ego, "repeat": repeat, "offset_s": offset, "heading_error_deg": heading_error,
            "heading": heading, "frame_turn_deg": frame_turn, "outcome": "timeout",
            "max_cross_track_m": 0.0, "max_pose_error_m": 0.0, "min_centre_range_m": None}
-    stop_at, drawn, squares, truth, clear = None, [], [], [], [99.0, 99.0]
+    stop_at, drawn, squares, truth, clear, turned, wrong = None, [], [], [], [99.0, 99.0], [], collections.Counter()
     for k in range(int(150 / dt)):
         t = k * dt
         if t >= own_release - 1e-9:
@@ -301,6 +314,10 @@ def run(job):
                         bridge.handle(frame, fresh=sync.last_fresh, pose_age_s=0.0, pose_wait_s=0.0, t_release=t,
                                       send=send)
                         ex, ey, eh = bridge.bridge.env.estimated_pose()
+                        turned.append(abs((eh - env.asv_h + 180.0) % 360.0 - 180.0))
+                        if bridge.correction is not None:
+                            read, yaw = bridge.correction.readings[-1], frame.yaw_deg
+                            wrong["no walls" if read is None else "wrong" if abs((read + yaw - env.asv_h + 45.0) % 90.0 - 45.0) > 5.0 else "right"] += 1
                         row["max_pose_error_m"] = max(row["max_pose_error_m"], math.hypot(ex - env.asv_x, ey - env.asv_y))
                         if keep and target:
                             truth.append(dict(ship.truth(t), t_frame=frame.t_sec))
@@ -335,6 +352,10 @@ def run(job):
             row["after_stop"] = f"clear, {env.u_body:.2f} m/s"
             break
     row["decisions"], row["bridge_errors"] = bridge.frames, bridge.errors
+    if ship.drift or bridge.correction is not None:
+        row.update(heading_error_med_deg=float(np.median(turned)), heading_error_max_deg=float(max(turned)))
+    if bridge.correction is not None:
+        row.update(walls=dict(wrong), correction=dict(bridge.correction.counts), largest_step_deg=bridge.correction.largest_step)
     row.update({k: v for k, v in target_seen.items() if v and v != "none"})
     if bridge.target_hull is not None:
         row.update(hull=dict(bridge.target_hull.counts), hull_on_other=sum(d[3] for d in drawn),
@@ -452,6 +473,9 @@ def main():
     ap.add_argument("--heading", choices=("received", "walls"), default="received", help="the bridge's option")
     ap.add_argument("--frame-turn", type=float, default=0.0)
     ap.add_argument("--repeats", type=int, default=1)
+    ap.add_argument("--drift", type=float, default=0.0, metavar="DEG", help="of the odometry's heading, in 60 s")
+    ap.add_argument("--pose-source", choices=("odom", "map"), default=None, help="the bridge's option")
+    ap.add_argument("--correct-heading", action="store_true", help="the bridge's option")
     ap.add_argument("--ego", nargs="+", default=["bridge"], choices=("bridge", "gyro", "gyro+mid", "true"))
     ap.add_argument("--pillar", type=float, default=0.0, help="m; the side of the target's pillar, the only thing seen of it")
     ap.add_argument("--static-pillar", type=float, default=0.0, metavar="M", help="m; the side of the static obstacles' pillars")
@@ -471,19 +495,22 @@ def main():
                            "summary.json"), encoding="utf-8") as fh:
         chosen = json.load(fh)["chosen"]
     names = ["leg"] + list(chosen) if args.cases == "all" else args.cases.split(",")
-    if args.live and (args.pillar or args.target_hull or args.obstacle_beside or args.static_pillar or args.keep or args.scans > 2):
-        ap.error("--live has no pillars, --target-hull, --obstacle-beside, --scans or --keep")
+    if args.live and (args.pillar or args.target_hull or args.obstacle_beside or args.static_pillar or args.keep or args.scans > 2
+                      or args.drift or args.pose_source or args.correct_heading):
+        ap.error("--live has no pillars, --target-hull, --obstacle-beside, --scans, --drift, --pose-source, --correct-heading or --keep")
     if args.keep and os.path.isdir(args.keep) and os.listdir(args.keep):
         ap.error("--keep: the folder is not empty")
     target_seen = {"pillar": args.pillar, "losses": args.losses, "beside": args.obstacle_beside, "static": args.static_pillar,
                    "keep": args.keep and os.path.abspath(args.keep)}
-    target_seen.update({"scans": 10} if args.scans > 2 else {}, **({"in_runs": True} if args.losses_in_runs else {}))
+    target_seen.update({"scans": 10} if args.scans > 2 else {}, **({"in_runs": True} if args.losses_in_runs else {}),
+                       **({"drift": args.drift} if args.drift else {}), **({"source": args.pose_source} if args.pose_source else {}))
     extra = ["--target-hull"] + [s for option, side in (("--pillar-side", args.pillar), ("--static-pillar-side", args.static_pillar))
                                  if side for s in (option, str(side))] if args.target_hull else []
     if args.target_hull and not args.static_pillar:
         extra += ["--square-side", "0"]         # the obstacles have their full size: nothing to draw around them
+    always = ["--correct-heading"] * args.correct_heading + (["--pose-source", args.pose_source] if args.pose_source else [])
     jobs = [(n, float(chosen[n]["offset_s"]) if n in chosen else 0.0, e, j, g, args.heading, args.frame_turn, target_seen,
-             extra if n in chosen else []) for n in names for e in args.heading_error for j in range(args.repeats) for g in args.ego]
+             always + (extra if n in chosen else [])) for n in names for e in args.heading_error for j in range(args.repeats) for g in args.ego]
     work = run
     if args.live:
         work, args.ego = run_live, []
@@ -498,6 +525,10 @@ def main():
         mine = [r for r in rows if r["ego"] == g]
         print(f"{g}: {sum(r['outcome'] == 'goal' for r in mine)} of {len(mine)} reached the goal; not:",
               dict(collections.Counter(f"{r['case']} {r['outcome']}" for r in mine if r["outcome"] != "goal")))
+        followed = [r for r in mine if "walls" in r]
+        if followed:
+            print(f"  scans with walls right, wrong, none: {[sum(r['walls'].get(k, 0) for r in followed) for k in ('right', 'wrong', 'no walls')]}; "
+                  f"largest step {max(r['largest_step_deg'] for r in followed):.1f} deg")
         hulls = [r for r in mine if "hull" in r]
         for state in ("found", "kept") if hulls else ():
             centre, turned = (np.concatenate([r[key][state] for r in hulls] or [[]]) for key in ("hull_centre_errors_m", "hull_heading_errors_deg"))

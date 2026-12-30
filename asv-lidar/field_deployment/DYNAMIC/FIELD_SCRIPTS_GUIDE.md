@@ -201,7 +201,8 @@ logger, the manoeuvre sender and the bridge run unchanged apart from
   wherever the odometry was last reset. After 60 s of driving the two differed by 0.9 m and 3 deg (median); which one was off is
   not known. Each relay also sends the other source's pose, as `[ts]ODOM,A,B,C` or `[ts]MAP,A,B,C` (2026-12-27), so
   every log holds both; only the bridge's `--pose-source map` uses it, for the heading. The vessel publishes no `/odom` topic; `--pose-topic`
-  takes any other `nav_msgs/Odometry` topic. Each relay log starts with a `#RELAY,{...}` line
+  takes any other `nav_msgs/Odometry` topic. The map relay read through `--server-port`, without the bridge's `--pose-source map`, gives
+  the heading of `/map_odom`: the bridge warns of it in the terminal and on the panel (2026-12-30). Each relay log starts with a `#RELAY,{...}` line
   naming its source. `--pose-decimals 3` removes most of the 0.2 m/s phantom speed that the
   vessel's 0.1 m rounding gives the bridge at rest. Pool comparison: `POOL_SESSION_S1.md`.
 - **Pose layout.** `--pose-layout vessel` (default) writes the vessel's layout (`nov2026`).
@@ -715,6 +716,7 @@ entered.
 - Map registration:
   - `--origin start` (default, the July rule): the first pose is placed at the path start;
   - `--heading received` (default) or `walls`: the pose topic's heading as it is, checked against the pool walls, or measured on them (section 5.9);
+  - `--correct-heading` (off by default): the heading follows the pool walls during the run (section 5.9);
   - `--origin map` (not used in the plan): the telemetry is in the map frame up to `--map-rotation` (deg, clockwise) and
     `--map-offset dx,dy` (m, after the rotation); not with `--heading walls`;
   - `--pose-point origin|sensor`: whether the telemetry pose is the vessel reference point (the
@@ -862,6 +864,13 @@ python udp_live_p3.py --server-ip 127.0.0.1 --server-port 5052 --local-port 5003
 - **`--heading walls`** (fallback): the heading measured on the pool walls instead, the frame turned by the difference.
   The pose topic's zero has to point up the pool within 35 deg, or `--map-rotation` gives its rough angle (`/map_odom`
   read +60 deg at S on 2026-11-26: `--map-rotation -60`).
+- **`--correct-heading`** (2026-12-30, off by default; not in the trial commands until the heading source is chosen from the calibration
+  data): the heading goes on following the pool walls during the run, which takes the odometry's drift out. One scan per
+  decision; the correction is the median of the last six. The start is that of `--heading walls`, whichever `--heading` is
+  given, so `READY` needs the walls. With `--pose-source odom` x and y are turned by it too, about the vessel's present place; with
+  `--pose-source map` only the heading is. The panel shows `heading correction by the walls -3.2 deg, -1.1 since the start`, and
+  `KEPT, ...` with the reason while the walls cannot be followed: the last correction stays. In each decision's record
+  (`heading_correction`) and in `summary.json`. Not with `--origin map`.
 - **`--stop-at-goal`:** once the simulator's goal test passes on the estimated pose (within 0.5 m
   of the goal, or within 1.25 m of the path's end and 1.6 m of the path), every later command is
   `$CMD,0.00,0.00`. The bridge prints `[P3] goal reached at decision k`; each decision record
@@ -1058,10 +1067,14 @@ Result on 2026-11-27, against `--check` of the recording:
 python p3_shadow_replay.py --tag udp_ubuntu_i5 --port 15050 --local-port 15000
 python p3_shadow_replay.py --skip-inproc --tag udp_ubuntu_i5_table --port 15050 --local-port 15000
 python p3_shadow_replay.py --logs "data/test_*.log" --udp-logs data/test_3.log --test-case 0
+python p3_shadow_replay.py --logs "p3_runs/S1-PF-*/telemetry.log" --udp-logs "" --correct-heading --tag S1-PF-corrected
 ```
 
 - `--logs` (glob) and `--udp-logs` choose the logs for parts A and B. On Windows PowerShell write
   `--udp-logs=` for an empty value.
+- `--correct-heading` replays with that option of the bridge. A bridge run's own `telemetry.log` is replayed with the options and
+  from the SPACE of that run, so it gives the run's own decisions again without the option, and the corrected ones with it
+  (the comparison after a calibration session: `POOL_SESSION_S1.md` section 8). The recorded vessel does not answer the replayed commands.
 - `--test-case N` gives the geometry for raw logs without a `#CONFIG` line (the February logs in
   `data/`).
 - `--port` and `--local-port` set the mock vessel's port and the bridge's port.
@@ -1232,7 +1245,7 @@ Checked in the code on the UTAS laptop (2026-11-25).
 - the command is resolved as `ASVLidarEnv.step` resolves it;
 - the safety layer runs as a shadow worker;
 - the scenario is chosen by name (`--scenario`);
-- map registration options (`--origin`, `--heading`, `--map-rotation`, `--map-offset`, `--pose-point`);
+- map registration options (`--origin`, `--heading`, `--correct-heading`, `--map-rotation`, `--map-offset`, `--pose-point`);
 - one output folder per run (`p3_runs/<run-id>/`) in place of one `--record-log` file;
 - `--record-video` keeps the July name but writes `display.mp4` into the run folder, from a
   writer thread (added 2026-11-26), and is on by default since 2026-12-03 (`--no-record-video`);

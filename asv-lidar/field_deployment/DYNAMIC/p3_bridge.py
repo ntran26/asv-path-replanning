@@ -406,6 +406,10 @@ class PoseTransform:
         base = cls(rotation_deg=rotation_deg).apply(telemetry_xy[0], telemetry_xy[1], 0.0)
         return cls(rotation_deg, float(map_xy[0]) - base[0], float(map_xy[1]) - base[1])
 
+    def turned(self, telemetry_xy, rotation_deg: float) -> "PoseTransform":
+        """With another rotation, about the vessel: `telemetry_xy` stays where it is on the map."""
+        return self.anchored(telemetry_xy, self.apply(telemetry_xy[0], telemetry_xy[1], 0.0)[:2], rotation_deg)
+
 
 def frame_to_sensor(frame, transform: PoseTransform, *, lidar_index0_deg: float = 0.0,
                     pose_stale: bool = False, missed_cycles: int = 0, pose_point: str = "origin") -> SensorFrame:

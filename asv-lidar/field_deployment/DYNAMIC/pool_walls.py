@@ -11,6 +11,7 @@ Only lines of at least `MIN_LENGTH_M` count: a panel (1 m) or a hull (under 2 m)
 `scan_walls` reads one scan.  `WallHeading` compares it with the received heading over the last scans:
 the difference is the rotation from the pose's frame to the pool, whichever way the vessel turns
 meanwhile.  `udp_live_p3.py` checks the received heading with it, or takes it (`--heading walls`).
+`WallCorrection` follows that rotation during the run (`--correct-heading`), as the odometry's heading drifts.
 """
 
 from __future__ import annotations
@@ -151,3 +152,48 @@ class WallHeading:
         if self.scatter() > self.SCATTER_DEG:
             return f"heading from the walls scatters by {self.scatter():.1f} deg (limit {self.SCATTER_DEG:g}): is the vessel turning?"
         return ""
+
+
+class WallCorrection:
+    """The rotation from the pose's frame to the pool during the run: the median over the scans of the last decisions.
+
+    It starts at the rotation of the start, with the readings taken before it.  Each new reading is taken as the one of the
+    four that fit the walls which is nearest to the present rotation, so the drift may add up to any angle.  The
+    rotation stays as it is while a scan shows no walls, or its readings scatter; `problem` then says so.
+
+    The limits, from the logs (`p3_bench/heading_correction_20261230/RESULTS.md`): six decisions are the 3 s of the method
+    tried on the bag.  With four of them needed, one wrong wall never decides.  Six readings lay within 3 deg of
+    each other on the odometry's heading, mostly within 7 deg in the turns of July 2026.  8 deg lets those through, and the
+    fastest change of the odometry (7 deg in 2 s), and keeps out a wall misread by more until all six readings agree on it.
+    """
+
+    SCANS, MIN_SCANS = 6, 4
+    SCATTER_DEG = 8.0
+
+    def __init__(self, rotation: float, beam0_deg: float = 0.0, readings=()) -> None:
+        self.start = self.rotation = float(rotation)        # deg clockwise, telemetry -> pool; not wrapped
+        self.beam0_deg = float(beam0_deg)
+        self.readings: Deque[Optional[float]] = collections.deque(
+            (None if r is None else self._nearest(r) for r in readings), maxlen=self.SCANS)
+        self.problem = ""
+        self.largest_step = 0.0
+        self.counts: collections.Counter = collections.Counter()
+
+    def _nearest(self, rotation: float) -> float:
+        return self.rotation + wrap(rotation - self.rotation, 90.0)
+
+    def add(self, ranges, yaw_deg: float, fresh: bool = True) -> None:
+        """The scan of one decision, as measured, with the received heading; not `fresh`: that heading is an old one."""
+        against_walls = scan_walls(ranges)[0] if fresh else None
+        self.readings.append(None if against_walls is None else self._nearest(against_walls - self.beam0_deg - yaw_deg))
+        found = [r for r in self.readings if r is not None]
+        kept = ("pose stale" if not fresh else "no walls" if against_walls is None else "few scans" if len(found) < self.MIN_SCANS else
+                "scatter" if max(found) - min(found) > self.SCATTER_DEG else "")
+        self.counts[kept or "followed"] += 1
+        self.problem = {"": "", "pose stale": "no fresh heading", "no walls": "no pool walls in the scan",
+                        "few scans": f"walls in {len(found)} of the last {len(self.readings)} scans"}.get(
+                            kept, f"walls scatter by {max(found, default=0.0) - min(found, default=0.0):.0f} deg")
+        if not kept:
+            step = float(np.median(found)) - self.rotation
+            self.rotation += step
+            self.largest_step = max(self.largest_step, abs(step))

@@ -22,10 +22,15 @@ The July runs had no target, so the layer is mostly idle here; the encounter-ric
 Raw vessel logs without the July bridge's #CONFIG line (the February 2026 logs in data/) take
 their geometry from --test-case.
 
+A bridge run's own telemetry.log (its #P3CONFIG line holds the options, #P3START the moment of SPACE) is replayed with those options
+and from that moment, so part A gives the run's own decisions again.  --correct-heading adds that option of the
+bridge to any replay: a recorded run with and without it.  The vessel does not answer the replayed commands.
+
 Usage (from field_deployment/DYNAMIC/):
     python p3_shadow_replay.py
     python p3_shadow_replay.py --udp-logs 2026-07-03/1.log --skip-inproc
     python p3_shadow_replay.py --logs "data/test_*.log" --udp-logs data/test_3.log --test-case 0
+    python p3_shadow_replay.py --logs "p3_runs/S1-PF-*/telemetry.log" --udp-logs "" --correct-heading
 Output: p3_bench/shadow_replay/<tag>/ (summary.json, timing.csv, the runs' own logs).
 """
 
@@ -57,6 +62,7 @@ DEFAULT_UDP_LOGS = ("2026-07-03/1.log", "2026-07-03/2.log", "2026-07-03/3.log")
 FALLBACK_TEST_CASE: Optional[int] = None    # --test-case, for logs without a #CONFIG line
 POSE_MAP = "july"                            # --pose-map: the layout of the replayed logs
 HEADING = "received"                         # --heading: received, as the July bridge did, or walls
+MORE: List[str] = []                         # --correct-heading
 
 
 def line_time(line: str) -> Optional[float]:
@@ -79,16 +85,31 @@ def log_test_case(path: str) -> int:
     raise ValueError(f"{path}: no test_case in its #CONFIG line (give --test-case)")
 
 
+def recorded_args(path: str) -> Optional[Dict]:
+    """The options of the bridge run that wrote this telemetry.log, or None for any other log."""
+    with open(path, encoding="utf-8", errors="ignore") as fh:
+        first = fh.readline()
+    return json.loads(first.split(",", 1)[1])["args"] if first.startswith("#P3CONFIG,") else None
+
+
 def run_id_for(path: str) -> str:
+    if recorded_args(path) is not None:
+        return os.path.basename(os.path.dirname(os.path.abspath(path)))
     rel = os.path.relpath(path, pb.HERE).replace(os.sep, "/")
     prefix = "july-" if rel.startswith("2026-07") else "log-"
     return prefix + rel.replace("/", "-").replace(".log", "")
 
 
 def args_for(path: str, out_dir: str, extra: List[str] = ()) -> argparse.Namespace:
+    recorded = recorded_args(path)
+    if recorded is not None:
+        args = bridge_cli.build_parser().parse_args(["--run-id", run_id_for(path), "--out-dir", out_dir, "--no-send", "--headless", *MORE, *extra])
+        own = {k: v for k, v in recorded.items() if k in args and k not in ("run_id", "out_dir", "no_send", "headless", "model_path", "safety")}
+        own["correct_heading"] = args.correct_heading or own.get("correct_heading", False)
+        return argparse.Namespace(**{**vars(args), **own})
     return bridge_cli.build_parser().parse_args(
         ["--test-case", str(log_test_case(path)), "--run-id", run_id_for(path), "--out-dir", out_dir,
-         "--pose-map", POSE_MAP, "--safety", "shadow", "--no-send", "--headless", "--heading", HEADING, *extra])
+         "--pose-map", POSE_MAP, "--safety", "shadow", "--no-send", "--headless", "--heading", HEADING, *MORE, *extra])
 
 
 class RunnerShadow(bridge_cli.InlineShadow):
@@ -127,10 +148,19 @@ def replay_inproc(path: str, out_dir: str) -> Dict:
     decoder = BluefinStreamDecoder(lidar_out_beams=cfg.LIDAR_BEAMS, pose_map=args.pose_map)
     sync = bridge_cli.PoseSync(decoder, enabled=True, wait_s=args.pose_wait_s)
     stats = {"lines": 0, "backlog_frames": 0, "backlog_max": 0}
-    t0 = None
+    t0, now = None, 0.0
+    # A bridge run: nothing is decided before its SPACE, and the start is the bridge's own.
+    key = (None if recorded_args(path) is None or args.start_now else
+           bridge_cli.StartKey(handler, None, sync, bridge_cli.Watchdog(handler, 0.0), lambda message: False))
     with open(path, errors="ignore") as fh:
         for line in fh:
             line = line.rstrip("\n")
+            if key is not None and line.startswith("#P3START,") and key.waiting:
+                key.start(now)
+            elif line.startswith(("#P3PAUSE,", "#P3CONTINUE,")):        # zeros were executed meanwhile
+                handler.paused = line.startswith("#P3PAUSE,")
+                if handler.paused:
+                    handler.bridge.executed = bridge_cli.zero_command("paused").executed.copy()
             t = line_time(line)
             if t is None or not line.strip():
                 continue
@@ -138,7 +168,7 @@ def replay_inproc(path: str, out_dir: str) -> Dict:
             now = t - t0
             stats["lines"] += 1
             frame = handler.take(line, now, sync)
-            if frame is not None:
+            if frame is not None and (key is None or key.look(frame, sync.last_fresh, now)):
                 handler.handle(frame, fresh=sync.last_fresh, pose_age_s=sync.last_pose_age_s,
                                pose_wait_s=sync.last_wait_s, t_release=time.perf_counter(),
                                send=lambda message: False)
@@ -180,6 +210,7 @@ def check_run(run_dir: str, summary: Dict) -> Dict:
     engaged = sum(any(c.get("state") != "idle" for c in r["perception"]["contexts"].values()) for r in decisions)
     target_branch = sum(any(v != 0.0 for v in r["observation"]["target"]) for r in decisions)
     return {"run_dir": run_dir, "decisions": len(decisions), "shadow_decisions": len(shadows),
+            "heading_correction": summary.get("heading_correction"),
             "phantom": {"decisions_with_dynamic_track": dynamic, "decisions_with_context": with_context,
                         "decisions_engaged": engaged, "decisions_target_branch_nonzero": target_branch},
             "would_change": sum(bool(r["safety"]["changed"]) for r in shadows),
@@ -205,7 +236,7 @@ def replay_udp(path: str, out_dir: str, *, port: int, local_port: int, idle_exit
                                  "--pose-map", POSE_MAP,
                                  "--local-port", str(local_port),
                                  "--safety", "shadow", "--no-send", "--headless", "--start-now", "--idle-exit-s", str(idle_exit_s),
-                                 "--heading", HEADING],
+                                 "--heading", HEADING, *MORE],
                                 cwd=pb.HERE, stdout=console, stderr=subprocess.STDOUT)
         elapsed = time.monotonic() - started
         try:
@@ -319,8 +350,10 @@ def main() -> int:
     ap.add_argument("--heading", choices=("received", "walls"), default="received",
                     help="received: as the July bridge; walls: each log's frame turned by its first scan's heading "
                          "against the pool walls")
+    ap.add_argument("--correct-heading", action="store_true", help="the bridge's option: the heading follows the pool walls during the run")
     args = ap.parse_args()
-    global FALLBACK_TEST_CASE, POSE_MAP, HEADING
+    global FALLBACK_TEST_CASE, POSE_MAP, HEADING, MORE
+    MORE = ["--correct-heading"] * args.correct_heading
     HEADING = args.heading
     FALLBACK_TEST_CASE = args.test_case
     POSE_MAP = args.pose_map
@@ -334,7 +367,7 @@ def main() -> int:
             summary["inproc"].append(row)
             print(f"A {row['log']}: {'PASS' if row['passed'] else 'FAIL'} decisions={row['decisions']} "
                   f"would_change={row['would_change']} stop_at={row['would_stop_at']} {row['why_counts']} "
-                  f"phantom={row['phantom']}"
+                  f"phantom={row['phantom']}" + (f" heading_correction={row['heading_correction']}" if row["heading_correction"] else "")
                   + ("" if row["passed"] else f" {row['problems']}"), flush=True)
     udp_dirs = []
     for rel in [p for p in args.udp_logs.split(",") if p.strip()]:

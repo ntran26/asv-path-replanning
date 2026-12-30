@@ -17,7 +17,7 @@ its parts in `p3_link.py` and reads `../STATIC/test_run.py` only for `--test-cas
 | `p3_timing.py` | Run time per decision on this computer (P-10, T-14) |
 | `p3_stopping_profiles.pkl` | Precomputed stopping profiles (built by `python p3_bridge.py --build-stopping-table`) |
 | `udp_raw_logger.py` | Handshake and raw log only, no decoder, no command; standard library only (data-collection sessions, a new line type such as the IMU's) |
-| `pool_walls.py` | The vessel's heading against the pool walls, from the LiDAR scan: the check of the received heading, or its source (`--heading walls`) |
+| `pool_walls.py` | The vessel's heading against the pool walls, from the LiDAR scan: the check of the received heading, its source (`--heading walls`), or its correction during the run (`--correct-heading`) |
 | `target_hull.py` | The target's hull and 1 m squares for the static obstacles, drawn into the scan around their pillars (`--target-hull`, B-4) |
 | `p3_target_hull_study.py` | Bench study of it: real logs without a target, and test set v4 in the simulator |
 | `position_check.py` | After a run: `/odometry/filtered` and `/map_odom` against the pool walls, from the run's own log |
@@ -76,6 +76,8 @@ Conventions at the field boundary (`frame_to_sensor`):
   `--map-rotation` (0 by default) is taken, so the pose topic's zero has to point up the pool within 35 deg, or
   `--map-rotation` says roughly how it is turned; the vessel may point any way. The vessel keeps its true heading, and the
   path is straight along the pool;
+* `--correct-heading` (2026-12-30, off by default): that rotation is followed from SPACE on, so the drift of the received heading
+  is taken out during the run (section "The heading corrected by the pool walls");
 * `--pose-point origin` (default, the July assumption) takes the telemetry pose as the
   simulator's vessel reference point; `--pose-point sensor` takes it as the LiDAR's, 0.8625 m
   ahead on the centreline, and moves it back (and removes the lever arm from the sway);
@@ -156,7 +158,8 @@ topic. The bridge listens to that relay only, whatever else still streams to its
 every 2 s that it is still there.
 
 Without `--pose-source` the link is the July one: the bridge listens on 5000 and sends to 5050 on the
-laptop that controls the vessel (`--server-ip`). The command line keeps the July
+laptop that controls the vessel (`--server-ip`). When the server turns out to be the relay of `/map_odom`, the
+bridge warns in the terminal and on the panel that the heading is that topic's (2026-12-30). The command line keeps the July
 bridge's (`../STATIC/udp_live_rl.py`) names and defaults for the options both share: `--bind-ip`
 (0.0.0.0), `--local-port` (5000), `--server-ip`, `--server-port` (5050), `--test-case`,
 `--lidar-index0-deg`, `--rudder-sign`, `--no-pose-sync`, `--pose-wait-s`, the `--estop-*`
@@ -509,6 +512,34 @@ Not run yet, for lack of ROS and of a usable UDP port on the UTAS laptop. On the
    python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --scenario medium_1 --target-hull --pillar-side 0.4 --static-pillar-side 0.4 --stop-at-goal --rudder-sign -1 --no-send --run-id lab-all-scans
    ```
 
+## The heading corrected by the pool walls (`--correct-heading`, 2026-12-30)
+
+Off by default, and not in the trial commands: the heading source is chosen after the calibration sessions. Without the option every
+decision is the same as before (parity 32 of 32; 64 comparisons on the recorded logs). Figures: `p3_bench/heading_correction_20261230/RESULTS.md`.
+
+On 2026-11-26 the odometry's heading drifted by 3.3 deg in 60 s (median; 95 % 10.7 deg), and its x and y with it. With the option,
+`pool_walls.WallCorrection` follows the rotation between the received heading and the walls: once per decision, on the scan as measured, before a hull or
+a square is drawn, by the median of the last six decisions.
+
+- **The start is that of `--heading walls`,** whichever `--heading` is given: `READY` needs the walls, and a reset with the bow
+  off the pool's axis is corrected as well. The rule of 2026-12-27, that the reset sets the path's direction, holds without the option.
+- **x and y from the odometry** are steps along its own heading, so they are turned as well, about the vessel's present place: no
+  jump. **From `/map_odom`** they do not follow the odometry's heading: only the heading is corrected, and surge and sway are resolved along it.
+- **Surge, sway and yaw rate** never contain a change of the correction.
+- **Kept** as it is while the scan shows no walls, fewer than 4 of 6 scans did, the readings scatter by more than 8 deg, or the pose is stale. The
+  panel then shows `KEPT` with the reason. Not caught: four of six readings wrong by less than
+  8 deg, or six in a row wrong by more that agree with each other.
+- **Logged** per decision (`heading_correction`: `deg`, `since_start_deg`, `reading_deg`, `problem`) and in `summary.json`.
+
+| Closed loop, 15 field cases, 20 repeats | Goal, off | Goal, on |
+| --- | --- | --- |
+| no drift | 257 of 300 | 262 (within chance) |
+| 3.3 deg in 60 s | 268 | 263 (within chance) |
+| 10.7 deg in 60 s | 243 | 262 (p = 0.007; boundary contacts 15 to 1) |
+| 10.7 deg in 60 s, x and y from the map | 251 | 271 (p = 0.002; target contacts 34 to 19) |
+
+It helps against the large drifts, not against the typical one. It costs 9 ms per decision. Not shown yet on real data: that the odometry's x and y lie
+nearer to the truth with it (whole bag, on Ubuntu).
 ## Open items
 
 | Item | Finding | Consequence |

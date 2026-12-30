@@ -8,6 +8,8 @@ Three aims in one booking of less than an hour of pool time:
    (S1-D). The rest of S1 waits for the next booking (section 7).
 2. **Pose source for x and y.** The heading always comes from `/odometry/filtered` (decided 2026-12-27). x and y
    come from `/odometry/filtered` and from `/map_odom` in turn, two path runs each; the source is chosen afterwards.
+   On 2026-11-26 the odometry's heading drifted by 3.3 deg in 60 s (median; largest 20.7 deg). The same wall check on this
+   session's bag tells whether the changed settings cure it (`p3_bench/heading_check_20261126/RESULTS.md`, last section).
 3. **Path following by the deployed policy.** The policy drives the vessel through the Paper 3
    bridge (commands sent) along a straight leg with no obstacle and no target.
 
@@ -72,7 +74,8 @@ Questions for the operator, answered before the booking:
 | --- | --- | --- |
 | R-3 | What is the angle between the LiDAR's zero and the bow, if any? Do the side walls run parallel to the taped centreline? | |
 | R-1 | How is the odometry reset to zero (the command used on 2026-12-03)? How long does it take? | |
-| R-2 | Will the vessel record a bag of every topic (`ros2 bag record -a`) for the whole session? | |
+| R-2 | Will the vessel record a bag of every topic (`ros2 bag record -a`) for the whole session? It must hold `/laser_odom`, `/laser_odom_cov` and `/tf` too, for the heading check | |
+| R-4 | What was changed in the odometry's settings between 26 November and 3 December? Is its heading meant to follow the LiDAR odometry that closely (`/laser_odom_cov` yaw variance 0.01, now 0.0001)? Can be asked at the session | |
 | Q8 | Does the radio-control override win over `$CMD` at all times, and how is it engaged? | |
 | Q6 | When `$CMD` stops arriving, does the vessel hold the last command or return to neutral? If it holds, only the radio control stops it after a lost link (block D, rehearsal) | |
 
@@ -400,6 +403,20 @@ and the session logs:
   course over ground on a straight stretch against that heading shows an angle of the LiDAR
   mount; the tape shows whether S and the goal lie parallel to the side walls. The pool's own size is
   measured too: the July scans give 14.3 m between the side walls and 26.7 m along.
+- **Heading with and without the wall correction** (`--correct-heading`, off in the runs of this session). No extra run is needed:
+  the recorded runs are replayed with the option on. Same scans, same poses; only the heading, and x and y with it, differ.
+
+  ```bash
+  python p3_shadow_replay.py --logs "p3_runs/S1-PF-*/telemetry.log" --udp-logs "" --tag S1-PF-as-run
+  python p3_shadow_replay.py --logs "p3_runs/S1-PF-*/telemetry.log" --udp-logs "" --correct-heading --tag S1-PF-corrected
+  python position_check.py p3_bench/shadow_replay/S1-PF-as-run/inproc/* p3_bench/shadow_replay/S1-PF-corrected/inproc/*
+  ```
+
+  The line `bridge` of each run gives the position error at the end and the heading error, both against the pool walls; the
+  tape to the goal mark is compared with its distance to the goal. The correction's own course is in each run's `summary.json`
+  (`heading_correction`: at the end, since the start, largest step, decisions kept and why). The heading error is measured on
+  the walls that the correction follows, so it shows that the correction works, not that the walls are right: the position error and the
+  tape are the independent figures. A replay shows what the policy would have been told, not how the vessel would have gone.
 - **Path following:** cross-track error along the leg, time and speed to the goal, the policy's
   rudder and RPM, against the same leg in simulation from rest.
 

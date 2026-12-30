@@ -24,7 +24,7 @@ Every item below is met, or its open state recorded with its consequence, before
 | --- | --- | --- | --- |
 | G-1 | Calibration session 1 fitted; thresholds T-1 to T-13 checked | S1 bookings, `FIELD_CALIBRATION_PLAN.md` 4, 7 | open |
 | G-2 | Calibration session 2: validation on holdout runs, closed-loop rehearsal with no target, phantom-track check T-15 | S2 bookings | open |
-| G-3 | Pose source. Heading: `/odometry/filtered`, in all runs (decided 2026-12-27). x and y: `/odometry/filtered` and `/map_odom` compared in the calibration sessions, one chosen before T1 by the position error at the end of the runs and the largest jump | `POOL_SESSION_S1.md` block D and section 8, S2 | heading decided, x and y open |
+| G-3 | Pose source. Heading: `/odometry/filtered` until the calibration data are in (decided 2026-12-27; drift measured 2026-12-30, section 2.3), then the source that works best on the data. x and y: `/odometry/filtered` and `/map_odom` compared in the calibration sessions, one chosen before T1 by the position error at the end of the runs and the largest jump | `POOL_SESSION_S1.md` block D and section 8, S2 | both open until after the calibration sessions |
 | G-4 | Radio-control override wins over `$CMD` (Q8) | `POOL_SESSION_S1.md` block A | open |
 | G-5 | Astern through `$CMD` (negative S2), also straight from full ahead. ESC reverse under radio control was seen on 2026-11-26 | the crash stops S1-C2 on the water | open; no bench test first (decided 2026-12-27); until a crash stop has worked, no E key and no run with the safety layer in control |
 | G-6 | Unit mapping: `$CMD` rudder % and S2 % against the servo outputs (`SRVO`). The rudder angle itself cannot be measured: full rudder stays the estimated +/-40 deg (decided 2026-12-27) | lab test, vessel on its stand | open |
@@ -153,12 +153,28 @@ vessel, its scan, the path and the boundary. The operator compares both with the
 before SPACE.
 
 The check assumes that the marked path is parallel to the pool's long walls and that the LiDAR is mounted
-without an angle to the hull; both are confirmed at the pool session. How far the odometry's heading drifts in a run is
-not measured yet (on 2026-11-26 the two topics differed by 3 deg, median, after a minute of driving, and either may
-have been off), hence a reset before every run.
+without an angle to the hull; both are confirmed at the pool session.
+
+**How far the heading drifts in a run** (measured 2026-12-30 on the recordings, against the pool walls;
+`p3_bench/heading_check_20261126/RESULTS.md`). Change over 60 s, vessel driving, 26 November from D0-4 on:
+
+| Heading | Median | 95 % | Largest |
+| --- | --- | --- | --- |
+| `/odometry/filtered` | 3.3 deg | 10.7 deg | 20.7 deg |
+| `/map_odom` | 1.2 deg | 6.0 deg | 10.7 deg |
+
+- The odometry's heading drifts with time, not with turning, and follows the LiDAR odometry (`/laser_odom`). A reset
+  before every run removes what has built up, not the drift during the run. The panel checks the heading before SPACE only.
+- `/map_odom` was not settled in the first 10 min, and it jumps (at most 21 deg and 2.5 m).
+- The settings of the odometry were changed between 26 November and 3 December. No recording on the water exists
+  with the new ones, so these figures may no longer hold. The same check on the first run of S1 tells.
 
 **Fallback:** `--heading walls` takes the heading from the walls instead. It refuses `READY` when they cannot be
 read, and needs a pose frame that points up the pool within 35 deg, or its rough angle as `--map-rotation`.
+
+**Against the drift during a run:** `--correct-heading` follows the heading along the walls from SPACE on (2026-12-30). It is off by
+default and not in the trial commands; whether it is used is decided with the heading source, after the calibration sessions, from their
+runs replayed with and without it (`POOL_SESSION_S1.md` section 8; `p3_bench/heading_correction_20261230/RESULTS.md`).
 
 The physical panels (T2, T3)
 and the target are seen by the LiDAR, so a placement error moves only the virtual path and

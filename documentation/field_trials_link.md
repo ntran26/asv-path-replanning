@@ -334,7 +334,7 @@ Splits `HH:MM:SS.ffffff` into its parts and returns seconds of the day:
 
 $$t = 3600\,h + 60\,m + s + \frac{\mu s}{10^6}$$
 
-**Used by** [`BluefinStreamDecoder._real_time`](#log_parser.BluefinStreamDecoder._real_time), `BluefinStreamDecoder.feed`, [`position_check.read`](field_bench_tools.md#position_check.read), `udp_live_p3.EgoWindow._time`, [`udp_live_p3.MapPosition.line`](field_trials_bridge.md#udp_live_p3.MapPosition.line)
+**Used by** [`BluefinStreamDecoder._real_time`](#log_parser.BluefinStreamDecoder._real_time), `BluefinStreamDecoder.feed`, [`position_check.read`](field_bench_tools.md#position_check.read), [`position_check.check`](field_bench_tools.md#position_check.check), `udp_live_p3.EgoWindow._time` and 1 more
 
 <sub>Source: [`field_deployment/DYNAMIC/log_parser.py`](../asv-lidar/field_deployment/DYNAMIC/log_parser.py#L96), lines 96–105</sub>
 

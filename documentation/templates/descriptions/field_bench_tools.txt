@@ -188,6 +188,8 @@ beside : distance of an extra static pillar from the target's line [m]; 0 for no
 static : side of the static obstacles' pillars [m]; 0 leaves the 1 m squares
 scans : scans a second, 2 or 10
 in_runs : a lost pillar mostly stays lost for seconds
+drift : drift of the odometry's heading in 60 s [deg]
+source : the bridge's `--pose-source`: `odom`, `map`, or None for the vessel's own stream
 
 [p3_closed_loop.py:run]
 . Steer a simulated vessel through one case, in simulated time.
@@ -212,6 +214,11 @@ job : case, start offset [s], heading error [deg], and the two settings of the l
 [p3_parity_replay.py:main]
 . Compare the simulator and the bridge on the chosen episodes, and write the result.
 
+[recorded_args]
+. The options of the bridge run that wrote this telemetry.log.
+path : a log
+-> the options by name, or None for any other log
+
 [p3_shadow_replay.py:main]
 . Play the July logs through the bridge (parts A and B), and write the checks.
 
@@ -228,9 +235,9 @@ yaw_deg : heading in the pose frame [deg]
 rotation : clockwise rotation from the pose frame to the pool [deg]
 beam0_deg : direction of the first beam [deg]
 pool : width and length of the pool [m]
--> the position in the pool (x, y) [m], or None without a wall in either direction
+-> the position in the pool (x, y) [m] and the heading there [deg], or None without a wall in either direction
 
 [position_check.py:check]
 run_dir : folder of the run
 pool : width and length of the pool [m]
--> for each topic and the walls: end position, distance to the goal, error, largest jump
+-> for each topic, the walls and the bridge: end position, distance to the goal, error, largest jump, heading error

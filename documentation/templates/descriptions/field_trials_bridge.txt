@@ -97,6 +97,14 @@ dx, dy : translation after the rotation [m]
 >>> PoseTransform(rotation_deg=90.0).apply(0.0, 1.0, 0.0)[2]
 90.0
 
+[PoseTransform.turned]
+telemetry_xy : the point that stays in its place, in the telemetry's frame [m]
+rotation_deg : the new clockwise rotation from telemetry to map [deg]
+-> the turned transform
+>>> t = PoseTransform(0.0, 5.0, 2.0).turned((0.0, 10.0), 90.0)
+>>> [round(v, 6) for v in t.apply(0.0, 10.0, 0.0)]
+[5.0, 12.0, 90.0]
+
 [missed_cycles]
 . Number of decision intervals skipped between two frames.
 t_now : time of this frame [s]
@@ -303,6 +311,7 @@ line : a received line
 [FrameHandler.__init__]
 walls : headings measured on the pool walls (`WallHeading`), or None
 heading : `received`, or `walls` to take the heading from them
+correct_heading : follow the heading along the walls during the run
 map_position : joins the two pose topics (`MapPosition`), or None
 target_hull : draws the target's hull and the static squares into the scan (`TargetHull`), or None
 . Set up one run: logs, counters and stops.
@@ -321,6 +330,15 @@ max_stale_frames : stop after this many decisions without a new pose; 0 switches
 [FrameHandler.anchor]
 x, y : position in the telemetry's frame [m]
 yaw_deg : heading in the telemetry's frame [deg]
+
+[FrameHandler._follow_walls]
+frame : the decision's frame, as decoded
+fresh : False when the frame came without its own pose
+
+[FrameHandler._sensor]
+frame : a decoded frame
+about : `pose_stale` and `missed_cycles` of a decision
+-> the frame on the map, for the policy (`SensorFrame`)
 
 [FrameHandler._issue]
 command : the command as resolved (`Command`)
@@ -431,6 +449,16 @@ yaw_deg : heading received with the scan [deg]
 [WallHeading.scatter]
 . How far the measured rotations lie apart.
 -> largest minus smallest rotation of the scans held [deg]
+
+[WallCorrection]
+rotation : clockwise rotation from the pose frame to the pool at the start [deg]
+beam0_deg : bearing of the scan's first beam, clockwise from the bow [deg]
+readings : the rotations measured before the start [deg], oldest first
+
+[WallCorrection.add]
+ranges : the scan, clockwise [m]
+yaw_deg : heading received with the scan [deg]
+fresh : False when that heading is an old one
 
 [StartKey]
 handler : the frame handler of the run

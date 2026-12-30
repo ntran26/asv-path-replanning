@@ -1,9 +1,10 @@
 # Paper 3 references: purpose, full text and checks
 
-**Source of truth.** The accepted view of `Paper3_condensed_Z_tracked.docx` (block Z up to Z32,
-27 December 2026; folder `PhD/3 Second Journal Paper - Dynamic Obstacle/Revision/`): 82
+**Source of truth.** The accepted view of `Paper3_condensed_Z_tracked.docx` (block Z up to Z38,
+28 December 2026; folder `PhD/3 Second Journal Paper - Dynamic Obstacle/Revision/`): 82
 references, numbered in order of first citation (MDPI style), the same list and order as blocks S
-and X; only entry [14] changed (Edition 6.2.0, 2024). Text extracted 27 December 2026 with
+and X; entry [14] changed edition (6.2.0,
+2024), and [66] and [80] gained their missing details. Text extracted 30 December 2026 with
 insertions accepted and deletions dropped. Numbers below are the paper's numbers. The review of
 draft Z32 is `PAPER3_REFERENCES_REVIEW_Z32.md`.
 
@@ -34,162 +35,73 @@ Each entry's "Full text held" field gives the current file name.
 
 ## Full text needed
 
-Every cited reference whose full text is not in the Reference folder, most load-bearing first.
-Group A carries numbers, rule wording or the paper's own parameters; group B carries a specific
-characterization of a method or result; group C is cited for a general statement or a named
-method, and is listed so that every source can be confirmed against its full text. Open-access
-items are marked; nothing is downloaded without approval.
+The cited version is missing from the Reference folder for 35 of the 82 references. They fall in
+two categories (30 December 2026). "Settled by" names what the abstract or title confirms; an
+abstract is weaker evidence than the full text, and those entries stay marked "no" below. "Free"
+follows the open-access record in OpenAlex or a repository page and may be an accepted manuscript;
+the outcome of the downloads is given below. Nothing is downloaded without approval.
 
-### Group A: numbers, wording, parameters
+### Priority: a claim cannot be confirmed without the full text
 
-1. **[6] COLREGs, official consolidated text** (IMO 1972, as amended). Link: https://www.imo.org/en/About/Conventions/Pages/COLREG.aspx (summary page only).
-   Needed for the Rule 9(b) and 9(d) wording (Sections 1.1, 2.2.1), the two qualifications in
-   Section 2.2.1 (marker [CHECK — official COLREGs text]) and Rules 8 and 13–17 as cited. The
-   summary page held supports Rule 9(a), 9(b), 9(d) and the early-action duty of Rule 8(f); it does
-   not carry the provision that the vessel not to be impeded keeps its own duties (Rule 8(f)(iii)).
-   A free government publication of the full International Rules would also serve; the US Inland
-   Rules (33 CFR 83) do not.
-2. **[13] Tran et al. 2026, Drones 10, 680 (Paper 2).** https://doi.org/10.3390/drones10090680.
-   Needed for the vessel mass and added masses (Table 1), the 10 × 25 m basin (2.1.3), the
-   effective horizon (2.1.1), the pooling and its safe width (2.3.1), the cross-track sign
-   convention (2.3.2), SAC 92.4 % against PPO 90.5 % on 500 episodes and the three seeds (3.1), the
-   basin layouts L1–L3 (3.4.1), the 19 field logs (5.1) and the sim-to-field comparison method
-   (5.2). The published text is the source for Paper 2 figures. Not in the Reference folder, but
-   held as `PhD/2 First Journal Paper - Static Obstacle/drones-10-00680-v2.pdf`; the sentences
-   changed since block W were checked against it on 2026-12-27 (review of draft Z32).
-3. **[65] Tran et al. 2026, ICMCR 2026 (Paper 1).** https://doi.org/10.1109/ICMCR69541.2026.11533898.
-   Needed for SAC 90.0–95.5 % against PPO 49.4–67.4 % on 1,000 randomized static-obstacle
-   episodes across five reward weightings, with raw LiDAR beams and rudder-only control (3.1), and
-   for SAC succeeding more often than PPO (4.1).
-4. **[14] IHO S-44, Edition 6.2.0 (October 2024; adopted by IHO Circular Letter 21/2025).** Link:
-   https://iho.int/en/standards-and-specifications. Cited in this edition since Z25, which records
-   that Sections 1.5 and 1.6 of 6.2.0 were read in full; the PDF is not in the Reference folder.
-   Edition 6.0.0 (held) supports the sentence of Section 1.1 (findings, item 2).
-5. **[9] Sánchez-González et al. 2026, Reliab. Eng. Syst. Saf. 267, 111840.** https://doi.org/10.1016/j.ress.2025.111840.
-   Needed for the figures in Section 1.2.1: 855 publications reviewed, 464 attempted to implement
-   the rules, none achieved full compliance with the key operational rules, 29 recurring errors.
-6. **[51] Hart et al. 2024, Knowl.-Based Syst. 302, 112402.** https://doi.org/10.1016/j.knosys.2024.112402.
-   Needed for "a supervised risk estimate roughly halved collisions across learning algorithms"
-   (1.2.2) and for its use as a learner comparison (1.2.3).
-7. **[22] Kuwata et al. 2014, IEEE J. Ocean. Eng. 39, 110–119.** https://doi.org/10.1109/JOE.2013.2254214.
-   The folder holds the IROS 2011 conference precursor, not the cited journal article. Needed for
-   the reactive target's VO rule in the decoupled test episodes (3.4.2, 4.3) and for "added COLREGs
-   constraints" (1.2.1).
-8. **[8] Hagen et al. 2023, Ocean Eng. 288, 115991.** https://doi.org/10.1016/j.oceaneng.2023.115991.
-   Needed for "automatic evaluation encodes the evaluator's rule interpretation in its parameters"
-   (1.2.3), which the paper uses to frame its rule statement as an interpretation (2.2.1).
-9. **[11] Lin et al. 2025, IEEE Robot. Autom. Lett. 10, 1194–1201.** https://doi.org/10.1109/LRA.2024.3518839.
-   Needed for "trained on noise-perturbed object states, transferred to a simulator that segments
-   LiDAR point clouds" (1.2.3); a Word comment of 28 September 2026 also rests the
-   characterization of the reviewed set on this paper.
-10. **[60] Slawik et al. 2024, IFAC-PapersOnLine 58, 21–26.** https://doi.org/10.1016/j.ifacol.2024.10.027.
-    Needed for "domain randomization improved a path-following policy on a small vessel in a basin"
-    (1.2.3), which also supports the randomization design (2.1.2). Not in the Reference folder, but
-    held in the repository's `References/` folder; checked on 2026-12-27 (entry 60).
-11. **[23] Huang et al. 2019, Ocean Eng. 173, 142–156.** https://doi.org/10.1016/j.oceaneng.2018.12.053.
-    Cited in Section 1.2.1 both for relaxing the constant-velocity assumption and for guarantees
-    that rest on constant target velocity and two-ship encounters; the full text decides which holds.
-12. **[5] He et al. 2025, Ocean Eng. 338, 121966.** https://doi.org/10.1016/j.oceaneng.2025.121966.
-    Needed for "COLREGs track constraints tested in a towing tank" (1.2.1).
-13. **[12] Wu et al. 2025, Ocean Eng. 322, 120446.** https://doi.org/10.1016/j.oceaneng.2025.120446.
-    Needed for "mapless navigation from real-time LiDAR" (1.1, 1.2.3).
+None open. [6] and [19] were added on 30 December 2026. One choice remains: [79]
+(*Handbook of Marine Craft Hydrodynamics and Motion Control, 2nd ed.*) is held as the first edition, which supports the sentence; the second edition
+(https://doi.org/10.1002/9781119575016) is needed only if the entry keeps citing it (finding 14).
 
-### Group B: specific characterizations and method attributions
+### Secondary: not needed to proceed, but not yet in the folder
 
-14. **[68] Borges and Aldon 2004** — adaptive breakpoint detection attributed to this paper (2.3.1).
-15. **[70] Bar-Shalom et al. 2001** — constant-velocity model with piecewise-constant white
-    acceleration (2.3.1).
-16. **[79] Fossen 2021** and **[80] Fossen, Breivik and Skjetne 2003** — LOS guidance with a
-    fixed look-ahead distance (3.3); the Word comment on the publisher location of [79] is still
-    open. Breivik and Fossen (2004), held in the repository's `References/` folder and not cited in
-    Paper 3, names the look-ahead distance of LOS guidance along straight lines and cites [80].
-17. **[81] Fiorini and Shiller 1998** — velocity-obstacle definition used by the VO comparator (3.3).
-18. **[71] de Boer et al. 2005** — cross-entropy search in the safety layer (2.3.4).
-19. **[24] Fox et al. 1997** — DWA "scores the commands reachable within short-term acceleration
-    limits" (1.2.1); dynamic-window layer of the LOS-DWA comparator (3.3).
-20. **[25] Guan and Wang 2023** — deep Q-learning sets the weights of a COLREGs-filtered DWA (1.2.1).
-21. **[30] Sonntag et al. 2025** — hand-coded maneuver logic can embed designer bias that itself
-    violates the rules (1.2.1); track following with static and moving obstacles (1.2.2).
-22. **[31] Gonzalez-Garcia et al. 2022** — NMPC guarantee rests on an accurate model and explicitly
-    extracted obstacle geometry (1.2.1).
-23. **[17] Huang et al. 2020** and **[19] Öztürk et al. 2022** — short-horizon methods can stall in
-    local minima near close boundaries (1.2.1).
-24. **[32] Krasowski and Althoff 2024** — RL agent restricted to actions verified against
-    temporal-logic traffic rules (1.2.1).
-25. **[28] Eriksen et al. 2019** and **[57] Kufoalor et al. 2020** — MPC avoidance verified at sea
-    (1.2.1, 1.2.3).
-26. **[54] Kim et al. 2024** — autonomous navigation demonstrated in a canal (1.2.2).
-27. **[55] Hao et al. 2024** (open access) — restricted operating areas with ship domains (1.2.2).
-28. **[58] Villa et al. 2020** and **[59] Kim et al. 2022** — LiDAR-based static-obstacle avoidance
-    field-tested (1.2.3).
-29. **[3] Paulig and Okhrin 2024** — river path following with strong flows and shallow banks (1.2.2).
-30. **[41] Sawada et al. 2021** — recurrent policies evaluated on the Imazu scenarios (1.2.2).
-31. **[46] Lou et al. 2024** — two-level incentive reward (1.2.2).
-32. **[48] Wang et al. 2024** — hierarchical safe agent with a risk critic (1.2.2).
-33. **[52] Zhang et al. 2022** — model-reference design learns only a correction to a conventional
-    controller (1.2.2).
-34. **[29] Han et al. 2024** — navigation corridors with virtual obstacles (1.2.1).
-35. **[62] Larsen et al. 2021** (open access) — learner comparison sensitive to hyperparameters,
-    implementation and seeds (1.2.3).
-36. **[50] Krautwig et al. 2025** (open access) — reward parameterization alone shifts the
-    safety–efficiency trade-off (1.2.2).
-37. **[27] Johansen et al. 2016**, **[33] Vain et al. 2025**, **[26] Xu et al. 2024** — method
-    descriptions close to their titles (1.2.1); lowest priority in this group.
+**Free to read, to be saved by hand** (15). The automated download was refused, or the site could not
+be reached, on 30 December 2026:
 
-### Group C: cited for a general statement or a named method
+| Reference | Full title | Settled by the abstract | Link |
+|---|---|---|---|
+| [3] Paulig and Okhrin 2024 | Robust path following on rivers using bootstrapped reinforcement learning | high flow velocities, shallow banks | https://doi.org/10.1016/j.oceaneng.2024.117207 |
+| [7] García Maza and Poo Argüelles 2022 | COLREGs and their application in collision avoidance algorithms: A critical analysis | published algorithms inconsistent with the rules | https://doi.org/10.1016/j.oceaneng.2022.112029 |
+| [8] Hagen et al. 2023 | Safety and COLREG evaluation for marine collision avoidance algorithms | the authors' interpretation enters through the values of parameters and weights | https://doi.org/10.1016/j.oceaneng.2023.115991 |
+| [14] IHO S-44, Edition 6.2.0 | IHO Standards for Hydrographic Surveys, S-44, Edition 6.2.0 | read in full on 24 December 2026 (log, Z25); only the file is missing, Edition 6.0.0 is held | https://iho.int/en/standards-and-specifications |
+| [26] Xu et al. 2024 | Hybrid path planning method for USV using bidirectional A∗ and improved DWA considering the manoeuvrability and COLREGs | A* with a DWA cost function | https://doi.org/10.1016/j.oceaneng.2024.117210 |
+| [27] Johansen et al. 2016 | Ship collision avoidance and COLREGS compliance using simulation-based control behavior selection with predictive hazard assessment | finite set of control behaviors evaluated by simulated prediction | https://eprints.qut.edu.au/95578/1/colregs.pdf |
+| [28] Eriksen et al. 2019 | The branching-course model predictive control algorithm for maritime collision avoidance | full-scale experiments in the Trondheimsfjord | https://doi.org/10.1002/rob.21900 |
+| [29] Han et al. 2024 | COLREGs-adaptive trajectory planning and decision-making in maritime autonomous surface ships | virtual obstacles and navigation corridors as constraints | https://research.aalto.fi/files/179291761/ENG_Han_et_al_COLREGs_Adaptive_Trajectory_Planning_and_Decision-Making_Ocean_Engineering.pdf |
+| [30] Sonntag et al. 2025 | A COLREGs compliance reinforcement learning approach for USV manoeuvring in track-following and collision avoidance problems | hand-coded behaviors carry a bias that can violate the COLREGs; static and moving obstacles | https://doi.org/10.1016/j.oceaneng.2024.119907 |
+| [37] Deraj et al. 2023 | Deep reinforcement learning based controller for ship navigation | path following of a ship with deep Q-learning | https://hdl.handle.net/11250/4796706 |
+| [43] Heiberg et al. 2022 | Risk-based implementation of COLREGs for autonomous surface vehicles using deep reinforcement learning | COLREGs in DRL through collision risk theory | https://doi.org/10.1016/j.neunet.2022.04.008 |
+| [51] Hart et al. 2024 | Two-step dynamic obstacle avoidance | supervised risk estimate halves the collisions, for different RL agents | https://doi.org/10.1016/j.knosys.2024.112402 |
+| [52] Zhang et al. 2022 | Model-reference reinforcement learning for collision-free tracking control of autonomous surface vehicles | RL added to a conventional baseline controller | https://research.manchester.ac.uk/en/publications/89aa1267-65b7-4470-9951-c9bc14c8d15c |
+| [57] Kufoalor et al. 2020 | Autonomous maritime collision avoidance: Field verification of autonomous surface vehicle behavior in challenging scenarios | MPC sea trials in the North Sea | https://doi.org/10.1002/rob.21919 |
+| [71] de Boer et al. 2005 | A tutorial on the cross-entropy method | title only (cross-entropy method) | https://research.utwente.nl/en/publications/750fabed-bacb-467c-8faf-d98b87f77436 |
 
-Not load-bearing for a specific fact: each is cited for a general statement or as the source of a
-named method, which the title or abstract establishes. Listed so that every cited work can still be
-confirmed against its full text. "Open access" is marked only where a Creative Commons license is
-on the Crossref record or the venue is open (arXiv, PMLR, JMLR); elsewhere access was not checked.
+**Paywalled** (19):
 
-38. **[1] Negenborn et al. 2023, Nature 615, 30–33.** https://doi.org/10.1038/d41586-023-00557-5.
-    ASVs are approaching routine operation, much of it in restricted waterways (1.1).
-39. **[7] García Maza and Poo Argüelles 2022, Ocean Eng. 261, 112029** (open access, CC BY-NC-ND).
-    https://doi.org/10.1016/j.oceaneng.2022.112029. Interpretive choices in encoding the rules are a
-    recurring source of error (1.1). ScienceDirect refused the automated download
-    (HTTP 403, 2026-12-16); to be downloaded by hand.
-40. **[20] Qiao et al. 2023, IEEE Trans. Intell. Transp. Syst. 24, 3678–3701.**
-    https://doi.org/10.1109/TITS.2023.3235911. Survey coverage of learning-based navigation (1.2.1).
-    A copy is held in the repository's `References/` folder (not yet checked).
-41. **[35] Woo, Yu and Kim 2019, Ocean Eng. 183, 155–166.** https://doi.org/10.1016/j.oceaneng.2019.04.099.
-    DRL applied to ASV path following (1.2.2).
-42. **[36] Zhao et al. 2021, IEEE Trans. Intell. Transp. Syst. 22, 6208–6220.**
-    https://doi.org/10.1109/TITS.2020.2989352. DRL applied to ASV path following (1.2.2).
-43. **[37] Deraj et al. 2023, Ocean Eng. 273, 113937.** https://doi.org/10.1016/j.oceaneng.2023.113937.
-    DRL applied to ship path following (1.2.2).
-44. **[40] Zhao and Roh 2019, Ocean Eng. 191, 106436.** https://doi.org/10.1016/j.oceaneng.2019.106436.
-    Multiship avoidance with DRL (1.2.2).
-45. **[42] Chun et al. 2024, Int. J. Nav. Archit. Ocean Eng. 16, 100579** (open access, CC BY-NC-ND).
-    https://doi.org/10.1016/j.ijnaoe.2023.100579. Joint path and speed control (1.2.2). ScienceDirect refused the automated download
-    (HTTP 403, 2026-12-16). A copy is held in the repository's `References/` folder (not yet
-    checked).
-46. **[43] Heiberg et al. 2022, Neural Netw. 152, 17–33** (open access, CC BY).
-    https://doi.org/10.1016/j.neunet.2022.04.008. A risk-based COLREGs reward (1.2.2). ScienceDirect refused the automated download
-    (HTTP 403, 2026-12-16); to be downloaded by hand.
-47. **[45] Zheng et al. 2023, Ocean Coast. Manag. 242, 106689.** https://doi.org/10.1016/j.ocecoaman.2023.106689.
-    Recurrent learning under partial observability (1.2.2).
-48. **[47] Yang et al. 2024, Expert Syst. Appl. 254, 124388.** https://doi.org/10.1016/j.eswa.2024.124388.
-    DRL combined with velocity obstacles (1.2.2).
-49. **[49] Teitgen et al. 2023, Ocean Eng. 281, 114807.** https://doi.org/10.1016/j.oceaneng.2023.114807.
-    Collision-grid representations for dense traffic (1.2.2). The Crossref record carries an
-    Elsevier open-access user license; free access not confirmed. A copy is held in the
-    repository's `References/` folder (not yet checked).
-50. **[66] Tobin et al. 2017, Proc. IEEE/RSJ IROS, 23–30.** https://doi.org/10.1109/IROS.2017.8202133;
-    preprint open access at https://doi.org/10.48550/arXiv.1703.06907. Domain randomization as a
-    method (2.1.2). The arXiv preprint is held (`[66] (preprint) Domain randomization for
-    transferring deep neural networks from simulation to the real world.pdf`) and supports the
-    citation since Z3; the IROS version is not held. See findings, item 10.
-51. **[67] Hart, Nilsson and Raphael 1968, IEEE Trans. Syst. Sci. Cybern. 4, 100–107.**
-    https://doi.org/10.1109/TSSC.1968.300136. A* search for the static route of every layout (2.1.4).
-52. **[69] Kalman 1960, J. Basic Eng. 82, 35–45.** https://doi.org/10.1115/1.3662552. Kalman filter
-    for the target tracks (2.3.1).
-53. **[74] Hochreiter and Schmidhuber 1997, Neural Comput. 9, 1735–1780.**
-    https://doi.org/10.1162/neco.1997.9.8.1735. LSTM in recurrent PPO (3.1).
-Held already: [2], [4], [10], [15], [16], [18], [21], [34], [38], [39], [44], [53], [56], [61],
-[63], [64], [72], [73], [75], [76], [77], [78], [82]; [6], [14], [22] and [66] are held only in
-another form (see above). Groups A–C
-together with these cover all 82 references.
+| Reference | Full title | Settled by the abstract | Link |
+|---|---|---|---|
+| [1] Negenborn et al. 2023 | Autonomous ships are on the horizon: Here's what we need to know | title only | https://doi.org/10.1038/d41586-023-00557-5 |
+| [12] Wu et al. 2025 | Risk-aware deep reinforcement learning for mapless navigation of unmanned surface vehicles in uncertain and congested environments | navigation from real-time LiDAR without a prior map | https://doi.org/10.1016/j.oceaneng.2025.120446 |
+| [22] Kuwata et al. 2014 | Safe maritime autonomous navigation with COLREGS, using velocity obstacles | COLREGs encoded in velocity obstacles; the 2011 conference version is held | https://doi.org/10.1109/JOE.2013.2254214 |
+| [24] Fox et al. 1997 | The dynamic window approach to collision avoidance | the origin of the dynamic window approach | https://doi.org/10.1109/100.580977 |
+| [25] Guan and Wang 2023 | Autonomous collision avoidance of unmanned surface vehicles based on improved A-star and dynamic window approach algorithms | deep Q-network trains the DWA weights; velocities filtered by the COLREGs | https://doi.org/10.1109/MITS.2022.3229109 |
+| [35] Woo et al. 2019 | Deep reinforcement learning-based controller for path following of an unmanned surface vehicle | DRL path following | https://doi.org/10.1016/j.oceaneng.2019.04.099 |
+| [36] Zhao et al. 2021 | Path following optimization for an underactuated USV using smoothly-convergent deep reinforcement learning | DRL path following | https://doi.org/10.1109/TITS.2020.2989352 |
+| [40] Zhao and Roh 2019 | COLREGs-compliant multiship collision avoidance based on deep reinforcement learning | multiship avoidance with DRL (title) | https://doi.org/10.1016/j.oceaneng.2019.106436 |
+| [46] Lou et al. 2024 | A balanced collision avoidance algorithm for USVs in complex environment: A deep reinforcement learning approach | two-level incentive reward | https://doi.org/10.1109/TITS.2024.3478319 |
+| [47] Yang et al. 2024 | A human-like collision avoidance method for USVs based on deep reinforcement learning and velocity obstacle | title only (DRL and velocity obstacle) | https://doi.org/10.1016/j.eswa.2024.124388 |
+| [54] Kim et al. 2024 | Field experiment of autonomous ship navigation in canal and surrounding nearshore environments | field experiment in a canal | https://doi.org/10.1002/rob.22262 |
+| [58] Villa et al. 2020 | Path-following with LiDAR-based obstacle avoidance of an unmanned surface vehicle in harbor conditions | LiDAR obstacle avoidance, simulation and field test | https://doi.org/10.1109/TMECH.2020.2997970 |
+| [66] Tobin et al. 2017 (IROS version) | Domain randomization for transferring deep neural networks from simulation to the real world | the arXiv preprint is held and supports the sentence | https://doi.org/10.1109/IROS.2017.8202133 |
+| [67] Hart et al. 1968 | A formal basis for the heuristic determination of minimum cost paths | the origin of A* | https://doi.org/10.1109/TSSC.1968.300136 |
+| [68] Borges and Aldon 2004 | Line extraction in 2D range images for mobile robotics | adaptive breakpoint threshold set from the range | https://doi.org/10.1023/B:JINT.0000038945.55712.65 |
+| [69] Kalman 1960 | A new approach to linear filtering and prediction problems | the origin of the Kalman filter | https://doi.org/10.1115/1.3662552 |
+| [70] Bar-Shalom et al. 2001 | Estimation with Applications to Tracking and Navigation | textbook on tracking; the motion model itself is not named in the publisher text | https://doi.org/10.1002/0471221279 |
+| [74] Hochreiter and Schmidhuber 1997 | Long short-term memory | the origin of LSTM | https://doi.org/10.1162/neco.1997.9.8.1735 |
+| [81] Fiorini and Shiller 1998 | Motion planning in dynamic environments using velocity obstacles | definition of the velocity obstacle for a target at a given velocity | https://doi.org/10.1177/027836499801700706 |
+
+### Held
+
+[2], [4], [5], [6], [9], [10], [11], [13], [15], [16], [17], [18], [19], [20], [21], [23], [31],
+[32], [33], [34], [38], [39], [41], [42], [44], [45], [48], [49], [50], [53], [55], [56], [59],
+[60], [61], [62], [63], [64], [65], [72], [73], [75], [76], [77], [78], [80], [82] (47 references;
+[6] as the US Coast Guard print of the International Rules, [23], [32] and [48] as accepted
+manuscripts, [75] as the arXiv version). [14], [22], [66] and [79] are held only in another form
+(preprint, earlier edition or conference version).
 
 ---
 
@@ -231,7 +143,9 @@ together with these cover all 82 references.
    classification follows Xu et al. (2020). Attribution note only.
 6. **[23] Huang et al. 2019, Section 1.2.1.** Cited both for relaxing the constant-velocity
    assumption and for a guarantee resting on constant target velocity and two-ship encounters.
-   Not checked; the full text is needed (Group A, item 11).
+   **Settled by the abstract (30 December 2026):** it names constant target
+   velocity, two-ship scenarios and simplified dynamics as the strong assumptions of most studies,
+   which the source sets out to relax. Both citations are consistent with it.
 7. **[80] Fossen, Breivik and Skjetne 2003.** The Crossref record (IFAC Proceedings Volumes 36(21))
    gives pages 211–216, as in the entry. This answers the page question of the Word comment of
    22 October 2026; the publisher-location comment on [79] remains. Block X's status list keeps
@@ -261,6 +175,53 @@ together with these cover all 82 references.
     already supports the transfer benefit for a model-scale vessel. **Resolved in block Z (Z3):**
     the sentence now reads "a use of domain randomization [66] that has improved the transfer …
     [60]", so [66] is cited for the method, which the preprint supports.
+
+11. **[33] Vain et al. 2025, Section 1.2.1.** The paper states that "constraint programming has
+    verified the safety of decision logic under the COLREGs". The full text (30 December 2026) does
+    not say this. It formalizes Rules 14, 15 and 17 as constraint logic programs and finds the
+    conditions under which autonomous vessels could deadlock, or take infeasible or dangerous paths
+    (its abstract and Section X). Possible wording: "and constraint programming has exposed
+    conditions under which decisions based on the COLREGs can still end in deadlock or a dangerous
+    approach [33]". Open.
+
+12. **[45] Zheng et al. 2023, Section 1.2.2.** The paper cites it for "recurrent learning under
+    partial observability [44,45]". The source models partial observability, but its network is
+    convolutional: local images, a CNN and PPO (its Section 3.1). No recurrent layer is described.
+    Possible wording: "learning under partial observability [44,45]". Open.
+
+13. **[80] Fossen et al. 2003, Section 3.3.** The paper cites it for LOS guidance "with a fixed
+    look-ahead". The source aims at the point where a circle of n ship lengths around the ship
+    meets the path (its Eq. (3)). The radius is fixed; the look-ahead along the path is not, as it
+    shortens with the cross-track error. It supports LOS guidance in general. Possible change: cite
+    [79] alone after "fixed look-ahead" and [80] after "line-of-sight (LOS) guidance". The order of
+    first citation then becomes [80], [79], so the two numbers would swap. Open.
+
+14. **[79] Fossen, edition.** The entry cites the second edition (2021); the held copy is the first
+    (2011, John Wiley & Sons, Chichester, UK; https://doi.org/10.1002/9781119994138). Section 10.3.2
+    of the first edition covers lookahead-based steering, which steers toward a point a lookahead
+    distance ahead of the projection on the path. Either the entry changes to the first edition,
+    which also settles the publisher location, or the second edition is checked. Open.
+
+15. **[17] Huang et al. 2020, Section 1.2.1.** The source states that the dynamic window approach is
+    susceptible to local minima and that the solution of nonlinear MPC is a local minimum. It does
+    not tie this to a short horizon or to close boundaries. Possible wording: "or a local search
+    that can stall in local minima [17]". [19] was checked
+    as well (30 December 2026): it describes local minima only for artificial potential fields, which
+    can trap a vessel near obstacles, and does not tie them to a short horizon either. Open.
+
+16. **[59] Kim et al. 2022, Section 1.2.3.** The paper says LiDAR-based static-obstacle avoidance
+    "has been field-tested [58,59]". The source tested a real catamaran ASV with GPS and a 2D LiDAR,
+    but its Figure 15 shows an outdoor pool with walls, not open water. The paper calls its own
+    comparable trials basin tests in the same paragraph. Possible wording: "has been tested on the
+    water [58,59]". Open.
+
+17. **[6] COLREGs, Section 2.2.1** (30 December 2026). The marker [CHECK — official COLREGs text]
+    can be removed. Rule 8(f)(iii): a vessel whose passage is not to be impeded "remains fully
+    obliged to comply" with the steering rules when the two vessels approach so as to involve risk of
+    collision. Rule 9(b) and 9(d), the early action of Rule 8(f)(i), slackening speed (Rule 8(e)), the
+    precedence of Rule 13, and Rules 14(a), 15(a), 16 and 17(a)(i) agree with Section 2.2.1 and
+    Table 3. Checked against the International text of the US Coast Guard handbook, which lists the
+    IMO amendments up to A.1085(28), 2013. To be applied in the draft.
 
 ---
 
@@ -308,8 +269,8 @@ together with these cover all 82 references.
 - **Venue and year:** Ocean Eng. 338, 121966; 2025
 - **Link:** https://doi.org/10.1016/j.oceaneng.2025.121966
 - **Purpose:** Section 1.1: restricted-water research (with [2]–[4]). Section 1.2.1: MPC with COLREGs track constraints tested in a towing tank.
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** yes (`[5] COLREGs-compliant model predictive collision avoidance for autonomous ships in restricted environments.pdf`)
+- **Claim checked against the full text:** yes (2026-12-30). MPC with track constraints governed by the COLREGs; free-running tests in the Towing Tank for Manoeuvres in Confined Water, with moving obstacles simulated in the controller.
 
 ### 6. IMO, COLREGs 1972
 - **Title:** Convention on the International Regulations for Preventing Collisions at Sea, 1972 (COLREGs), as amended
@@ -317,8 +278,8 @@ together with these cover all 82 references.
 - **Venue and year:** IMO, London; 1972, as amended
 - **Link:** none found (no DOI); IMO summary page https://www.imo.org/en/About/Conventions/Pages/COLREG.aspx
 - **Purpose:** Section 1.1: behavior consistent with the COLREGs is required; Rule 9(d), a vessel shall not cross a narrow channel if that impedes a vessel that can navigate safely only within it. Section 2.2.1: Rules 13–15 (overtaking, head-on, crossing), Rules 8 and 16 (give-way action, including slowing down), Rule 17 (stand-on when overtaken); Rule 9(b), a vessel under 20 m shall not impede a vessel confined to the channel, the basis of the crossing convention; not impeding as a duty of early action leaving sufficient sea room; the vessel not to be impeded keeps its own duties ([CHECK — official COLREGs text]).
-- **Full text held:** no (summary page only: `[6] COLREGs - IMO summary page.pdf`)
-- **Claim checked against the full text:** partly, against the summary page: Rule 9(a), 9(b), 9(d) wording and the Rule 8(f) early-action duty supported; the retained duties of the vessel not to be impeded not on the page; Rules 8 and 13–17 only by topic.
+- **Full text held:** yes (`[6] (US Coast Guard print) Convention on the International Regulations for Preventing Collisions at Sea, 1972 (COLREGs).pdf`, International text only; also `[6] COLREGs - IMO summary page.pdf`)
+- **Claim checked against the full text:** yes (2026-12-30). Rules 8(e), 8(f), 9(b), 9(d) and 13–17 agree with the draft (findings, item 17).
 
 ### 7. García Maza and Poo Argüelles 2022
 - **Title:** COLREGs and their application in collision avoidance algorithms: A critical analysis
@@ -344,8 +305,8 @@ together with these cover all 82 references.
 - **Venue and year:** Reliab. Eng. Syst. Saf. 267, 111840; 2026
 - **Link:** https://doi.org/10.1016/j.ress.2025.111840
 - **Purpose:** Section 1.1: interpretive choices as a source of error. Section 1.2.1: of 855 publications reviewed, 464 attempted to implement the rules, none achieved full compliance with the key operational rules, 29 recurring errors identified. Section 1.2.3: the prevalence of implementation errors argues for stating the implemented interpretation and claiming no legal compliance.
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** yes (`[9] Reliability of maritime collision avoidance systems algorithms in the implementation of COLREGs.pdf`)
+- **Claim checked against the full text:** yes (2026-12-30). 855 articles in the corpus, 464 systems that engage with the COLREGs, none fully compliant with the 12 key operational rules, 29 recurrent errors (its Table 15).
 
 ### 10. Helgesen et al. 2022
 - **Title:** Heterogeneous multi-sensor tracking for an autonomous surface vehicle in a littoral environment
@@ -362,8 +323,8 @@ together with these cover all 82 references.
 - **Venue and year:** IEEE Robot. Autom. Lett. 10, 1194–1201; 2025
 - **Link:** https://doi.org/10.1109/LRA.2024.3518839
 - **Purpose:** Section 1.1: perception and control can be integrated (with [12]). Section 1.2.3: policy trained on noise-perturbed object states and transferred to a simulator that segments LiDAR point clouds; also one of the learner comparisons ([11], [51], [60], [62]).
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** yes (`[11] Distributional reinforcement learning based integrated decision making and control for autonomous surface vehicles.pdf`)
+- **Claim checked against the full text:** yes (2026-12-30). Training receives object states directly, with Gaussian noise on position and velocity and von Mises noise on radius (its Eqs. (13)–(15)); evaluation in Gazebo (VRX) segments LiDAR point clouds.
 
 ### 12. Wu et al. 2025
 - **Title:** Risk-aware deep reinforcement learning for mapless navigation of unmanned surface vehicles in uncertain and congested environments
@@ -380,8 +341,8 @@ together with these cover all 82 references.
 - **Venue and year:** Drones 10, 680; 2026
 - **Link:** https://doi.org/10.3390/drones10090680
 - **Purpose:** Section 1.1: the basin of the previous static-obstacle study; this paper is the next step (restricted water without traffic there, with traffic here). Section 1.2.3: LiDAR-based static-obstacle avoidance tested in a basin. Section 1.3: SAC as the learner of the earlier studies (with [65]). Section 2.1.2: the Bluefin ASV; mass 64.55 kg and the added masses (Table 1). Section 2.1.1: the same effective horizon, about 10 s. Section 2.1.3: the 10 × 25 m basin. Section 2.3.1: feasibility pooling as stated there; that study's safe width was the breadth alone. Section 2.3.2: the cross-track sign convention, reversed here. Section 3.1: SAC 92.4 % against PPO 90.5 % on 500 episodes; three seeds per learner, as in that study. Section 3.4.1: layouts L1–L3 are that study's basin layouts. Section 4.1: SAC succeeded more often than PPO (with [65]). Section 5.1: the vessel, its 2D LiDAR and the basin; the 19 field logs replayed in shadow mode. Section 5.2: simulation and field compared in that study's manner.
-- **Full text held:** not in the Reference folder; the published PDF is `PhD/2 First Journal Paper - Static Obstacle/drones-10-00680-v2.pdf`
-- **Claim checked against the full text:** partly (2026-12-27, the sentences changed since block W, and the L1–L3 layouts). Effective horizon: γ = 0.99 at the 10 Hz control period (its Table 2 and Section 3.1), 1/(1 − γ) = 100 steps = 10 s, against 0.951 at 0.5 s here, about 10.2 s. Three seeds for SAC and for PPO (its Section 3.3, Tables 4 and 5). Safe width: "Safety-adjusted vessel width" 0.50 (its Table 2) equals the breadth, 0.50 m (its Table 6). Layouts: three fixed three-obstacle layouts in the field trials (its Figure 7). The other uses were not checked in this pass.
+- **Full text held:** yes (`[13] Deep reinforcement learning control for path following and static obstacle avoidance for autonomous surface vessels.pdf`; copied 2026-12-30)
+- **Claim checked against the full text:** partly (2026-12-27, the sentences changed since block W, and the L1–L3 layouts). Effective horizon: γ = 0.99 at the 10 Hz control period (its Table 2 and Section 3.1), 1/(1 − γ) = 100 steps = 10 s, against 0.951 at 0.5 s here, about 10.2 s. Three seeds for SAC and for PPO (its Section 3.3, Tables 4 and 5). Safe width: "Safety-adjusted vessel width" 0.50 (its Table 2) equals the breadth, 0.50 m (its Table 6). Layouts: three fixed three-obstacle layouts in the field trials (its Figure 7). Also checked on 2026-12-30: mass 64.55 kg and added masses 3.66 and 62.74 kg, which give m11 = 68.21 and m22 = 127.29 kg here; the cross-track sign (its Eq. 14, positive to port); SAC 92.4 % against PPO 90.5 %; simulated and field trajectories overlaid (its Figure 8). The count of 19 field logs is the project's own record, not a statement of the source.
 
 ### 14. IHO S-44 Ed. 6.2.0 (2024)
 - **Title:** IHO Standards for Hydrographic Surveys, S-44, Edition 6.2.0
@@ -416,8 +377,8 @@ together with these cover all 82 references.
 - **Venue and year:** Saf. Sci. 121, 451–473; 2020
 - **Link:** https://doi.org/10.1016/j.ssci.2019.09.018 (found)
 - **Purpose:** Section 1.2.1: survey coverage (with [18]–[21]); short-horizon methods can stall in local minima near close boundaries (with [19]).
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** yes (`[17] Ship collision avoidance methods - State-of-the-art.pdf`)
+- **Claim checked against the full text:** partly (2026-12-30). Local minima supported for the dynamic window approach and nonlinear MPC; not tied to a short horizon or close boundaries (findings, item 15).
 
 ### 18. Burmeister and Constapel 2021
 - **Title:** Autonomous collision avoidance at sea: A survey
@@ -434,8 +395,8 @@ together with these cover all 82 references.
 - **Venue and year:** Ocean Eng. 251, 111010; 2022
 - **Link:** https://doi.org/10.1016/j.oceaneng.2022.111010 (found)
 - **Purpose:** Section 1.2.1: survey coverage; short-horizon methods can stall in local minima near close boundaries (with [17]).
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** yes (`[19] Review of path planning algorithms in maritime autonomous surface ships - Navigation safety perspective.pdf`; the leading "A" is dropped)
+- **Claim checked against the full text:** partly (2026-12-30). Survey coverage supported; local minima only for artificial potential fields, not tied to a short horizon (findings, item 15).
 
 ### 20. Qiao et al. 2023
 - **Title:** Survey of deep learning for autonomous surface vehicles in marine environments
@@ -443,8 +404,8 @@ together with these cover all 82 references.
 - **Venue and year:** IEEE Trans. Intell. Transp. Syst. 24, 3678–3701; 2023
 - **Link:** https://doi.org/10.1109/TITS.2023.3235911
 - **Purpose:** Section 1.2.1: survey coverage of learning-based navigation (with [17]–[19], [21]).
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** yes (`[20] Survey of deep learning for autonomous surface vehicles in marine environments.pdf`; copied 2026-12-30)
+- **Claim checked against the full text:** yes (2026-12-30). A survey of deep learning for ASVs that covers DRL-based path planning and collision avoidance.
 
 ### 21. Wu et al. 2025 (LLM survey)
 - **Title:** Towards LLM enhanced decision: A survey on reinforcement learning based ship collision avoidance
@@ -470,8 +431,8 @@ together with these cover all 82 references.
 - **Venue and year:** Ocean Eng. 173, 142–156; 2019
 - **Link:** https://doi.org/10.1016/j.oceaneng.2018.12.053
 - **Purpose:** Section 1.2.1: later VO work relaxed the constant-velocity and simplified-dynamics assumptions; guarantees rest on prediction assumptions such as constant target velocity and two-ship encounters (the two uses pull in opposite directions; findings, item 6).
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** accepted manuscript (`[23] (accepted manuscript) Generalized velocity obstacle algorithm for preventing ship collisions at sea.pdf`)
+- **Claim checked against the full text:** yes (2026-12-30). The source relaxes constant target velocity, two-ship encounters and simplified dynamics (findings, item 6).
 
 ### 24. Fox, Burgard and Thrun 1997
 - **Title:** The dynamic window approach to collision avoidance
@@ -542,8 +503,8 @@ together with these cover all 82 references.
 - **Venue and year:** Ocean Eng. 266, 112900; 2022
 - **Link:** https://doi.org/10.1016/j.oceaneng.2022.112900
 - **Purpose:** Section 1.2.1: classical guarantees rest on an accurate model and explicitly extracted obstacle geometry.
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** yes (`[31] Path-following and LiDAR-based obstacle avoidance via NMPC for an autonomous surface vehicle.pdf`)
+- **Claim checked against the full text:** yes for the obstacle geometry (2026-12-30): LiDAR cells are clustered into objects with a center and radius, used as circular constraints. The method predicts with a nonlinear vessel model; that an accurate model is a condition is the paper's reading, and the source reports success despite model uncertainty.
 
 ### 32. Krasowski and Althoff 2024
 - **Title:** Provable traffic rule compliance in safe reinforcement learning on the open sea
@@ -551,8 +512,8 @@ together with these cover all 82 references.
 - **Venue and year:** IEEE Trans. Intell. Veh. 9, 7617–7634; 2024
 - **Link:** https://doi.org/10.1109/TIV.2024.3400597
 - **Purpose:** Section 1.2.1: formal enforcement; an RL agent restricted to actions verified against temporal-logic traffic rules.
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** accepted version (`[32] (accepted version) Provable traffic rule compliance in safe reinforcement learning on the open sea.pdf`)
+- **Claim checked against the full text:** yes (2026-12-30). Traffic rules formalized in temporal logic; the agent is restricted to verified actions.
 
 ### 33. Vain et al. 2025
 - **Title:** Constraint programming-based verification of COLREG safety
@@ -560,8 +521,8 @@ together with these cover all 82 references.
 - **Venue and year:** IEEE J. Ocean. Eng. 50, 2797–2821; 2025
 - **Link:** https://doi.org/10.1109/JOE.2025.3592285
 - **Purpose:** Section 1.2.1: constraint programming has verified the COLREG safety of decision logic.
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** yes (`[33] Constraint programming-based verification of COLREG safety.pdf`)
+- **Claim checked against the full text:** yes, not supported as written (2026-12-30) (findings, item 11).
 
 ### 34. Thyri and Breivik 2022 (IFAC)
 - **Title:** Partly COLREGs-compliant collision avoidance for ASVs using encounter-specific velocity obstacles
@@ -632,8 +593,8 @@ together with these cover all 82 references.
 - **Venue and year:** J. Mar. Sci. Technol. 26, 509–524; 2021
 - **Link:** https://doi.org/10.1007/s00773-020-00755-0
 - **Purpose:** Section 1.2.2: recurrent policies evaluated on the Imazu scenarios.
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** yes (`[41] Automatic ship collision avoidance using deep reinforcement learning with LSTM in continuous action spaces.pdf`)
+- **Claim checked against the full text:** yes (2026-12-30). LSTM policy trained on the Imazu problem.
 
 ### 42. Chun et al. 2024
 - **Title:** Method for collision avoidance based on deep reinforcement learning with path-speed control for an autonomous ship
@@ -641,8 +602,8 @@ together with these cover all 82 references.
 - **Venue and year:** Int. J. Nav. Archit. Ocean Eng. 16, 100579; 2024
 - **Link:** https://doi.org/10.1016/j.ijnaoe.2023.100579
 - **Purpose:** Section 1.2.2: joint path and speed control.
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** yes (`[42] Method for collision avoidance based on deep reinforcement learning with path-speed control for an autonomous ship.pdf`; copied 2026-12-30)
+- **Claim checked against the full text:** yes (2026-12-30). The method controls path and speed together, through rudder angle and propeller speed.
 
 ### 43. Heiberg et al. 2022
 - **Title:** Risk-based implementation of COLREGs for autonomous surface vehicles using deep reinforcement learning
@@ -668,8 +629,8 @@ together with these cover all 82 references.
 - **Venue and year:** Ocean Coast. Manag. 242, 106689; 2023
 - **Link:** https://doi.org/10.1016/j.ocecoaman.2023.106689 (found)
 - **Purpose:** Section 1.2.2: recurrent learning under partial observability (with [44]).
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** yes (`[45] A partially observable multi-ship collision avoidance decision-making model based on deep reinforcement learning.pdf`)
+- **Claim checked against the full text:** yes, "recurrent" not supported (2026-12-30) (findings, item 12).
 
 ### 46. Lou et al. 2024
 - **Title:** A balanced collision avoidance algorithm for USVs in complex environment: A deep reinforcement learning approach
@@ -695,8 +656,8 @@ together with these cover all 82 references.
 - **Venue and year:** Knowl.-Based Syst. 300, 112205; 2024
 - **Link:** https://doi.org/10.1016/j.knosys.2024.112205
 - **Purpose:** Section 1.2.2: a hierarchical safe agent with a risk critic.
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** accepted manuscript (`[48] (accepted) COLERGs-constrained safe reinforcement learning for realising MASS's risk-informed collision avoidance decision making.pdf`)
+- **Claim checked against the full text:** yes (2026-12-30). Safe hierarchical reinforcement learning with a risk critic.
 
 ### 49. Teitgen et al. 2023
 - **Title:** Dynamic trajectory planning for ships in dense environment using collision grid with deep reinforcement learning
@@ -704,8 +665,8 @@ together with these cover all 82 references.
 - **Venue and year:** Ocean Eng. 281, 114807; 2023
 - **Link:** https://doi.org/10.1016/j.oceaneng.2023.114807
 - **Purpose:** Section 1.2.2: collision-grid representations for dense traffic.
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** yes (`[49] Dynamic trajectory planning for ships in dense environment using collision grid with deep reinforcement learning.pdf`; copied 2026-12-30)
+- **Claim checked against the full text:** yes (2026-12-30). A collision grid built from the agent's observations represents areas of high traffic (its Section 3).
 
 ### 50. Krautwig et al. 2025
 - **Title:** Navigating the trade-offs: A quantitative analysis of reinforcement learning reward functions for autonomous maritime collision avoidance
@@ -713,8 +674,8 @@ together with these cover all 82 references.
 - **Venue and year:** J. Mar. Sci. Eng. 13, 2233; 2025
 - **Link:** https://doi.org/10.3390/jmse13122233
 - **Purpose:** Section 1.2.2: reward parameterization alone shifts the safety–efficiency trade-off.
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** yes (`[50] Navigating the trade-offs - A quantitative analysis of RL reward functions for autonomous maritime collision avoidance.pdf`; "RL" shortens the title to stay within the Windows path limit)
+- **Claim checked against the full text:** yes (2026-12-30). Agents trained with different reward parameters trade speed against obstacle distance.
 
 ### 51. Hart, Waltz and Okhrin 2024
 - **Title:** Two-step dynamic obstacle avoidance
@@ -758,8 +719,8 @@ together with these cover all 82 references.
 - **Venue and year:** J. Mar. Sci. Eng. 12, 1428; 2024
 - **Link:** https://doi.org/10.3390/jmse12081428
 - **Purpose:** Section 1.2.2: learning methods for restricted operating areas with ship domains.
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** yes (`[55] USV collision avoidance decision-making based on the improved PPO algorithm in restricted waters.pdf`)
+- **Claim checked against the full text:** yes (2026-12-30). PPO in restricted waters with a ship-domain model and an action-area model (its Section 2).
 
 ### 56. Han et al. 2020
 - **Title:** Autonomous collision detection and avoidance for ARAGON USV: Development and field tests
@@ -794,17 +755,17 @@ together with these cover all 82 references.
 - **Venue and year:** Ocean Eng. 257, 111508; 2022
 - **Link:** https://doi.org/10.1016/j.oceaneng.2022.111508
 - **Purpose:** Section 1.2.3: LiDAR-based static-obstacle avoidance field-tested (with [58]).
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** yes (`[59] Numerical and experimental study on the obstacle collision avoidance system using a 2D LiDAR sensor for an autonomous surface vehicle.pdf`; the leading "A" is dropped to stay within the Windows path limit)
+- **Claim checked against the full text:** yes (2026-12-30). Static obstacles and a wall avoided by a real ASV with a 2D LiDAR, in an outdoor walled pool rather than open water (findings, item 16).
 
 ### 60. Slawik et al. 2024
 - **Title:** Deep reinforcement learning for path-following control of an autonomous surface vehicle using domain randomization
 - **Authors:** Slawik, T.; Wehbe, B.; Christensen, L.; Kirchner, F.
 - **Venue and year:** IFAC-PapersOnLine 58, 21–26; 2024
 - **Link:** https://doi.org/10.1016/j.ifacol.2024.10.027
-- **Purpose:** Section 1.2.3: domain randomization improved a path-following policy on a small vessel in a basin; one of the learner comparisons. Section 2.1.2: randomization has improved transfer of learned path following to a model-scale vessel, which supports randomizing the dynamics every episode.
-- **Full text held:** not in the Reference folder; a copy is in the repository's `References/` folder (`Deep Reinforcement Learning for Path-Following Control of an Autonomous Surface Vehicle using Domain Randomization.pdf`)
-- **Claim checked against the full text:** yes, with one wording point (2026-12-27). The vessel is the "small-scale ASV" Niriis (1.35 m, 10.5 kg) in a 23 m × 19 m test basin, which matches Section 1.2.3; Section 2.1.2 calls it "model-scale", which the source does not. Domain randomization (Gaussian noise of 5 % and 10 % on the model parameters) reduced the real-hardware tracking error substantially for DDPG and PPO and only slightly for SAC (its Section 5.2 and Conclusion).
+- **Purpose:** Section 1.2.3: domain randomization improved a path-following policy on a small vessel in a basin; one of the learner comparisons. Section 2.1.2: randomization has improved transfer of learned path following to a small vessel in a basin, which supports randomizing the dynamics every episode.
+- **Full text held:** yes (`[60] Deep reinforcement learning for path-following control of an autonomous surface vehicle using domain randomization.pdf`; copied 2026-12-30)
+- **Claim checked against the full text:** yes, with one wording point (2026-12-27). The vessel is the "small-scale ASV" Niriis (1.35 m, 10.5 kg) in a 23 m × 19 m test basin, which matches Section 1.2.3; Section 2.1.2 called it "model-scale", which the source does not; corrected in Z33 to "a small vessel in a basin". Domain randomization (Gaussian noise of 5 % and 10 % on the model parameters) reduced the real-hardware tracking error substantially for DDPG and PPO and only slightly for SAC (its Section 5.2 and Conclusion).
 
 ### 61. Wang et al. 2025 (JMSE)
 - **Title:** Autonomous navigation control and collision avoidance decision-making of an under-actuated ASV based on deep reinforcement learning
@@ -821,8 +782,8 @@ together with these cover all 82 references.
 - **Venue and year:** Front. Robot. AI 8, 738113; 2021
 - **Link:** https://doi.org/10.3389/frobt.2021.738113
 - **Purpose:** Section 1.2.3: one of the learner comparisons that are sensitive to hyperparameters, implementation and seeds.
-- **Full text held:** no
-- **Claim checked against the full text:** no
+- **Full text held:** yes (`[62] Comparing deep reinforcement learning algorithms' ability to safely navigate challenging waters.pdf`)
+- **Claim checked against the full text:** partly (2026-12-30). A comparison of learners, as cited; it does not study sensitivity to hyperparameters or seeds, only noting that inadequate tuning is possible. [64] covers hyperparameters.
 
 ### 63. Agarwal et al. 2021
 - **Title:** Deep reinforcement learning at the edge of the statistical precipice
@@ -848,8 +809,8 @@ together with these cover all 82 references.
 - **Venue and year:** Proc. 2026 4th Int. Conf. Mechatronics, Control and Robotics (ICMCR), Tokyo, 81–87; 2026
 - **Link:** https://doi.org/10.1109/ICMCR69541.2026.11533898
 - **Purpose:** Section 1.3: SAC as the learner of the earlier studies (with [13]). Section 3.1: with raw LiDAR beams and rudder-only control, SAC completed 90.0–95.5 % of 1,000 randomized static-obstacle episodes against 49.4–67.4 % for PPO across five reward weightings. Section 4.1: SAC succeeded more often than PPO in the earlier studies.
-- **Full text held:** no (not in the Reference folder)
-- **Claim checked against the full text:** no
+- **Full text held:** yes (`[65] Autonomous surface vessels path following and static obstacle collision avoidance using deep reinforcement learning.pdf`)
+- **Claim checked against the full text:** yes (2026-12-30). Its Table III gives SAC 95.4, 90.0, 95.5, 93.0 and 91.8 % and PPO 56.9, 49.4, 67.4, 50.6 and 65.3 % over 1,000 episodes at five weightings (0.5–0.9); per-beam LiDAR observation; rudder action at constant speed. Pages 81–87 match the entry.
 
 ### 66. Tobin et al. 2017
 - **Title:** Domain randomization for transferring deep neural networks from simulation to the real world
@@ -938,7 +899,7 @@ together with these cover all 82 references.
 - **Venue and year:** Proc. 37th ICML, PMLR 119, 5556–5566; 2020
 - **Link:** none found for the proceedings; https://proceedings.mlr.press/v119/kuznetsov20a.html; arXiv version https://doi.org/10.48550/arXiv.2005.04269 (found)
 - **Purpose:** Section 3.1: TQC baseline; TQC row of the learner-settings table.
-- **Full text held:** yes (`[75] Controlling overestimation bias with truncated mixture of continuous distributional quantile critics.pdf`)
+- **Full text held:** yes (`[75] Controlling overestimation bias with truncated mixture of continuous distributional quantile critics.pdf`; arXiv:2005.04269v1, not the PMLR version)
 - **Claim checked against the full text:** yes (cited as the source of the method only).
 
 ### 76. Raffin et al. 2021
@@ -974,8 +935,8 @@ together with these cover all 82 references.
 - **Venue and year:** Wiley, Chichester; 2021
 - **Link:** https://doi.org/10.1002/9781119575016 (found)
 - **Purpose:** Section 3.3: both classical comparators follow the path by LOS guidance with a fixed look-ahead (with [80]).
-- **Full text held:** no
-- **Claim checked against the full text:** no. Open Word comment (22 October 2026): publisher location on the title page.
+- **Full text held:** first edition (2011) only (`[79] (1st edition, 2011) Handbook of marine craft hydrodynamics and motion control.pdf`)
+- **Claim checked against the full text:** yes, against the first edition (2026-12-30): lookahead-based steering, its Section 10.3.2 (findings, item 14).
 
 ### 80. Fossen, Breivik and Skjetne 2003
 - **Title:** Line-of-sight path following of underactuated marine craft
@@ -983,8 +944,8 @@ together with these cover all 82 references.
 - **Venue and year:** IFAC Proc. Vol. 36(21), 211–216; 2003
 - **Link:** https://doi.org/10.1016/S1474-6670(17)37809-6 (found)
 - **Purpose:** Section 3.3: LOS guidance with a fixed look-ahead distance (with [79]).
-- **Full text held:** no
-- **Claim checked against the full text:** no. The pages 211–216 agree with the Crossref record (findings, item 7).
+- **Full text held:** yes (`[80] Line-of-sight path following of underactuated marine craft.pdf`)
+- **Claim checked against the full text:** partly (2026-12-30). LOS guidance supported; the source uses a circle of fixed radius, not a fixed look-ahead (findings, item 13). Pages 211–216 agree with the Crossref record.
 
 ### 81. Fiorini and Shiller 1998
 - **Title:** Motion planning in dynamic environments using velocity obstacles
@@ -1056,3 +1017,23 @@ together with these cover all 82 references.
   against the copy in the repository's `References/` folder. Copies of [20], [42], [49] and [60],
   and Breivik and Fossen (2004), are in that folder, which is outside the Reference folder. Review
   findings in `PAPER3_REFERENCES_REVIEW_Z32.md`.
+- **2026-12-30 (draft Z38).** Source of truth moved to Z38; the list and its order are unchanged,
+  so no file was renamed. [13], [20], [42], [49] and [60] copied into the Reference folder from
+  this machine and checked. [55] and [65] checked against copies outside the folder. "Full text
+  needed" rebuilt from groups A–C into two categories, Priority and Secondary, after reading the
+  available abstracts of the missing references. Finding 6 settled by the abstract of [23]; new
+  finding 11 on [33].
+- **2026-12-30 (Priority files).** Nine files moved into the Reference folder under the naming rule
+  and checked: [9], [11] (preprint), [17], [31], [33], [45], [59], [79] (first edition), [80]. [9]
+  and [11] support their sentences. Finding 11 rewritten from the full text; findings 12–16 added.
+  Full titles added to the tables of missing references.
+- **2026-12-30 (free downloads).** [6] and [19] moved into the Reference folder; [55] and [65] copied;
+  [5], [23], [32], [41], [48], [50] and [62] downloaded and checked. Fifteen free papers have to be
+  saved by hand. Finding 15 extended with [19]; finding 17 added, which closes the COLREGs check.
+- **2026-12-30 ([11]).** The preprint was replaced by the published version (IEEE Robot. Autom. Lett.
+  10(2), from p. 1194; same DOI as the entry). The passages behind the claim are unchanged.
+- **2026-12-30 ([5]).** The accepted manuscript was replaced by the published version (Ocean Eng. 338,
+  121966). The passages behind the claim are unchanged. Its title page names the second author José
+  Villagómez Rosales; the paper's entry has "Villagómez, J."
+- **2026-12-30 (versions).** Title pages of all held files scanned: [75] is the arXiv version, not the
+  PMLR version, and is now marked so.

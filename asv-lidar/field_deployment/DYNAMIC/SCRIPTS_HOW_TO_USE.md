@@ -29,11 +29,11 @@ tab closed there kills the program before it can send its zero commands.
 | `ros2_relay_check.py` | a relay log against the vessel's own log | after a relay session |
 | `ego_estimate_check.py` | the bridge's own-motion estimates against a reference | pose and IMU studies |
 | `p3_parity_replay.py` | the bridge against the simulator, decision by decision | bench, after code changes |
-| `p3_shadow_replay.py` | the bridge with the safety layer on the July logs | bench, after code changes |
+| `p3_shadow_replay.py` | the bridge with the safety layer on saved logs: the July ones, or a run's own `telemetry.log`, with and without `--correct-heading` | bench, after code changes; after a session |
 | `p3_timing.py` | the bridge's run time per decision | bench, on a new computer |
-| `p3_closed_loop.py` | the bridge steering the simulated vessel, on the pool leg and the 15 field cases (`--cases`, `--repeats`, `--heading-error`); `--live` runs the whole program over UDP in real time, `--link-down 15 18` cuts the link | bench, after code changes |
+| `p3_closed_loop.py` | the bridge steering the simulated vessel, on the pool leg and the 15 field cases (`--cases`, `--repeats`, `--heading-error`, `--drift`); `--live` runs the whole program over UDP in real time, `--link-down 15 18` cuts the link | bench, after code changes |
 | `p3_target_hull_study.py` | the target's hull and the static squares drawn from their pillars: on real logs without a target (`logs`; `--scans 10` for recordings with every scan), and on test set v4 in the simulator (`episodes`) | bench, after changes of `target_hull.py` |
-| `position_check.py` | after path runs: each topic's position against the pool walls, and its largest jump: `python position_check.py p3_runs/S1-PF-odom-r1` |
+| `position_check.py` | after path runs: each topic's position against the pool walls, its largest jump, and the error of the bridge's heading: `python position_check.py p3_runs/S1-PF-odom-r1` |
 | `p3_disturbance_study.py` | the same rehearsal with pose jumps, a lasting pose shift or false moving tracks (about 10 minutes for the full study) | bench, pose-source and tracking studies |
 | `calibration_report.py` | manoeuvre logs to measured behaviour, a fitted vessel model and the thresholds (`calibration_report.py $S/*.log --out $S/calibration`; `--no-fit` for the measures alone; tests in `calibration_tests.py`) | after a calibration session |
 | `trial_analysis/*.py` | trial logs to the Paper 3 tables and claim verdicts | after the trials |
@@ -243,7 +243,8 @@ python udp_live_p3.py --pose-source odom --heading received --local-port 5003 --
 | `--pose-source map` / `odom` | where x and y come from: the relay to read, in place of `--server-ip` and `--server-port`; a relay with another topic is refused. The heading comes from the odometry in both |
 | `--heading received` (default) | the pose topic's heading as it is: the odometry reset, bow up the pool, sets the path's direction. The panel checks it against the pool walls and warns above 3 deg. The vessel may start up to 10 deg off the path |
 | `--heading walls` | fallback: the heading measured on the pool walls. The pose topic's zero has to point up the pool within 35 deg |
-| `--map-rotation 40` | with it, otherwise: how the pose frame is turned against the pool, roughly (deg, clockwise, pose to pool) |
+| `--correct-heading` | the heading follows the pool walls during the run too, which takes the odometry's drift out. Off by default. Starts as `--heading walls` does; the panel shows the present correction, or `KEPT` with the reason |
+| `--map-rotation 40` | with `--heading walls`, otherwise: how the pose frame is turned against the pool, roughly (deg, clockwise, pose to pool) |
 | `--target-hull` | draw the target's hull (1.48 x 0.65 m) into the scan, around the pillar it carries, and a 1 m square around each static pillar found near a layout mark; field cases only (`--scenario easy_1` ... `hard_5`). The hull appears once the target moves. The relay runs with `--all-scans`, so that the pillars are looked for in ten scans a second. Off by default |
 | `--pillar-side 0.4`, `--hull-hold-s 2` | with it: the side of the target's pillar (m), and how long the hull is drawn after the pillar was last seen (s) |
 | `--static-pillar-side 0.4`, `--square-side 1` | with it: the side of the static pillars, and of the square drawn around them (m; 0 for no squares) |

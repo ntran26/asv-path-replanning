@@ -9,7 +9,9 @@ odometry.  The reference is the LiDAR's distance to the pool walls in the last 3
 3 s of the log: the run is ended (Esc) once the vessel lies still, before it is brought back.
 
 Printed per topic: the end position in the map, its distance from the goal (to compare with the tape), the
-error against the walls, and the largest step the vessel cannot have made, from SPACE to the end.
+error against the walls, and the largest step the vessel cannot have made, from SPACE to the end.  The line "bridge" is the
+pose the policy was given at the end (`decisions.jsonl`), and with it the error of its heading against the walls: a replay of the run
+with --correct-heading (`p3_shadow_replay.py`) beside the run itself shows what the correction does.
 """
 
 import argparse
@@ -63,7 +65,7 @@ def read(path):
 
 
 def by_walls(ranges, yaw_deg, rotation, beam0_deg, pool):
-    """base_link in the pool (m from its left and near walls), or None where a direction has no wall."""
+    """(base_link in the pool, m from its left and near walls; heading in the pool), or None where a direction has no wall."""
     walls = pool_walls.WallHeading(0.0, beam0_deg, rotation)
     walls.add(0.0, ranges, yaw_deg)
     _, _, off, d = walls.scans[0]
@@ -73,11 +75,11 @@ def by_walls(ranges, yaw_deg, rotation, beam0_deg, pool):
         if not seen:
             return None
         place.append(sum(seen) / len(seen))
-    return np.array(place) - LIDAR_AHEAD_M * np.array([math.sin(math.radians(off)), math.cos(math.radians(off))])
+    return np.array(place) - LIDAR_AHEAD_M * np.array([math.sin(math.radians(off)), math.cos(math.radians(off))]), off
 
 
 def check(run_dir, pool=POOL_M):
-    """{topic or "walls": end, to_goal_m, error_m, jump_m, jumps} of one run."""
+    """{topic, "walls" or "bridge": end, to_goal_m, error_m, heading_error_deg, jump_m, jumps} of one run."""
     config, t_start, poses, scans = read(os.path.join(run_dir, "telemetry.log"))
     args, start = config["args"], np.array(config["start_xy"], dtype=float)
     goal = np.array([float(v) for v in args["goal"].split(",")]) if args.get("goal") else None
@@ -85,7 +87,7 @@ def check(run_dir, pool=POOL_M):
         raise SystemExit(f"[CHECK] {run_dir}: no /odometry/filtered in telemetry.log, so no heading")
     at = lambda topic, t: poses[topic][np.argmin(np.abs(poses[topic][:, 0] - t))]
     rotation = float(args["map_rotation"])
-    if args["heading"] == "walls":
+    if args["heading"] == "walls" or args.get("correct_heading"):
         with open(os.path.join(run_dir, "summary.json"), encoding="utf-8") as fh:
             rotation = float(json.load(fh)["anchor_rotation_deg"])
     place = {}
@@ -97,11 +99,11 @@ def check(run_dir, pool=POOL_M):
         when = "start" if t_start - SPAN_S <= t <= t_start else "end" if t >= scans[-1][0] - SPAN_S and t > t_start else None
         spot = by_walls(ranges, at("odom", t)[3], rotation, args["lidar_index0_deg"], pool) if when else None
         if spot is not None:
-            spots[when].append((t, spot))
+            spots[when].append((t, *spot))
     out = {}
     if spots["start"] and spots["end"]:
-        zero = np.median([s for _, s in spots["start"]], axis=0) - start
-        true = [(t, s - zero) for t, s in spots["end"]]
+        zero = np.median([s for _, s, _ in spots["start"]], axis=0) - start
+        true = [(t, s - zero) for t, s, _ in spots["end"]]
         out["walls"] = {"end": np.median([s for _, s in true], axis=0)}
     for topic, rows in poses.items():
         def spot(t):
@@ -115,6 +117,15 @@ def check(run_dir, pool=POOL_M):
         if "walls" in out:
             out[topic]["end"] = np.median([spot(t) for t, _ in true], axis=0)
             out[topic]["error_m"] = float(np.hypot(*np.median([spot(t) - s for t, s in true], axis=0)))
+    if "walls" in out:
+        with open(os.path.join(run_dir, "decisions.jsonl"), encoding="utf-8") as fh:
+            used = [r["sensor"]["pose"] + [r["telemetry"]["ts"]] for r in map(json.loads, fh) if r["type"] == "decision"]
+        used = {log_parser._ts_to_seconds(ts.strip("[]")): (np.array([x, y]), h) for x, y, h, ts in used}
+        pairs = [(used[t], s, h) for (t, s), (_, _, h) in zip(true, spots["end"]) if t in used]
+        if pairs:
+            out["bridge"] = {"end": np.median([p for (p, _), _, _ in pairs], axis=0),
+                             "error_m": float(np.hypot(*np.median([p - s for (p, _), s, _ in pairs], axis=0))),
+                             "heading_error_deg": float(np.median([pool_walls.wrap(own - h) for (_, own), _, h in pairs]))}
     for row in out.values():
         row["to_goal_m"] = None if goal is None else float(np.hypot(*(row["end"] - goal)))
     return out
@@ -128,13 +139,17 @@ def main():
     pool = tuple(float(v) for v in args.pool.split(","))
     number = lambda v, form="%.2f": "-" if v is None else form % v
     for run in args.runs:
-        out = check(run, pool)
-        print(f"{os.path.basename(os.path.normpath(run))}\n  {'':6s}{'end x, y (m)':>16s}{'to goal (m)':>13s}{'error (m)':>11s}{'largest jump (m)':>18s}{'jumps':>7s}")
+        try:
+            out = check(run, pool)
+        except SystemExit as exc:               # a run ended before its start, among others: the next one is still read
+            print(exc)
+            continue
+        print(f"{os.path.basename(os.path.normpath(run))}\n  {'':6s}{'end x, y (m)':>16s}{'to goal (m)':>13s}{'error (m)':>11s}{'largest jump (m)':>18s}{'jumps':>7s}{'heading error (deg)':>21s}")
         if "walls" not in out:
             print("  walls not read at the start or at the end: no error can be given")
         for name, row in out.items():
             print(f"  {name:6s}{'%.2f, %.2f' % tuple(row['end']):>16s}{number(row['to_goal_m']):>13s}{number(row.get('error_m')):>11s}"
-                  f"{number(row.get('jump_m')):>18s}{number(row.get('jumps'), '%d'):>7s}")
+                  f"{number(row.get('jump_m')):>18s}{number(row.get('jumps'), '%d'):>7s}{number(row.get('heading_error_deg'), '%+.1f'):>21s}")
 
 
 if __name__ == "__main__":
