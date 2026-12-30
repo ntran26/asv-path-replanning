@@ -1,0 +1,31 @@
+== odom_corrected
+[P3] READY: SPACE starts the policy
+[P3] heading from the pool walls: -0.4 deg off the path, vessel points ALONG the path; received 81.0 deg, rotation -81.4 deg; walls agree within 0.4 deg; LiDAR to walls: right 14.1 m
+[P3] STARTED: the policy decides from the next LiDAR frame
+[P3] PAUSED: zero commands. Not a brake: the vessel coasts
+[P3] CONTINUED: the policy commands again from the next LiDAR frame
+== map_corrected
+[P3] READY: SPACE starts the policy
+[P3] heading from the pool walls: +4.3 deg off the path, vessel points 4 deg to STARBOARD of the path; received 86.7 deg, rotation -82.5 deg; walls agree within 1.5 deg; LiDAR to walls: right 13.9 m
+[P3] x and y from /map_odom, turned by +76.4 deg to the odometry's heading, fixed for the run
+[P3] STARTED: the policy decides from the next LiDAR frame
+[P3] PAUSED: zero commands. Not a brake: the vessel coasts
+[P3] CONTINUED: the policy commands again from the next LiDAR frame
+== odom_reset20_corrected
+[P3] READY: SPACE starts the policy
+[P3] heading from the pool walls: +2.2 deg off the path, vessel points 2 deg to STARBOARD of the path; received 83.6 deg, rotation -81.4 deg; WARNING: walls and received heading differ by 20 deg, the path would lie slanted by that angle: reset the odometry with the bow up the pool
+[P3] STARTED: the policy decides from the next LiDAR frame
+== odom_reset20_off
+[P3] SPACE refused, not ready: start mark: by eye: 0.2 m, vessel points 15 deg to STARBOARD of the path, as received: turn the vessel to within 10 deg to start
+== odom_bow13_corrected
+[P3] SPACE refused, not ready: vessel points 12 deg to PORT of the path, by the walls: turn the vessel to within 10 deg to start; LiDAR to walls: left 2.3 m
+== map_no_source
+[UDP] *** WARNING: heading from /map_odom, not from the odometry: this is the map relay; give --pose-source map ***
+[P3] SPACE refused, not ready: start mark: by eye: 0.2 m, vessel points 43 deg to PORT of the path, as received: turn the vessel to within 10 deg to start
+[P3] READY: SPACE starts the policy
+[P3] not ready any more
+== map_no_source_start
+[UDP] *** WARNING: heading from /map_odom, not from the odometry: this is the map relay; give --pose-source map ***
+[P3] READY: SPACE starts the policy
+[P3] heading as received: +0.8 deg off the path, vessel points ALONG the path; received 6.8 deg, rotation -6.0 deg; walls agree within 0.9 deg; LiDAR to walls: right 14.0 m
+[P3] STARTED: the policy decides from the next LiDAR frame

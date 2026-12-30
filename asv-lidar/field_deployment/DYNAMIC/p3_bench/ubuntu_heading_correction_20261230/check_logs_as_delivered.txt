@@ -1,0 +1,29 @@
+/home/nam/.local/lib/python3.12/site-packages/matplotlib/projections/__init__.py:63: UserWarning: Unable to import Axes3D. This may be due to multiple versions of Matplotlib being installed (e.g. as a system package and as a pip package). As a result, the 3D projection is not available.
+  warnings.warn("Unable to import Axes3D. This may be due to multiple versions of "
+/home/nam/.local/lib/python3.12/site-packages/stable_baselines3/common/save_util.py:167: UserWarning: Could not deserialize object lr_schedule. Consider using `custom_objects` argument to replace this object.
+Exception: code() argument 13 must be str, not int
+  warnings.warn(
+
+odometry: /home/nam/bag_check/scans/odom_all.log, 1680 s, 16790 scans, 1 without walls
+  off       heading against the walls change over 60 s 6.64 / 21.87 / 29.26 (n 1980); about its median 10.10 / 45.02 / 48.67
+  off       heading against the gyro  change over 60 s 6.64 / 21.66 / 28.66 (n 1980); about its median 10.18 / 45.38 / 49.77
+  option on heading against the walls change over 60 s 4.19 / 23.37 / 32.01 (n 1980); about its median 2.64 / 13.78 / 27.08
+  option on heading against the gyro  change over 60 s 4.29 / 23.00 / 32.74 (n 1980); about its median 2.78 / 13.40 / 26.34
+  correction: {'few scans': 2, 'followed': 3333, 'pose stale': 2}, largest change per decision 1.88 deg
+  readings more than 5 deg off the correction: 0 of 3337
+  largest difference on - off: length of a position step 0.0000 m, surge 0.0000, sway 0.0000 m/s, yaw rate 0.0000 deg/s; largest step of position 0.77 m off, 0.77 m on
+  off       position against the wall distances, one axis, change over 60 s: 5.17 / 17.21 / 20.38 m (n 1066)
+  option on position against the wall distances, one axis, change over 60 s: 0.27 / 1.08 / 5.03 m (n 1066)
+  under way (1331 decisions), sway against surge, median of the angle: off 10.7 deg, on 10.7 deg
+
+map with the odometry's heading: /home/nam/bag_check/scans/map_all.log, 1680 s, 16790 scans, 1 without walls
+  off       heading against the walls change over 60 s 6.64 / 21.79 / 29.12 (n 1980); about its median 10.10 / 45.01 / 48.67
+  off       heading against the gyro  change over 60 s 6.64 / 21.66 / 28.66 (n 1980); about its median 10.18 / 45.34 / 49.77
+  option on heading against the walls change over 60 s 4.18 / 23.42 / 32.01 (n 1980); about its median 2.65 / 13.79 / 27.07
+  option on heading against the gyro  change over 60 s 4.27 / 23.02 / 32.74 (n 1980); about its median 2.78 / 13.40 / 26.35
+  correction: {'few scans': 2, 'followed': 3333, 'pose stale': 2}, largest change per decision 1.92 deg
+  readings more than 5 deg off the correction: 0 of 3337
+  largest difference on - off: length of a position step 0.0000 m, surge 4.0812, sway 3.7235 m/s, yaw rate 0.0000 deg/s; largest step of position 2.72 m off, 2.72 m on
+  off       position against the wall distances, one axis, change over 60 s: 1.91 / 6.53 / 8.11 m (n 1066)
+  option on position against the wall distances, one axis, change over 60 s: 0.36 / 1.03 / 3.84 m (n 1066)
+  under way (1341 decisions), sway against surge, median of the angle: off 66.4 deg, on 13.3 deg

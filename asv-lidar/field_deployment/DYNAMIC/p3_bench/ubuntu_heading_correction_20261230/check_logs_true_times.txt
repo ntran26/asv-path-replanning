@@ -1,0 +1,36 @@
+
+odometry: /home/nam/bag_check/scans/odom_all.log, 1680 s, 16790 scans, 1 without walls
+  off       heading against the walls change over 60 s 3.28 / 11.18 / 21.02 (n 1982); about its median 7.37 / 37.80 / 43.10
+  off       heading against the gyro  change over 60 s 3.57 / 11.37 / 21.14 (n 1982); about its median 7.53 / 38.92 / 45.13
+  option on heading against the walls change over 60 s 0.33 / 1.28 / 5.11 (n 1982); about its median 0.22 / 0.79 / 4.88
+  option on heading against the gyro  change over 60 s 0.62 / 2.08 / 5.75 (n 1982); about its median 0.57 / 1.89 / 6.70
+  correction: {'walls in 2 of the last 2 scans': 1, 'walls in 3 of the last 3 scans': 1, 'followed': 3333, 'no fresh heading': 2}, largest change per decision 1.88 deg
+  readings more than 5 deg off the correction: 0 of 3337
+  largest difference on - off: length of a position step 0.0000 m, surge 0.0000, sway 0.0000 m/s, yaw rate 0.0000 deg/s; largest step of position 0.77 m off, 0.77 m on
+  off       position against the wall distances, one axis, change over 60 s: 5.22 / 16.75 / 19.83 m (n 1065)
+  option on position against the wall distances, one axis, change over 60 s: 0.12 / 0.38 / 4.45 m (n 1065)
+  under way (1331 decisions), sway against surge, median of the angle: off 10.7 deg, on 10.7 deg
+  position, fresh start, change over 30 s: decisions from D0-4 on 2102; with both walls of a pair, across 1091, along 81
+    across  off 0.08 / 0.41 / 0.63 m, on 0.06 / 0.17 / 0.40 m; n 620, not overlapping 22: off 0.10, on 0.05 m, nearer with the option in 13; way made by the walls, median 2.63 m
+    along   off 1.93 / 1.94 / 1.94 m, on 2.03 / 2.04 / 2.04 m; n 4, not overlapping 1: off 1.94, on 2.04 m, nearer with the option in 0; way made by the walls, median 2.69 m
+  position, fresh start, change over 60 s: decisions from D0-4 on 2102; with both walls of a pair, across 1091, along 81
+    across  off 0.18 / 0.78 / 1.54 m, on 0.11 / 0.41 / 0.61 m; n 608, not overlapping 11: off 0.37, on 0.13 m, nearer with the option in 7; way made by the walls, median 3.05 m
+    along   off 0.04 / 0.11 / 0.21 m, on 0.10 / 0.15 / 0.15 m; n 14, not overlapping 2: off 0.03, on 0.09 m, nearer with the option in 0; way made by the walls, median 0.91 m
+
+map with the odometry's heading: /home/nam/bag_check/scans/map_all.log, 1680 s, 16790 scans, 1 without walls
+  off       heading against the walls change over 60 s 3.28 / 11.18 / 21.02 (n 1982); about its median 7.36 / 37.82 / 43.11
+  off       heading against the gyro  change over 60 s 3.57 / 11.39 / 21.14 (n 1982); about its median 7.53 / 38.92 / 45.13
+  option on heading against the walls change over 60 s 0.34 / 1.28 / 5.03 (n 1982); about its median 0.22 / 0.80 / 4.80
+  option on heading against the gyro  change over 60 s 0.63 / 2.07 / 5.67 (n 1982); about its median 0.57 / 1.88 / 6.62
+  correction: {'walls in 2 of the last 2 scans': 1, 'walls in 3 of the last 3 scans': 1, 'followed': 3333, 'no fresh heading': 2}, largest change per decision 1.92 deg
+  readings more than 5 deg off the correction: 0 of 3337
+  largest difference on - off: length of a position step 0.0000 m, surge 4.0812, sway 3.7235 m/s, yaw rate 0.0000 deg/s; largest step of position 2.72 m off, 2.72 m on
+  off       position against the wall distances, one axis, change over 60 s: 2.07 / 5.95 / 8.59 m (n 1065)
+  option on position against the wall distances, one axis, change over 60 s: 0.31 / 1.03 / 3.14 m (n 1065)
+  under way (1341 decisions), sway against surge, median of the angle: off 66.4 deg, on 13.3 deg
+  position, fresh start, change over 30 s: decisions from D0-4 on 2102; with both walls of a pair, across 1091, along 81
+    across  off 3.42 / 18.19 / 23.79 m, on 0.24 / 0.73 / 1.24 m; n 620, not overlapping 22: off 5.04, on 0.28 m, nearer with the option in 22; way made by the walls, median 2.63 m
+    along   off 0.47 / 0.75 / 0.76 m, on 1.19 / 1.22 / 1.23 m; n 4, not overlapping 1: off 0.76, on 1.20 m, nearer with the option in 0; way made by the walls, median 2.69 m
+  position, fresh start, change over 60 s: decisions from D0-4 on 2102; with both walls of a pair, across 1091, along 81
+    across  off 3.99 / 11.71 / 13.78 m, on 0.28 / 0.77 / 1.05 m; n 608, not overlapping 11: off 3.28, on 0.35 m, nearer with the option in 10; way made by the walls, median 3.05 m
+    along   off 1.69 / 2.13 / 2.28 m, on 0.21 / 0.34 / 0.35 m; n 14, not overlapping 2: off 1.54, on 0.28 m, nearer with the option in 2; way made by the walls, median 0.91 m
