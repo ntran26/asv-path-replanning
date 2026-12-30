@@ -3137,13 +3137,14 @@ frozen_baseline(config) -> Dict
 
 **Used by** [`test_asv.main`](#test_asv.main)
 
-<sub>Source: [`static_dynamic_obstacles/src/trained_runs.py`](../asv-lidar/static_dynamic_obstacles/src/trained_runs.py#L59), lines 59–62</sub>
+<sub>Source: [`static_dynamic_obstacles/src/trained_runs.py`](../asv-lidar/static_dynamic_obstacles/src/trained_runs.py#L59), lines 59–63</sub>
 
 ```python
 def frozen_baseline(config: Dict) -> Dict:
     """The frozen configuration the run trained on (baseline-v3 when it does not say)."""
     path = (config.get("baseline_config") or {}).get("path") or "configs/baseline_v3.json"
-    return json.loads((ROOT / path).read_text())             # an absolute path stays as it is
+    path = ROOT / path.replace("\\", "/")                    # written on Windows, read on Linux too
+    return json.loads(path.read_text())                      # an absolute path stays as it is
 ```
 
 <a id="trained_runs.install_overlay"></a>
@@ -3166,7 +3167,7 @@ install_overlay(baseline, constants, training) -> None
 
 **Used by** [`test_asv.main`](#test_asv.main)
 
-<sub>Source: [`static_dynamic_obstacles/src/trained_runs.py`](../asv-lidar/static_dynamic_obstacles/src/trained_runs.py#L65), lines 65–70</sub>
+<sub>Source: [`static_dynamic_obstacles/src/trained_runs.py`](../asv-lidar/static_dynamic_obstacles/src/trained_runs.py#L66), lines 66–71</sub>
 
 ```python
 def install_overlay(baseline: Dict, constants, training) -> None:

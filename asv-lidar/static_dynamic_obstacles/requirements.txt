@@ -21,5 +21,6 @@ mpmath==1.3.0
 opencv-python==4.11.0.86
 pygame==2.5.2
 imageio==2.34.1
+imageio-ffmpeg==0.8.2
 psutil==5.9.8
 # Optional: threadpoolctl (the safety iteration scripts fall back without it).

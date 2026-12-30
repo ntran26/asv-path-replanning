@@ -1194,7 +1194,7 @@ the right.
 | `../STATIC/udp_live_rl.py` (July) | `--record-video`, `--out-video`, `--video-fps` | works: `--shadow` against the mock vessel, 270 frames at 10 fps, 27.0 s, 1280 x 720 |
 | `../STATIC/log_viewer.py` | `--record` | works (section 7.3) |
 | `../STATIC/rl_log_viewer.py` | `--record` | stops at start-up (section 7.3) |
-| `static_dynamic_obstacles/src/test_asv.py` (simulator) | `--save-mp4` | does not run on Linux: the run's `config.json` records its baseline path as `configs\baseline_v3.json`, which is not found on Linux; past that, imageio needs its ffmpeg backend (`imageio[ffmpeg]`), which is not in the pinned requirements |
+| `static_dynamic_obstacles/src/test_asv.py` (simulator) | `--save-mp4` | runs on Windows and on Linux; needs the package `imageio-ffmpeg` (0.8.2 is installed on the UTAS and the Ubuntu laptop). The Windows-style baseline path in the run's `config.json` is converted in `src/trained_runs.py` since 2026-12-30; on Linux the video was made with the same replacement in a temporary starter, and the corrected file itself has not run there yet |
 
 ## 8. Bench tools
 

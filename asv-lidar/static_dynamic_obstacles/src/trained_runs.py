@@ -59,7 +59,8 @@ def run_label(model_path: Path) -> str:
 def frozen_baseline(config: Dict) -> Dict:
     """The frozen configuration the run trained on (baseline-v3 when it does not say)."""
     path = (config.get("baseline_config") or {}).get("path") or "configs/baseline_v3.json"
-    return json.loads((ROOT / path).read_text())             # an absolute path stays as it is
+    path = ROOT / path.replace("\\", "/")                    # written on Windows, read on Linux too
+    return json.loads(path.read_text())                      # an absolute path stays as it is
 
 
 def install_overlay(baseline: Dict, constants, training) -> None:

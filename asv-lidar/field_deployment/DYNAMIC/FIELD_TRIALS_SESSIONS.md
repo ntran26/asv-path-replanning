@@ -61,8 +61,14 @@ cd ~/asv-path-replanning/asv-lidar/field_deployment/DYNAMIC
 T=trials_$(date +%F); mkdir -p $T/runs $T/ground_truth
 ```
 
-**The shore laptop runs on mains, or stays well above 20 % charge.** At 20 % Ubuntu's power saver slowed it to about 0.8 GHz (2026-12-30): the
-commands then left 256 to 443 ms after their scan (median) and up to 4.6 s.
+**The shore laptop runs on battery at the pool.**
+
+- Start the session fully charged, and look at the charge before each block of runs.
+- Do not start a run near 20 %: there Ubuntu's power saver slows the processor (to about 0.8 GHz on 2026-12-30), and commands left up to 4.6 s
+  after their scan. Above 20 % they left after 35 / 68 / 70 ms (median / 99 % / largest; bench, `medium_1`, x and y from the odometry).
+- Under the bench load the charge fell by about 30 % per hour (89 % to 77 % in 25 minutes), so roughly 2.7 h from full to 20 %. The load at the
+  pool may differ: note the charge and the time in the first session.
+- Charge in the breaks if there is a socket.
 
 Once per session, the settings of the bridge: the CONFIG section at the top of `udp_live_p3.py`, where every allowed value is written
 beside its setting. The run's folder and the session's name change each time (`T1`, `T2` or `T3`):
