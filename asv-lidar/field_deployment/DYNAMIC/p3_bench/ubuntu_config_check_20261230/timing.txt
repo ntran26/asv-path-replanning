@@ -1,0 +1,9 @@
+before, runs_first, medium_1 odom_off           40 /  77 /  92 (n 124) {'auto_stop': None, 'exit_zero_sent': None, 'errors': None, 'lines_not_decoded': None, 'backlog_max': None}
+before, runs_first, medium_1 map_off            46 / 100 / 367 (n 123) {'auto_stop': None, 'exit_zero_sent': None, 'errors': None, 'lines_not_decoded': None, 'backlog_max': None}
+before, runs, medium_1 odom_off                 32 /  59 /  67 (n 123) {'auto_stop': None, 'exit_zero_sent': 0, 'errors': 0, 'lines_not_decoded': 0, 'backlog_max': 0}
+before, runs, medium_1 map_off                  34 /  83 / 248 (n 123) {'auto_stop': None, 'exit_zero_sent': 0, 'errors': 0, 'lines_not_decoded': 0, 'backlog_max': 0}
+now, runs/A_hard_3                              46 /  68 /  75 (n 124) {'auto_stop': None, 'exit_zero_sent': 0, 'errors': 0, 'lines_not_decoded': 0, 'backlog_max': 0}
+now, runs/B_hard_3                              46 /  65 /  67 (n 123) {'auto_stop': None, 'exit_zero_sent': 0, 'errors': 0, 'lines_not_decoded': 0, 'backlog_max': 0}
+now, runs/B_medium_1                            35 /  68 /  70 (n 123) {'auto_stop': None, 'exit_zero_sent': 0, 'errors': 0, 'lines_not_decoded': 0, 'backlog_max': 0}
+now, runs/C_odom_plain                          36 /  66 /  74 (n 51) {'auto_stop': None, 'exit_zero_sent': 0, 'errors': 0, 'lines_not_decoded': 0, 'backlog_max': 0}
+now, runs/D_map_full                            38 /  62 /  66 (n 51) {'auto_stop': None, 'exit_zero_sent': 0, 'errors': 0, 'lines_not_decoded': 0, 'backlog_max': 0}

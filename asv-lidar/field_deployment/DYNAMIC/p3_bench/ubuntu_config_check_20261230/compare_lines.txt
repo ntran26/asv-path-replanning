@@ -1,0 +1,20 @@
+odom: now / earlier                pose         same 7316, only in the first 0, only in the second 0, different 0
+odom: now / earlier                second pose  same 7317, only in the first 0, only in the second 0, different 0
+odom: now / earlier                scan         same 849, only in the first 0, only in the second 0, different 0
+map: now / earlier                 pose         same 5542, only in the first 0, only in the second 0, different 0
+map: now / earlier                 second pose  same 5542, only in the first 0, only in the second 0, different 0
+map: now / earlier                 scan         same 640, only in the first 0, only in the second 0, different 0
+odom: now / bag as a log           pose         same 7316, only in the first 0, only in the second 0, different 0
+odom: now / bag as a log           second pose  same 7317, only in the first 0, only in the second 0, different 0
+odom: now / bag as a log           scan         same 849, only in the first 0, only in the second 0, different 0
+map: now / bag as a log            pose         same 5542, only in the first 0, only in the second 0, different 0
+map: now / bag as a log            second pose  same 5542, only in the first 0, only in the second 0, different 0
+map: now / bag as a log            scan         same 640, only in the first 0, only in the second 0, different 0
+odom, 1 decimal: now / bag         pose         same 5664, only in the first 0, only in the second 0, different 0
+odom, 1 decimal: now / bag         second pose  same 5664, only in the first 0, only in the second 0, different 0
+map, 1 decimal: now / bag          pose         same 4587, only in the first 0, only in the second 0, different 0
+map, 1 decimal: now / bag          second pose  same 4587, only in the first 0, only in the second 0, different 0
+A_hard_3 {'pose': 7316, 'second pose': 7317, 'scan': 849, 'IMU': 2550} of them SCAN lines 679 | values per scan {720}
+D_map_full {'pose': 5542, 'second pose': 5542, 'scan': 640, 'IMU': 1926} of them SCAN lines 512 | values per scan {720}
+C_odom_plain {'pose': 5664, 'second pose': 5664, 'scan': 131, 'IMU': 1962} of them SCAN lines 0 | values per scan {720}
+C_map_plain {'pose': 4587, 'second pose': 4587, 'scan': 107, 'IMU': 1602} of them SCAN lines 0 | values per scan {720}
