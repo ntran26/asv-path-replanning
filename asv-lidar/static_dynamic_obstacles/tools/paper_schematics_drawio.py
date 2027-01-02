@@ -2,7 +2,7 @@
 
 Geometry ported from the Figma generators (frames 6:2 v3 and 5:2 v2, 2026-12-10). 1 unit = 1 pt; page 511 wide = 7.1 in.
 Usage: python -I tools/paper_schematics_drawio.py results/paper_figures_draft/Paper3_schematics.drawio
-Pages: fig1, fig2, link (Section 5.1). Only the pages named on the command line are rewritten (all by
+Pages: fig1, fig2, link (Section 5.1), cpa and cpa_thesis (CPA, DCPA and TCPA, one per document). Only the pages named on the command line are rewritten (all by
 default); a rewritten page loses its manual edits in draw.io, the other pages are kept as they are.
 """
 import base64, math, sys, urllib.parse, zlib
@@ -239,7 +239,7 @@ def fig1():
     basin(g, X, Y); path_goal(g, X, Y, 5.6, 2, 4.4, 22)
     panel(g, X, Y, 3.3, 12.0); panel(g, X, Y, 7.2, 13.0); panel(g, X, Y, 4.6, 17.5)
     h = hdg(5.6, 2, 4.4, 22); ox, oy = 5.6 + (8 - 2) * (-1.2 / 20), 8
-    track(g, X, Y, 8.6, 15.6, 2.4, 10.6); boat(g, X, Y, 9.0, 15.9, hdg(8.6, 15.6, 2.4, 10.6), RED, REDs)
+    track(g, X, Y, 8.4, 16.45, 3.0, 9.6); boat(g, X, Y, 8.4, 16.45, hdg(8.4, 16.45, 3.0, 9.6), RED, REDs)   # clear of the wall and panels
     boat(g, X, Y, ox, oy, h, BLUE, BLUEs)
 
     for i, n in enumerate(("(a) Basin, decoupled", "(b) Channel", "(c) Basin, coupled")):
@@ -329,7 +329,7 @@ def fig2():
     p.text(48, 190, 7, "Map and path", a="middle", parent=cS)
     p.edge([(10, 199), (86, 199)], "#c8ccd0", 0.5, parent=cS)
     p.text(48, 210, 6.5, "sim: ray-cast scan", a="middle", i=True, c="#57606a", parent=cS)
-    p.text(48, 220, 6.5, "field: real scan, SLAM", a="middle", i=True, c="#57606a", parent=cS)
+    p.text(48, 220, 6.5, "field: real scan and pose", a="middle", i=True, c="#57606a", parent=cS)
 
     # ---- Perception lanes
     lanes = [(44, "Static scene", "Map gate, sector pooling", "every gated return"),
@@ -417,7 +417,7 @@ def fig2():
     p.text(110, 253, 7.5, "Training only", b=True, parent=tr)
     p.rect(150, 258, 104, 28, "#f5f5f5", "#666666", 0.7, r=3, parent=tr)
     p.text(202, 269, 7, "Ground truth", a="middle", b=True, parent=tr)
-    p.text(202, 279, 6.5, "collision, clearance terms", a="middle", parent=tr)
+    p.text(202, 279, 6.5, "non-COLREGs terms", a="middle", parent=tr)
     p.rect(264, 258, 104, 28, "#d5e8d4", "#82b366", 0.7, r=3, parent=tr)
     p.text(316, 269, 7, "Encounter context", a="middle", b=True, parent=tr)
     p.text(316, 279, 6.5, "COLREGs terms", a="middle", parent=tr)
@@ -511,6 +511,82 @@ def fig_link():
     return p
 
 
+def fig_cpa(name, width, own, target, italic):
+    """CPA geometry: (a) both vessels at constant velocity, (b) the target's motion relative to the own vessel.
+
+    Drawn from one encounter (metres, y up), so the CPA, the DCPA and the right angle are computed, not placed.
+    """
+    p = Page(name, width, 232)
+    MUT, k = "#57606a", 14.6
+    pos, v_os, v_ts = (5.0, 11.0), (0.0, 0.65), (-0.6, -0.15)
+    v = (v_ts[0] - v_os[0], v_ts[1] - v_os[1])
+    speed = math.hypot(*v)
+    tcpa = -(pos[0] * v[0] + pos[1] * v[1]) / speed ** 2
+    cpa = (pos[0] + v[0] * tcpa, pos[1] + v[1] * tcpa)
+    course = lambda d: math.degrees(math.atan2(d[0], d[1]))
+    vec = lambda s: f"<b><i>{s}</i></b>" if italic else f"<b>{s}</b>"  # vectors as each document sets them
+    SUB = lambda s, i: f"{vec(s)}<sub><i>{i}</i></sub>" if italic else f"{vec(s)}<sub>{i}</sub>"
+    bar = "‖" if italic else "|"  # the norm, as in Eq. (5.1) of the thesis and Eq. (9) of the paper
+
+    def boat(P, q, rot, fill, stroke, faint=False):
+        p.shape(*P(q), 10.5, 24, HULL2, fill, stroke, 0.7, rot, extra="opacity=35;" if faint else "")
+
+    def dcpa_line(P, a, b):
+        p.edge([P(a), P(b)], INK, 1.3)
+
+    left, gap = (width - 2 * 172 - 40) / 2, 212
+    base = 196
+    A = lambda q: (left + 62 + q[0] * k, base - q[1] * k)          # panel (a)
+    B = lambda q: (left + gap + 74 + q[0] * k, base - q[1] * k)    # panel (b)
+
+    # ---- (a) both vessels move
+    os1, ts1 = (0.0, v_os[1] * tcpa), (pos[0] + v_ts[0] * tcpa, pos[1] + v_ts[1] * tcpa)
+    p.edge([A((0, 0)), A((0, os1[1] + 1.5))], BLUE, 0.7, dash="3,2")
+    end = (ts1[0] + v_ts[0] * 2.2, ts1[1] + v_ts[1] * 2.2)
+    p.edge([A(pos), A(end)], RED, 0.7, dash="3,2")
+    dcpa_line(A, os1, ts1)
+    boat(A, os1, 0, BLUE, BLUEs, True); boat(A, ts1, course(v_ts), RED, REDs, True)
+    p.edge([A((0, 0)), A((0, v_os[1] * 4.6))], BLUE, 1.3, arrow=5)
+    p.edge([A(pos), A((pos[0] + v_ts[0] * 4.6, pos[1] + v_ts[1] * 4.6))], RED, 1.3, arrow=5)
+    boat(A, (0, 0), 0, BLUE, BLUEs); boat(A, pos, course(v_ts), RED, REDs)
+    x, y = A((0, 0)); p.text(x + 10, y + 3, 8, own)
+    x, y = A((0, v_os[1] * 4.0)); p.text(x + 6, y + 3, 8, "vOS", c=BLUEs, html=SUB("v", "OS"))
+    x, y = A(pos); p.text(x, y + 17, 8, target, a="middle")
+    x, y = A((pos[0] + v_ts[0] * 3.9, pos[1] + v_ts[1] * 3.9)); p.text(x, y - 7, 8, "vTS", a="middle", c=REDs, html=SUB("v", "TS"))
+    x, y = A(((os1[0] + ts1[0]) / 2, (os1[1] + ts1[1]) / 2)); p.text(x - 5, y + 10, 8, "DCPA", a="end", b=True)
+    x, y = A(os1); p.text(x + 10, y + 3, 7, "positions at the CPA,", c=MUT); p.text(x + 10, y + 12, 7, "after the time TCPA", c=MUT)
+
+    # ---- (b) motion relative to the own vessel
+    far = (cpa[0] + v[0] * 2.6, cpa[1] + v[1] * 2.6)
+    tip = 1 - 14 / (k * math.hypot(*pos))  # p ends 14 pt short of the target's centre, clear of its hull and of v
+    p.edge([B((0, 0)), B((pos[0] * tip, pos[1] * tip))], MUT, 0.8, dash="1.5,1.5", arrow=4)
+    p.edge([B(pos), B(far)], RED, 0.8, dash="3,2", arrow=4)
+    p.edge([B(pos), B((pos[0] + v[0] * 3.6, pos[1] + v[1] * 3.6))], RED, 1.3, arrow=5)
+    dcpa_line(B, (0, 0), cpa)
+    u, n = (v[0] / speed, v[1] / speed), (-cpa[0] / math.hypot(*cpa), -cpa[1] / math.hypot(*cpa))
+    s = 0.55  # right-angle mark at the CPA
+    p.edge([B((cpa[0] - s * u[0], cpa[1] - s * u[1])), B((cpa[0] + s * (n[0] - u[0]), cpa[1] + s * (n[1] - u[1]))),
+            B((cpa[0] + s * n[0], cpa[1] + s * n[1]))], INK, 0.6)
+    d = 0.95  # dimension line beside the relative track, on the side away from the own vessel
+    q0, q1 = (pos[0] - d * n[0], pos[1] - d * n[1]), (cpa[0] - d * n[0], cpa[1] - d * n[1])
+    for a, b in ((pos, q0), (cpa, q1)):
+        p.edge([B((a[0] - 0.3 * n[0], a[1] - 0.3 * n[1])), B((b[0] - 0.2 * n[0], b[1] - 0.2 * n[1]))], MUT, 0.5)
+    p.edge([B(q0), B(q1)], INK, 0.7, arrow=3.5, start_arrow=3.5)
+    boat(B, (0, 0), 0, BLUE, BLUEs); boat(B, pos, course(v_ts), RED, REDs)
+    p.ellipse(*B(cpa), 2.6, 2.6, "#ffffff", INK, 1.1)
+    x, y = B((0, 0)); p.text(x + 10, y + 3, 8, own)
+    x, y = B(pos); p.text(x + 1, y + 18, 8, target)
+    x, y = B(((q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2)); p.text(x - 6, y - 2, 8, f"{bar}v{bar} TCPA", a="end", html=f"{bar}{vec('v')}{bar} <b>TCPA</b>")
+    x, y = B((pos[0] + v[0] * 2.6, pos[1] + v[1] * 2.6)); p.text(x - 9, y + 1, 8, "v", c=REDs, w=7, html=vec("v"))
+    x, y = B((pos[0] * 0.42, pos[1] * 0.42)); p.text(x + 6, y + 5, 8, "p", c=MUT, w=8, html=vec("p"))
+    x, y = B(cpa); p.text(x - 7, y + 1, 8, "CPA", a="end")
+    x, y = B((cpa[0] / 2, cpa[1] / 2)); p.text(x - 3, y + 11, 8, "DCPA", a="end", b=True)
+
+    p.text(left + 86, 225, 8.5, "(a) Both vessels moving", a="middle")
+    p.text(left + gap + 86, 225, 8.5, f"(b) Motion relative to the {own.lower()}", a="middle")
+    return p
+
+
 def write(path, pages):
     """Write the pages; pages already in the file under the same id are replaced, others kept."""
     blocks = {pid: pg.xml(pid) for pid, pg in pages}
@@ -526,9 +602,11 @@ def write(path, pages):
     print(path, len(out))
 
 
-PAGES = {"fig1": ("p3fig1", fig1), "fig2": ("p3fig2", fig2), "link": ("p3link", fig_link)}
+PAGES = {"fig1": ("p3fig1", fig1), "fig2": ("p3fig2", fig2), "link": ("p3link", fig_link),
+         "cpa": ("p3cpa", lambda: fig_cpa("CPA geometry - Paper 3", 511, "Own ship", "Target", False)),
+         "cpa_thesis": ("thcpa", lambda: fig_cpa("CPA geometry - Thesis 5.2", 454, "Own vessel", "Target vessel", True))}
 
 if __name__ == "__main__":
-    # python -I tools/paper_schematics_drawio.py <out.drawio> [fig1 fig2 link]; only the named pages are (re)written
+    # python -I tools/paper_schematics_drawio.py <out.drawio> [fig1 fig2 link cpa cpa_thesis]; only the named pages are (re)written
     names = sys.argv[2:] or list(PAGES)
     write(sys.argv[1], [(PAGES[n][0], PAGES[n][1]()) for n in names])

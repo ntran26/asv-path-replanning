@@ -110,17 +110,15 @@ def relabelled(module_file, swaps):
 
 def fig_4_3():
     ns = relabelled("paper_reward_figures_draft.py", (
-        ("COLREGs group cap,", "COLREGs-group bound,"), ("Path-following floor,", "Path-following bound,"),
-        ("Path following + progress + existence", "Path following + progress\\n+ time penalty"),
-        ("Cross-track error / half channel width", "Cross-track error / half-width"),
+        ("Cross-track error / half local width", "Cross-track error / half-width"),
         ("fig_r1_reward_design", "Fig4-3_reward_design")))
     ns["fig_r1"](OUT)
 
 
 def fig_5_3():
     ns = relabelled("paper_snapshots.py", (
-        ('label="Own ship"', 'label="Own vessel"'), ('label="Target ship"', 'label="Target"'),
-        ('label="Planned path"', 'label="Reference leg"'), ('label="Static panel"', 'label="Panel"'),
+        ('label="Own ship"', 'label="Own vessel"'),
+        ('label="Reference path"', 'label="Reference leg"'), ('label="Static panel"', 'label="Panel"'),
         ('label="Outside navigable area"', 'label="Not navigable"'),
         ('label="Closest point of approach"', 'label="CPA"'), ('ncol=4, fontsize=6', 'ncol=3, fontsize=6'),
         ('3.0 * rows + 0.5', '3.0 * rows + 0.7'), ('rect=(0, 0.5 / height', 'rect=(0, 0.7 / height'),

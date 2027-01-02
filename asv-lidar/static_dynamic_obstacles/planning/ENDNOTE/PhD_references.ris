@@ -1,0 +1,2392 @@
+TY  - CONF
+AU  - Agarwal, Rishabh
+AU  - Schwarzer, Max
+AU  - Castro, Pablo Samuel
+AU  - Courville, Aaron
+AU  - Bellemare, Marc G.
+TI  - Deep reinforcement learning at the edge of the statistical precipice
+T2  - Advances in Neural Information Processing Systems
+PY  - 2021
+VL  - 34
+SP  - 29304
+EP  - 29320
+UR  - https://proceedings.neurips.cc/paper_files/paper/2021/hash/f514cec81cb148559cf475e7426eed5e-Abstract.html
+LB  - Agarwal2021
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Ames, Aaron D.
+AU  - Xu, Xiangru
+AU  - Grizzle, Jessy W.
+AU  - Tabuada, Paulo
+TI  - Control barrier function based quadratic programs for safety critical systems
+T2  - IEEE Transactions on Automatic Control
+PY  - 2017
+VL  - 62
+IS  - 8
+SP  - 3861
+EP  - 3876
+DO  - 10.1109/tac.2016.2638961
+UR  - https://doi.org/10.1109/tac.2016.2638961
+LB  - Ames2017
+KW  - Thesis
+KW  - Thesis Chapter 5
+ER  - 
+
+TY  - JOUR
+AU  - Arce, Diego
+AU  - Solano, Jans
+AU  - Beltrán, Cesar
+TI  - A comparison study between traditional and deep-reinforcement-learning-based algorithms for indoor autonomous navigation in dynamic scenarios
+T2  - Sensors
+PY  - 2023
+VL  - 23
+IS  - 24
+SP  - 9672
+DO  - 10.3390/s23249672
+UR  - https://doi.org/10.3390/s23249672
+LB  - Arce2023
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - BOOK
+AU  - Bar-Shalom, Yaakov
+AU  - Li, X.-Rong
+AU  - Kirubarajan, Thiagalingam
+TI  - Estimation with Applications to Tracking and Navigation
+PY  - 2001
+PB  - Wiley
+CY  - New York, NY, USA
+DO  - 10.1002/0471221279
+UR  - https://doi.org/10.1002/0471221279
+LB  - Bar-Shalom2001
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 5
+KW  - Paper 3
+ER  - 
+
+TY  - CONF
+AU  - Bastani, Osbert
+TI  - Safe reinforcement learning with nonlinear dynamics via model predictive shielding
+T2  - 2021 American Control Conference (ACC)
+PY  - 2021
+SP  - 3488
+EP  - 3494
+PB  - IEEE
+CY  - New Orleans, LA, USA
+DO  - 10.23919/acc50511.2021.9483182
+UR  - https://doi.org/10.23919/acc50511.2021.9483182
+LB  - Bastani2021
+KW  - Thesis
+KW  - Thesis Chapter 5
+ER  - 
+
+TY  - CONF
+AU  - Bengio, Yoshua
+AU  - Louradour, Jérôme
+AU  - Collobert, Ronan
+AU  - Weston, Jason
+TI  - Curriculum learning
+T2  - Proceedings of the 26th Annual International Conference on Machine Learning
+PY  - 2009
+SP  - 41
+EP  - 48
+CY  - Montreal Quebec Canada
+DO  - 10.1145/1553374.1553380
+UR  - https://doi.org/10.1145/1553374.1553380
+LB  - Bengio2009
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+ER  - 
+
+TY  - JOUR
+AU  - Borges, Geovany Araujo
+AU  - Aldon, Marie-José
+TI  - Line extraction in 2D range images for mobile robotics
+T2  - Journal of Intelligent and Robotic Systems
+PY  - 2004
+VL  - 40
+IS  - 3
+SP  - 267
+EP  - 297
+DO  - 10.1023/b:jint.0000038945.55712.65
+UR  - https://doi.org/10.1023/b:jint.0000038945.55712.65
+LB  - Borges2004
+KW  - Thesis
+KW  - Thesis Chapter 5
+KW  - Paper 3
+ER  - 
+
+TY  - CONF
+AU  - Breivik, M.
+AU  - Fossen, T.I.
+TI  - Path following for marine surface vessels
+T2  - Oceans '04 MTS/IEEE Techno-Ocean '04 (IEEE Cat. No.04CH37600)
+PY  - 2004
+VL  - 4
+SP  - 2282
+EP  - 2289
+PB  - IEEE
+CY  - Kobe, Japan
+DO  - 10.1109/oceans.2004.1406507
+UR  - https://doi.org/10.1109/oceans.2004.1406507
+LB  - Breivik2004
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - JOUR
+AU  - Burmeister, Hans-Christoph
+AU  - Constapel, Manfred
+TI  - Autonomous collision avoidance at sea: A survey
+T2  - Frontiers in Robotics and AI
+PY  - 2021
+VL  - 8
+SP  - 739013
+DO  - 10.3389/frobt.2021.739013
+UR  - https://doi.org/10.3389/frobt.2021.739013
+LB  - Burmeister2021
+KW  - Thesis
+KW  - Thesis Chapter 1
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - CONF
+AU  - Chen, Yuxiao
+AU  - Jankovic, Mrdjan
+AU  - Santillo, Mario
+AU  - Ames, Aaron D.
+TI  - Backup control barrier functions: Formulation and comparative study
+T2  - 2021 60th IEEE Conference on Decision and Control (CDC)
+PY  - 2021
+SP  - 6835
+EP  - 6841
+PB  - IEEE
+CY  - Austin, TX, USA
+DO  - 10.1109/cdc45484.2021.9683111
+UR  - https://doi.org/10.1109/cdc45484.2021.9683111
+LB  - Chen2021
+KW  - Thesis
+KW  - Thesis Chapter 5
+ER  - 
+
+TY  - JOUR
+AU  - Cheng, Yin
+AU  - Zhang, Weidong
+TI  - Concise deep reinforcement learning obstacle avoidance for underactuated unmanned marine vessels
+T2  - Neurocomputing
+PY  - 2018
+VL  - 272
+SP  - 63
+EP  - 73
+DO  - 10.1016/j.neucom.2017.06.066
+UR  - https://doi.org/10.1016/j.neucom.2017.06.066
+LB  - Cheng2018
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - CONF
+AU  - Choi, Jinyoung
+AU  - Park, Kyungsik
+AU  - Kim, Minsu
+AU  - Seok, Sangok
+TI  - Deep reinforcement learning of navigation in a complex and crowded environment with a limited field of view
+T2  - 2019 International Conference on Robotics and Automation (ICRA)
+PY  - 2019
+SP  - 5993
+EP  - 6000
+PB  - IEEE
+CY  - Montreal, QC, Canada
+DO  - 10.1109/icra.2019.8793979
+UR  - https://doi.org/10.1109/icra.2019.8793979
+LB  - Choi2019
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - JOUR
+AU  - Choset, Howie
+TI  - Coverage of known spaces: The boustrophedon cellular decomposition
+T2  - Autonomous Robots
+PY  - 2000
+VL  - 9
+IS  - 3
+SP  - 247
+EP  - 253
+DO  - 10.1023/a:1008958800904
+UR  - https://doi.org/10.1023/a:1008958800904
+LB  - Choset2000
+KW  - Thesis
+KW  - Thesis Chapter 1
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+ER  - 
+
+TY  - JOUR
+AU  - Chun, Do-Hyun
+AU  - Roh, Myung-Il
+AU  - Lee, Hye-Won
+AU  - Yu, Donghun
+TI  - Method for collision avoidance based on deep reinforcement learning with path-speed control for an autonomous ship
+T2  - International Journal of Naval Architecture and Ocean Engineering
+PY  - 2024
+VL  - 16
+SP  - 100579
+DO  - 10.1016/j.ijnaoe.2023.100579
+UR  - https://doi.org/10.1016/j.ijnaoe.2023.100579
+LB  - Chun2024
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - de Boer, Pieter-Tjerk
+AU  - Kroese, Dirk P.
+AU  - Mannor, Shie
+AU  - Rubinstein, Reuven Y.
+TI  - A tutorial on the cross-entropy method
+T2  - Annals of Operations Research
+PY  - 2005
+VL  - 134
+IS  - 1
+SP  - 19
+EP  - 67
+DO  - 10.1007/s10479-005-5724-z
+UR  - https://doi.org/10.1007/s10479-005-5724-z
+LB  - deBoer2005
+KW  - Thesis
+KW  - Thesis Chapter 5
+KW  - Thesis Appendix F
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Deraj, Rohit
+AU  - Kumar, R.S. Sanjeev
+AU  - Alam, Md Shadab
+AU  - Somayajula, Abhilash
+TI  - Deep reinforcement learning based controller for ship navigation
+T2  - Ocean Engineering
+PY  - 2023
+VL  - 273
+SP  - 113937
+DO  - 10.1016/j.oceaneng.2023.113937
+UR  - https://doi.org/10.1016/j.oceaneng.2023.113937
+LB  - Deraj2023
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - CHAP
+AU  - Devaraju, Abhilash
+AU  - Chen, Linying
+AU  - Negenborn, Rudy R.
+TI  - Autonomous surface vessels in ports: Applications, technologies and port infrastructures
+T2  - Computational Logistics
+T3  - Lecture Notes in Computer Science
+A2  - Cerulli, R.
+A2  - Raiconi, A.
+A2  - Voß, S.
+PY  - 2018
+SP  - 86
+EP  - 105
+PB  - Springer International Publishing
+CY  - Cham
+DO  - 10.1007/978-3-030-00898-7_6
+UR  - https://doi.org/10.1007/978-3-030-00898-7_6
+LB  - Devaraju2018
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - BOOK
+AU  - Efron, Bradley
+AU  - Tibshirani, Robert J.
+TI  - An Introduction to the Bootstrap
+PY  - 1993
+PB  - Chapman & Hall
+DO  - 10.1007/978-1-4899-4541-9
+UR  - https://doi.org/10.1007/978-1-4899-4541-9
+LB  - Efron1993
+KW  - Thesis
+KW  - Thesis Chapter 3
+ER  - 
+
+TY  - JOUR
+AU  - Enevoldsen, Thomas T.
+AU  - Galeazzi, Roberto
+TI  - Grounding-aware RRT* for path planning and safe navigation of marine crafts in confined waters
+T2  - IFAC-PapersOnLine
+PY  - 2021
+VL  - 54
+IS  - 16
+SP  - 195
+EP  - 201
+DO  - 10.1016/j.ifacol.2021.10.093
+UR  - https://doi.org/10.1016/j.ifacol.2021.10.093
+LB  - Enevoldsen2021
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - JOUR
+AU  - Eriksen, Bjørn-Olav H.
+AU  - Breivik, Morten
+AU  - Wilthil, Erik F.
+AU  - Flåten, Andreas L.
+AU  - Brekke, Edmund F.
+TI  - The branching-course model predictive control algorithm for maritime collision avoidance
+T2  - Journal of Field Robotics
+PY  - 2019
+VL  - 36
+IS  - 7
+SP  - 1222
+EP  - 1249
+DO  - 10.1002/rob.21900
+UR  - https://doi.org/10.1002/rob.21900
+LB  - Eriksen2019
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Fiorini, Paolo
+AU  - Shiller, Zvi
+TI  - Motion planning in dynamic environments using velocity obstacles
+T2  - The International Journal of Robotics Research
+PY  - 1998
+VL  - 17
+IS  - 7
+SP  - 760
+EP  - 772
+DO  - 10.1177/027836499801700706
+UR  - https://doi.org/10.1177/027836499801700706
+LB  - Fiorini1998
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+KW  - Paper 3
+ER  - 
+
+TY  - BOOK
+AU  - Fossen, Thor I.
+TI  - Marine Control Systems: Guidance, Navigation and Control of Ships, Rigs and Underwater Vehicles
+PY  - 2002
+PB  - Marine Cybernetics
+CY  - Trondheim, Norway
+LB  - Fossen2002
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - JOUR
+AU  - Fossen, Thor I.
+AU  - Breivik, Morten
+AU  - Skjetne, Roger
+TI  - Line-of-sight path following of underactuated marine craft
+T2  - IFAC Proceedings Volumes
+PY  - 2003
+VL  - 36
+IS  - 21
+SP  - 211
+EP  - 216
+DO  - 10.1016/s1474-6670(17)37809-6
+UR  - https://doi.org/10.1016/s1474-6670(17)37809-6
+LB  - Fossen2003
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+KW  - Thesis Appendix F
+KW  - Paper 3
+ER  - 
+
+TY  - BOOK
+AU  - Fossen, Thor I
+TI  - Handbook of Marine Craft Hydrodynamics and Motion Control
+PY  - 2021
+ET  - 2nd
+PB  - Wiley
+CY  - Chichester, UK
+DO  - 10.1002/9781119575016
+UR  - https://doi.org/10.1002/9781119575016
+LB  - Fossen2021
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+KW  - Thesis Appendix F
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Fox, D.
+AU  - Burgard, W.
+AU  - Thrun, S.
+TI  - The dynamic window approach to collision avoidance
+T2  - IEEE Robotics & Automation Magazine
+PY  - 1997
+VL  - 4
+IS  - 1
+SP  - 23
+EP  - 33
+DO  - 10.1109/100.580977
+UR  - https://doi.org/10.1109/100.580977
+LB  - Fox1997
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+KW  - Thesis Appendix F
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Galceran, Enric
+AU  - Carreras, Marc
+TI  - A survey on coverage path planning for robotics
+T2  - Robotics and Autonomous Systems
+PY  - 2013
+VL  - 61
+IS  - 12
+SP  - 1258
+EP  - 1276
+DO  - 10.1016/j.robot.2013.09.004
+UR  - https://doi.org/10.1016/j.robot.2013.09.004
+LB  - Galceran2013
+KW  - Thesis
+KW  - Thesis Chapter 1
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+ER  - 
+
+TY  - JOUR
+AU  - García Maza, Jesús A.
+AU  - Poo Argüelles, Reyes
+TI  - COLREGs and their application in collision avoidance algorithms: A critical analysis
+T2  - Ocean Engineering
+PY  - 2022
+VL  - 261
+SP  - 112029
+DO  - 10.1016/j.oceaneng.2022.112029
+UR  - https://doi.org/10.1016/j.oceaneng.2022.112029
+LB  - GarcíaMaza2022
+KW  - Thesis
+KW  - Thesis Chapter 1
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Gonzalez-Garcia, Alejandro
+AU  - Collado-Gonzalez, Ivana
+AU  - Cuan-Urquizo, Rodolfo
+AU  - Sotelo, Carlos
+AU  - Sotelo, David
+AU  - Castañeda, Herman
+TI  - Path-following and LiDAR-based obstacle avoidance via NMPC for an autonomous surface vehicle
+T2  - Ocean Engineering
+PY  - 2022
+VL  - 266
+SP  - 112900
+DO  - 10.1016/j.oceaneng.2022.112900
+UR  - https://doi.org/10.1016/j.oceaneng.2022.112900
+LB  - Gonzalez-Garcia2022
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Goodwin, Elisabeth M.
+TI  - A statistical study of ship domains
+T2  - Journal of Navigation
+PY  - 1975
+VL  - 28
+IS  - 3
+SP  - 328
+EP  - 344
+DO  - 10.1017/s0373463300041230
+UR  - https://doi.org/10.1017/s0373463300041230
+LB  - Goodwin1975
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 5
+ER  - 
+
+TY  - JOUR
+AU  - Guan, Wei
+AU  - Wang, Kuo
+TI  - Autonomous collision avoidance of unmanned surface vehicles based on improved A-star and dynamic window approach algorithms
+T2  - IEEE Intelligent Transportation Systems Magazine
+PY  - 2023
+VL  - 15
+IS  - 3
+SP  - 36
+EP  - 50
+DO  - 10.1109/mits.2022.3229109
+UR  - https://doi.org/10.1109/mits.2022.3229109
+LB  - Guan2023
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Haarnoja, Tuomas
+AU  - Zhou, Aurick
+AU  - Hartikainen, Kristian
+AU  - Tucker, George
+AU  - Ha, Sehoon
+AU  - Tan, Jie
+AU  - Kumar, Vikash
+AU  - Zhu, Henry
+AU  - Gupta, Abhishek
+AU  - Abbeel, Pieter
+AU  - Levine, Sergey
+TI  - Soft actor–critic algorithms and applications
+T2  - arXiv preprint arXiv:1812.05905
+PY  - 2018
+UR  - https://arxiv.org/abs/1812.05905
+LB  - Haarnoja2018-SAC-applications
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+KW  - Paper 3
+ER  - 
+
+TY  - CONF
+AU  - Haarnoja, Tuomas
+AU  - Zhou, Aurick
+AU  - Abbeel, Pieter
+AU  - Levine, Sergey
+TI  - Soft actor–critic: Off-policy maximum entropy deep reinforcement learning with a stochastic actor
+T2  - Proceedings of the 35th International Conference on Machine Learning (ICML)
+PY  - 2018
+VL  - 80
+SP  - 1861
+EP  - 1870
+CY  - Stockholm, Sweden
+UR  - https://proceedings.mlr.press/v80/haarnoja18b.html
+LB  - Haarnoja2018-SAC
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Hagen, Inger B.
+AU  - Vassbotn, Olav
+AU  - Skogvold, Morten
+AU  - Johansen, Tor A.
+AU  - Brekke, Edmund F.
+TI  - Safety and COLREG evaluation for marine collision avoidance algorithms
+T2  - Ocean Engineering
+PY  - 2023
+VL  - 288
+SP  - 115991
+DO  - 10.1016/j.oceaneng.2023.115991
+UR  - https://doi.org/10.1016/j.oceaneng.2023.115991
+LB  - Hagen2023
+KW  - Thesis
+KW  - Thesis Chapter 1
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 5
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Han, Jungwook
+AU  - Cho, Yonghoon
+AU  - Kim, Jonghwi
+AU  - Kim, Jinwhan
+AU  - Son, Nam-Sun
+AU  - Kim, Sun Young
+TI  - Autonomous collision detection and avoidance for ARAGON USV: Development and field tests
+T2  - Journal of Field Robotics
+PY  - 2020
+VL  - 37
+IS  - 6
+SP  - 987
+EP  - 1002
+DO  - 10.1002/rob.21935
+UR  - https://doi.org/10.1002/rob.21935
+LB  - Han2020
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Han, Zhepeng
+AU  - Wu, Da
+AU  - Zhang, Jinfen
+AU  - Huang, Tao
+AU  - Han, Qing-Long
+AU  - Zhang, Mingyang
+TI  - COLREGs-adaptive trajectory planning and decision-making in maritime autonomous surface ships
+T2  - Ocean Engineering
+PY  - 2024
+VL  - 312
+SP  - 119308
+DO  - 10.1016/j.oceaneng.2024.119308
+UR  - https://doi.org/10.1016/j.oceaneng.2024.119308
+LB  - Han2024
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Hansen, Peter N.
+AU  - Enevoldsen, Thomas T.
+AU  - Papageorgiou, Dimitrios
+AU  - Blanke, Mogens
+TI  - Autonomous navigation in confined waters—A COLREGs Rule 9 compliant framework
+T2  - IFAC-PapersOnLine
+PY  - 2022
+VL  - 55
+IS  - 31
+SP  - 222
+EP  - 228
+DO  - 10.1016/j.ifacol.2022.10.435
+UR  - https://doi.org/10.1016/j.ifacol.2022.10.435
+LB  - Hansen2022
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Hao, Bing
+AU  - Du, He
+AU  - Yan, Zheping
+TI  - A path planning approach for unmanned surface vehicles based on dynamic and fast Q-learning
+T2  - Ocean Engineering
+PY  - 2023
+VL  - 270
+SP  - 113632
+DO  - 10.1016/j.oceaneng.2023.113632
+UR  - https://doi.org/10.1016/j.oceaneng.2023.113632
+LB  - Hao2023
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - JOUR
+AU  - Hao, Shuhui
+AU  - Guan, Wei
+AU  - Cui, Zhewen
+AU  - Lu, Junwen
+TI  - USV collision avoidance decision-making based on the improved PPO algorithm in restricted waters
+T2  - Journal of Marine Science and Engineering
+PY  - 2024
+VL  - 12
+IS  - 8
+SP  - 1428
+DO  - 10.3390/jmse12081428
+UR  - https://doi.org/10.3390/jmse12081428
+LB  - Hao2024
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Hart, Peter E.
+AU  - Nilsson, Nils J.
+AU  - Raphael, Bertram
+TI  - A formal basis for the heuristic determination of minimum cost paths
+T2  - IEEE Transactions on Systems Science and Cybernetics
+PY  - 1968
+VL  - 4
+IS  - 2
+SP  - 100
+EP  - 107
+DO  - 10.1109/tssc.1968.300136
+UR  - https://doi.org/10.1109/tssc.1968.300136
+LB  - Hart1968
+KW  - Thesis
+KW  - Thesis Chapter 3
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Hart, Fabian
+AU  - Waltz, Martin
+AU  - Okhrin, Ostap
+TI  - Two-step dynamic obstacle avoidance
+T2  - Knowledge-Based Systems
+PY  - 2024
+VL  - 302
+SP  - 112402
+DO  - 10.1016/j.knosys.2024.112402
+UR  - https://doi.org/10.1016/j.knosys.2024.112402
+LB  - Hart2024
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - He, Hongwei
+AU  - Villagómez Rosales, José
+AU  - Van Zwijnsvoorde, Thibaut
+AU  - Lataire, Evert
+AU  - Delefortrie, Guillaume
+TI  - COLREGs-compliant model predictive collision avoidance for autonomous ships in restricted environments
+T2  - Ocean Engineering
+PY  - 2025
+VL  - 338
+SP  - 121966
+DO  - 10.1016/j.oceaneng.2025.121966
+UR  - https://doi.org/10.1016/j.oceaneng.2025.121966
+LB  - He2025
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Heiberg, Amalie
+AU  - Larsen, Thomas Nakken
+AU  - Meyer, Eivind
+AU  - Rasheed, Adil
+AU  - San, Omer
+AU  - Varagnolo, Damiano
+TI  - Risk-based implementation of COLREGs for autonomous surface vehicles using deep reinforcement learning
+T2  - Neural Networks
+PY  - 2022
+VL  - 152
+SP  - 17
+EP  - 33
+DO  - 10.1016/j.neunet.2022.04.008
+UR  - https://doi.org/10.1016/j.neunet.2022.04.008
+LB  - Heiberg2022
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Helgesen, Øystein Kaarstad
+AU  - Vasstein, Kjetil
+AU  - Brekke, Edmund Førland
+AU  - Stahl, Annette
+TI  - Heterogeneous multi-sensor tracking for an autonomous surface vehicle in a littoral environment
+T2  - Ocean Engineering
+PY  - 2022
+VL  - 252
+SP  - 111168
+DO  - 10.1016/j.oceaneng.2022.111168
+UR  - https://doi.org/10.1016/j.oceaneng.2022.111168
+LB  - Helgesen2022
+KW  - Thesis
+KW  - Thesis Chapter 1
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Hochreiter, Sepp
+AU  - Schmidhuber, Jürgen
+TI  - Long short-term memory
+T2  - Neural Computation
+PY  - 1997
+VL  - 9
+IS  - 8
+SP  - 1735
+EP  - 1780
+DO  - 10.1162/neco.1997.9.8.1735
+UR  - https://doi.org/10.1162/neco.1997.9.8.1735
+LB  - Hochreiter1997
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Hu, Liang
+AU  - Hu, Huosheng
+AU  - Naeem, Wasif
+AU  - Wang, Zidong
+TI  - A review on COLREGs-compliant navigation of autonomous surface vehicles: From traditional to learning-based approaches
+T2  - Journal of Automation and Intelligence
+PY  - 2022
+VL  - 1
+IS  - 1
+SP  - 100003
+DO  - 10.1016/j.jai.2022.100003
+UR  - https://doi.org/10.1016/j.jai.2022.100003
+LB  - Hu2022
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - JOUR
+AU  - Huang, Yamin
+AU  - Chen, Linying
+AU  - van Gelder, P.H.A.J.M.
+TI  - Generalized velocity obstacle algorithm for preventing ship collisions at sea
+T2  - Ocean Engineering
+PY  - 2019
+VL  - 173
+SP  - 142
+EP  - 156
+DO  - 10.1016/j.oceaneng.2018.12.053
+UR  - https://doi.org/10.1016/j.oceaneng.2018.12.053
+LB  - Huang2019
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Huang, Yamin
+AU  - Chen, Linying
+AU  - Chen, Pengfei
+AU  - Negenborn, Rudy R.
+AU  - van Gelder, P.H.A.J.M.
+TI  - Ship collision avoidance methods: State-of-the-art
+T2  - Safety Science
+PY  - 2020
+VL  - 121
+SP  - 451
+EP  - 473
+DO  - 10.1016/j.ssci.2019.09.018
+UR  - https://doi.org/10.1016/j.ssci.2019.09.018
+LB  - Huang2020
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - RPRT
+AU  - International Hydrographic Organization,
+TI  - IHO Standards for Hydrographic Surveys, S-44, Edition 6.2.0
+PY  - 2024
+PB  - International Hydrographic Organization
+CY  - Monaco
+UR  - https://iho.int
+LB  - InternationalHydrographicOrganization2024
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - RPRT
+AU  - International Maritime Organization,
+TI  - Convention on the International Regulations for Preventing Collisions at Sea, 1972 (COLREGs), as amended
+PY  - 1972
+PB  - International Maritime Organization
+CY  - London, UK
+LB  - InternationalMaritimeOrganization1972
+KW  - Thesis
+KW  - Thesis Chapter 1
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+KW  - Thesis Chapter 5
+KW  - Paper 3
+ER  - 
+
+TY  - RPRT
+AU  - International Maritime Organization,
+TI  - Outcome of the Regulatory Scoping Exercise for the Use of Maritime Autonomous Surface Ships (MASS)
+PY  - 2021
+PB  - International Maritime Organization
+CY  - London, UK
+SN  - MSC.1/Circ.1638
+LB  - InternationalMaritimeOrganization2021
+KW  - Thesis
+KW  - Thesis Chapter 1
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Johansen, Tor Arne
+AU  - Perez, Tristan
+AU  - Cristofaro, Andrea
+TI  - Ship collision avoidance and COLREGS compliance using simulation-based control behavior selection with predictive hazard assessment
+T2  - IEEE Transactions on Intelligent Transportation Systems
+PY  - 2016
+VL  - 17
+IS  - 12
+SP  - 3407
+EP  - 3422
+DO  - 10.1109/tits.2016.2551780
+UR  - https://doi.org/10.1109/tits.2016.2551780
+LB  - Johansen2016
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Kalman, R. E.
+TI  - A new approach to linear filtering and prediction problems
+T2  - Journal of Basic Engineering
+PY  - 1960
+VL  - 82
+IS  - 1
+SP  - 35
+EP  - 45
+DO  - 10.1115/1.3662552
+UR  - https://doi.org/10.1115/1.3662552
+LB  - Kalman1960
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 5
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Khatib, Oussama
+TI  - Real-time obstacle avoidance for manipulators and mobile robots
+T2  - The International Journal of Robotics Research
+PY  - 1986
+VL  - 5
+IS  - 1
+SP  - 90
+EP  - 98
+DO  - 10.1177/027836498600500106
+UR  - https://doi.org/10.1177/027836498600500106
+LB  - Khatib1986
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - JOUR
+AU  - Kim, Ji-Soo
+AU  - Lee, Dong-Hun
+AU  - Kim, Dae-Woong
+AU  - Park, Hyeri
+AU  - Paik, Kwang-Jun
+AU  - Kim, Sanghyun
+TI  - A numerical and experimental study on the obstacle collision avoidance system using a 2D LiDAR sensor for an autonomous surface vehicle
+T2  - Ocean Engineering
+PY  - 2022
+VL  - 257
+SP  - 111508
+DO  - 10.1016/j.oceaneng.2022.111508
+UR  - https://doi.org/10.1016/j.oceaneng.2022.111508
+LB  - Kim2022
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Kim, Jonghwi
+AU  - Lee, Changyu
+AU  - Chung, Dongha
+AU  - Cho, Yonghoon
+AU  - Kim, Jinwhan
+AU  - Jang, Wangseok
+AU  - Park, Saeyong
+TI  - Field experiment of autonomous ship navigation in canal and surrounding nearshore environments
+T2  - Journal of Field Robotics
+PY  - 2024
+VL  - 41
+IS  - 2
+SP  - 470
+EP  - 489
+DO  - 10.1002/rob.22262
+UR  - https://doi.org/10.1002/rob.22262
+LB  - Kim2024
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - CONF
+AU  - Koren, Y.
+AU  - Borenstein, J.
+TI  - Potential field methods and their inherent limitations for mobile robot navigation
+T2  - Proceedings. 1991 IEEE International Conference on Robotics and Automation
+PY  - 1991
+SP  - 1398
+EP  - 1404
+PB  - IEEE
+CY  - Sacramento, CA, USA
+DO  - 10.1109/robot.1991.131810
+UR  - https://doi.org/10.1109/robot.1991.131810
+LB  - Koren1991
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - JOUR
+AU  - Krasowski, Hanna
+AU  - Althoff, Matthias
+TI  - Provable traffic rule compliance in safe reinforcement learning on the open sea
+T2  - IEEE Transactions on Intelligent Vehicles
+PY  - 2024
+VL  - 9
+IS  - 12
+SP  - 7617
+EP  - 7634
+DO  - 10.1109/tiv.2024.3400597
+UR  - https://doi.org/10.1109/tiv.2024.3400597
+LB  - Krasowski2024
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Krautwig, Björn
+AU  - Wans, Dominik
+AU  - Li, Li
+AU  - Temmen, Till
+AU  - Koch, Lucas
+AU  - Eisenbarth, Markus
+AU  - Andert, Jakob
+TI  - Navigating the trade-offs: A quantitative analysis of reinforcement learning reward functions for autonomous maritime collision avoidance
+T2  - Journal of Marine Science and Engineering
+PY  - 2025
+VL  - 13
+IS  - 12
+SP  - 2233
+DO  - 10.3390/jmse13122233
+UR  - https://doi.org/10.3390/jmse13122233
+LB  - Krautwig2025
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Kufoalor, D. K. M.
+AU  - Johansen, T. A.
+AU  - Brekke, E. F.
+AU  - Hepsø, A.
+AU  - Trnka, K.
+TI  - Autonomous maritime collision avoidance: Field verification of autonomous surface vehicle behavior in challenging scenarios
+T2  - Journal of Field Robotics
+PY  - 2020
+VL  - 37
+IS  - 3
+SP  - 387
+EP  - 403
+DO  - 10.1002/rob.21919
+UR  - https://doi.org/10.1002/rob.21919
+LB  - Kufoalor2020
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Kuwata, Yoshiaki
+AU  - Wolf, Michael T.
+AU  - Zarzhitsky, Dimitri
+AU  - Huntsberger, Terrance L.
+TI  - Safe maritime autonomous navigation with COLREGS, using velocity obstacles
+T2  - IEEE Journal of Oceanic Engineering
+PY  - 2014
+VL  - 39
+IS  - 1
+SP  - 110
+EP  - 119
+DO  - 10.1109/joe.2013.2254214
+UR  - https://doi.org/10.1109/joe.2013.2254214
+LB  - Kuwata2014
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+KW  - Thesis Chapter 5
+KW  - Paper 3
+ER  - 
+
+TY  - CONF
+AU  - Kuznetsov, Arsenii
+AU  - Shvechikov, Pavel
+AU  - Grishin, Alexander
+AU  - Vetrov, Dmitry
+TI  - Controlling overestimation bias with truncated mixture of continuous distributional quantile critics
+T2  - Proceedings of the 37th International Conference on Machine Learning (ICML)
+PY  - 2020
+VL  - 119
+SP  - 5556
+EP  - 5566
+CY  - Virtual
+UR  - https://proceedings.mlr.press/v119/kuznetsov20a.html
+LB  - Kuznetsov2020
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Lambert, Reeve
+AU  - Li, Jianwen
+AU  - Wu, Li-Fan
+AU  - Mahmoudian, Nina
+TI  - Robust ASV navigation through ground to water cross-domain deep reinforcement learning
+T2  - Frontiers in Robotics and AI
+PY  - 2021
+VL  - 8
+SP  - 739023
+DO  - 10.3389/frobt.2021.739023
+UR  - https://doi.org/10.3389/frobt.2021.739023
+LB  - Lambert2021
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - JOUR
+AU  - Larsen, Thomas Nakken
+AU  - Teigen, Halvor Ødegård
+AU  - Laache, Torkel
+AU  - Varagnolo, Damiano
+AU  - Rasheed, Adil
+TI  - Comparing deep reinforcement learning algorithms' ability to safely navigate challenging waters
+T2  - Frontiers in Robotics and AI
+PY  - 2021
+VL  - 8
+SP  - 738113
+DO  - 10.3389/frobt.2021.738113
+UR  - https://doi.org/10.3389/frobt.2021.738113
+LB  - Larsen2021
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Li, Lingyu
+AU  - Wu, Defeng
+AU  - Huang, Youqiang
+AU  - Yuan, Zhi-Ming
+TI  - A path planning strategy unified with a COLREGS collision avoidance function based on deep reinforcement learning and artificial potential field
+T2  - Applied Ocean Research
+PY  - 2021
+VL  - 113
+SP  - 102759
+DO  - 10.1016/j.apor.2021.102759
+UR  - https://doi.org/10.1016/j.apor.2021.102759
+LB  - Li2021
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - JOUR
+AU  - Lin, Xi
+AU  - Szenher, Paul
+AU  - Huang, Yewei
+AU  - Englot, Brendan
+TI  - Distributional reinforcement learning based integrated decision making and control for autonomous surface vehicles
+T2  - IEEE Robotics and Automation Letters
+PY  - 2025
+VL  - 10
+IS  - 2
+SP  - 1194
+EP  - 1201
+DO  - 10.1109/lra.2024.3518839
+UR  - https://doi.org/10.1109/lra.2024.3518839
+LB  - Lin2025
+KW  - Thesis
+KW  - Thesis Chapter 1
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Liu, Yanjie
+AU  - Wang, Chao
+AU  - Zhao, Changsen
+AU  - Wu, Heng
+AU  - Wei, Yanlong
+TI  - A soft actor-critic deep-reinforcement-learning-based robot navigation method using LiDAR
+T2  - Remote Sensing
+PY  - 2024
+VL  - 16
+IS  - 12
+SP  - 2072
+DO  - 10.3390/rs16122072
+UR  - https://doi.org/10.3390/rs16122072
+LB  - Liu2024
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - JOUR
+AU  - Lou, Mengmeng
+AU  - Yang, Xiaofei
+AU  - Hu, Jiabao
+AU  - Zhu, Zhiyu
+AU  - Shen, Hao
+AU  - Xiang, Zhengrong
+AU  - Zhang, Bin
+TI  - A balanced collision avoidance algorithm for USVs in complex environment: A deep reinforcement learning approach
+T2  - IEEE Transactions on Intelligent Transportation Systems
+PY  - 2024
+VL  - 25
+IS  - 12
+SP  - 21404
+EP  - 21415
+DO  - 10.1109/tits.2024.3478319
+UR  - https://doi.org/10.1109/tits.2024.3478319
+LB  - Lou2024
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Lyu, Hongguang
+AU  - Yin, Yong
+TI  - COLREGS-constrained real-time path planning for autonomous ships using modified artificial potential fields
+T2  - Journal of Navigation
+PY  - 2019
+VL  - 72
+IS  - 3
+SP  - 588
+EP  - 608
+DO  - 10.1017/s0373463318000796
+UR  - https://doi.org/10.1017/s0373463318000796
+LB  - Lyu2019
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - JOUR
+AU  - Macenski, Steve
+AU  - Jambrecic, Ivona
+TI  - SLAM Toolbox: SLAM for the dynamic world
+T2  - Journal of Open Source Software
+PY  - 2021
+VL  - 6
+IS  - 61
+SP  - 2783
+DO  - 10.21105/joss.02783
+UR  - https://doi.org/10.21105/joss.02783
+LB  - Macenski2021
+KW  - Thesis
+KW  - Thesis Chapter 6
+ER  - 
+
+TY  - JOUR
+AU  - Macenski, Steven
+AU  - Foote, Tully
+AU  - Gerkey, Brian
+AU  - Lalancette, Chris
+AU  - Woodall, William
+TI  - Robot Operating System 2: Design, architecture, and uses in the wild
+T2  - Science Robotics
+PY  - 2022
+VL  - 7
+IS  - 66
+SP  - eabm6074
+DO  - 10.1126/scirobotics.abm6074
+UR  - https://doi.org/10.1126/scirobotics.abm6074
+LB  - Macenski2022
+KW  - Thesis
+KW  - Thesis Chapter 6
+KW  - Thesis Appendix I
+ER  - 
+
+TY  - JOUR
+AU  - McNemar, Quinn
+TI  - Note on the sampling error of the difference between correlated proportions or percentages
+T2  - Psychometrika
+PY  - 1947
+VL  - 12
+IS  - 2
+SP  - 153
+EP  - 157
+DO  - 10.1007/bf02295996
+UR  - https://doi.org/10.1007/bf02295996
+LB  - McNemar1947
+KW  - Thesis
+KW  - Thesis Chapter 5
+ER  - 
+
+TY  - JOUR
+AU  - Meyer, Eivind
+AU  - Heiberg, Amalie
+AU  - Rasheed, Adil
+AU  - San, Omer
+TI  - COLREG-compliant collision avoidance for unmanned surface vehicle using deep reinforcement learning
+T2  - IEEE Access
+PY  - 2020
+VL  - 8
+SP  - 165344
+EP  - 165364
+DO  - 10.1109/access.2020.3022600
+UR  - https://doi.org/10.1109/access.2020.3022600
+LB  - Meyer2020-COLREG
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Meyer, Eivind
+AU  - Robinson, Haakon
+AU  - Rasheed, Adil
+AU  - San, Omer
+TI  - Taming an autonomous surface vehicle for path following and collision avoidance using deep reinforcement learning
+T2  - IEEE Access
+PY  - 2020
+VL  - 8
+SP  - 41466
+EP  - 41481
+DO  - 10.1109/access.2020.2976586
+UR  - https://doi.org/10.1109/access.2020.2976586
+LB  - Meyer2020-Taming
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 4
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Mnih, Volodymyr
+AU  - Kavukcuoglu, Koray
+AU  - Silver, David
+AU  - Graves, Alex
+AU  - Antonoglou, Ioannis
+AU  - Wierstra, Daan
+AU  - Riedmiller, Martin
+TI  - Playing Atari with deep reinforcement learning
+T2  - arXiv preprint arXiv:1312.5602
+PY  - 2013
+UR  - https://arxiv.org/abs/1312.5602
+LB  - Mnih2013
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - CONF
+AU  - Mnih, Volodymyr
+AU  - Badia, Adrià Puigdomènech
+AU  - Mirza, Mehdi
+AU  - Graves, Alex
+AU  - Lillicrap, Timothy P.
+AU  - Harley, Tim
+AU  - Silver, David
+AU  - Kavukcuoglu, Koray
+TI  - Asynchronous methods for deep reinforcement learning
+T2  - Proceedings of the 33rd International Conference on Machine Learning (ICML)
+PY  - 2016
+VL  - 48
+SP  - 1928
+EP  - 1937
+CY  - New York, NY, USA
+UR  - https://proceedings.mlr.press/v48/mniha16.html
+LB  - Mnih2016
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - JOUR
+AU  - Negenborn, Rudy R.
+AU  - Goerlandt, Floris
+AU  - Johansen, Tor A.
+AU  - Slaets, Peter
+AU  - Valdez Banda, Osiris A.
+AU  - Vanelslander, Thierry
+AU  - Ventikos, Nikolaos P.
+TI  - Autonomous ships are on the horizon: Here's what we need to know
+T2  - Nature
+PY  - 2023
+VL  - 615
+IS  - 7950
+SP  - 30
+EP  - 33
+DO  - 10.1038/d41586-023-00557-5
+UR  - https://doi.org/10.1038/d41586-023-00557-5
+LB  - Negenborn2023
+KW  - Thesis
+KW  - Thesis Chapter 1
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - CONF
+AU  - Ng, Andrew Y.
+AU  - Harada, Daishi
+AU  - Russell, Stuart J.
+TI  - Policy invariance under reward transformations: Theory and application to reward shaping
+T2  - Proceedings of the 16th International Conference on Machine Learning (ICML)
+PY  - 1999
+SP  - 278
+EP  - 287
+LB  - Ng1999
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - JOUR
+AU  - Öztürk, Ülkü
+AU  - Akdağ, Melih
+AU  - Ayabakan, Tarık
+TI  - A review of path planning algorithms in maritime autonomous surface ships: Navigation safety perspective
+T2  - Ocean Engineering
+PY  - 2022
+VL  - 251
+SP  - 111010
+DO  - 10.1016/j.oceaneng.2022.111010
+UR  - https://doi.org/10.1016/j.oceaneng.2022.111010
+LB  - Öztürk2022
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - CONF
+AU  - Pardo, Fabio
+AU  - Tavakoli, Arash
+AU  - Levdik, Vitaly
+AU  - Kormushev, Petar
+TI  - Time limits in reinforcement learning
+T2  - Proceedings of the 35th International Conference on Machine Learning (ICML)
+PY  - 2018
+VL  - 80
+SP  - 4045
+EP  - 4054
+CY  - Stockholm, Sweden
+UR  - https://proceedings.mlr.press/v80/pardo18a.html
+LB  - Pardo2018
+KW  - Thesis
+KW  - Thesis Chapter 4
+ER  - 
+
+TY  - JOUR
+AU  - Patterson, Andrew
+AU  - Neumann, Samuel
+AU  - White, Martha
+AU  - White, Adam
+TI  - Empirical design in reinforcement learning
+T2  - Journal of Machine Learning Research
+PY  - 2024
+VL  - 25
+IS  - 318
+SP  - 1
+EP  - 63
+UR  - https://jmlr.org/papers/v25/23-0183.html
+LB  - Patterson2024
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Paulig, Niklas
+AU  - Okhrin, Ostap
+TI  - Robust path following on rivers using bootstrapped reinforcement learning
+T2  - Ocean Engineering
+PY  - 2024
+VL  - 298
+SP  - 117207
+DO  - 10.1016/j.oceaneng.2024.117207
+UR  - https://doi.org/10.1016/j.oceaneng.2024.117207
+LB  - Paulig2024
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - CONF
+AU  - Peng, Xue Bin
+AU  - Andrychowicz, Marcin
+AU  - Zaremba, Wojciech
+AU  - Abbeel, Pieter
+TI  - Sim-to-real transfer of robotic control with dynamics randomization
+T2  - 2018 IEEE International Conference on Robotics and Automation (ICRA)
+PY  - 2018
+SP  - 3803
+EP  - 3810
+PB  - IEEE
+CY  - Brisbane, QLD
+DO  - 10.1109/icra.2018.8460528
+UR  - https://doi.org/10.1109/icra.2018.8460528
+LB  - Peng2018
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+ER  - 
+
+TY  - JOUR
+AU  - Qiao, Yuanyuan
+AU  - Yin, Jiaxin
+AU  - Wang, Wei
+AU  - Duarte, Fábio
+AU  - Yang, Jie
+AU  - Ratti, Carlo
+TI  - Survey of deep learning for autonomous surface vehicles in marine environments
+T2  - IEEE Transactions on Intelligent Transportation Systems
+PY  - 2023
+VL  - 24
+IS  - 4
+SP  - 3678
+EP  - 3701
+DO  - 10.1109/tits.2023.3235911
+UR  - https://doi.org/10.1109/tits.2023.3235911
+LB  - Qiao2023
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Qu, Xingru
+AU  - Jiang, Yuze
+AU  - Zhang, Rubo
+AU  - Long, Feifei
+TI  - A deep reinforcement learning-based path-following control scheme for an uncertain under-actuated autonomous marine vehicle
+T2  - Journal of Marine Science and Engineering
+PY  - 2023
+VL  - 11
+IS  - 9
+SP  - 1762
+DO  - 10.3390/jmse11091762
+UR  - https://doi.org/10.3390/jmse11091762
+LB  - Qu2023
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - JOUR
+AU  - Raffin, Antonin
+AU  - Hill, Ashley
+AU  - Gleave, Adam
+AU  - Kanervisto, Anssi
+AU  - Ernestus, Maximilian
+AU  - Dormann, Noah
+TI  - Stable-Baselines3: Reliable reinforcement learning implementations
+T2  - Journal of Machine Learning Research
+PY  - 2021
+VL  - 22
+IS  - 268
+SP  - 1
+EP  - 8
+UR  - https://jmlr.org/papers/v22/20-1364.html
+LB  - Raffin2021
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+KW  - Thesis Appendix D
+KW  - Thesis Appendix I
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Sánchez-González, Aitana
+AU  - Rodrigues-Tomé, Sérgio R.
+AU  - Cardoso-Mestre, Daniel
+AU  - García-Maza, Jesús A.
+TI  - Reliability of maritime collision avoidance systems algorithms in the implementation of COLREGs
+T2  - Reliability Engineering & System Safety
+PY  - 2026
+VL  - 267
+SP  - 111840
+DO  - 10.1016/j.ress.2025.111840
+UR  - https://doi.org/10.1016/j.ress.2025.111840
+LB  - Sánchez-González2026
+KW  - Thesis
+KW  - Thesis Chapter 1
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Sawada, Ryohei
+AU  - Sato, Keiji
+AU  - Majima, Takahiro
+TI  - Automatic ship collision avoidance using deep reinforcement learning with LSTM in continuous action spaces
+T2  - Journal of Marine Science and Technology
+PY  - 2021
+VL  - 26
+IS  - 2
+SP  - 509
+EP  - 524
+DO  - 10.1007/s00773-020-00755-0
+UR  - https://doi.org/10.1007/s00773-020-00755-0
+LB  - Sawada2021
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Schmidt, V.
+TI  - Hydrographic survey with autonomous surface vehicles
+T2  - International Hydrographic Review
+PY  - 2020
+DA  - 2020/11//
+SP  - 189
+EP  - 201
+LB  - Schmidt2020
+KW  - Thesis
+KW  - Thesis Chapter 1
+KW  - Thesis Chapter 2
+KW  - Paper 3
+N1  - Volume number to be completed from the IHR record.
+ER  - 
+
+TY  - CONF
+AU  - Schulman, John
+AU  - Moritz, Philipp
+AU  - Levine, Sergey
+AU  - Jordan, Michael I.
+AU  - Abbeel, Pieter
+TI  - High-dimensional continuous control using generalized advantage estimation
+T2  - Proceedings of the 4th International Conference on Learning Representations (ICLR)
+PY  - 2016
+CY  - San Juan, Puerto Rico
+UR  - https://arxiv.org/abs/1506.02438
+LB  - Schulman2016
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Schulman, John
+AU  - Wolski, Filip
+AU  - Dhariwal, Prafulla
+AU  - Radford, Alec
+AU  - Klimov, Oleg
+TI  - Proximal policy optimization algorithms
+T2  - arXiv preprint arXiv:1707.06347
+PY  - 2017
+UR  - https://arxiv.org/abs/1707.06347
+LB  - Schulman2017
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Skjetne, Roger
+AU  - Smogeli, Øyvind
+AU  - Fossen, Thor I.
+TI  - Modeling, identification, and adaptive maneuvering of CyberShip II: A complete design with experiments
+T2  - IFAC Proceedings Volumes
+PY  - 2004
+VL  - 37
+IS  - 10
+SP  - 203
+EP  - 208
+DO  - 10.1016/s1474-6670(17)31732-9
+UR  - https://doi.org/10.1016/s1474-6670(17)31732-9
+LB  - Skjetne2004
+KW  - Thesis
+KW  - Thesis Chapter 2
+N1  - Two papers share this subject: this is the IFAC paper (its title is the one in the thesis list). The other is doi:10.4173/mic.2004.1.1. The choice is open.
+ER  - 
+
+TY  - JOUR
+AU  - Slawik, Tom
+AU  - Wehbe, Bilal
+AU  - Christensen, Leif
+AU  - Kirchner, Frank
+TI  - Deep reinforcement learning for path-following control of an autonomous surface vehicle using domain randomization
+T2  - IFAC-PapersOnLine
+PY  - 2024
+VL  - 58
+IS  - 20
+SP  - 21
+EP  - 26
+DO  - 10.1016/j.ifacol.2024.10.027
+UR  - https://doi.org/10.1016/j.ifacol.2024.10.027
+LB  - Slawik2024
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Sonntag, Valentin
+AU  - Perrusquía, Adolfo
+AU  - Tsourdos, Antonios
+AU  - Guo, Weisi
+TI  - A COLREGs compliance reinforcement learning approach for USV manoeuvring in track-following and collision avoidance problems
+T2  - Ocean Engineering
+PY  - 2025
+VL  - 316
+SP  - 119907
+DO  - 10.1016/j.oceaneng.2024.119907
+UR  - https://doi.org/10.1016/j.oceaneng.2024.119907
+LB  - Sonntag2025
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Specht, Cezary
+AU  - Śliwińska, Dominika
+TI  - Hydrographic inspection using a USV of a harbour bottom deepened by the periodic actuation of SAR vessel propellers
+T2  - Remote Sensing
+PY  - 2024
+VL  - 16
+IS  - 14
+SP  - 2522
+DO  - 10.3390/rs16142522
+UR  - https://doi.org/10.3390/rs16142522
+LB  - Specht2024
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Storn, Rainer
+AU  - Price, Kenneth
+TI  - Differential evolution – A simple and efficient heuristic for global optimization over continuous spaces
+T2  - Journal of Global Optimization
+PY  - 1997
+VL  - 11
+IS  - 4
+SP  - 341
+EP  - 359
+DO  - 10.1023/a:1008202821328
+UR  - https://doi.org/10.1023/a:1008202821328
+LB  - Storn1997
+KW  - Thesis
+KW  - Thesis Chapter 3
+ER  - 
+
+TY  - CONF
+AU  - Sutton, Richard S.
+AU  - McAllester, David
+AU  - Singh, Satinder
+AU  - Mansour, Yishay
+TI  - Policy gradient methods for reinforcement learning with function approximation
+T2  - Advances in Neural Information Processing Systems
+PY  - 1999
+VL  - 12
+PB  - MIT Press
+CY  - Cambridge, MA, USA
+UR  - https://proceedings.neurips.cc/paper_files/paper/1999/hash/464d828b85b0bed98e80ade0a5c43b0f-Abstract.html
+LB  - Sutton1999
+KW  - Thesis
+KW  - Thesis Chapter 2
+N1  - Page numbers to be completed.
+ER  - 
+
+TY  - BOOK
+AU  - Sutton, Richard S.
+AU  - Barto, Andrew G.
+TI  - Reinforcement Learning: An Introduction
+PY  - 2018
+ET  - 2nd
+PB  - MIT Press
+CY  - Cambridge, MA, USA
+LB  - Sutton2018
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - JOUR
+AU  - Szlapczynski, Rafal
+AU  - Szlapczynska, Joanna
+TI  - Review of ship safety domains: Models and applications
+T2  - Ocean Engineering
+PY  - 2017
+VL  - 145
+SP  - 277
+EP  - 289
+DO  - 10.1016/j.oceaneng.2017.09.020
+UR  - https://doi.org/10.1016/j.oceaneng.2017.09.020
+LB  - Szlapczynski2017
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - JOUR
+AU  - Teitgen, R.
+AU  - Monsuez, B.
+AU  - Kukla, R.
+AU  - Pasquier, R.
+AU  - Foinet, G.
+TI  - Dynamic trajectory planning for ships in dense environment using collision grid with deep reinforcement learning
+T2  - Ocean Engineering
+PY  - 2023
+VL  - 281
+SP  - 114807
+DO  - 10.1016/j.oceaneng.2023.114807
+UR  - https://doi.org/10.1016/j.oceaneng.2023.114807
+LB  - Teitgen2023
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Terven, Juan
+TI  - Deep reinforcement learning: A chronological overview and methods
+T2  - AI
+PY  - 2025
+VL  - 6
+IS  - 3
+SP  - 46
+DO  - 10.3390/ai6030046
+UR  - https://doi.org/10.3390/ai6030046
+LB  - Terven2025
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - JOUR
+AU  - Thyri, Emil H.
+AU  - Breivik, Morten
+TI  - Partly COLREGs-compliant collision avoidance for ASVs using encounter-specific velocity obstacles
+T2  - IFAC-PapersOnLine
+PY  - 2022
+VL  - 55
+IS  - 31
+SP  - 37
+EP  - 43
+DO  - 10.1016/j.ifacol.2022.10.406
+UR  - https://doi.org/10.1016/j.ifacol.2022.10.406
+LB  - Thyri2022-ES-VO
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+KW  - Thesis Chapter 5
+KW  - Thesis Appendix F
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Thyri, Emil H.
+AU  - Breivik, Morten
+TI  - Collision avoidance for ASVs through trajectory planning: MPC with COLREGs-compliant nonlinear constraints
+T2  - Modeling, Identification and Control
+PY  - 2022
+VL  - 43
+IS  - 2
+SP  - 55
+EP  - 77
+DO  - 10.4173/mic.2022.2.2
+UR  - https://doi.org/10.4173/mic.2022.2.2
+LB  - Thyri2022-MPC
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 5
+KW  - Paper 3
+ER  - 
+
+TY  - CONF
+AU  - Tobin, Josh
+AU  - Fong, Rachel
+AU  - Ray, Alex
+AU  - Schneider, Jonas
+AU  - Zaremba, Wojciech
+AU  - Abbeel, Pieter
+TI  - Domain randomization for transferring deep neural networks from simulation to the real world
+T2  - 2017 IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS)
+PY  - 2017
+SP  - 23
+EP  - 30
+PB  - IEEE
+CY  - Vancouver, BC
+DO  - 10.1109/iros.2017.8202133
+UR  - https://doi.org/10.1109/iros.2017.8202133
+LB  - Tobin2017
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Tran, Nam
+AU  - Nguyen, Hung Duc
+AU  - King, Peter
+AU  - Tran, Minh
+TI  - Deep reinforcement learning control for path following and static obstacle avoidance for autonomous surface vessels
+T2  - Drones
+PY  - 2026
+VL  - 10
+IS  - 9
+SP  - 680
+DO  - 10.3390/drones10090680
+UR  - https://doi.org/10.3390/drones10090680
+LB  - Tran2026-Drones
+KW  - Thesis
+KW  - Thesis Chapter 1
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+KW  - Thesis Chapter 4
+KW  - Thesis Chapter 5
+KW  - Thesis Chapter 6
+KW  - Thesis Appendix A
+KW  - Thesis Appendix H
+KW  - Paper 3
+ER  - 
+
+TY  - CONF
+AU  - Tran, Nam H.
+AU  - Nguyen, Hung D.
+AU  - King, Peter
+AU  - Tran, Minh
+TI  - Autonomous surface vessels path following and static obstacle collision avoidance using deep reinforcement learning
+T2  - 2026 4th International Conference on Mechatronics, Control and Robotics (ICMCR)
+PY  - 2026
+SP  - 81
+EP  - 87
+PB  - IEEE
+CY  - Tokyo, Japan
+DO  - 10.1109/icmcr69541.2026.11533898
+UR  - https://doi.org/10.1109/icmcr69541.2026.11533898
+LB  - Tran2026-ICMCR
+KW  - Thesis
+KW  - Thesis Chapter 1
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+KW  - Thesis Chapter 4
+KW  - Thesis Chapter 5
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Vagale, Anete
+AU  - Oucheikh, Rachid
+AU  - Bye, Robin T.
+AU  - Osen, Ottar L.
+AU  - Fossen, Thor I.
+TI  - Path planning and collision avoidance for autonomous surface vehicles I: A review
+T2  - Journal of Marine Science and Technology
+PY  - 2021
+VL  - 26
+IS  - 4
+SP  - 1292
+EP  - 1306
+DO  - 10.1007/s00773-020-00787-6
+UR  - https://doi.org/10.1007/s00773-020-00787-6
+LB  - Vagale2021
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - JOUR
+AU  - Vain, Jüri
+AU  - Tsiopoulos, Leonidas
+AU  - Waldén, Marina
+AU  - Benterki, Aboubaker Seddiq
+TI  - Constraint programming-based verification of COLREG safety
+T2  - IEEE Journal of Oceanic Engineering
+PY  - 2025
+VL  - 50
+IS  - 4
+SP  - 2797
+EP  - 2821
+DO  - 10.1109/joe.2025.3592285
+UR  - https://doi.org/10.1109/joe.2025.3592285
+LB  - Vain2025
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Villa, Jose
+AU  - Aaltonen, Jussi
+AU  - Koskinen, Kari T.
+TI  - Path-following with LiDAR-based obstacle avoidance of an unmanned surface vehicle in harbor conditions
+T2  - IEEE/ASME Transactions on Mechatronics
+PY  - 2020
+VL  - 25
+IS  - 4
+SP  - 1812
+EP  - 1820
+DO  - 10.1109/tmech.2020.2997970
+UR  - https://doi.org/10.1109/tmech.2020.2997970
+LB  - Villa2020
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Wabersich, Kim Peter
+AU  - Zeilinger, Melanie N.
+TI  - A predictive safety filter for learning-based control of constrained nonlinear dynamical systems
+T2  - Automatica
+PY  - 2021
+VL  - 129
+SP  - 109597
+DO  - 10.1016/j.automatica.2021.109597
+UR  - https://doi.org/10.1016/j.automatica.2021.109597
+LB  - Wabersich2021
+KW  - Thesis
+KW  - Thesis Chapter 5
+ER  - 
+
+TY  - JOUR
+AU  - Waltz, Martin
+AU  - Okhrin, Ostap
+TI  - Spatial–temporal recurrent reinforcement learning for autonomous ships
+T2  - Neural Networks
+PY  - 2023
+VL  - 165
+SP  - 634
+EP  - 653
+DO  - 10.1016/j.neunet.2023.06.015
+UR  - https://doi.org/10.1016/j.neunet.2023.06.015
+LB  - Waltz2023
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 5
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Waltz, Martin
+AU  - Paulig, Niklas
+AU  - Okhrin, Ostap
+TI  - 2-level reinforcement learning for ships on inland waterways: Path planning and following
+T2  - Expert Systems with Applications
+PY  - 2025
+VL  - 274
+SP  - 126933
+DO  - 10.1016/j.eswa.2025.126933
+UR  - https://doi.org/10.1016/j.eswa.2025.126933
+LB  - Waltz2025
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Wang, Ning
+AU  - Wang, Yabiao
+AU  - Zhao, Yuming
+AU  - Wang, Yong
+AU  - Li, Zhigang
+TI  - Sim-to-real: Mapless navigation for USVs using deep reinforcement learning
+T2  - Journal of Marine Science and Engineering
+PY  - 2022
+VL  - 10
+IS  - 7
+SP  - 895
+DO  - 10.3390/jmse10070895
+UR  - https://doi.org/10.3390/jmse10070895
+LB  - Wang2022
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - CONF
+AU  - Wang, Wei
+AU  - Cao, Xiaojing
+AU  - Gonzalez-Garcia, Alejandro
+AU  - Yin, Lianhao
+AU  - Hagemann, Niklas
+AU  - Qiao, Yuanyuan
+AU  - Ratti, Carlo
+AU  - Rus, Daniela
+TI  - Deep reinforcement learning based tracking control of an autonomous surface vessel in natural waters
+T2  - 2023 IEEE International Conference on Robotics and Automation (ICRA)
+PY  - 2023
+SP  - 3109
+EP  - 3115
+PB  - IEEE
+CY  - London, United Kingdom
+DO  - 10.1109/icra48891.2023.10160858
+UR  - https://doi.org/10.1109/icra48891.2023.10160858
+LB  - Wang2023
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - JOUR
+AU  - Wang, Chengbo
+AU  - Zhang, Xinyu
+AU  - Gao, Hongbo
+AU  - Bashir, Musa
+AU  - Li, Huanhuan
+AU  - Yang, Zaili
+TI  - COLERGs-constrained safe reinforcement learning for realising MASS's risk-informed collision avoidance decision making
+T2  - Knowledge-Based Systems
+PY  - 2024
+VL  - 300
+SP  - 112205
+DO  - 10.1016/j.knosys.2024.112205
+UR  - https://doi.org/10.1016/j.knosys.2024.112205
+LB  - Wang2024
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Wang, Yiting
+AU  - Li, Zhiyao
+AU  - Wang, Lei
+AU  - Wang, Xuefeng
+TI  - Autonomous navigation control and collision avoidance decision-making of an under-actuated ASV based on deep reinforcement learning
+T2  - Journal of Marine Science and Engineering
+PY  - 2025
+VL  - 13
+IS  - 11
+SP  - 2108
+DO  - 10.3390/jmse13112108
+UR  - https://doi.org/10.3390/jmse13112108
+LB  - Wang2025
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Wilson, Edwin B.
+TI  - Probable inference, the law of succession, and statistical inference
+T2  - Journal of the American Statistical Association
+PY  - 1927
+VL  - 22
+IS  - 158
+SP  - 209
+EP  - 212
+DO  - 10.1080/01621459.1927.10502953
+UR  - https://doi.org/10.1080/01621459.1927.10502953
+LB  - Wilson1927
+KW  - Thesis
+KW  - Thesis Appendix G
+ER  - 
+
+TY  - JOUR
+AU  - Woo, Joohyun
+AU  - Yu, Chanwoo
+AU  - Kim, Nakwan
+TI  - Deep reinforcement learning-based controller for path following of an unmanned surface vehicle
+T2  - Ocean Engineering
+PY  - 2019
+VL  - 183
+SP  - 155
+EP  - 166
+DO  - 10.1016/j.oceaneng.2019.04.099
+UR  - https://doi.org/10.1016/j.oceaneng.2019.04.099
+LB  - Woo2019
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Woo, Joohyun
+AU  - Kim, Nakwan
+TI  - Collision avoidance for an unmanned surface vehicle using deep reinforcement learning
+T2  - Ocean Engineering
+PY  - 2020
+VL  - 199
+SP  - 107001
+DO  - 10.1016/j.oceaneng.2020.107001
+UR  - https://doi.org/10.1016/j.oceaneng.2020.107001
+LB  - Woo2020
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - JOUR
+AU  - Wu, Xiangyu
+AU  - Wei, Changyun
+AU  - Guan, Dawei
+AU  - Ji, Ze
+TI  - Risk-aware deep reinforcement learning for mapless navigation of unmanned surface vehicles in uncertain and congested environments
+T2  - Ocean Engineering
+PY  - 2025
+VL  - 322
+SP  - 120446
+DO  - 10.1016/j.oceaneng.2025.120446
+UR  - https://doi.org/10.1016/j.oceaneng.2025.120446
+LB  - Wu2025-risk-aware
+KW  - Thesis
+KW  - Thesis Chapter 1
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Wu, Yizhou
+AU  - Liu, Jin
+AU  - Li, Xingye
+AU  - Xiao, Junsheng
+AU  - Zhang, Tao
+AU  - Xu, Haitong
+AU  - Zhang, Lei
+TI  - Towards LLM enhanced decision: A survey on reinforcement learning based ship collision avoidance
+T2  - Journal of Marine Science and Engineering
+PY  - 2025
+VL  - 13
+IS  - 12
+SP  - 2275
+DO  - 10.3390/jmse13122275
+UR  - https://doi.org/10.3390/jmse13122275
+LB  - Wu2025-survey
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Xu, Donghao
+AU  - Yang, Jie
+AU  - Zhou, Xueqian
+AU  - Xu, Haitong
+TI  - Hybrid path planning method for USV using bidirectional A* and improved DWA considering the manoeuvrability and COLREGs
+T2  - Ocean Engineering
+PY  - 2024
+VL  - 298
+SP  - 117210
+DO  - 10.1016/j.oceaneng.2024.117210
+UR  - https://doi.org/10.1016/j.oceaneng.2024.117210
+LB  - Xu2024
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Yang, Xiaofei
+AU  - Lou, Mengmeng
+AU  - Hu, Jiabao
+AU  - Ye, Hui
+AU  - Zhu, Zhiyu
+AU  - Shen, Hao
+AU  - Xiang, Zhengrong
+AU  - Zhang, Bin
+TI  - A human-like collision avoidance method for USVs based on deep reinforcement learning and velocity obstacle
+T2  - Expert Systems with Applications
+PY  - 2024
+VL  - 254
+SP  - 124388
+DO  - 10.1016/j.eswa.2024.124388
+UR  - https://doi.org/10.1016/j.eswa.2024.124388
+LB  - Yang2024
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Yasukawa, H.
+AU  - Yoshimura, Y.
+TI  - Introduction of MMG standard method for ship maneuvering predictions
+T2  - Journal of Marine Science and Technology
+PY  - 2015
+VL  - 20
+IS  - 1
+SP  - 37
+EP  - 52
+DO  - 10.1007/s00773-014-0293-y
+UR  - https://doi.org/10.1007/s00773-014-0293-y
+LB  - Yasukawa2015
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Thesis Chapter 3
+ER  - 
+
+TY  - JOUR
+AU  - Zhang, Qingrui
+AU  - Pan, Wei
+AU  - Reppa, Vasso
+TI  - Model-reference reinforcement learning for collision-free tracking control of autonomous surface vehicles
+T2  - IEEE Transactions on Intelligent Transportation Systems
+PY  - 2022
+VL  - 23
+IS  - 7
+SP  - 8770
+EP  - 8781
+DO  - 10.1109/tits.2021.3086033
+UR  - https://doi.org/10.1109/tits.2021.3086033
+LB  - Zhang2022
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Zhao, Luman
+AU  - Roh, Myung-Il
+TI  - COLREGs-compliant multiship collision avoidance based on deep reinforcement learning
+T2  - Ocean Engineering
+PY  - 2019
+VL  - 191
+SP  - 106436
+DO  - 10.1016/j.oceaneng.2019.106436
+UR  - https://doi.org/10.1016/j.oceaneng.2019.106436
+LB  - Zhao2019
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Zhao, Yujiao
+AU  - Qi, Xin
+AU  - Ma, Yong
+AU  - Li, Zhixiong
+AU  - Malekian, Reza
+AU  - Sotelo, Miguel Angel
+TI  - Path following optimization for an underactuated USV using smoothly-convergent deep reinforcement learning
+T2  - IEEE Transactions on Intelligent Transportation Systems
+PY  - 2021
+VL  - 22
+IS  - 10
+SP  - 6208
+EP  - 6220
+DO  - 10.1109/tits.2020.2989352
+UR  - https://doi.org/10.1109/tits.2020.2989352
+LB  - Zhao2021
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 
+
+TY  - JOUR
+AU  - Zhao, Liang
+AU  - Bai, Yong
+AU  - Paik, Jeom Kee
+TI  - Optimal coverage path planning for USV-assisted coastal bathymetric survey: Models, solutions, and lake trials
+T2  - Ocean Engineering
+PY  - 2024
+VL  - 296
+SP  - 116921
+DO  - 10.1016/j.oceaneng.2024.116921
+UR  - https://doi.org/10.1016/j.oceaneng.2024.116921
+LB  - Zhao2024
+KW  - Thesis
+KW  - Thesis Chapter 2
+ER  - 
+
+TY  - JOUR
+AU  - Zheng, Kangjie
+AU  - Zhang, Xinyu
+AU  - Wang, Chengbo
+AU  - Zhang, Mingyang
+AU  - Cui, Hao
+TI  - A partially observable multi-ship collision avoidance decision-making model based on deep reinforcement learning
+T2  - Ocean & Coastal Management
+PY  - 2023
+VL  - 242
+SP  - 106689
+DO  - 10.1016/j.ocecoaman.2023.106689
+UR  - https://doi.org/10.1016/j.ocecoaman.2023.106689
+LB  - Zheng2023
+KW  - Thesis
+KW  - Thesis Chapter 2
+KW  - Paper 3
+ER  - 

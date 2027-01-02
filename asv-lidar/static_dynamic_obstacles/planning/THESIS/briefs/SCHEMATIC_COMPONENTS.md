@@ -1,6 +1,6 @@
 # Components for the six thesis schematics (24 December 2026)
 
-Figures 1.1, 3.4, 4.1, 5.1, 5.5 and 6.1 of the thesis, to be assembled in draw.io. Section 1 gives the
+Figures 1.1, 3.4, 4.1, 5.2, 5.6 and 6.1 of the thesis, to be assembled in draw.io. Section 1 gives the
 common style. Section 2 describes the components that draw.io shapes cannot give, one image each, ready to
 paste into an image generator. Section 3 gives the layout, labels and arrows of each figure. Section 4 is
 the check before a figure goes into the master. Contents were checked against the master (AW22) and the
@@ -41,7 +41,7 @@ background (transparent), centred, square canvas, SVG or PNG at 2000 px."*
 | C1 | Own vessel, plan view | "A small survey vessel seen exactly from above, bow pointing up. Slender single hull with a pointed bow and a square stern, length about four times the beam, one centreline, a small circle at the bow for a sensor, a short rudder at the stern. Pale blue fill." | 1.1, 4.1, 6.1 |
 | C2 | Target vessel, plan view | "A small vessel seen exactly from above, bow pointing up, the same slender hull as a survey vessel, length about four times the beam, pointed bow and square stern, no equipment on deck. Pale red fill." | 1.1 |
 | C3 | Coastal survey area | "A bay seen from above as a simple map: land along the top and the right edge with an irregular shoreline, open water elsewhere, and one straight channel that leaves the bay to the right between two banks. Land pale grey, water nearly white. No symbols, no contours, no compass." | 1.1 |
-| C4 | 2D LiDAR | "A compact cylindrical laser scanner seen from the front, a dark band around its middle, on a short flat base." | 5.5, 6.1 |
+| C4 | 2D LiDAR | "A compact cylindrical laser scanner seen from the front, a dark band around its middle, on a short flat base." | 5.6, 6.1 |
 | C5 | Onboard computer | "A small rugged single-board computer in an open case, seen from the front at a slight angle, two connectors on one side." | 6.1 |
 | C6 | Shore laptop | "An open laptop seen from the front, blank screen, plain keyboard." | 6.1 |
 | C7 | Radio-control transmitter | "A handheld radio-control transmitter with two sticks and one short aerial, seen from the front." | 6.1 |
@@ -127,7 +127,7 @@ the angles add up.
 
 **Leave out:** the heading angle, numbers of degrees, panels, the opposite boundary.
 
-### Figure 5.1: the engagement state machine (454 × 200 pt)
+### Figure 5.2: the engagement state machine (454 × 200 pt)
 
 - **Three rounded boxes in a row,** 96 × 44 pt: "Idle", "Engaged", "Clearing", 70 pt apart. Idle neutral, Engaged red,
   Clearing yellow.
@@ -151,7 +151,7 @@ the angles add up.
 - `results/paper_figures_draft/fig2_engagement_state_machine.svg` has the same transitions and may serve as a base. Its
   legend repeats the numbers and says "own ship" and "latched"; the thesis says "own vessel" and "held".
 
-### Figure 5.5: the safety layer between the policy and the actuators (454 × 230 pt)
+### Figure 5.6: the safety layer between the policy and the actuators (454 × 230 pt)
 
 **Main row, left to right**
 1. "Policy" (yellow, 60 × 36 pt).

@@ -114,6 +114,16 @@ def rollout(env, model, built, seed: int):
     return scene, steps, outcome
 
 
+def place_label(mx, my, avoid, map_w, map_h, w=4.6, h=1.2):
+    """Centre of a w x h m label near (mx, my) that covers as few of the weighted points in `avoid` as possible."""
+    def cost(x, y):
+        hit = sum(k for px, py, k in avoid if abs(px - x) < w / 2 and abs(py - y) < h / 2)
+        return hit + 0.5 * math.hypot(x - mx, y - my)
+    xs = [w / 2 + 0.25 * i for i in range(int((map_w - w) / 0.25) + 1)]
+    ys = [y for y in (my + 0.25 * j for j in range(-16, 17)) if h < y < map_h - h]
+    return min(((x, y) for x in xs for y in ys), key=lambda c: cost(*c))
+
+
 def draw(ax, scene, steps, every_s: float, title: str, subtitle: str, map_w: float, map_h: float):
     ax.add_patch(Polygon([(0, 0), (map_w, 0), (map_w, map_h), (0, map_h)], closed=True,
                          fc="#d8dee4", ec="#24292f", lw=1.2, zorder=0))
@@ -150,17 +160,22 @@ def draw(ax, scene, steps, every_s: float, title: str, subtitle: str, map_w: flo
         last[key] = (x, y)
         return True
 
+    avoid = []                                            # (x, y, weight) the CPA label keeps clear of
     for n, i in enumerate(marks):
         s = steps[i]
+        avoid += [(x, y, 3) for x, y in s["hull"]] + [(s["x"], s["y"], 3)]
+        avoid += [(x, y, 3) for tx, ty, hull in s["targets"] for x, y in [*hull, (tx, ty)]]
         a = 0.30 + 0.65 * (s["t"] / max(t_end, 1e-6))
         ax.add_patch(Polygon(s["hull"], closed=True, fc=OWN, ec="#0550ae", lw=0.4, alpha=a, zorder=7))
         label = str(n + 1) if i != len(steps) - 1 or s["t"] % every_s < 1e-6 else ""
         if label and spaced("own", s["x"], s["y"]):
+            avoid += [(s["x"] - dx, s["y"] + dy, 10) for dx in (0.75, 1.3) for dy in (-0.4, 0.4)]
             ax.text(s["x"] - 0.75, s["y"], label, fontsize=5, color="#0550ae", ha="right", va="center",
                     zorder=9, clip_on=True)
         for j, (tx, ty, hull) in enumerate(s["targets"]):
             ax.add_patch(Polygon(hull, closed=True, fc=TGT, ec="#a40e26", lw=0.4, alpha=a, zorder=7))
             if label and 0.0 <= tx <= map_w and 0.0 <= ty <= map_h and spaced(j, tx, ty):
+                avoid += [(tx + dx, ty + dy, 10) for dx in (0.75, 1.3) for dy in (-0.4, 0.4)]
                 ax.text(tx + 0.75, ty, label, fontsize=5, color="#a40e26", ha="left", va="center", zorder=9,
                         clip_on=True)
 
@@ -172,9 +187,12 @@ def draw(ax, scene, steps, every_s: float, title: str, subtitle: str, map_w: flo
         s = steps[i]
         ax.plot([s["x"], tx], [s["y"], ty], color="#24292f", lw=0.6, ls=":", zorder=8)
         mx, my = (s["x"] + tx) / 2, (s["y"] + ty) / 2
-        right = mx < map_w / 2                            # label on the side with more room
-        ax.text(mx + 0.4 if right else mx - 0.4, my + 0.7, f"CPA {d:.1f} m", ha="left" if right else "right",
-                fontsize=5.5, color="#24292f", zorder=9, clip_on=True,
+        avoid += [(q["x"], q["y"], 1) for q in steps] + [(a, b, 1) for q in steps for a, b, _ in q["targets"]]
+        avoid += [(x, y, 5) for poly in scene["obstacles"] for x, y in [*poly, (sum(p[0] for p in poly) / len(poly),
+                                                                               sum(p[1] for p in poly) / len(poly))]]
+        avoid += [(s["x"] + f * (tx - s["x"]), s["y"] + f * (ty - s["y"]), 2) for f in (0.1, 0.3, 0.5, 0.7, 0.9)]
+        lx, ly = place_label(mx, my, avoid, map_w, map_h)
+        ax.text(lx, ly, f"CPA {d:.1f} m", ha="center", va="center", fontsize=5.5, color="#24292f", zorder=9, clip_on=True,
                 bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.8))
 
     ax.set_title(title, fontsize=7, pad=15)
@@ -268,8 +286,8 @@ def main() -> None:
                         "min_speed_mps": round(min(s["speed"] for s in steps[1:]), 3)})
         print(f"{case}: {outcome}, {steps[-1]['t']:.1f} s, {n_pan} panels", flush=True)
     handles = [Line2D([], [], color=OWN, lw=1.3, label="Own ship"),
-               Line2D([], [], color=TGT, lw=1.1, label="Target ship"),
-               Line2D([], [], color="#57606a", lw=0.7, ls=(0, (3, 2)), label="Planned path"),
+               Line2D([], [], color=TGT, lw=1.1, label="Target"),
+               Line2D([], [], color="#57606a", lw=0.7, ls=(0, (3, 2)), label="Reference path"),
                Patch(fc="#6e7781", ec="#24292f", lw=0.6, label="Static panel"),
                Patch(fc="#d8dee4", ec="#8c959f", lw=0.6, ls="--", label="Outside navigable area"),
                Line2D([], [], marker="o", ls="", ms=3, color="#24292f", label="Start"),

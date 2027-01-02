@@ -56,7 +56,7 @@ AUDIT_CSV = ROOT / "results" / "baseline_v3" / "reward_scale_audit.csv"
 TERM_ORDER = ("bnd", "dom", "obs", "col", "pf", "prog", "smooth", "exist")
 TERM_LABEL = {"bnd": "Boundary", "dom": "Ship domain", "obs": "Static obstacle",
               "col": "COLREGs group", "pf": "Path following", "prog": "Progress",
-              "smooth": "Smoothness", "exist": "Existence", "terminal": "Terminal"}
+              "smooth": "Smoothness", "exist": "Time penalty", "terminal": "Terminal"}
 
 
 def load_cfg():
@@ -86,10 +86,10 @@ def fig_r1(out: Path) -> None:
         dom_intrusion=max(0.0, 1.0 - x / dom_fore)), None, cfg) for x in d]
 
     ax_a.axhline(-cfg.w_col, color=MUTED, lw=0.8, ls=(0, (1, 1.5)))
-    ax_a.text(3.6, -cfg.w_col - 0.35, f"COLREGs group cap, $-{cfg.w_col:g}$",
+    ax_a.text(3.6, -cfg.w_col - 0.35, f"COLREGs-group bound, $-{cfg.w_col:g}$",
               ha="right", va="top", color=MUTED, fontsize=7)
     ax_a.axhline(-cfg.w_pf, color=MUTED, lw=0.8, ls=(0, (4, 2)))
-    ax_a.text(3.6, -cfg.w_pf - 0.35, f"Path-following floor, $-{cfg.w_pf:g}$",
+    ax_a.text(3.6, -cfg.w_pf - 0.35, f"Path-following bound, $-{cfg.w_pf:g}$",
               ha="right", va="top", color=MUTED, fontsize=7)
     ax_a.plot(d, bnd, color=BLUE, lw=1.6, label="Boundary")
     ax_a.plot(d, dom_a, color=VERMILION, lw=1.6,
@@ -129,8 +129,8 @@ def fig_r1(out: Path) -> None:
     ax_b.axhline(0.0, color=INK, lw=0.6)
     ax_b.set_xlim(-1, 1)
     ax_b.set_ylim(-3.5, 1.5)
-    ax_b.set_xlabel("Cross-track error / half channel width")
-    ax_b.set_ylabel("Path following + progress + existence")
+    ax_b.set_xlabel("Cross-track error / half local width")
+    ax_b.set_ylabel("Path following + progress\n+ time penalty")
     ax_b.set_title("(b) Task terms at cruise speed", loc="left")
     ax_b.grid(axis="y", color=GRID, lw=0.5)
     ax_b.legend(loc="upper left", bbox_to_anchor=(0.12, -0.24), frameon=False,
@@ -177,7 +177,7 @@ def fig_r2(out: Path) -> None:
     ax_a.set_yticklabels([TERM_LABEL[t] for t in TERM_ORDER])
     ax_a.set_xlim(0, 16)
     ax_a.set_xlabel("Magnitude per step when active")
-    ax_a.set_title("(a) Weight and realised magnitude", loc="left")
+    ax_a.set_title("(a) Weight and realized magnitude", loc="left")
     ax_a.grid(axis="x", color=GRID, lw=0.5)
     ax_a.legend(loc="upper left", bbox_to_anchor=(-0.45, -0.17), frameon=False,
                 handletextpad=0.4, ncol=2, columnspacing=1.0)
@@ -205,7 +205,7 @@ def fig_r2(out: Path) -> None:
     ax_b.set_xlabel("Mean episode integral")
     ax_b.set_title("(b) Episode totals by outcome", loc="left")
     ax_b.grid(axis="x", color=GRID, lw=0.5)
-    ax_b.legend(loc="upper right", frameon=False)
+    ax_b.legend(loc="upper right", bbox_to_anchor=(1.03, 0.87), frameon=False, handlelength=1.2)
 
     save(fig, out / "fig_r2_reward_check")
 

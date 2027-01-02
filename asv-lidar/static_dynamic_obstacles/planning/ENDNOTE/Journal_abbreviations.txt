@@ -1,0 +1,49 @@
+﻿AI	AI	AI
+Annals of Operations Research	Ann. Oper. Res.	Ann Oper Res
+Applied Ocean Research	Appl. Ocean Res.	Appl Ocean Res
+Automatica	Automatica	Automatica
+Autonomous Robots	Auton. Robots	Auton Robots
+Drones	Drones	Drones
+Expert Systems with Applications	Expert Syst. Appl.	Expert Syst Appl
+Frontiers in Robotics and AI	Front. Robot. AI	Front Robot AI
+IEEE Access	IEEE Access	IEEE Access
+IEEE Intelligent Transportation Systems Magazine	IEEE Intell. Transp. Syst. Mag.	IEEE Intell Transp Syst Mag
+IEEE Journal of Oceanic Engineering	IEEE J. Ocean. Eng.	IEEE J Ocean Eng
+IEEE Robotics & Automation Magazine	IEEE Robot. Autom. Mag.	IEEE Robot Autom Mag
+IEEE Robotics and Automation Letters	IEEE Robot. Autom. Lett.	IEEE Robot Autom Lett
+IEEE Transactions on Automatic Control	IEEE Trans. Autom. Control	IEEE Trans Autom Control
+IEEE Transactions on Intelligent Transportation Systems	IEEE Trans. Intell. Transp. Syst.	IEEE Trans Intell Transp Syst
+IEEE Transactions on Intelligent Vehicles	IEEE Trans. Intell. Veh.	IEEE Trans Intell Veh
+IEEE Transactions on Systems Science and Cybernetics	IEEE Trans. Syst. Sci. Cybern.	IEEE Trans Syst Sci Cybern
+IEEE/ASME Transactions on Mechatronics	IEEE/ASME Trans. Mechatron.	IEEE/ASME Trans Mechatron
+IFAC Proceedings Volumes	IFAC Proc. Vol.	IFAC Proc Vol
+IFAC-PapersOnLine	IFAC-PapersOnLine	IFAC-PapersOnLine
+International Hydrographic Review	Int. Hydrogr. Rev.	Int Hydrogr Rev
+International Journal of Naval Architecture and Ocean Engineering	Int. J. Nav. Archit. Ocean Eng.	Int J Nav Archit Ocean Eng
+Journal of Automation and Intelligence	J. Autom. Intell.	J Autom Intell
+Journal of Basic Engineering	J. Basic Eng.	J Basic Eng
+Journal of Field Robotics	J. Field Robot.	J Field Robot
+Journal of Global Optimization	J. Glob. Optim.	J Glob Optim
+Journal of Intelligent and Robotic Systems	J. Intell. Robot. Syst.	J Intell Robot Syst
+Journal of Machine Learning Research	J. Mach. Learn. Res.	J Mach Learn Res
+Journal of Marine Science and Engineering	J. Mar. Sci. Eng.	J Mar Sci Eng
+Journal of Marine Science and Technology	J. Mar. Sci. Technol.	J Mar Sci Technol
+Journal of Navigation	J. Navig.	J Navig
+Journal of Open Source Software	J. Open Source Softw.	J Open Source Softw
+Journal of the American Statistical Association	J. Am. Stat. Assoc.	J Am Stat Assoc
+Knowledge-Based Systems	Knowl.-Based Syst.	Knowl-Based Syst
+Modeling, Identification and Control	Model. Identif. Control	Model Identif Control
+Nature	Nature	Nature
+Neural Computation	Neural Comput.	Neural Comput
+Neural Networks	Neural Netw.	Neural Netw
+Neurocomputing	Neurocomputing	Neurocomputing
+Ocean & Coastal Management	Ocean Coast. Manag.	Ocean Coast Manag
+Ocean Engineering	Ocean Eng.	Ocean Eng
+Psychometrika	Psychometrika	Psychometrika
+Reliability Engineering & System Safety	Reliab. Eng. Syst. Saf.	Reliab Eng Syst Saf
+Remote Sensing	Remote Sens.	Remote Sens
+Robotics and Autonomous Systems	Robot. Auton. Syst.	Robot Auton Syst
+Safety Science	Saf. Sci.	Saf Sci
+Science Robotics	Sci. Robot.	Sci Robot
+Sensors	Sensors	Sensors
+The International Journal of Robotics Research	Int. J. Robot. Res.	Int J Robot Res
